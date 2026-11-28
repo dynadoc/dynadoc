@@ -10,6 +10,7 @@ import { openSpreadsheetImportModal } from '../../stores/spreadsheetImportModal.
 import { nodeApi } from '../../utils/shims/node'
 import { getUploadedFile, getLastUploadedFile } from '../../utils/uploadCache'
 import Utils from '../../utils/Utils'
+import { planReplaceAll } from './spreadsheetImportPlan'
 
 // const nodeApi =
 //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
@@ -406,6 +407,17 @@ export async function importSpreadsheetFileToActiveSheet(
   const setSheets = (importedSheets: any[]) => {
     let nextSheets = JSON.parse(JSON.stringify(importedSheets || []))
 
+    if (options.mode === 'replaceAll') {
+      // updateSheet appends sheets whose id it does not know, which left the
+      // empty first sheet in front (dynadoc#131). See spreadsheetImportPlan.
+      const plan = planReplaceAll(existingSheets, currentSheet?.id, nextSheets)
+      if (!plan.sheets.length) return
+      Object.assign(importedIdMap, plan.idMap)
+      methods.updateSheet?.(JSON.parse(JSON.stringify(plan.sheets)))
+      for (const id of plan.deleteIds) methods.deleteSheet?.({ id })
+      return
+    }
+
     if (options.mode === 'append') {
       const adjusted = ensureUniqueSheetIds(nextSheets, existingIds)
       nextSheets = [...existingSheets, ...adjusted]
@@ -426,7 +438,27 @@ export async function importSpreadsheetFileToActiveSheet(
     // no-op: FortuneSheet already reacts to updateSheet
   }
 
-  const sheetRef = { current: methods }
+  // fortune-excel sets column widths and row heights a moment after the
+  // import, addressing sheets by their ids in the file. Point those calls at
+  // the ids the sheets got here, and skip a sheet that is gone instead of
+  // throwing "sheet not found".
+  const importedIdMap: Record<string, string> = {}
+  type SizeSetter = (info: Record<string, number>, options?: { id?: string }) => unknown
+  const forImportedSheet =
+    (apply: SizeSetter | undefined): SizeSetter =>
+    (info, options) => {
+      const id = options?.id ? importedIdMap[options.id] || options.id : undefined
+      const sheets: Array<{ id?: string }> = methods.getAllSheets?.() || []
+      if (!apply || (id && !sheets.some((sheet) => sheet?.id === id))) return undefined
+      return apply(info, id ? { ...options, id } : options)
+    }
+  const sheetRef = {
+    current: {
+      ...methods,
+      setColumnWidth: forImportedSheet(methods.setColumnWidth),
+      setRowHeight: forImportedSheet(methods.setRowHeight)
+    }
+  }
 
   const dismissProgress = showProgressToast('Importing spreadsheet…')
   try {
@@ -482,8 +514,10 @@ export async function openSpreadsheetFileDialog() {
   const files = await window.api.openDialogFile([
     { name: 'Spreadsheets', extensions: [Utils.OFFICE_EXTENSIONS_FORMAT.excel, 'csv'] }
   ])
-  if (!files?.length) return null
-  return files[0]
+  // openDialogFile answers one path (a string) on desktop and on the web;
+  // indexing it gave the path's first character, "/" or "h".
+  const filePath = Array.isArray(files) ? files[0] : files
+  return typeof filePath === 'string' && filePath ? filePath : null
 }
 
 export async function importSpreadsheetFileIntoNewDocument(filePath: string) {

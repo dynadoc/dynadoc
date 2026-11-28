@@ -109,7 +109,9 @@ export const ALLOWED_STUB_FAILURES: Array<{
   },
   {
     channel: 'fs:writeFile',
-    arg: /(^|\/)assets\/sheet\/sheet\.json$/,
+    // Any sheet data file: a new document's sheet.json, or the spreadsheet.json
+    // of a sheet inserted into a text document (#155).
+    arg: /(^|\/)assets\/sheet\/[^/]+\.json$/,
     error: /write payload that is not a string/,
     why:
       'KNOWN BUG, not harmless: the spreadsheet saves its sheet data as an object, relative to ' +
