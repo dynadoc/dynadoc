@@ -2,11 +2,44 @@
 // No imports on purpose: tests/smoke/sheet-variables.test.mjs compiles this
 // file on its own with esbuild.
 
-/** Visibilities whose variables live in the app-wide store, not in vars.json. */
-export const GLOBAL_VISIBILITIES = ['desktop', 'cloud']
+/**
+ * Visibilities whose variables live outside vars.json: in the Desktop scope
+ * (desktop, cloud) or in the Organization scope served by the API bridge.
+ */
+export const GLOBAL_VISIBILITIES = ['desktop', 'cloud', 'organization']
 
 export function isGlobalVisibility(visibility: unknown): boolean {
   return GLOBAL_VISIBILITIES.includes(String(visibility || '').toLowerCase())
+}
+
+/** True for a variable of the Organization scope. */
+export function isOrganizationVisibility(visibility: unknown): boolean {
+  return String(visibility || '').toLowerCase() === 'organization'
+}
+
+/**
+ * What a save does with a value whose visibility is Organization, when the
+ * Organization scope cannot take writes now:
+ * - `store`: the scope can take it (or the value is not for it);
+ * - `queue`: an existing organization variable, and someone is signed in: the
+ *   edit waits in the scope's queue (it survives a 401 and goes out when the
+ *   bridge answers), and the variable stays an organization one;
+ * - `keep-previous`: a value moved to the organization stays in the scope it
+ *   was in;
+ * - `refuse`: an existing organization variable with nobody signed in: the
+ *   edit is not made, nothing changes.
+ * Never a change of visibility for an organization variable: that would
+ * delete it from the organization for every member.
+ */
+export function organizationSaveDecision(options: {
+  previousVisibility: unknown
+  nextVisibility: unknown
+  writable: boolean
+  signedIn: boolean
+}): 'store' | 'queue' | 'keep-previous' | 'refuse' {
+  if (!isOrganizationVisibility(options.nextVisibility) || options.writable) return 'store'
+  if (!isOrganizationVisibility(options.previousVisibility)) return 'keep-previous'
+  return options.signedIn ? 'queue' : 'refuse'
 }
 
 type NamedVariable = { name?: string; aliases?: string[]; visibility?: string }
@@ -38,6 +71,29 @@ export function selectVisibleGlobals<T extends NamedVariable>(
     visible[id] = value
   }
   return visible
+}
+
+/**
+ * The Desktop and Organization variables together, Desktop first: an
+ * organization variable sharing a name (or alias) with one of this
+ * computer's is left out, so a personal value wins over the shared one, as a
+ * document's own wins over both (selectVisibleGlobals).
+ */
+export function layerGlobals<T extends NamedVariable>(
+  desktopVars: Record<string, T>,
+  organizationVars: Record<string, T>
+): Record<string, T> {
+  const taken = new Set<string>()
+  for (const value of Object.values(desktopVars || {})) {
+    variableNames(value).forEach((name) => taken.add(name))
+  }
+  const layered: Record<string, T> = { ...(desktopVars || {}) }
+  for (const [id, value] of Object.entries(organizationVars || {})) {
+    if (!value || id in layered) continue
+    if (variableNames(value).some((name) => taken.has(name))) continue
+    layered[id] = value
+  }
+  return layered
 }
 
 /** True for a single cell ref like `A1`, false for a range like `A1:B2`. */
