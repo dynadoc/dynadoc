@@ -148,21 +148,17 @@ test('clicking a result selects a match split by formatting, in the right paragr
   await newTextDocument(page)
   // Paragraph 1 plain, paragraph 2 with `Corp` in bold, paragraph 3 plain:
   // the search counts matches per paragraph, formatting runs joined.
-  await typeKeys(page, `${token} Acme Corp one`)
-  await page.keyboard.press('Enter')
-  await typeKeys(page, `${token} Acme Corp two`)
-  await page.keyboard.press('Shift+Home')
-  for (let i = 0; i < `${token} Acme `.length; i += 1) await page.keyboard.press('Shift+ArrowRight')
-  await page.keyboard.press('End')
-  for (let i = 0; i < ' two'.length; i += 1) await page.keyboard.press('ArrowLeft')
-  for (let i = 0; i < 'Corp'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft')
-  await page
-    .getByTitle(/^Bold — /)
-    .first()
-    .click()
-  await page.keyboard.press('End')
-  await page.keyboard.press('Enter')
-  await typeKeys(page, `${token} Acme Corp three`)
+  // Set through the editor the app created (Tiptap puts it on its root
+  // element, as set-content.spec.ts uses): typing and formatting key by key
+  // is not what this test is about, and is slower and less stable.
+  await typeKeys(page, token)
+  await page.evaluate((t) => {
+    const element = document.querySelector('.tiptap.ProseMirror') as
+      (HTMLElement & { editor?: { commands: { setContent: (html: string) => void } } }) | null
+    element?.editor?.commands.setContent(
+      `<p>${t} Acme Corp one</p><p>${t} Acme <strong>Corp</strong> two</p><p>${t} Acme Corp three</p>`
+    )
+  }, token)
 
   await expect
     .poll(() => {
