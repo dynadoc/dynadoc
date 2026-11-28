@@ -43,7 +43,7 @@ const main = read('main.ts')
 const mountApp = main.slice(main.indexOf('async function mountApp'))
 const body = mountApp.slice(0, mountApp.indexOf('\n}\n'))
 const waitAt = body.search(
-  /if \(isPresentation \|\| isPresenterView\)\s*\{\s*await \(window as any\)\.__ddocDriverReady/
+  /if \(isPresentation \|\| isPresenterView\)\s*\{\s*await \(window as [^)]*\)\.__ddocDriverReady/
 )
 const mountAt = body.indexOf('mount(ComponentModule.default')
 check('main.ts waits for __ddocDriverReady on the presentation routes', waitAt >= 0)

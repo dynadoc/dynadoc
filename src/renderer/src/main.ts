@@ -285,7 +285,7 @@ async function mountApp() {
   // does not wait here: its own boot is longer and its callers await the
   // driver where they need it.
   if (isPresentation || isPresenterView) {
-    await (window as any).__ddocDriverReady
+    await (window as Window & { __ddocDriverReady?: Promise<unknown> }).__ddocDriverReady
   }
   logBoot(
     'mount:start ' + (ComponentModule?.default?.name || 'UnknownComponent') + ' to #' + targetId
