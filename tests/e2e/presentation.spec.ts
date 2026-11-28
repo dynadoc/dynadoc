@@ -8,12 +8,13 @@
  *   - variables in slides: "@" in a text box opens the @ menu, and a created
  *     variable shows its value in the slide;
  *   - the slideshow opens one window on the web (#/presentation), which shows
- *     the deck and ends on Escape (#150: it
- *     threw on window.presentationAPI before the driver was installed, and
- *     the click opened two windows).
+ *     the deck, moves on the arrow keys and ends on Escape, and the presenter
+ *     view mounts (#150: the windows threw on window.presentationAPI before
+ *     the driver was installed, and the click opened two windows).
  *
- * Skipped, with the reason below: the .pptx export/re-import (no download
- * path on the web build against the stub).
+ * Skipped, with the reasons below: the slide text in the show (needs #149),
+ * and the .pptx export/re-import (no download path on the web build against
+ * the stub).
  */
 import { test, expect } from './support/fixtures'
 import {
@@ -111,10 +112,53 @@ test('the slideshow opens one window, shows the slides and ends on Escape (#150)
   // One window: the popup handle is kept, no "blocked" fallback opens a tab.
   expect(opened).toHaveLength(1)
 
+  // The arrow keys move the show: the slide it is on is the `currentIndex`
+  // the web driver shares between the windows (and keeps in localStorage).
+  const shownSlide = (): Promise<number | undefined> =>
+    show.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('dynadoc:presentation:lastPayload') || 'null')?.currentIndex
+    )
+  await expect.poll(shownSlide).toBe(0)
+  await show.keyboard.press('ArrowRight')
+  await expect.poll(shownSlide).toBe(1)
+  await show.keyboard.press('ArrowLeft')
+  await expect.poll(shownSlide).toBe(0)
+
+  // The presenter view (#/presenter) mounts on the web too, with the same
+  // deck; any page or console error there fails the test in the guard.
+  const presenter = await context.newPage()
+  await presenter.goto('/#/presenter')
+  await expect(presenter.locator('.slide-show-deck').first()).toBeAttached({ timeout: 30_000 })
+  await presenter.close()
+
   const closed = show.waitForEvent('close')
-  // keydown alone: the window is gone before a keyup could reach it.
-  await show.keyboard.down('Escape')
+  // keydown alone: the window is gone before a keyup could reach it, and it
+  // may close before the keydown call itself returns.
+  await show.keyboard.down('Escape').catch((error) => {
+    if (!show.isClosed()) throw error
+  })
   await closed
+})
+
+test('the slideshow shows the text typed into a slide', async ({ page, context }) => {
+  test.fixme(
+    true,
+    'Needs #149 (PR #161): on the web every new slide of a deck was written to the same ' +
+      "slide.json, so typing into a new deck's second slide is not reliable before that fix."
+  )
+  const stage = await newDeckWithContentSlide(page)
+  // Title placeholder of "Title and content": x 64..1216, y 40..150.
+  await dblclickSlide(page, stage, 640, 95)
+  await expect(focusedSlideEditor(page)).toBeVisible()
+  await typeKeys(page, 'Mon titre')
+  await expect(slideEditors(page).locator('h1', { hasText: 'Mon titre' })).toHaveCount(1)
+  const popup = context.waitForEvent('page')
+  await page.getByTitle('Present from the first slide').click()
+  const show = await popup
+  await expect(show.locator('.slide-show-deck').first()).toBeVisible({ timeout: 30_000 })
+  await show.keyboard.press('ArrowRight')
+  await expect(show.getByText('Mon titre')).toBeVisible()
 })
 
 test('export to .pptx and import it back', async () => {
