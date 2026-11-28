@@ -80,9 +80,22 @@ export function planReplaceAll(
 
   const sheets = importedSheets.map((sheet, index) => {
     const { celldata, ...rest } = sheet
+    const id = index === 0 ? keepId : freshId(sheet.id)
     return {
       ...rest,
-      id: index === 0 ? keepId : freshId(sheet.id),
+      id,
+      // The grid rebuilds its formula map from calcChain when it mounts, so
+      // every entry must name the sheet's new id, or after a reopen the
+      // sheet's formulas stop recomputing. (PR #159's withSheetId does the
+      // same; keep one helper when both are in.)
+      ...(Array.isArray(rest.calcChain)
+        ? {
+            calcChain: (rest.calcChain as Array<Record<string, unknown>>).map((item) => ({
+              ...item,
+              id
+            }))
+          }
+        : {}),
       name: sheet.name || `Sheet${index + 1}`,
       order: index,
       status: index === 0 ? 1 : 0,
@@ -97,4 +110,21 @@ export function planReplaceAll(
     if (sheet.id) idMap[sheet.id] = sheets[index].id
   })
   return { sheets, deleteIds, idMap }
+}
+
+type SheetMethods = {
+  updateSheet?: (sheets: ImportedSheet[]) => unknown
+  deleteSheet?: (options: { id: string }) => unknown
+}
+
+/**
+ * Applies a plan to the grid. The old sheets go first: deleteSheet shifts the
+ * order of every sheet after the deleted one, so deleting after the new
+ * sheets are in scrambled their tab order. None of the deleted sheets is the
+ * one on screen, which the first imported sheet then replaces in place.
+ */
+export function applyReplaceAll(methods: SheetMethods, plan: ReplaceAllPlan): void {
+  if (!plan.sheets.length) return
+  for (const id of plan.deleteIds) methods.deleteSheet?.({ id })
+  methods.updateSheet?.(JSON.parse(JSON.stringify(plan.sheets)))
 }

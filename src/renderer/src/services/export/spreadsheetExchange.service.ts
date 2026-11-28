@@ -10,7 +10,7 @@ import { openSpreadsheetImportModal } from '../../stores/spreadsheetImportModal.
 import { nodeApi } from '../../utils/shims/node'
 import { getUploadedFile, getLastUploadedFile } from '../../utils/uploadCache'
 import Utils from '../../utils/Utils'
-import { planReplaceAll } from './spreadsheetImportPlan'
+import { applyReplaceAll, planReplaceAll } from './spreadsheetImportPlan'
 
 // const nodeApi =
 //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
@@ -413,8 +413,7 @@ export async function importSpreadsheetFileToActiveSheet(
       const plan = planReplaceAll(existingSheets, currentSheet?.id, nextSheets)
       if (!plan.sheets.length) return
       Object.assign(importedIdMap, plan.idMap)
-      methods.updateSheet?.(JSON.parse(JSON.stringify(plan.sheets)))
-      for (const id of plan.deleteIds) methods.deleteSheet?.({ id })
+      applyReplaceAll(methods, plan)
       return
     }
 
@@ -526,8 +525,19 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   const EditorCommonUtils = (await import('../../utils/common.utils')).default
   await EditorCommonUtils.addNewDocumentEditor(null, null, undefined, 'sheet', 'default')
 
+  // Each step that gives up used to return silently and leave an empty grid
+  // that looks like an empty file (dynadoc#131). Say which step failed.
+  const giveUp = async (step: string): Promise<typeof documentEditors> => {
+    console.error(`[SpreadsheetImport] ${step}`, { filePath })
+    await openAlertModal({
+      title: 'Spreadsheet not imported',
+      message: `The spreadsheet could not be imported: ${step}. The new document is empty; your file was not changed.`
+    })
+    return documentEditors
+  }
+
   const activeDocument = _$_documentEditorsList.getActiveSync?.()
-  if (!activeDocument?.document) return documentEditors
+  if (!activeDocument?.document) return giveUp('the new document did not open')
 
   const html = await activeDocument.document.getMainFileContent()
   const parser = new DOMParser()
@@ -544,12 +554,17 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
     }
   }
 
-  if (!rootPath) return documentEditors
+  if (!rootPath) return giveUp('the new document has no sheet')
 
   const entry = await waitForSheetReady(rootPath)
-  if (!entry?.methods) return documentEditors
+  if (!entry?.methods) return giveUp('the sheet did not get ready in time')
 
-  await importSpreadsheetFileToActiveSheet(filePath, { mode: 'replaceAll' }, entry)
+  try {
+    await importSpreadsheetFileToActiveSheet(filePath, { mode: 'replaceAll' }, entry)
+  } catch (error) {
+    console.error('[SpreadsheetImport] reading or converting the file failed', error)
+    return giveUp('the file could not be read or converted')
+  }
   return documentEditors
 }
 

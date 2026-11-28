@@ -56,7 +56,7 @@ try {
     )
     process.exit(1)
   }
-  const { planReplaceAll, celldataToData } = await import(`file://${compiled}`)
+  const { planReplaceAll, applyReplaceAll, celldataToData } = await import(`file://${compiled}`)
 
   // A new grid holds one empty sheet; fortune-excel names the .xlsx sheets by
   // their sheetId.
@@ -133,6 +133,82 @@ try {
   )
   check('an empty sheet is a 1 x 1 matrix', celldataToData([]), [[null]])
 
+  // Against the grid itself: @fortune-sheet/core's own updateSheet and
+  // deleteSheet, on a bare context.
+  const core = await import(
+    `file://${path.join(repoRoot, 'node_modules/@fortune-sheet/core/dist/index.esm.js')}`
+  )
+  const gridWith = (sheets, current) => {
+    const ctx = {
+      ...core.defaultContext(),
+      luckysheetfile: sheets.map((sheet, order) => ({ ...sheet, order, data: [[null]] })),
+      currentSheetId: current,
+      defaultrowNum: 5,
+      defaultcolumnNum: 5,
+      hooks: {},
+      allowEdit: true
+    }
+    const methods = {
+      updateSheet: (data) => core.api.updateSheet(ctx, data),
+      deleteSheet: (options) => core.api.deleteSheet(ctx, options)
+    }
+    const tabs = () =>
+      [...ctx.luckysheetfile].sort((a, b) => Number(a.order) - Number(b.order)).map((s) => s.name)
+    return { ctx, methods, tabs }
+  }
+
+  {
+    const grid = gridWith(
+      [
+        { id: 'a', name: 'A' },
+        { id: 'b', name: 'B' },
+        { id: 'c', name: 'C' }
+      ],
+      'a'
+    )
+    const names = ['Budget', 'Notes', 'Third']
+    const planned = planReplaceAll(
+      grid.ctx.luckysheetfile,
+      'a',
+      names.map((name, i) => ({ id: String(i + 1), name, celldata: [] }))
+    )
+    applyReplaceAll(grid.methods, planned)
+    check('over three old sheets, the tabs are the imported ones, in order', grid.tabs(), names)
+    check('the first imported sheet is the one on screen', grid.ctx.currentSheetId, 'a')
+    check(
+      'no two sheets share an order',
+      new Set(grid.ctx.luckysheetfile.map((s) => Number(s.order))).size,
+      3
+    )
+  }
+
+  {
+    // B3 = B2*2 on the first sheet, whose id changes from "1" to the grid's.
+    const grid = gridWith([{ id: 'sheet-1', name: 'S' }], 'sheet-1')
+    const planned = planReplaceAll(grid.ctx.luckysheetfile, 'sheet-1', [
+      {
+        id: '1',
+        name: 'Budget',
+        celldata: [
+          { r: 1, c: 1, v: { v: 42 } },
+          { r: 2, c: 1, v: { v: 84, f: '=B2*2' } }
+        ],
+        calcChain: [{ r: 2, c: 1, id: '1' }]
+      }
+    ])
+    check('calcChain entries follow the new sheet id', planned.sheets[0].calcChain, [
+      { r: 2, c: 1, id: 'sheet-1' }
+    ])
+    applyReplaceAll(grid.methods, planned)
+    // A reopen: the grid rebuilds its formula map from calcChain.
+    grid.ctx.formulaCache.formulaCellInfoMap = {}
+    const data = core.getFlowdata(grid.ctx)
+    data[1][1] = { v: 100, m: '100' }
+    core.execFunctionGroup(grid.ctx, 1, 1, 100, 'sheet-1', data)
+    const refreshed = (grid.ctx.groupValuesRefreshData || []).map((x) => `${x.r},${x.c}=${x.v}`)
+    check('after a reopen, the formula on the renamed sheet recomputes', refreshed, ['2,1=200'])
+  }
+
   // The importer uses the plan for "Replace all worksheets".
   const service = readFileSync(
     path.join(repoRoot, 'src/renderer/src/services/export/spreadsheetExchange.service.ts'),
@@ -140,7 +216,9 @@ try {
   )
   check(
     'importSpreadsheetFileToActiveSheet plans "replaceAll" with planReplaceAll',
-    /options\.mode === 'replaceAll'[\s\S]{0,400}planReplaceAll\(/.test(service),
+    /options\.mode === 'replaceAll'[\s\S]{0,500}planReplaceAll\([\s\S]{0,200}applyReplaceAll\(/.test(
+      service
+    ),
     true
   )
   check(
