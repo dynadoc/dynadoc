@@ -318,6 +318,60 @@ try {
     ]
   )
 
+  // A sheet name may contain "!": the cells of threaded comments must not be
+  // parsed back out of the labels.
+  const bang = zipSync({
+    'xl/workbook.xml': strToU8(
+      `<workbook ${NS} ${R}><sheets><sheet name="Q1!data" sheetId="1" r:id="rId1"/></sheets></workbook>`
+    ),
+    'xl/_rels/workbook.xml.rels': strToU8(
+      `<Relationships><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
+    ),
+    'xl/worksheets/sheet1.xml': strToU8(`<worksheet ${NS}><sheetData/></worksheet>`),
+    'xl/worksheets/_rels/sheet1.xml.rels': strToU8(
+      `<Relationships><Relationship Id="rId1" Type="${REL}/comments" Target="../comments1.xml"/>` +
+        `<Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/t1.xml"/></Relationships>`
+    ),
+    'xl/comments1.xml': strToU8(
+      `<comments ${NS}><authors><author>tc={1}</author></authors><commentList><comment ref="A1" authorId="0"><text><t>[Threaded comment] Comment: Fil unique</t></text></comment></commentList></comments>`
+    ),
+    'xl/threadedComments/t1.xml': strToU8(
+      `<ThreadedComments><threadedComment ref="A1" id="{1}"><text>Fil unique</text></threadedComment></ThreadedComments>`
+    )
+  })
+  check(
+    'a threaded comment matches once on a sheet whose name contains "!"',
+    labels(extractOfficeText(bang, 'xlsx').segments, 'Fil unique'),
+    ['Q1!data!A1 (threaded comment)']
+  )
+
+  // One sheet of 200 000 cells: past about 130 000, spreading the segments
+  // into push() threw RangeError and the workbook was reported "not read".
+  const rows = []
+  for (let r = 1; r <= 20000; r += 1) {
+    let cells = ''
+    for (let c = 0; c < 10; c += 1)
+      cells += `<c r="${'ABCDEFGHIJ'[c]}${r}"><v>${r * 10 + c}</v></c>`
+    rows.push(`<row r="${r}">${cells}</row>`)
+  }
+  const large = zipSync({
+    'xl/workbook.xml': strToU8(
+      `<workbook ${NS} ${R}><sheets><sheet name="Large" sheetId="1" r:id="rId1"/></sheets></workbook>`
+    ),
+    'xl/_rels/workbook.xml.rels': strToU8(
+      `<Relationships><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`
+    ),
+    'xl/worksheets/sheet1.xml': strToU8(
+      `<worksheet ${NS}><sheetData>${rows.join('')}</sheetData></worksheet>`
+    )
+  })
+  const largeBook = extractOfficeText(large, 'xlsx')
+  check(
+    'a sheet of 200 000 cells is read',
+    [largeBook.ok, largeBook.segments?.length, labels(largeBook.segments ?? [], '199999')],
+    [true, 200001, ['Large!J19999']]
+  )
+
   log('limits and broken files')
   const withMedia = zipSync({
     'word/document.xml': strToU8(
@@ -447,6 +501,23 @@ try {
     'notes.md'
   ])
   worker.dispose()
+
+  // A worker file that is missing reports it later, as an error event: the
+  // extraction must fall back to the main process, not fail every file.
+  clearOfficeCache()
+  const missing = createOfficeWorkerExtractor(path.join(work, 'no-such-worker.cjs'))
+  const fallback = await searchInFiles(payload, { extractOffice: missing.extract })
+  check(
+    'without a worker file, packages are extracted in process',
+    [fallback.files.map((f) => f.file).sort(), fallback.skippedFiles.map((f) => f.reason)],
+    [['Budget.xlsx', 'notes.md'], [fallback.skippedFiles[0]?.reason]]
+  )
+  check(
+    'and only the broken package is not read',
+    fallback.skippedFiles.map((f) => path.basename(f.path)),
+    ['Broken.docx']
+  )
+  missing.dispose()
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

@@ -126,6 +126,11 @@ test('the Search sidebar finds text inside .docx and .xlsx files, with its locat
   await expect(pane.getByText(/^text box 1 \(body, paragraph 2\), paragraph 1$/)).toHaveCount(1)
   await expect(pane.getByText(/1 file\(s\) not read/)).toBeVisible()
 
+  // Nothing matches: the unread package is still reported.
+  await input.fill(`${token} nowhere`)
+  await expect(pane.getByText('No results found', { exact: true })).toBeVisible()
+  await expect(pane.getByText(/1 file\(s\) not read/)).toBeVisible()
+
   await input.fill(`Rate${token}`)
   await expect(pane.getByText(/2 results in 1 files/)).toBeVisible()
   await expect(pane.getByText(`defined name Rate${token}`, { exact: true })).toBeVisible()

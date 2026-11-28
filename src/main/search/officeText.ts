@@ -90,6 +90,15 @@ function parseXml(
   parser.end()
 }
 
+/**
+ * Appends one by one: `target.push(...items)` passes every item as an
+ * argument, and past about 130 000 (a sheet of 15 000 rows by 10 columns)
+ * the engine throws RangeError, which made large sheets "not read".
+ */
+function append(target: OfficeSegment[], items: OfficeSegment[]): void {
+  for (const item of items) target.push(item)
+}
+
 function numberIn(partName: string): string {
   const match = /(\d+)\.xml$/.exec(partName)
   return match ? match[1] : '1'
@@ -234,7 +243,7 @@ function docxSegments(files: Record<string, Uint8Array>): OfficeSegment[] {
     .filter((name) => DOCX_PARTS.test(name))
     .sort((a, b) => docxOrder(a) - docxOrder(b) || a.localeCompare(b, 'en', { numeric: true }))
   const segments: OfficeSegment[] = []
-  for (const part of parts) segments.push(...docxPartSegments(part, strFromU8(files[part])))
+  for (const part of parts) append(segments, docxPartSegments(part, strFromU8(files[part])))
   return segments
 }
 
@@ -462,7 +471,9 @@ function commentSegments(
   sheetName: string,
   part: string,
   threaded: boolean,
-  skipRefs: ReadonlySet<string> = new Set()
+  skipRefs: ReadonlySet<string> = new Set(),
+  /** Filled with the cell of every comment read, text or not. */
+  readRefs?: Set<string>
 ): OfficeSegment[] {
   const bytes = files[part]
   if (!bytes) return []
@@ -500,6 +511,7 @@ function commentSegments(
         if (ref === null) return
         if (name === container) {
           const text = threaded ? buffer : runs.take()
+          readRefs?.add(ref)
           if (text.trim() && !skipRefs.has(ref)) {
             segments.push({
               part,
@@ -629,25 +641,30 @@ function xlsxSegments(files: Record<string, Uint8Array>): OfficeSegment[] {
   }
   for (const sheet of sheets) {
     if (!sheet.part) continue
-    segments.push(...sheetSegments(files, sheet.name, sheet.part, strings))
+    append(segments, sheetSegments(files, sheet.name, sheet.part, strings))
     const sheetRels = readRelationships(files, sheet.part)
     // Excel 365 writes each threaded comment twice: in threadedComments, and
     // as a legacy note in commentsN.xml (author `tc={GUID}`) for older
     // readers. Read the threaded one; skip the legacy copy of the same cell.
-    const threadedSegments = sheetRels
-      .filter((rel) => rel.type.endsWith('/threadedComment'))
-      .flatMap((rel) => commentSegments(files, sheet.name, rel.target, true))
-    const threadedRefs = new Set(
-      threadedSegments.map((segment) => /!([^ ]+) \(/.exec(segment.label)?.[1] ?? '')
-    )
+    // The cells are collected while the threaded part is read: a sheet name
+    // can contain `!`, so they cannot be parsed back out of the labels.
+    const threadedRefs = new Set<string>()
+    const threadedSegments: OfficeSegment[] = []
+    for (const rel of sheetRels) {
+      if (!rel.type.endsWith('/threadedComment')) continue
+      append(
+        threadedSegments,
+        commentSegments(files, sheet.name, rel.target, true, new Set(), threadedRefs)
+      )
+    }
     for (const rel of sheetRels) {
       if (rel.type.endsWith('/comments')) {
-        segments.push(...commentSegments(files, sheet.name, rel.target, false, threadedRefs))
+        append(segments, commentSegments(files, sheet.name, rel.target, false, threadedRefs))
       } else if (rel.type.endsWith('/drawing')) {
-        segments.push(...drawingSegments(files, sheet.name, rel.target))
+        append(segments, drawingSegments(files, sheet.name, rel.target))
       }
     }
-    segments.push(...threadedSegments)
+    append(segments, threadedSegments)
   }
   return segments
 }

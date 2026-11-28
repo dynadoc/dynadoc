@@ -3174,28 +3174,44 @@ app.whenReady().then(async () => {
   // In userData itself, which is not a root of the renderer's filesystem
   // policy (like the grants file): the renderer cannot write a manifest there,
   // so restore only ever puts back what an apply wrote.
-  const searchReplaceBackupRoot = () =>
-    path.join(app.getPath('userData'), 'search-replace-backups')
+  const searchReplaceBackupRoot = () => path.join(app.getPath('userData'), 'search-replace-backups')
 
-  // Office text is extracted in a worker thread (#136). A new search from the
-  // same window stops the one still running, and the extraction in flight.
-  const officeExtractor = createOfficeWorkerExtractor(
-    path.join(__dirname, 'workers', 'officeText.worker.js')
-  )
+  // Office text is extracted in a worker thread (#136), one per window, so a
+  // search in one window never stops another's. A new search from the same
+  // window stops the one still running there, and its extraction in flight.
+  const officeWorkerPath = path.join(__dirname, 'workers', 'officeText.worker.js')
+  const officeExtractors = new Map<number, ReturnType<typeof createOfficeWorkerExtractor>>()
   const runningSearches = new Map<number, { aborted: boolean }>()
-  app.on('will-quit', () => officeExtractor.dispose())
+  app.on('will-quit', () => {
+    for (const extractor of officeExtractors.values()) extractor.dispose()
+  })
 
   ipcMain.handle('search:files', async (event, payload: SearchFsPayload) => {
-    const previous = runningSearches.get(event.sender.id)
-    if (previous) {
+    const senderId = event.sender.id
+    let extractor = officeExtractors.get(senderId)
+    if (!extractor) {
+      const created = createOfficeWorkerExtractor(officeWorkerPath)
+      officeExtractors.set(senderId, created)
+      event.sender.once('destroyed', () => {
+        created.dispose()
+        officeExtractors.delete(senderId)
+        runningSearches.delete(senderId)
+      })
+      extractor = created
+    }
+    // A call that searches nothing (no folder or no query) returns at once and
+    // must not stop a search that is running.
+    const searches = Boolean(String(payload?.rootPath || '').trim() && String(payload?.query || ''))
+    const previous = runningSearches.get(senderId)
+    if (previous && searches) {
       previous.aborted = true
-      officeExtractor.cancel()
+      extractor.cancel()
     }
     const signal = { aborted: false }
-    runningSearches.set(event.sender.id, signal)
+    if (searches) runningSearches.set(senderId, signal)
     try {
       return await searchInFiles(payload || ({} as SearchFsPayload), {
-        extractOffice: officeExtractor.extract,
+        extractOffice: extractor.extract,
         signal
       })
     } catch (error) {
@@ -3209,7 +3225,7 @@ app.whenReady().then(async () => {
         error: 'Search failed'
       }
     } finally {
-      if (runningSearches.get(event.sender.id) === signal) runningSearches.delete(event.sender.id)
+      if (runningSearches.get(senderId) === signal) runningSearches.delete(senderId)
     }
   })
 

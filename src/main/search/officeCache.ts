@@ -5,8 +5,9 @@
  * the Search sidebar searches again 220 ms after each keystroke. The text of
  * each package is kept in memory, keyed by path, modification time and size
  * (a saved file gets a new key), so a new query over unchanged files only
- * runs the matcher. Bounded: at most 200 packages or 50 million characters,
- * the least recently used going first. Failures are kept too, so a broken
+ * runs the matcher. Bounded: at most 200 packages or about 64 MB of heap
+ * (estimated: two bytes a character plus 120 bytes a segment, which matched
+ * measurement), the least recently used going first. Failures are kept too, so a broken
  * package is not unzipped again on every keystroke.
  *
  * Extraction itself is injected: the main process runs it in a worker thread
@@ -28,29 +29,35 @@ export const extractInProcess: OfficeExtractor = (bytes, kind) =>
   new Promise((resolve) => setImmediate(() => resolve(extractOfficeText(bytes, kind))))
 
 export const OFFICE_CACHE_MAX_FILES = 200
-export const OFFICE_CACHE_MAX_CHARS = 50_000_000
+export const OFFICE_CACHE_MAX_BYTES = 64 * 1024 * 1024
 
-type Entry = { key: string; extraction: OfficeExtraction; chars: number }
+/** Estimated heap per segment beyond its strings: the object, its fields, the array slot. */
+const SEGMENT_OVERHEAD_BYTES = 120
+
+type Entry = { key: string; extraction: OfficeExtraction; bytes: number }
 
 const cache = new Map<string, Entry>()
-let cachedChars = 0
+let cachedBytes = 0
 
+/** Estimated heap held by one extraction. */
 function sizeOf(extraction: OfficeExtraction): number {
-  if (!extraction.ok) return extraction.reason.length
-  let chars = 0
-  for (const segment of extraction.segments) chars += segment.text.length + segment.label.length
-  return chars
+  if (!extraction.ok) return 2 * extraction.reason.length + SEGMENT_OVERHEAD_BYTES
+  let bytes = 0
+  for (const segment of extraction.segments) {
+    bytes += 2 * (segment.text.length + segment.label.length) + SEGMENT_OVERHEAD_BYTES
+  }
+  return bytes
 }
 
 function remember(filePath: string, entry: Entry): void {
   forget(filePath)
   cache.set(filePath, entry)
-  cachedChars += entry.chars
+  cachedBytes += entry.bytes
   for (const [oldest, old] of cache) {
-    if (cache.size <= OFFICE_CACHE_MAX_FILES && cachedChars <= OFFICE_CACHE_MAX_CHARS) break
+    if (cache.size <= OFFICE_CACHE_MAX_FILES && cachedBytes <= OFFICE_CACHE_MAX_BYTES) break
     if (oldest === filePath) continue
     cache.delete(oldest)
-    cachedChars -= old.chars
+    cachedBytes -= old.bytes
   }
 }
 
@@ -58,16 +65,16 @@ function forget(filePath: string): void {
   const entry = cache.get(filePath)
   if (!entry) return
   cache.delete(filePath)
-  cachedChars -= entry.chars
+  cachedBytes -= entry.bytes
 }
 
 export function clearOfficeCache(): void {
   cache.clear()
-  cachedChars = 0
+  cachedBytes = 0
 }
 
-export function officeCacheStats(): { files: number; chars: number } {
-  return { files: cache.size, chars: cachedChars }
+export function officeCacheStats(): { files: number; bytes: number } {
+  return { files: cache.size, bytes: cachedBytes }
 }
 
 /**
@@ -100,7 +107,7 @@ export async function officeTextFor(
       ok: false,
       reason: `larger than ${Math.round(maxBytes / (1024 * 1024))} MB`
     }
-    remember(filePath, { key, extraction, chars: sizeOf(extraction) })
+    remember(filePath, { key, extraction, bytes: sizeOf(extraction) })
     return extraction
   }
   let bytes: Buffer
@@ -111,7 +118,7 @@ export async function officeTextFor(
   }
   const extraction = await extract(bytes, kind)
   if (!(!extraction.ok && extraction.transient)) {
-    remember(filePath, { key, extraction, chars: sizeOf(extraction) })
+    remember(filePath, { key, extraction, bytes: sizeOf(extraction) })
   }
   return extraction
 }

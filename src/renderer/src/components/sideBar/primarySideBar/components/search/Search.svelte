@@ -752,6 +752,17 @@
   })
 </script>
 
+{#snippet notRead()}
+  {#if skippedFiles.length}
+    <span
+      class="text-amber-500 ml-1"
+      title={skippedFiles.map((item) => `${nodeApi.path.basename(item.path)}: ${item.reason}`).join('\n')}
+    >
+      {$_('{count} file(s) not read', { values: { count: skippedFiles.length } })}
+    </span>
+  {/if}
+{/snippet}
+
 <div id="search-pane" class="h-full flex flex-col font-sans select-none overflow-hidden text-base-content/80">
 
   <!-- Header -->
@@ -840,17 +851,12 @@
     {:else if searchQuery.trim() && results.length > 0}
       {totalMatches} {$_('results in')} {results.length} {$_('files')}
       {#if isTruncated}<span class="text-amber-400 ml-1">({$_('truncated')})</span>{/if}
-      {#if skippedFiles.length}
-        <span
-          class="text-amber-500 ml-1"
-          title={skippedFiles.map((item) => `${nodeApi.path.basename(item.path)}: ${item.reason}`).join('\n')}
-        >
-          {$_('{count} file(s) not read', { values: { count: skippedFiles.length } })}
-        </span>
-      {/if}
+      {@render notRead()}
       {#if mode === 'variable'}<span class="text-primary ml-2">{$_('Variable mode')}</span>{/if}
     {:else if searchQuery.trim()}
       {$_('No results')}
+      <!-- Most useful here: nothing matched, and some files were not searched. -->
+      {@render notRead()}
     {:else}
       {scopeLabel}
     {/if}
