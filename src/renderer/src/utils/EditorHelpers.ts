@@ -2398,6 +2398,27 @@ export default class EditorHelpers {
     await nodeApi.fsPromises.writeFile(safePath, content)
   }
 
+  /**
+   * Writes bytes to a file, creating its folder. On the web the bridge's file
+   * calls carry text only, so the bytes go as base64, declared as such, and the
+   * bridge stores the bytes; elsewhere they are written as they are. Either way
+   * the file on disk holds the same bytes (dynadoc#155).
+   */
+  public static async writeBinaryFileEnsuringDirAsync(
+    filePath: string,
+    bytes: Uint8Array
+  ): Promise<void> {
+    if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+      await EditorHelpers.writeFileEnsuringDirAsync(
+        filePath,
+        Buffer.from(bytes).toString('base64'),
+        'base64'
+      )
+      return
+    }
+    await EditorHelpers.writeFileEnsuringDirAsync(filePath, Buffer.from(bytes))
+  }
+
   public static async convertHtmlToDocx(
     filePath: string,
     outputPath: string,

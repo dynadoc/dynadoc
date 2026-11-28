@@ -122,12 +122,18 @@ const REFUSED_BY_DESIGN =
 export class Guard {
   readonly issues: string[] = []
   private readonly extraConsole: AllowEntry[] = []
+  private readonly extraStubFailures: typeof ALLOWED_STUB_FAILURES = []
   private readonly pending: Promise<void>[] = []
   readonly stubCalls: Array<{ channel: string; arg: string }> = []
 
   /** Allow one more console error pattern for this test only, with a reason. */
   allowConsoleError(pattern: RegExp, why: string): void {
     this.extraConsole.push({ pattern, why })
+  }
+
+  /** Allow one more failed stub call for this test only (a failure it injects), with a reason. */
+  allowStubFailure(channel: string, arg: RegExp, error: RegExp, why: string): void {
+    this.extraStubFailures.push({ channel, arg, error, why })
   }
 
   attach(page: Page): void {
@@ -184,7 +190,7 @@ export class Guard {
       error
     }
     if (REFUSED_BY_DESIGN.test(failure.error)) return
-    const allowed = ALLOWED_STUB_FAILURES.some(
+    const allowed = [...ALLOWED_STUB_FAILURES, ...this.extraStubFailures].some(
       (entry) =>
         entry.channel === failure.channel && entry.arg.test(failure.arg) && entry.error.test(error)
     )
