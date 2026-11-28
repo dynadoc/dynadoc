@@ -753,6 +753,52 @@ check(
   )
 }
 
+// --- an edit while the bridge refuses the session waits, never deletes -----
+{
+  // After a 401 the scope is not writable, but someone is signed in: an edit
+  // of an existing organization variable is queued (defineVariable decides
+  // 'queue', see organizationSaveDecision), and nothing is deleted.
+  const bridge = stubBridge()
+  const api = bridge.api('alice')
+  let refusing = false
+  const unauthorized = async () => ({ status: 401, body: { error: 'unauthorized' } })
+  const scope = createOrganizationScope({
+    bridge: () =>
+      refusing
+        ? {
+            list: unauthorized,
+            get: unauthorized,
+            set: unauthorized,
+            delete: unauthorized,
+            history: unauthorized
+          }
+        : api,
+    firstLoadTimeoutMs: 50,
+    flushDelayMs: 0
+  })
+  scope.setIdentity('alice@acme', 'acme')
+  await scope.load()
+  scope.set('id1', v('ACME'))
+  await scope.flush()
+  refusing = true
+  await scope.refresh()
+  check(
+    'after a 401: not writable, still signed in, still listed',
+    [scope.writable(), scope.signedIn(), Object.keys(scope.list())],
+    [false, true, ['id1']]
+  )
+  scope.set('id1', v('ACME edited'))
+  await scope.flush()
+  check('the edit waits in the queue', scope.status().pending, 1)
+  refusing = false
+  await scope.refresh()
+  check(
+    'once the bridge answers: the edit is written and the variable kept',
+    [bridge.value('id1'), bridge.net.state.deleted.id1 ?? null],
+    ['ACME edited', null]
+  )
+}
+
 // --- the same channels over HTTP, from the running stub --------------------
 {
   const { spawn } = await import('node:child_process')
@@ -797,7 +843,13 @@ check(
       [stale.status, stale.body.error, stale.body.current?.value?.value],
       [409, 'conflict', 'A']
     )
+    const session = await invoke('auth:get-session', {})
     const listed = await invoke('vars:org:list', { since: 0 })
+    check(
+      'HTTP: the list names the organization the session names',
+      listed.body.data?.org,
+      session.body.data?.activeOrg
+    )
     check(
       'HTTP: the list carries the organization and its revision',
       [listed.body.data?.org, listed.body.data?.revision, listed.body.data?.variables?.length],

@@ -107,8 +107,10 @@ renderer by the preload as `window.server.variables.organization`.
 - Without `since`: every variable of the organization, `deleted: []`.
 - With `since`: the variables written after that revision, and in `deleted`
   the ids deleted after it, as `{ "id", "revision" }`.
-- `org`: the organization's id; `revision`: its counter now. The client keeps
-  `revision` and sends it as `since` next time.
+- `org`: the organization's id, the same string as the session's `activeOrg`
+  (`auth:get-session`); the client compares the two as strings and applies
+  nothing while they differ. `revision`: the organization's counter now. The
+  client keeps `revision` and sends it as `since` next time.
 - If the bridge no longer keeps changes as far back as `since`, it answers as
   if `since` was not given, with `"full": true`.
 - An id deleted and then created again after `since` is listed in `variables`

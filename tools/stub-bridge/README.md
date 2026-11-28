@@ -229,6 +229,8 @@ at all. So the stub says who is using it. It is not a pretend cloud account.
 There is one user, the person at the keyboard, and the session carries no
 subscription, no plan and no entitlement, because there is no licence here.
 Anything gated behind one behaves exactly as it does for a user without one.
+Its `activeOrg` is `local-stub`, the one organization the `vars:org:*`
+channels answer for.
 Every other `auth:` channel refuses.
 
 ## Failure injection

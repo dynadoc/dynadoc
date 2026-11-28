@@ -399,6 +399,9 @@ const channels = {
   'auth:get-session': () => ({
     authenticated: true,
     accessToken: 'local-stub-session',
+    // The one organization of the stub, the same id vars:org:list answers:
+    // the client checks that the two agree (docs/organization-variables.md).
+    activeOrg: 'local-stub',
     user: {
       id: 'local-stub',
       name: 'local-stub',

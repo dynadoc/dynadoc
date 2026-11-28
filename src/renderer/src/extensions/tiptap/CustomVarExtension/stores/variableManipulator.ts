@@ -20,6 +20,7 @@ import { openAlertModal } from '../../../../stores/alertModal.store'
 import {
   canStoreGlobal,
   deleteGlobalVariable,
+  organizationWriteState,
   getGlobalVariables,
   loadGlobalVariables,
   onGlobalVariablesChange,
@@ -29,6 +30,7 @@ import type { StoredVariable, VariableScopeDriver } from './scopes/types'
 import {
   isGlobalVisibility,
   isOrganizationVisibility,
+  organizationSaveDecision,
   plainTextValue,
   reduceRefValues,
   SHEET_REF_LOADING,
@@ -2369,25 +2371,37 @@ export function defineVariable(
     )
   }
 
-  // The Organization scope cannot keep a value now (nobody signed in, the
-  // session not known yet, or a bridge without the scope): the variable
-  // stays where it was, rather than leave the document for a scope that
-  // drops it, and the user is told.
+  // The Organization scope cannot take a write now (nobody signed in, the
+  // session not known yet, a bridge without the scope, or a 401). An
+  // organization variable never changes visibility here: that would delete it
+  // from the organization. organizationSaveDecision says what happens.
   if (persist && !canStoreGlobal(normalizedValue)) {
     const previous = (existingCell?.rawValue as VariableValue)?.visibility
-    normalizedValue.visibility = isOrganizationVisibility(previous) ? 'package' : previous
-    try {
-      const t = get(translate)
-      openAlertModal({
-        title: t('Organization variable'),
-        message: t(
-          'Organization variables are not available right now: @{name} stays where it was.',
-          { values: { name: normalizedValue.name } }
-        )
-      })
-    } catch {
-      // No UI (tests): the value is kept all the same.
+    const decision = organizationSaveDecision({
+      previousVisibility: previous,
+      nextVisibility: normalizedValue.visibility,
+      ...organizationWriteState()
+    })
+    const alert = (key: string): void => {
+      try {
+        const t = get(translate)
+        openAlertModal({
+          title: t('Organization variable'),
+          message: t(key, { values: { name: normalizedValue.name } })
+        })
+      } catch {
+        // No UI (tests): the decision stands all the same.
+      }
     }
+    if (decision === 'refuse') {
+      alert('Organization variables are not available right now: @{name} was not changed.')
+      return existingId || null
+    }
+    if (decision === 'keep-previous') {
+      normalizedValue.visibility = previous
+      alert('Organization variables are not available right now: @{name} stays where it was.')
+    }
+    // 'queue': the edit waits in the Organization scope's queue.
   }
 
   const nextRow = existingCell?.row ?? 0

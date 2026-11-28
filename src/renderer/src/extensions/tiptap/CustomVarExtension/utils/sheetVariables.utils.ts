@@ -17,6 +17,31 @@ export function isOrganizationVisibility(visibility: unknown): boolean {
   return String(visibility || '').toLowerCase() === 'organization'
 }
 
+/**
+ * What a save does with a value whose visibility is Organization, when the
+ * Organization scope cannot take writes now:
+ * - `store`: the scope can take it (or the value is not for it);
+ * - `queue`: an existing organization variable, and someone is signed in: the
+ *   edit waits in the scope's queue (it survives a 401 and goes out when the
+ *   bridge answers), and the variable stays an organization one;
+ * - `keep-previous`: a value moved to the organization stays in the scope it
+ *   was in;
+ * - `refuse`: an existing organization variable with nobody signed in: the
+ *   edit is not made, nothing changes.
+ * Never a change of visibility for an organization variable: that would
+ * delete it from the organization for every member.
+ */
+export function organizationSaveDecision(options: {
+  previousVisibility: unknown
+  nextVisibility: unknown
+  writable: boolean
+  signedIn: boolean
+}): 'store' | 'queue' | 'keep-previous' | 'refuse' {
+  if (!isOrganizationVisibility(options.nextVisibility) || options.writable) return 'store'
+  if (!isOrganizationVisibility(options.previousVisibility)) return 'keep-previous'
+  return options.signedIn ? 'queue' : 'refuse'
+}
+
 type NamedVariable = { name?: string; aliases?: string[]; visibility?: string }
 
 const variableNames = (value: NamedVariable | null | undefined): string[] =>

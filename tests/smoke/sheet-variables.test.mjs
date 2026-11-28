@@ -61,6 +61,7 @@ const {
   isSingleCellRef,
   selectVisibleGlobals,
   layerGlobals,
+  organizationSaveDecision,
   isGlobalVisibility,
   isOrganizationVisibility,
   toPlainNumber,
@@ -338,6 +339,22 @@ check(
   ),
   ['d1', 'd2', 'o3']
 )
+{
+  const decide = (previousVisibility, nextVisibility, writable, signedIn) =>
+    organizationSaveDecision({ previousVisibility, nextVisibility, writable, signedIn })
+  check(
+    'saving with the Organization scope not writable: what happens',
+    [
+      decide('organization', 'organization', true, true),
+      decide('package', 'desktop', false, false),
+      decide('package', 'organization', false, true),
+      decide(undefined, 'organization', false, false),
+      decide('organization', 'organization', false, true),
+      decide('organization', 'organization', false, false)
+    ],
+    ['store', 'store', 'keep-previous', 'keep-previous', 'queue', 'refuse']
+  )
+}
 check(
   'document and package are not',
   [isGlobalVisibility('document'), isGlobalVisibility('package'), isGlobalVisibility(undefined)],

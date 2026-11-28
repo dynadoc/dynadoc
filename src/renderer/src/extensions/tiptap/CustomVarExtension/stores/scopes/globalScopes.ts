@@ -51,6 +51,11 @@ export function canStoreGlobal(value: { visibility?: unknown } | null | undefine
   return scopeFor(value) !== organizationScope || organizationScope.writable()
 }
 
+/** Whether the Organization scope can take writes now, and whether anyone is signed in. */
+export function organizationWriteState(): { writable: boolean; signedIn: boolean } {
+  return { writable: organizationScope.writable(), signedIn: organizationScope.signedIn() }
+}
+
 export function deleteGlobalVariable(id: string): void {
   for (const scope of scopes) {
     if (scope.list()[id]) scope.remove(id)

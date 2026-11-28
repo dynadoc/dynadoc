@@ -145,6 +145,8 @@ export interface OrganizationScope extends VariableScopeDriver {
    * serves the scope. A caller must not move a value here otherwise.
    */
   writable(): boolean
+  /** True when someone is signed in: an edit can wait in the queue. */
+  signedIn(): boolean
   /**
    * A creation the bridge refused for good (no right, a name already taken):
    * nothing in the organization to fall back to, so the value is handed over
@@ -831,6 +833,8 @@ export function createOrganizationScope(options: OrganizationScopeOptions): Orga
     setIdentity,
 
     writable: () => Boolean(identity) && !unavailable,
+
+    signedIn: () => Boolean(identity),
 
     onRefused(fn) {
       refusedHandlers.add(fn)

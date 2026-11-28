@@ -145,12 +145,12 @@ export function createOption(page: Page, name: string): Locator {
 
 /**
  * From an open @ menu, creates `name = value` with the "Create" row and inserts
- * it. `scope` picks the scope buttons ("This document" or "All my files").
+ * it. `scope` picks the scope buttons ("This document", "All my files" or "Organization").
  */
 export async function createVariableFromMenu(
   page: Page,
   value: string,
-  options: { name?: string; scope?: 'This document' | 'All my files' } = {}
+  options: { name?: string; scope?: 'This document' | 'All my files' | 'Organization' } = {}
 ): Promise<void> {
   const menu = variableMenu(page)
   await expect(menu).toBeVisible()
