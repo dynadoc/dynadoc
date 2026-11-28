@@ -2,6 +2,7 @@ import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import EditorHelpers from "../../../../utils/EditorHelpers";
 import Utils from "../../../../utils/Utils";
+import Platform from '../../../../libs/platform'
 import { nodeApi } from '../../../../utils/shims/node'
 import { buildCollabDocId, resolveShareContext } from '../../../../utils/collabUtils'
 import { fetchCollabToken } from '../../../../services/collab/tokenService'
@@ -34,6 +35,16 @@ const pendingSheets = new Map<string, Promise<SheetEntry>>();
 Utils.registerWriteFlusher(async () => {
     await Promise.all([...sheets.values()].map((entry) => entry.flushPendingSave()))
 })
+
+// The web build talks to the drive through the bridge's JSON calls, which
+// carry text only; binary goes as base64 and comes back through the asset
+// route. Desktop and mobile write and read bytes directly.
+function isWebDrive(): boolean {
+    return (
+        Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web &&
+        typeof nodeApi.fsPromises?.readAssetBlob === 'function'
+    )
+}
 
 export function extractSettingsFromUpdate(update: Uint8Array) {
     const ydoc = new Y.Doc()
@@ -154,7 +165,12 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
                     }
                 } else {
                     const exists = await nodeApi.fsPromises?.exists?.(filePath) || nodeApi.fs?.existsSync?.(filePath)
-                    if (exists) {
+                    if (exists && isWebDrive()) {
+                        // The web bridge answers fs:readFile as UTF-8 text,
+                        // which mangles the binary Yjs update; read the bytes.
+                        const asset = await nodeApi.fsPromises.readAssetBlob(filePath)
+                        raw = asset?.blob ? new Uint8Array(await asset.blob.arrayBuffer()) : null
+                    } else if (exists) {
                         raw = await nodeApi.fsPromises?.readFile?.(filePath) || nodeApi.fs?.readFileSync?.(filePath)
                     }
                 }
@@ -189,6 +205,15 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
             const update = Y.encodeStateAsUpdate(ydoc)
             if (window?.api?.spreadsheetAtomicWrite) {
                 await window.api.spreadsheetAtomicWrite({ path: filePath, data: Buffer.from(update) })
+            } else if (isWebDrive()) {
+                // A Buffer does not survive the JSON call to the bridge: the
+                // bridge stringified it and the stub refuses it (dynadoc#155).
+                // Send the same bytes as base64, declared as such.
+                await EditorHelpers.writeFileEnsuringDirAsync(
+                    filePath,
+                    Buffer.from(update).toString('base64'),
+                    'base64'
+                )
             } else if (nodeApi.fs && nodeApi.path) {
                 await EditorHelpers.writeFileEnsuringDirAsync(filePath, Buffer.from(update))
             }
@@ -196,7 +221,10 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
 
         ydoc.on('update', () => {
             if (saveTimer) clearTimeout(saveTimer)
-            saveTimer = setTimeout(persistNow, 1000)
+            // A failed write is reported, not left as an unhandled rejection.
+            saveTimer = setTimeout(() => {
+                persistNow().catch((err) => console.warn('[Spreadsheet] Failed to persist sheet', err))
+            }, 1000)
         })
 
         return {

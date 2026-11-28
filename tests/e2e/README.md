@@ -102,10 +102,9 @@ it shows up in every report:
   no baseline yet (see below).
 
 Known bugs that do not stop a scenario are allow-listed in
-`support/fixtures.ts` with **KNOWN BUG**: the sheet saving an object to
-`assets/sheet/sheet.json`, the collaboration socket falling back to the
-production URL, and the LaTeX worker shipped as a `data:` URL in the
-production build.
+`support/fixtures.ts` with **KNOWN BUG**: the collaboration socket falling
+back to the production URL, and the LaTeX worker shipped as a `data:` URL in
+the production build.
 
 ## Screenshots
 

@@ -108,15 +108,6 @@ export const ALLOWED_STUB_FAILURES: Array<{
     why: 'an embedded sheet, design or deck listing its assets before it has any.'
   },
   {
-    channel: 'fs:writeFile',
-    arg: /(^|\/)assets\/sheet\/sheet\.json$/,
-    error: /write payload that is not a string/,
-    why:
-      'KNOWN BUG, not harmless: the spreadsheet saves its sheet data as an object ' +
-      '(#155). The stub refuses it; the real bridge stringifies it to "[object Object]". ' +
-      'Listed so the suite can run the sheet scenarios; remove this entry once the save is fixed.'
-  },
-  {
     channel: 'fs:readFile',
     arg: /(^|\/)vars\.json$/,
     error: /^ENOENT/,
