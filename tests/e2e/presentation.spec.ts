@@ -7,6 +7,7 @@
  *     typing goes into the title;
  *   - variables in slides: "@" in a text box opens the @ menu, and a created
  *     variable shows its value in the slide;
+ *   - a new deck keeps one file per slide in its own document folder (#149);
  *   - the slideshow opens one window on the web (#/presentation), which shows
  *     the deck, moves on the arrow keys and ends on Escape, and the presenter
  *     view mounts (#150: the windows threw on window.presentationAPI before
@@ -24,7 +25,10 @@ import {
   typeKeys,
   variableMenu
 } from './support/app'
+import { STUB_ROOT } from './support/env'
 import type { Locator, Page } from '@playwright/test'
+import { readdirSync } from 'node:fs'
+import path from 'node:path'
 
 // Slides are laid out at 1280 x 720 and drawn scaled into their stage.
 const SLIDE_WIDTH = 1280
@@ -88,13 +92,29 @@ test('add a slide with a layout, type a title and insert @client', async ({ page
   await expect(chip).toHaveText('ACME SARL')
 })
 
+test('a new deck keeps one file per slide in its own folder (#149)', async ({ page }) => {
+  const slideFiles = (): string[] =>
+    (readdirSync(STUB_ROOT, { recursive: true }) as string[])
+      .map((entry) => entry.split(path.sep).join('/'))
+      .filter((entry) => /(^|\/)assets\/slide\/[^/]+\.json$/.test(entry))
+  const before = new Set(slideFiles())
+  const created = (): string[] => slideFiles().filter((file) => !before.has(file))
+
+  await newDeckWithContentSlide(page)
+  // Two slides, two files, both in the new document's folder: before #149 on
+  // the web they were all one `assets/slide/slide.json` at the drive root.
+  await expect.poll(() => created().length).toBe(2)
+  for (const file of created()) {
+    expect(file).toMatch(/^home\/[^/]+\/[^/]+\/assets\/slide\/[^/]+\.json$/)
+  }
+  expect(new Set(created().map((file) => file.split('/').slice(0, 3).join('/'))).size).toBe(1)
+})
+
 test('the slideshow opens one window, shows the slides and ends on Escape (#150)', async ({
   page,
   context
 }) => {
-  // A deck of two slides. The slides are left as their layouts made them:
-  // typing into a new deck's second slide is not reliable on the web until
-  // #149 is fixed (every new slide was written to the same file).
+  // A deck of two slides, left as their layouts made them.
   await newDeckWithContentSlide(page)
 
   const opened: Page[] = []
