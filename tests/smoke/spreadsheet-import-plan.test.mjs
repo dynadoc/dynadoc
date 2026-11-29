@@ -45,6 +45,8 @@ try {
     esbuild,
     [
       path.join(repoRoot, 'src/renderer/src/services/export/spreadsheetImportPlan.ts'),
+      '--bundle',
+      '--platform=node',
       '--format=esm',
       `--outfile=${compiled}`
     ],
