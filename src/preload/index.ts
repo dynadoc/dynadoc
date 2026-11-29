@@ -334,7 +334,11 @@ const api = {
       unwrapSync(ipcRenderer.sendSync('fs:stat.sync', filePath)),
     readFile: (filePath: string, encoding?: 'utf-8'): Promise<string | Uint8Array> =>
       ipcRenderer.invoke('fs:readFile', filePath, encoding),
-    writeFile: (filePath: string, data: string | Uint8Array, encoding?: 'utf-8'): Promise<void> =>
+    writeFile: (
+      filePath: string,
+      data: string | Uint8Array,
+      encoding?: 'utf-8' | 'base64'
+    ): Promise<void> =>
       ipcRenderer.invoke('fs:writeFile', filePath, data, encoding),
     readDir: (dirPath: string): Promise<unknown[]> => ipcRenderer.invoke('fs:readDir', dirPath),
     mkdir: (dirPath: string, options?: { recursive?: boolean }): Promise<void> =>

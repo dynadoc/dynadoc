@@ -3,7 +3,8 @@
  * they are reached by position, and every click is checked against the name
  * box, which says which cell is selected. Values are read back through the
  * status area (Sum/Count of the selection), the one place the grid writes a
- * computed value into the DOM.
+ * computed value into the DOM. With several spreadsheets open, only the one in
+ * the active tab is visible, and that is the one these helpers drive.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 
@@ -15,15 +16,15 @@ const CELL_WIDTH = 74
 const CELL_HEIGHT = 20
 
 export function sheetCanvas(page: Page): Locator {
-  return page.locator('canvas.fortune-sheet-canvas').first()
+  return page.locator('canvas.fortune-sheet-canvas').filter({ visible: true }).first()
 }
 
 export function nameBox(page: Page): Locator {
-  return page.locator('.fortune-name-box').first()
+  return page.locator('.fortune-name-box').filter({ visible: true }).first()
 }
 
 export function statArea(page: Page): Locator {
-  return page.locator('.fortune-stat-area').first()
+  return page.locator('.fortune-stat-area').filter({ visible: true }).first()
 }
 
 export function cellInput(page: Page): Locator {

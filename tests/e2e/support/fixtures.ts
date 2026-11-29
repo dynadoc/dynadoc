@@ -108,17 +108,6 @@ export const ALLOWED_STUB_FAILURES: Array<{
     why: 'an embedded sheet, design or deck listing its assets before it has any.'
   },
   {
-    channel: 'fs:writeFile',
-    // Any sheet data file: a new document's sheet.json, or the spreadsheet.json
-    // of a sheet inserted into a text document (#155).
-    arg: /(^|\/)assets\/sheet\/[^/]+\.json$/,
-    error: /write payload that is not a string/,
-    why:
-      'KNOWN BUG, not harmless: the spreadsheet saves its sheet data as an object, relative to ' +
-      'the drive root. The stub refuses it; the real bridge stringifies it to "[object Object]". ' +
-      'Listed so the suite can run the sheet scenarios; remove this entry once the save is fixed.'
-  },
-  {
     channel: 'fs:readFile',
     arg: /(^|\/)vars\.json$/,
     error: /^ENOENT/,
@@ -133,12 +122,18 @@ const REFUSED_BY_DESIGN =
 export class Guard {
   readonly issues: string[] = []
   private readonly extraConsole: AllowEntry[] = []
+  private readonly extraStubFailures: typeof ALLOWED_STUB_FAILURES = []
   private readonly pending: Promise<void>[] = []
   readonly stubCalls: Array<{ channel: string; arg: string }> = []
 
   /** Allow one more console error pattern for this test only, with a reason. */
   allowConsoleError(pattern: RegExp, why: string): void {
     this.extraConsole.push({ pattern, why })
+  }
+
+  /** Allow one more failed stub call for this test only (a failure it injects), with a reason. */
+  allowStubFailure(channel: string, arg: RegExp, error: RegExp, why: string): void {
+    this.extraStubFailures.push({ channel, arg, error, why })
   }
 
   attach(page: Page): void {
@@ -195,7 +190,7 @@ export class Guard {
       error
     }
     if (REFUSED_BY_DESIGN.test(failure.error)) return
-    const allowed = ALLOWED_STUB_FAILURES.some(
+    const allowed = [...ALLOWED_STUB_FAILURES, ...this.extraStubFailures].some(
       (entry) =>
         entry.channel === failure.channel && entry.arg.test(failure.arg) && entry.error.test(error)
     )
@@ -259,10 +254,13 @@ export const test = base.extend<{ guard: Guard }>({
     await use(context)
   },
   guard: [
-    async ({ page }, use, testInfo) => {
+    async ({ page, context }, use, testInfo) => {
       copyFileSync(path.join(__dirname, 'settings.seed.json'), SETTINGS_FILE)
       const guard = new Guard()
       guard.attach(page)
+      // Windows the app opens (the slideshow, #150) are watched too: an error
+      // there is as real as one in the main page.
+      context.on('page', (popup) => guard.attach(popup))
       await use(guard)
       await guard.settle()
       if (guard.issues.length) {
