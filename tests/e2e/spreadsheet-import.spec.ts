@@ -1,0 +1,99 @@
+/**
+ * An imported .xlsx shows its cells (dynadoc#131).
+ *
+ * "Replace all worksheets", which is also what "Convert to Dynadoc" does when
+ * an .xlsx is opened, handed the imported sheets to the grid under their own
+ * ids. fortune-sheet's updateSheet only replaces a sheet whose id it knows, so
+ * the imported sheets were appended as extra tabs and the empty first sheet
+ * stayed the visible one: an empty grid, no error. Reopening showed the data
+ * because the saved snapshot then made an imported sheet active.
+ *
+ * Guards: after an import with "Replace all worksheets", the workbook has
+ * exactly the imported sheets, the first one in front, and the cells hold the
+ * imported values.
+ */
+import * as XLSX from 'xlsx'
+import type { Page } from '@playwright/test'
+import { test, expect } from './support/fixtures'
+import { newTextDocument } from './support/app'
+import { selectCell, sheetCanvas } from './support/sheet'
+
+/** A small workbook made for the test: two sheets, values only. */
+function workbookFile(): { name: string; mimeType: string; buffer: Buffer } {
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(
+    book,
+    XLSX.utils.aoa_to_sheet([
+      ['Item', 'Amount'],
+      ['rent', 42],
+      ['food', 8]
+    ]),
+    'Budget'
+  )
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[7]]), 'Notes')
+  return {
+    name: 'budget.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+  }
+}
+
+function sheetTabs(page: Page): ReturnType<Page['locator']> {
+  return page.locator('.luckysheet-sheets-item-name')
+}
+
+/**
+ * The stub has no upload channel (multipart uploads are refused by name, and
+ * the legacy `/fs/upload` is not served), so the picked file would never
+ * reach the app. Answer the legacy upload the way the bridge does: with the
+ * path. The app keeps the picked File in memory under that path and the
+ * importer reads it from there, which is the code under test.
+ */
+async function acceptUploads(page: Page): Promise<void> {
+  await page.route('**/fs/upload?**', async (route) => {
+    const uploadPath = new URL(route.request().url()).searchParams.get('path') || ''
+    await route.fulfill({ status: 200, json: { path: uploadPath } })
+  })
+}
+
+test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({ page }) => {
+  await acceptUploads(page)
+  await newTextDocument(page)
+
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  // The label opens the Worksheet menu; the icon next to it inserts an empty one.
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Insert existing Excel Worksheet').click()
+  await (await chooser).setFiles(workbookFile())
+
+  const modal = page.getByRole('dialog', { name: 'Import Spreadsheet' })
+  await expect(modal).toBeVisible()
+  await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
+  await modal.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(modal).toBeHidden()
+  // The name box stays empty until a cell is clicked (#134), so wait on the
+  // grid itself rather than on waitForSheet.
+  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+
+  // Exactly the imported sheets, the first one in front.
+  await expect(sheetTabs(page)).toHaveText(['Budget', 'Notes'])
+  await expect(page.locator('.luckysheet-sheets-item-active')).toContainText('Budget')
+
+  // The visible grid holds the imported values, read back through the formula
+  // bar of each selected cell.
+  const formulaBar = page.locator('.fortune-fx-input').first()
+  await selectCell(page, 'B2')
+  await expect(formulaBar).toHaveText('42')
+  await selectCell(page, 'A3')
+  await expect(formulaBar).toHaveText('food')
+
+  // The second sheet came in too.
+  await sheetTabs(page).filter({ hasText: 'Notes' }).click()
+  // The tabs sit under the grid: bring its top back into view, then pick
+  // another cell first, since a fresh tab's name box reads "A1:NaN" (#134).
+  await sheetCanvas(page).evaluate((canvas) => canvas.scrollIntoView({ block: 'start' }))
+  await selectCell(page, 'B1')
+  await selectCell(page, 'A1')
+  await expect(formulaBar).toHaveText('7')
+})
