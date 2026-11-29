@@ -4,6 +4,7 @@ import '@fortune-sheet/react/dist/index.css'
 import '../../libs/fortune-sheet/direction.css'
 import React, { useEffect, useRef, useState } from 'react'
 
+import EditorHelpers from '../../../../../utils/EditorHelpers'
 import { nodeApi } from '../../../../../utils/shims/node'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
 import { openAlertModal } from '../../../../../stores/alertModal.store'
@@ -164,9 +165,8 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         }
         bytes = restored.bytes
       }
-      const buffer = Buffer.from(bytes)
-      // base64: the web bridge would write a Buffer as its printed form.
-      await nodeApi.fsPromises.writeFile(target, buffer.toString('base64'), 'base64')
+      // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
+      await EditorHelpers.writeBinaryFileEnsuringDirAsync(target, bytes)
       if (savedToCopy) {
         void openAlertModal({
           title: 'Changes saved to a copy',

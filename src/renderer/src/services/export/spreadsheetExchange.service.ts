@@ -9,6 +9,7 @@ import { openSpreadsheetExportModal } from '../../stores/spreadsheetExportModal.
 import { openSpreadsheetImportModal } from '../../stores/spreadsheetImportModal.store'
 import { nodeApi } from '../../utils/shims/node'
 import { getUploadedFile, getLastUploadedFile } from '../../utils/uploadCache'
+import EditorHelpers from '../../utils/EditorHelpers'
 import Utils from '../../utils/Utils'
 import { hasFidelityLoss, type ImportFidelityReport } from '../conversion/importFidelity'
 import { showImportFidelityReport } from '../conversion/importFidelityToast'
@@ -322,7 +323,6 @@ export async function exportActiveSheetToFile(
       })
     }
   }
-  const buffer = Buffer.from(bytes)
 
   const suggestedName = (currentSheet?.name || 'Spreadsheet')
     .replace(/[\\/:*?"<>|]/g, '_')
@@ -348,9 +348,8 @@ export async function exportActiveSheetToFile(
     ? savePath
     : `${savePath}.${options.fileType}`
 
-  await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(finalPath), { recursive: true })
-  // base64: the web bridge would write a Buffer as its printed form.
-  await nodeApi.fsPromises.writeFile(finalPath, buffer.toString('base64'), 'base64')
+  // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
+  await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
   setLastExportDir(nodeApi.path.dirname(finalPath))
 
   showExportToast('Spreadsheet export ready', finalPath, {

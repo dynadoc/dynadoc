@@ -14,8 +14,11 @@
  * the whole sheet (name and settings included); with `celldata` it would only
  * swap the cells and keep the old sheet's name.
  *
- * No imports on purpose, so a smoke test can compile it alone.
+ * Its only import is withSheetId from the .xlsx importer, which has no
+ * runtime dependency but fflate, so a smoke test can bundle it alone.
  */
+
+import { withSheetId } from '../conversion/xlsxImportFidelity'
 
 type Cell = { r: number; c: number; v: unknown }
 type ImportedSheet = {
@@ -80,23 +83,14 @@ export function planReplaceAll(
 
   const sheets = importedSheets.map((sheet, index) => {
     const { celldata, ...rest } = sheet
-    const id = index === 0 ? keepId : freshId(sheet.id)
+    // withSheetId also points calcChain at the new id: the grid rebuilds its
+    // formula map from calcChain when it mounts, so a stale id there would stop
+    // the sheet's formulas from recomputing after a reopen.
     return {
-      ...rest,
-      id,
-      // The grid rebuilds its formula map from calcChain when it mounts, so
-      // every entry must name the sheet's new id, or after a reopen the
-      // sheet's formulas stop recomputing. (PR #159's withSheetId does the
-      // same; keep one helper when both are in.)
-      ...(Array.isArray(rest.calcChain)
-        ? {
-            calcChain: (rest.calcChain as Array<Record<string, unknown>>).map((item) => ({
-              ...item,
-              id
-            }))
-          }
-        : {}),
-      name: sheet.name || `Sheet${index + 1}`,
+      ...withSheetId(
+        { ...rest, name: sheet.name || `Sheet${index + 1}` },
+        index === 0 ? keepId : freshId(sheet.id)
+      ),
       order: index,
       status: index === 0 ? 1 : 0,
       data: Array.isArray(sheet.data) && sheet.data.length ? sheet.data : celldataToData(celldata)
