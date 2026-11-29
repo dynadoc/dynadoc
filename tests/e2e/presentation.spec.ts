@@ -13,9 +13,10 @@
  *     view mounts (#150: the windows threw on window.presentationAPI before
  *     the driver was installed, and the click opened two windows).
  *
- * Skipped, with the reasons below: the slide text in the show (needs #149),
- * and the .pptx export/re-import (no download path on the web build against
- * the stub).
+ *   - the text typed into a slide shows in the slideshow.
+ *
+ * Skipped, with the reason below: the .pptx export/re-import (no download
+ * path on the web build against the stub).
  */
 import { test, expect } from './support/fixtures'
 import {
@@ -162,11 +163,8 @@ test('the slideshow opens one window, shows the slides and ends on Escape (#150)
 })
 
 test('the slideshow shows the text typed into a slide', async ({ page, context }) => {
-  test.fixme(
-    true,
-    'Needs #149 (PR #161): on the web every new slide of a deck was written to the same ' +
-      "slide.json, so typing into a new deck's second slide is not reliable before that fix."
-  )
+  // Typing into a new deck's second slide is reliable since #149: before it,
+  // every new slide of a web deck was written to the same slide.json.
   const stage = await newDeckWithContentSlide(page)
   // Title placeholder of "Title and content": x 64..1216, y 40..150.
   await dblclickSlide(page, stage, 640, 95)
