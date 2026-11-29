@@ -7,11 +7,16 @@
  *     typing goes into the title;
  *   - variables in slides: "@" in a text box opens the @ menu, and a created
  *     variable shows its value in the slide;
- *   - the slideshow opens its window on the web (#/presentation).
+ *   - a new deck keeps one file per slide in its own document folder (#149);
+ *   - the slideshow opens one window on the web (#/presentation), which shows
+ *     the deck, moves on the arrow keys and ends on Escape, and the presenter
+ *     view mounts (#150: the windows threw on window.presentationAPI before
+ *     the driver was installed, and the click opened two windows).
  *
- * Skipped, with reasons below: what the slideshow window shows (it crashes on
- * the web today), and the .pptx export/re-import (no download path on the web
- * build against the stub).
+ *   - the text typed into a slide shows in the slideshow.
+ *
+ * Skipped, with the reason below: the .pptx export/re-import (no download
+ * path on the web build against the stub).
  */
 import { test, expect } from './support/fixtures'
 import {
@@ -106,28 +111,71 @@ test('a new deck keeps one file per slide in its own folder (#149)', async ({ pa
   expect(new Set(created().map((file) => file.split('/').slice(0, 3).join('/'))).size).toBe(1)
 })
 
-test('the slideshow opens its window', async ({ page, context }) => {
+test('the slideshow opens one window, shows the slides and ends on Escape (#150)', async ({
+  page,
+  context
+}) => {
+  // A deck of two slides, left as their layouts made them.
   await newDeckWithContentSlide(page)
+
+  const opened: Page[] = []
+  context.on('page', (opener) => opened.push(opener))
   const popup = context.waitForEvent('page')
   await page.getByTitle('Present from the first slide').click()
   const show = await popup
   await expect.poll(() => show.url()).toContain('#/presentation')
-  await show.close()
+  // The show draws the deck, one page per slide (before #150 the window
+  // threw on mount and stayed blank; page errors there fail the test in the
+  // guard).
+  const deck = show.locator('.slide-show-deck').first()
+  await expect(deck).toBeVisible({ timeout: 30_000 })
+  await expect(deck.locator(':scope > div')).toHaveCount(2)
+  // One window: the popup handle is kept, no "blocked" fallback opens a tab.
+  expect(opened).toHaveLength(1)
+
+  // The arrow keys move the show: the slide it is on is the `currentIndex`
+  // the web driver shares between the windows (and keeps in localStorage).
+  const shownSlide = (): Promise<number | undefined> =>
+    show.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('dynadoc:presentation:lastPayload') || 'null')?.currentIndex
+    )
+  await expect.poll(shownSlide).toBe(0)
+  await show.keyboard.press('ArrowRight')
+  await expect.poll(shownSlide).toBe(1)
+  await show.keyboard.press('ArrowLeft')
+  await expect.poll(shownSlide).toBe(0)
+
+  // The presenter view (#/presenter) mounts on the web too, with the same
+  // deck; any page or console error there fails the test in the guard.
+  const presenter = await context.newPage()
+  await presenter.goto('/#/presenter')
+  await expect(presenter.locator('.slide-show-deck').first()).toBeAttached({ timeout: 30_000 })
+  await presenter.close()
+
+  const closed = show.waitForEvent('close')
+  // keydown alone: the window is gone before a keyup could reach it, and it
+  // may close before the keydown call itself returns.
+  await show.keyboard.down('Escape').catch((error) => {
+    if (!show.isClosed()) throw error
+  })
+  await closed
 })
 
-test('the slideshow window shows the slides', async ({ page, context }) => {
-  test.fixme(
-    true,
-    'Known bug, web: the #/presentation window throws "Cannot read properties of undefined ' +
-      "(reading 'getInitialData')\" in PresentationWindow.svelte (window.presentationAPI is " +
-      'not installed on that route) and stays blank.'
-  )
+test('the slideshow shows the text typed into a slide', async ({ page, context }) => {
+  // Typing into a new deck's second slide is reliable since #149: before it,
+  // every new slide of a web deck was written to the same slide.json.
   const stage = await newDeckWithContentSlide(page)
+  // Title placeholder of "Title and content": x 64..1216, y 40..150.
   await dblclickSlide(page, stage, 640, 95)
+  await expect(focusedSlideEditor(page)).toBeVisible()
   await typeKeys(page, 'Mon titre')
+  await expect(slideEditors(page).locator('h1', { hasText: 'Mon titre' })).toHaveCount(1)
   const popup = context.waitForEvent('page')
   await page.getByTitle('Present from the first slide').click()
   const show = await popup
+  await expect(show.locator('.slide-show-deck').first()).toBeVisible({ timeout: 30_000 })
+  await show.keyboard.press('ArrowRight')
   await expect(show.getByText('Mon titre')).toBeVisible()
 })
 
