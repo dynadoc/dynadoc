@@ -132,7 +132,12 @@ export interface FilesystemApi {
 
   readFile(filePath: string, encoding?: 'utf-8'): Promise<string>
   readFileBytes(filePath: string): Promise<Uint8Array>
-  writeFile(filePath: string, data: string | Uint8Array, encoding?: 'utf-8'): Promise<void>
+  /** `base64`: `data` is a base64 string and the file gets the bytes it decodes to. */
+  writeFile(
+    filePath: string,
+    data: string | Uint8Array,
+    encoding?: 'utf-8' | 'base64'
+  ): Promise<void>
   readDir(dirPath: string): Promise<FsDirEntry[]>
   mkdir(dirPath: string, options?: { recursive?: boolean }): Promise<void>
   remove(targetPath: string, options?: { recursive?: boolean }): Promise<void>
