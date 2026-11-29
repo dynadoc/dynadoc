@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.6.0](https://github.com/dynadoc/dynadoc/compare/v1.5.1...v1.6.0) (2026-11-29)
+
+
+### Features
+
+* **spreadsheet:** keep formulas and names on xlsx import, and report what is lost ([#159](https://github.com/dynadoc/dynadoc/issues/159)) ([a8b73fd](https://github.com/dynadoc/dynadoc/commit/a8b73fd14b22ff8bbb8d53f11cb1d12d7c3d50ab))
+
+
+### Fixes
+
+* **sheet:** never let typed text replace a spreadsheet document ([#162](https://github.com/dynadoc/dynadoc/issues/162)) ([f143e53](https://github.com/dynadoc/dynadoc/commit/f143e5334ef987b2450b1d54d2ed43083bac0cd3))
+* **sheet:** save web sheet data as base64 and read it back as bytes ([#169](https://github.com/dynadoc/dynadoc/issues/169)) ([4eef3b1](https://github.com/dynadoc/dynadoc/commit/4eef3b1974ad9dcb9a2ac4320693b7e8f047aba7))
+* **sheet:** show the imported cells after an .xlsx import ([#168](https://github.com/dynadoc/dynadoc/issues/168)) ([e30de05](https://github.com/dynadoc/dynadoc/commit/e30de054e0feae7a42ebb03612117587963b85ff))
+* **slides:** open one working slideshow window on the web ([#166](https://github.com/dynadoc/dynadoc/issues/166)) ([de1f9ef](https://github.com/dynadoc/dynadoc/commit/de1f9ef50f1d2db8e4c3c07c4d17bb627175a6cc))
+* **web:** give each design its own file instead of one at the drive root ([#161](https://github.com/dynadoc/dynadoc/issues/161)) ([04e5362](https://github.com/dynadoc/dynadoc/commit/04e5362e353630636322897f2597281271a76e28))
+
 ## [1.5.1](https://github.com/dynadoc/dynadoc/compare/v1.5.0...v1.5.1) (2026-11-28)
 
 
