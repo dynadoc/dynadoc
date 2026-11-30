@@ -98,7 +98,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@faker-js/faker": "^10.5.0",
-    "@fastify/cors": "^11.3.0",
+    "@fastify/cors": "^11.4.3",
     "@fastify/multipart": "^10.1.0",
     "@fastify/websocket": "^11.3.0",
     "@floating-ui/dom": "^1.8.0",
