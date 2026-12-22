@@ -53,9 +53,9 @@ test('setContent replaces the document without throwing and can be undone', asyn
   await expect(editor).toContainText('Contenu remplacé')
   await expect(editor).not.toContainText(original)
 
-  // One undo step, through the same editor. Neither UI path can be used here
-  // today: Ctrl+Z undoes twice (see the fixme below) and the title bar's Undo
-  // button stays disabled ("Nothing to undo") while the editor has history.
+  // One undo step, through the same editor. The title bar's Undo button
+  // cannot be used here: it stays disabled ("Nothing to undo") while the
+  // editor has history. Ctrl+Z is covered by the next test.
   const undone = await editor.evaluate((element) =>
     Boolean((element as WithEditor).editor?.commands.undo())
   )
@@ -64,13 +64,9 @@ test('setContent replaces the document without throwing and can be undone', asyn
   await expect(editor).not.toContainText('Contenu remplacé')
 })
 
+// Guards dynadoc#147: the editor keymap handled Ctrl+Z, then the title bar's
+// window-level shortcut undid a second step for the same keystroke.
 test('Ctrl+Z in the editor undoes one step', async ({ page }) => {
-  test.fixme(
-    true,
-    'Known bug: Ctrl+Z is handled twice, by the editor keymap and by the window-level ' +
-      'shortcut in LeftQuickAccessToolBar.svelte, which does not check event.defaultPrevented. ' +
-      'One keystroke undoes two steps.'
-  )
   const editor = await newTextDocument(page)
   const first = `Premier ${uniqueToken()}`
   await typeKeys(page, first)
@@ -81,4 +77,28 @@ test('Ctrl+Z in the editor undoes one step', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+z')
   await expect(editor).not.toContainText('second')
   await expect(editor).toContainText(first)
+})
+
+test('Ctrl+Shift+Z in the editor redoes one step', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  const first = `Premier ${uniqueToken()}`
+  await typeKeys(page, first)
+  await expectSavedToDisk(first)
+  await typeKeys(page, ' second')
+  await expectSavedToDisk(`${first} second`)
+  await typeKeys(page, ' third')
+  await expectSavedToDisk(`${first} second third`)
+
+  // Two undo steps, one keystroke each, so redo has two steps to bring back.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).not.toContainText('third')
+  await expect(editor).toContainText(`${first} second`)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).not.toContainText('second')
+  await expect(editor).toContainText(first)
+
+  // One redo brings back " second" and nothing more.
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(editor).toContainText(`${first} second`)
+  await expect(editor).not.toContainText('third')
 })
