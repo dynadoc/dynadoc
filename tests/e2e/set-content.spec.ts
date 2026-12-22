@@ -53,9 +53,8 @@ test('setContent replaces the document without throwing and can be undone', asyn
   await expect(editor).toContainText('Contenu remplacé')
   await expect(editor).not.toContainText(original)
 
-  // One undo step, through the same editor. The title bar's Undo button
-  // cannot be used here: it stays disabled ("Nothing to undo") while the
-  // editor has history. Ctrl+Z is covered by the next test.
+  // One undo step, through the same editor's own command: this test is about
+  // setContent being undoable. Ctrl+Z is covered by the next test.
   const undone = await editor.evaluate((element) =>
     Boolean((element as WithEditor).editor?.commands.undo())
   )
@@ -89,11 +88,14 @@ test('Ctrl+Shift+Z in the editor redoes one step', async ({ page }) => {
   await typeKeys(page, ' third')
   await expectSavedToDisk(`${first} second third`)
 
-  // Two undo steps, one keystroke each, so redo has two steps to bring back.
-  await page.keyboard.press('ControlOrMeta+z')
+  // Two undo steps, so redo has two steps to bring back. They go through the
+  // editor's command, not Ctrl+Z, so that a failure here is about redo.
+  const undo = (): Promise<boolean> =>
+    editor.evaluate((element) => Boolean((element as WithEditor).editor?.commands.undo()))
+  expect(await undo()).toBe(true)
   await expect(editor).not.toContainText('third')
   await expect(editor).toContainText(`${first} second`)
-  await page.keyboard.press('ControlOrMeta+z')
+  expect(await undo()).toBe(true)
   await expect(editor).not.toContainText('second')
   await expect(editor).toContainText(first)
 
