@@ -90,8 +90,6 @@ Each of these is a `test.fixme` or `test.skip` with its reason in the code, so
 it shows up in every report:
 
 - **Known bugs** (fixme; remove the fixme with the fix and the test guards it):
-  - Ctrl+Z undoes two steps (editor keymap plus the window-level shortcut in
-    `LeftQuickAccessToolBar.svelte`); `set-content.spec.ts`;
   - the in-app context menu never appears on the web (`_showContextMenu` is a
     plain `let` in runes-mode `App.svelte`); `design.spec.ts`.
 - **Not available on the web build against the stub**: the .pptx export and
