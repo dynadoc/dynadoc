@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Gate: every sheet handed to fortune-sheet starts with a complete selection.
+ * Gate: the sheets the app gives fortune-sheet start with a complete selection.
  *
  * fortune-sheet 1.0.4 gives a sheet with no selection `{ row: [0], column: [0] }`
- * when its grid mounts, so the name box read `A1:NaN` until the first click
+ * when it is shown, so the name box read `A1:NaN` until the first click
  * (dynadoc#134). initialSelection.ts gives each sheet A1 before the Workbook
  * sees it; this checks that it does, that a valid selection is kept, that a
- * broken one is replaced, and that the spreadsheet editor and the file viewer
- * both use it.
+ * broken one is replaced, and that every way the app hands sheets to a
+ * Workbook uses it: the editor's initial data, its updateSheet bridge method
+ * (imports) and read-only sync, its beforeAddSheet hook (the + tab), and the
+ * file viewer.
  *
  * Usage
  *   npm run test:smoke:sheet-initial-selection
@@ -61,7 +63,7 @@ try {
     )
     process.exit(1)
   }
-  const { withInitialSelection } = await import(pathToFileURL(compiled).href)
+  const { withInitialSelection, seedInitialSelection } = await import(pathToFileURL(compiled).href)
 
   const fresh = { id: 'sheet-1', name: 'Sheet1', celldata: [] }
   const [seeded] = withInitialSelection([fresh])
@@ -92,7 +94,27 @@ try {
     [A1, A1]
   )
 
-  // Both places that mount a Workbook hand it sheets through the helper.
+  // The + tab: fortune-sheet's beforeAddSheet hook gets the new sheet itself.
+  const added = { name: 'Sheet2', id: 'sheet-2', config: {} }
+  check(
+    'seedInitialSelection returns nothing (false would cancel the add)',
+    seedInitialSelection(added),
+    undefined
+  )
+  check('a sheet added from the + tab gets A1, in place', added.luckysheet_select_save, A1)
+  const addedWithOwn = { id: 'sheet-3', luckysheet_select_save: valid }
+  seedInitialSelection(addedWithOwn)
+  check(
+    'an added sheet that has a valid selection keeps it',
+    addedWithOwn.luckysheet_select_save,
+    valid
+  )
+  const addedBroken = { id: 'sheet-4', luckysheet_select_save: [{ row: [0], column: [0] }] }
+  seedInitialSelection(addedBroken)
+  check('an added sheet with a broken selection gets A1', addedBroken.luckysheet_select_save, A1)
+  check('no sheet is not an error', seedInitialSelection(undefined), undefined)
+
+  // Every way the app hands sheets to a Workbook goes through the helper.
   const editor = readFileSync(
     path.join(repoRoot, sheetDir, 'components/react/ReactSpreadsheetEditor.tsx'),
     'utf8'
@@ -102,6 +124,23 @@ try {
   check(
     'the spreadsheet editor seeds every initial data it sets',
     setCalls > 0 && setCalls === seededCalls,
+    true
+  )
+  check(
+    'the updateSheet bridge method (imports) seeds the sheets',
+    /updateSheet:\s*\(data: any\[\]\)\s*=>\s*workbookRef\.current\?\.updateSheet\?\.\(\s*withInitialSelection\(data\)/.test(
+      editor
+    ),
+    true
+  )
+  check(
+    'the read-only sync seeds the sheets',
+    /workbookRef\.current\.updateSheet\(\s*withInitialSelection\(payload\)\)/.test(editor),
+    true
+  )
+  check(
+    'the Workbook gets the beforeAddSheet hook (the + tab)',
+    /beforeAddSheet:\s*seedInitialSelection/.test(editor) && /hooks=\{sheetHooks\}/.test(editor),
     true
   )
   const viewer = readFileSync(
