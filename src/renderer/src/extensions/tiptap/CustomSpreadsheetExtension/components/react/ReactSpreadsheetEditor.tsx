@@ -9,6 +9,7 @@ import { createSheetYjs } from "../../collab/collab";
 import { nodeApi } from '../../../../../utils/shims/node'
 import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
+import { withInitialSelection } from '../../utils/initialSelection'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
 
@@ -116,7 +117,7 @@ export default function ReactSpreadsheetEditor({
       await awaitDriveReady().catch(() => {})
       if (cancelled) return
       if (disableCollab) {
-        setInitialData([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }])
+        setInitialData(withInitialSelection([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }]))
         return
       }
       const collab = await createSheetYjs(rootPath, parentDoc, userInfo)
@@ -129,9 +130,9 @@ export default function ReactSpreadsheetEditor({
 
       const snapshot = ySnapshotRef.current.get("sheets")
       if (snapshot) {
-        setInitialData(snapshot)
+        setInitialData(withInitialSelection(snapshot))
       } else {
-        setInitialData([{ id: "sheet-1", name: sheetName, celldata: [] }])
+        setInitialData(withInitialSelection([{ id: "sheet-1", name: sheetName, celldata: [] }]))
       }
 
       /* -------------------------------------------
