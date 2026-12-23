@@ -16,7 +16,7 @@ import * as XLSX from 'xlsx'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import { newTextDocument } from './support/app'
-import { selectCell, sheetCanvas } from './support/sheet'
+import { nameBox, selectCell, sheetCanvas, waitForSheet } from './support/sheet'
 
 /** A small workbook made for the test: two sheets, values only. */
 function workbookFile(): { name: string; mimeType: string; buffer: Buffer } {
@@ -72,9 +72,9 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
   await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
   await modal.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(modal).toBeHidden()
-  // The name box stays empty until a cell is clicked (#134), so wait on the
-  // grid itself rather than on waitForSheet.
-  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+  await waitForSheet(page)
+  // Imported sheets come with a complete selection (#134).
+  await expect(nameBox(page)).toHaveText('A1')
 
   // Exactly the imported sheets, the first one in front.
   await expect(sheetTabs(page)).toHaveText(['Budget', 'Notes'])
@@ -90,10 +90,10 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
 
   // The second sheet came in too.
   await sheetTabs(page).filter({ hasText: 'Notes' }).click()
-  // The tabs sit under the grid: bring its top back into view, then pick
-  // another cell first, since a fresh tab's name box reads "A1:NaN" (#134).
+  // The second imported sheet starts on A1 too, not "A1:NaN" (#134).
+  await expect(nameBox(page)).toHaveText('A1')
+  // The tabs sit under the grid: bring its top back into view.
   await sheetCanvas(page).evaluate((canvas) => canvas.scrollIntoView({ block: 'start' }))
-  await selectCell(page, 'B1')
   await selectCell(page, 'A1')
   await expect(formulaBar).toHaveText('7')
 })
