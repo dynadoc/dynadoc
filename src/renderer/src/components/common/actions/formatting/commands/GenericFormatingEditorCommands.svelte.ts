@@ -43,7 +43,7 @@ import {
   _$_ribbonUserVisible
 } from '../../../../../stores/ribbon.store'
 import { _$_wysiwygEditorDynamicReferenceIndexes } from '../../../../../extensions/tiptap/CustomDynamicReferenceNodeExtension/stores/common.store'
-import { activeSheet } from '../../../../../stores/sheetBridge.store'
+import { activeSheet, sheetRegistry } from '../../../../../stores/sheetBridge.store'
 import { redoFor, undoFor } from '../../../../../stores/history.store'
 import {
   _$_activeSecondarySidebarItem,
@@ -550,6 +550,17 @@ function findSheetNodeById(editor: Editor, id: string) {
       return false
     }
     return true
+  })
+  return found
+}
+
+/** The spreadsheet node the editor's selection is on, if any. */
+function findSelectedSheetNode(editor: Editor): any {
+  let found: any = null
+  const { from, to } = editor.state.selection
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (!found && node.type.name === CustomSpreadsheetExtensionProps.name) found = node
+    return !found
   })
   return found
 }
@@ -3938,10 +3949,11 @@ function runHistoryCommand(action: 'undo' | 'redo'): boolean {
   const entry = _$_wysiwygEditorsList.getActiveEntry()
   if (!entry?.editor) return false
 
-  // Not getActiveSheetMethods(): its context is only kept up to date by the
-  // desktop ribbon, which is not mounted in a narrow window.
+  // The grid of the selected node, by its path. Not activeSheet: it is the
+  // last grid mounted or clicked, which may belong to another document's tab.
   if (entry.editor.isActive(CustomSpreadsheetExtensionProps.name)) {
-    const run = get(activeSheet)?.methods?.[action]
+    const src = findSelectedSheetNode(entry.editor)?.attrs?.src
+    const run = src ? sheetRegistry.getSnapshot()[src]?.methods?.[action] : undefined
     if (!run) return false
     run()
     return true
