@@ -127,11 +127,16 @@ async function drawRectangle(page: Page, canvas: Locator): Promise<void> {
     .filter({ visible: true })
     .first()
     .click()
+  await dragRectangle(page, canvas, 150)
+}
+
+/** With the Rectangle tool on: a 200 x 150 px one, `left` px from the canvas edge. */
+async function dragRectangle(page: Page, canvas: Locator, left: number): Promise<void> {
   const box = await canvas.boundingBox()
   if (!box) throw new Error('the canvas has no box')
-  await page.mouse.move(box.x + 150, box.y + 150)
+  await page.mouse.move(box.x + left, box.y + 150)
   await page.mouse.down()
-  await page.mouse.move(box.x + 350, box.y + 300, { steps: 8 })
+  await page.mouse.move(box.x + left + 200, box.y + 300, { steps: 8 })
   await page.mouse.up()
 }
 
@@ -185,6 +190,17 @@ test('right-click asks for the in-app menu, without DataCloneError', async ({ pa
   // Uncaught errors (DataCloneError among them) fail the test in the guard.
 })
 
+/** The in-app menu is drawn at `x`: its left edge, whether it opens below or above. */
+async function expectMenuAt(page: Page, x: number): Promise<void> {
+  const menu = page.locator('.context-menu-root')
+  await expect
+    .poll(async () => {
+      const box = (await menu.count()) === 1 ? await menu.boundingBox() : null
+      return box ? Math.abs(box.x - x) : Infinity
+    })
+    .toBeLessThan(10)
+}
+
 test('the in-app menu appears on right-click', async ({ page }) => {
   const canvas = await openDesign(page)
   await drawRectangle(page, canvas)
@@ -198,21 +214,18 @@ test('the in-app menu appears on right-click', async ({ page }) => {
 
   await page.mouse.click(shape.x, shape.y, { button: 'right' })
   await expect(bringForward).toBeVisible()
-  // At the pointer: the menu's left edge, whether it opens below or above.
-  await expect
-    .poll(async () => Math.abs(((await menu.boundingBox())?.x ?? 0) - shape.x))
-    .toBeLessThan(10)
+  await expectMenuAt(page, shape.x)
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 
-  // A second right-click, off the shape, replaces the menu and its items: the
-  // entries act on what is under the pointer, not on the earlier selection.
+  // A second right-click, off the shape, replaces the menu and its items. The
+  // new menu is waited for first: between the two, no entry is shown at all.
   await page.mouse.click(shape.x, shape.y, { button: 'right' })
   await expect(bringForward).toBeVisible()
   await page.mouse.click(box.x + 60, box.y + 60, { button: 'right' })
-  await expect(bringForward).toHaveCount(0)
-  await expect(menu).toHaveCount(1)
+  await expectMenuAt(page, box.x + 60)
   await expect(menu.getByText('Full width', { exact: true })).toBeVisible()
+  await expect(bringForward).toHaveCount(0)
   await page.mouse.click(box.x + 20, box.y + 20)
   await expect(menu).toHaveCount(0)
 
@@ -222,6 +235,80 @@ test('the in-app menu appears on right-click', async ({ page }) => {
   await expect(menu).toHaveCount(0)
   await expect(rows).toHaveCount(0)
 })
+
+/** A contextmenu event no mouse button made (button 0), on what is at that point. */
+async function sendContextMenu(
+  page: Page,
+  init: { clientX: number; clientY: number; ctrlKey: boolean }
+): Promise<void> {
+  await page.evaluate((options) => {
+    document
+      .elementFromPoint(options.clientX, options.clientY)
+      ?.dispatchEvent(
+        new MouseEvent('contextmenu', { ...options, button: 0, bubbles: true, cancelable: true })
+      )
+  }, init)
+}
+
+// With a menu open, its backdrop takes the pointerdown of the next click: the
+// canvas must still pick the shape under the pointer, or Delete would remove
+// the one picked before.
+for (const gesture of ['right-click', 'Mac Ctrl+click'] as const) {
+  test(`with a menu open, a ${gesture} on another shape picks that shape`, async ({ page }) => {
+    const canvas = await openDesign(page)
+    await drawRectangle(page, canvas)
+    const rows = page.locator('.adobe-layer-row')
+    await expect(rows).toHaveCount(1)
+    // The tool stays on after a shape: a click to select the canvas would draw.
+    await dragRectangle(page, canvas, 480)
+    await expect(rows).toHaveCount(2)
+    // The Layers panel lists the shapes in the order they were drawn.
+    const [firstRow, secondRow] = [rows.nth(0), rows.nth(1)]
+    const box = await canvas.boundingBox()
+    if (!box) throw new Error('the canvas has no box')
+    const y = box.y + 220
+    const first = box.x + 230
+    const second = box.x + 580
+    const menu = page.locator('.context-menu-root')
+
+    await page.mouse.click(first, y, { button: 'right' })
+    await expectMenuAt(page, first)
+    await expect(firstRow).toHaveClass(/\bselected\b/)
+    await expect(secondRow).not.toHaveClass(/\bselected\b/)
+
+    if (gesture === 'right-click') {
+      await page.mouse.click(second, y, { button: 'right' })
+    } else {
+      // Only a Mac turns Ctrl+click into a contextmenu event (button 0 with
+      // ctrlKey), so that event is sent by hand once the press closed the menu.
+      await page.keyboard.down('Control')
+      await page.mouse.move(second, y)
+      await page.mouse.down()
+      await expect(menu).toHaveCount(0)
+      await sendContextMenu(page, { clientX: second, clientY: y, ctrlKey: true })
+      await page.mouse.up()
+      await page.keyboard.up('Control')
+    }
+    await expectMenuAt(page, second)
+    await expect(secondRow).toHaveClass(/\bselected\b/)
+    await expect(firstRow).not.toHaveClass(/\bselected\b/)
+
+    // A menu opened from the keyboard (button 0, no ctrlKey) keeps the
+    // selection, wherever the browser says it is.
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await sendContextMenu(page, { clientX: first, clientY: y, ctrlKey: false })
+    await expectMenuAt(page, first)
+    await expect(secondRow).toHaveClass(/\bselected\b/)
+    await expect(firstRow).not.toHaveClass(/\bselected\b/)
+
+    await menu.getByText('Delete', { exact: true }).click()
+    await expect(rows).toHaveCount(1)
+    // The first shape is the one left: it still answers a right-click.
+    await page.mouse.click(first, y, { button: 'right' })
+    await expect(menu.getByText('Bring forward', { exact: true })).toBeVisible()
+  })
+}
 
 test('a new design starts empty and has a file of its own (#149)', async ({ page }) => {
   const rows = page.locator('.adobe-layer-row').filter({ visible: true })
