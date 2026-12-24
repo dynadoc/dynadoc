@@ -23,6 +23,7 @@ import {
   collectKeptNames,
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
@@ -142,7 +143,12 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         savedToCopy = true
       }
       const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
-      const ref = { current: workbook }
+      const ref = {
+        current: {
+          ...workbook,
+          getAllSheets: () => prepareSheetsForExport(workbook.getAllSheets?.() || [])
+        }
+      }
       const blob = await transformFortuneToExcel(
         ref,
         (savedToCopy ? 'xlsx' : fileTypeRef.current) as Parameters<typeof transformFortuneToExcel>[1],

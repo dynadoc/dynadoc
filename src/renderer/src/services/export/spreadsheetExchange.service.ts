@@ -15,6 +15,7 @@ import { hasFidelityLoss, type ImportFidelityReport } from '../conversion/import
 import { showImportFidelityReport } from '../conversion/importFidelityToast'
 import { importXlsxFile, withDefinedNamesRestored } from '../conversion/xlsxImport'
 import { collectKeptNames, withFreeSheetNames, withSheetId } from '../conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from './spreadsheetExportCells'
 import { applyReplaceAll, planReplaceAll } from './spreadsheetImportPlan'
 
 // const nodeApi =
@@ -297,7 +298,11 @@ export async function exportActiveSheetToFile(
     return
   }
 
-  const sheetRef = createSheetRef(methods, sheetsToExport, currentSheet)
+  const sheetRef = createSheetRef(
+    methods,
+    prepareSheetsForExport(sheetsToExport),
+    currentSheet
+  )
   const dismissProgress = showProgressToast('Exporting spreadsheet…')
   let blob: Blob
   try {
