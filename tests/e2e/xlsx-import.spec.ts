@@ -13,6 +13,9 @@
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
  *     both with the formula and the defined name back in Excel form.
  *
+ * And the viewer draws its sheet again when its tab comes back from behind a
+ * spreadsheet document, whose own redraw reaches the hidden viewer too (#171).
+ *
  * The workbook is built here with exceljs, never a real file. The stub has no
  * upload endpoint (multipart is refused by design and /fs/upload does not
  * exist), so the test plays the bridge's part of the upload: it writes the
@@ -22,7 +25,7 @@
  */
 import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, uniqueToken } from './support/app'
+import { createFromDashboard, openApp, switchToTab, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
 import { enterCell, expectCellSum, waitForSheet } from './support/sheet'
 import { createHash } from 'node:crypto'
@@ -151,4 +154,16 @@ test('"Save a copy" writes a copy next to the file and leaves the original', asy
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
   expect(sha(onDrive), 'the original file is left as it was').toBe(before)
+})
+
+test('the viewer shows its sheet again after a visit to a spreadsheet document', async ({
+  page
+}) => {
+  await importAndKeepOriginal(page)
+  await page.getByRole('button', { name: 'Home' }).first().click()
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await switchToTab(page, 0)
+  await waitForSheet(page)
+  await expectCellSum(page, 'B3', '40')
 })
