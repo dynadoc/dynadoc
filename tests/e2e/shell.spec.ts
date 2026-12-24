@@ -73,10 +73,10 @@ test('the signed-out open-document list never leaks into a fresh account', async
       }
     }
   ]
-  await page.addInitScript(
-    ([key, value]) => localStorage.setItem(key, value),
-    ['ddoc.store:/drive/documentEditors.store.json', JSON.stringify(seed)] as const
-  )
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    'ddoc.store:/drive/documentEditors.store.json',
+    JSON.stringify(seed)
+  ] as const)
 
   await openApp(page, { firstVisitOnly: true })
   await createFromDashboard(page, 'Document')
@@ -140,19 +140,25 @@ for (const kind of ['Document', 'Spreadsheet', 'Presentation', 'Design'] as Docu
   })
 }
 
-test('the dashboard shows the expiry a document has in its own folder', async ({ page }) => {
+test('the dashboard shows the expiry a document has in its own folder, and opening it reads that anew', async ({
+  page,
+  guard
+}) => {
   const name = `Expiring ${uniqueToken()}`
   const folder = `home/${randomUUID()}/${name}`
   const onDisk = path.join(STUB_ROOT, folder)
   mkdirSync(onDisk, { recursive: true })
   writeFileSync(path.join(onDisk, 'index.html'), '<p>Expires</p>')
   writeFileSync(path.join(onDisk, 'index.info.json'), '{}')
-  const deadlineAt = new Date(Date.now() + 50 * 3_600_000).toISOString()
-  const rules = [{ id: 'r1', enabled: true, mode: 'absolute', deadlineAt }]
-  writeFileSync(
-    path.join(onDisk, 'index.config.json'),
-    JSON.stringify({ pagination: {}, security: { ephemeral: { enabled: true, rules } } })
-  )
+  const configFile = path.join(onDisk, 'index.config.json')
+  const expiresIn = (hours: number): string => {
+    const deadlineAt = new Date(Date.now() + hours * 3_600_000).toISOString()
+    const rules = [{ id: 'r1', enabled: true, mode: 'absolute', deadlineAt }]
+    const security = { ephemeral: { enabled: true, rules } }
+    writeFileSync(configFile, JSON.stringify({ pagination: {}, security }))
+    return deadlineAt
+  }
+  expiresIn(50)
   const settings = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8'))
   settings['ui:/drive/ui/ui__recentDocuments.json'] = [
     { id: name, name, path: `${folder}/index.html`, openedAt: new Date().toISOString() }
@@ -162,4 +168,23 @@ test('the dashboard shows the expiry a document has in its own folder', async ({
   await openApp(page)
   await expect(page.getByRole('heading', { name: 'To review' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/^Expires in\s+2d \dh$/).first()).toBeVisible()
+  // Its configuration, then its info file since it has an expiry, and nothing
+  // else: the dashboard asks this for every recent document.
+  const badgeCalls = guard.stubCalls.filter((call) => call.arg.startsWith(folder))
+  expect(
+    new Set(badgeCalls.map((call) => `${call.channel} ${path.posix.basename(call.arg)}`))
+  ).toEqual(new Set(['fs:readFile index.config.json', 'fs:readFile index.info.json']))
+
+  // The deadline is moved on another device while the dashboard stays open.
+  // Opening writes the configuration back, with the access it logs: that must
+  // be the new one, not the copy the badge was made from.
+  const later = expiresIn(200)
+  await page.getByRole('button', { name }).first().click()
+  await expect(textEditor(page)).toBeVisible({ timeout: 60_000 })
+  const ephemeral = (): { accessLog?: object; rules?: Array<{ deadlineAt?: string }> } =>
+    JSON.parse(readFileSync(configFile, 'utf8')).security.ephemeral
+  await expect
+    .poll(() => Object.keys(ephemeral().accessLog ?? {}).length, { timeout: 30_000 })
+    .toBeGreaterThan(0)
+  expect(ephemeral().rules?.[0]?.deadlineAt).toBe(later)
 })
