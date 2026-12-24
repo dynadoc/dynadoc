@@ -729,11 +729,12 @@
 
   // A right-click picks what the context menu acts on. Not done on pointerdown:
   // when the in-app menu is already open, its backdrop takes that event and
-  // only `contextmenu` reaches the canvas. A menu opened from the keyboard
-  // (button 0) keeps the selection. An object already in the selection keeps
-  // the whole selection.
+  // only `contextmenu` reaches the canvas. Ctrl+click on a Mac is a right-click
+  // too, and some browsers report it as button 0 with ctrlKey. A menu opened
+  // from the keyboard (button 0, no ctrlKey) keeps the selection. An object
+  // already in the selection keeps the whole selection.
   function onContextMenu(e: MouseEvent): void {
-    if (e.button !== 2) return
+    if (e.button !== 2 && !e.ctrlKey) return
     const pos = getCanvasPos(e, _canvasEl)
     const hit = hitTest(pos.x, pos.y)
     if (!hit || !__canvaCommands.getSelectedIds().includes(hit.id)) __onSelect?.(hit?.id)
