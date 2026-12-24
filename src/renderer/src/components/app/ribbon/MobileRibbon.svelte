@@ -19,11 +19,13 @@
     {
       icon: 'ph-bold ph-arrow-counter-clockwise',
       label: 'Undo',
+      keepsFocus: true,
       action: () => GenericFormatingEditorCommands.undo()
     },
     {
       icon: 'ph-bold ph-arrow-clockwise',
       label: 'Redo',
+      keepsFocus: true,
       action: () => GenericFormatingEditorCommands.redo()
     },
     {
@@ -114,7 +116,13 @@
 <div class="mobile-ribbon">
   <div class="mobile-ribbon-bar">
     {#each quickActions as item (item.label)}
-      <button class="mobile-ribbon-btn" onclick={item.action} aria-label={item.label}>
+      <!-- Undo and Redo act on what has the focus: a press must not take it. -->
+      <button
+        class="mobile-ribbon-btn"
+        onmousedown={(event) => item.keepsFocus && event.preventDefault()}
+        onclick={item.action}
+        aria-label={item.label}
+      >
         <i class={item.icon}></i>
         <span>{item.label}</span>
       </button>
