@@ -66,6 +66,7 @@ import {
   convertHtmlToDocx
 } from '../utils/documentFileUtils'
 import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
+import { assetFilePaths } from '../utils/assetFiles'
 import { NavigationTab } from './Tab'
 import { type } from 'process'
 import SecurityHelpers from '../utils/SecurityHelpers'
@@ -2293,9 +2294,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   async listAssetsAsync(type: keyof typeof DocumentModel.AssetType): Promise<string[]> {
     const assetDir = this.getAsset(DocumentModel.AssetType[type])
     if (!(await nodeApi.fsPromises.exists(assetDir))) return []
-    return (await nodeApi.fsPromises.readdir(assetDir)).map((file) =>
-      nodeApi.path.join(assetDir, file)
-    )
+    const entries = await nodeApi.fsPromises.readdir(assetDir)
+    return assetFilePaths(assetDir, entries, nodeApi.path.join)
   }
 
   getAsset(

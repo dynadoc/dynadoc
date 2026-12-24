@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks where a document keeps its assets (src/renderer/src/utils/assetRoot.ts)
-// and how an asset file gets a free name there (src/renderer/src/utils/uniqueName.ts).
+// and how an asset file gets a free name there (src/renderer/src/utils/uniqueName.ts)
+// and is listed (src/renderer/src/utils/assetFiles.ts).
 //
 // Why this exists
 //   #149: on the web every Design document read and wrote the same file,
@@ -29,6 +30,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
 const SOURCE = path.join(repoRoot, 'src', 'renderer', 'src', 'utils', 'assetRoot.ts')
 const UNIQUE_NAME = path.join(repoRoot, 'src', 'renderer', 'src', 'utils', 'uniqueName.ts')
+const ASSET_FILES = path.join(repoRoot, 'src', 'renderer', 'src', 'utils', 'assetFiles.ts')
 
 const log = (...args) => console.log('[asset-root]', ...args)
 let failures = 0
@@ -61,6 +63,7 @@ try {
   const { documentAssetRoot, documentSidecarLocation, isDriveRootAssetPath, copyDriveRootStore } =
     await compile(SOURCE, 'assetRoot.mjs')
   const { pickUniqueName, directoryEntryName } = await compile(UNIQUE_NAME, 'uniqueName.mjs')
+  const { assetFilePaths } = await compile(ASSET_FILES, 'assetFiles.mjs')
 
   // What a web document got before the fix: the desktop fallback
   // (getFileRootFromBaseDir), relative to `cache`, which lands on the drive root.
@@ -251,6 +254,19 @@ try {
     'web: uuid folders do not number a new document',
     pickUniqueName([entry('0f6b8c1e-2a8e-4c55-9a3f-1e2d3c4b5a69')], 'New Document', '', ' ', null),
     'New Document'
+  )
+
+  // #165: the asset list of a document read web entries as "[object Object]".
+  const dir = 'drive/home/0f/New Document/assets/slides'
+  check(
+    'asset paths, node readdir (strings)',
+    assetFilePaths(dir, ['a.json', 'b.json'], path.posix.join).join('|'),
+    `${dir}/a.json|${dir}/b.json`
+  )
+  check(
+    'asset paths, web readdir (entries)',
+    assetFilePaths(dir, [entry('a.json'), entry('b.json')], path.posix.join).join('|'),
+    `${dir}/a.json|${dir}/b.json`
   )
 } finally {
   rmSync(work, { recursive: true, force: true })
