@@ -729,15 +729,19 @@
 
   // A right-click picks what the context menu acts on. Not done on pointerdown:
   // when the in-app menu is already open, its backdrop takes that event and
-  // only `contextmenu` reaches the canvas. Ctrl+click on a Mac is a right-click
+  // only `contextmenu` reaches the object. Ctrl+click on a Mac is a right-click
   // too, and some browsers report it as button 0 with ctrlKey. A menu opened
   // from the keyboard (button 0, no ctrlKey) keeps the selection. An object
   // already in the selection keeps the whole selection.
-  function onContextMenu(e: MouseEvent): void {
+  function pickForContextMenu(e: MouseEvent, id?: string): void {
     if (e.button !== 2 && !e.ctrlKey) return
+    if (!id || !__canvaCommands.getSelectedIds().includes(id)) __onSelect?.(id)
+  }
+
+  // Text objects are elements over the canvas: they report their own (below).
+  function onContextMenu(e: MouseEvent): void {
     const pos = getCanvasPos(e, _canvasEl)
-    const hit = hitTest(pos.x, pos.y)
-    if (!hit || !__canvaCommands.getSelectedIds().includes(hit.id)) __onSelect?.(hit?.id)
+    pickForContextMenu(e, hitTest(pos.x, pos.y)?.id)
   }
 
   function onPointerDown(e: PointerEvent) {
@@ -1047,6 +1051,7 @@
             __yText={getOrCreateTextFragment(__texts, shape.id)}
             {__awareness}
             __onSelect={(id, ev) => __onSelect?.(id || shape.id, ev)}
+            __onContextMenu={(ev) => pickForContextMenu(ev, shape.id)}
           />
         {/if}
       {/each}
