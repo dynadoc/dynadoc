@@ -15,6 +15,7 @@ import {
   type ImportFidelityReport
 } from '../../../../../services/conversion/importFidelity'
 import { showImportFidelityReport } from '../../../../../services/conversion/importFidelityToast'
+import { fitGridToHost } from '../../utils/fitGridToHost'
 import {
   importXlsxFile,
   withDefinedNamesRestored
@@ -27,6 +28,7 @@ import {
 // const path = nodeApi.path
 
 function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
+  const hostRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<any>(null)
   const [sheets, setSheets] = useState<any[]>([])
   const [key, setKey] = useState(0)
@@ -299,8 +301,11 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     }
   }, [filePath])
 
+  useEffect(() => fitGridToHost(hostRef.current), [])
+
   return (
     <div
+      ref={hostRef}
       className="react-spreadsheet-file-viewer"
       // FortuneSheet only supports LTR layout: keep it LTR under an RTL page
       dir="ltr"

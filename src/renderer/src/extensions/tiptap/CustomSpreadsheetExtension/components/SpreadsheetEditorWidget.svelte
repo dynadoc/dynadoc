@@ -11,6 +11,7 @@
   import Resizer from '../../../../components/app/editor/components/display/Resizer.svelte'
   import { nodeApi } from '../../../../utils/shims/node'
   import { _$_resolvedTheme } from '../../../../stores/theme.store'
+  import { fitGridToHost } from '../utils/fitGridToHost'
 
   let {
     __src = '',
@@ -34,7 +35,6 @@
   let _rootEl: HTMLDivElement
   let _scrollTarget: HTMLElement | null = null
   let _srcLabel = ''
-  let _resizeObserver: ResizeObserver | null = null
   // The <react-spreadsheet-editor> tag below is held back until the custom
   // element class is actually registered. ReactSpreadsheetEditorElement's
   // parentDoc/userInfo are accessor properties (set parentDoc(...)); setting
@@ -96,24 +96,7 @@
         _rootEl.querySelector('react-spreadsheet-editor')
     }
 
-    // FortuneSheet measures its container once on mount and only re-fits on a
-    // window resize. In full-bleed mode the container's real height isn't
-    // settled at mount, so the grid paints into a zero-height box. Nudge it to
-    // re-measure whenever the host element resizes to a non-zero size. That
-    // includes coming back from a hidden tab at the same height as before: any
-    // resize sent meanwhile made the hidden grid measure itself as empty.
-    if (_rootEl && typeof ResizeObserver !== 'undefined') {
-      let lastH = 0
-      _resizeObserver = new ResizeObserver(() => {
-        const h = _rootEl?.clientHeight ?? 0
-        if (h === lastH) return
-        lastH = h
-        if (h > 0) window.dispatchEvent(new Event('resize'))
-      })
-      _resizeObserver.observe(_rootEl)
-    }
-
-    return () => _resizeObserver?.disconnect()
+    return fitGridToHost(_rootEl)
 
     // Create a new spreadsheet
     /*  jspreadsheet(_spreadsheetContainer, {
