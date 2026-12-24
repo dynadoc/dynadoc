@@ -1,4 +1,4 @@
-import { Node, mergeAttributes, InputRule, Editor, nodeInputRule, type Range } from '@tiptap/core'
+import { Node, InputRule, Editor, nodeInputRule, type Range } from '@tiptap/core'
 import Suggestion, { exitSuggestion } from '@tiptap/suggestion'
 import { computePosition, shift, flip, offset, size } from '@floating-ui/dom'
 import { PluginKey, Plugin, Transaction } from 'prosemirror-state'
@@ -31,6 +31,11 @@ import { isLinkLikeText, isLinkLikeVariable, type VariableInsertMode } from './u
 import type { DocumentEditorModel } from '../../../models/Document'
 import { CustomVarExtensionProps } from './utils/common.utils'
 import { buildVariablePayload } from './utils/variableForm.utils'
+import {
+  renderVariable,
+  variableAttributes,
+  variableParseRules
+} from './utils/variableMarkup.utils'
 import { buildVarDropdownItems } from './utils/variableDropdown.utils'
 import {
   anchorRectFromCoords,
@@ -183,7 +188,6 @@ const defaultOptions = {
 // }
 
 let extensionName = CustomVarExtensionProps.name
-let extensionTagName = CustomVarExtensionProps.tagName
 
 let extensionTagAttributeName = CustomVarExtensionProps.tagAttributeName
 // export let extensionTagAttributeName = VariableManipulatorUtils.VAR_UPDATE_TYPE.name
@@ -202,17 +206,14 @@ export const CustomVarExtension = Node.create({
   isolating: true, // prevent content merging around the node
 
   addAttributes() {
-    return {
-      [extensionTagAttributeName]: { default: '' },
-      [extensionTagAttributeValue]: { default: '' }
-    }
+    return variableAttributes
   },
   addOptions() {
     return defaultOptions
   },
 
   parseHTML() {
-    return [{ tag: extensionTagName }]
+    return variableParseRules
   },
 
   /*  renderHTML({ node, HTMLAttributes }) {
@@ -223,14 +224,7 @@ export const CustomVarExtension = Node.create({
      }, */
 
   renderHTML({ node, HTMLAttributes }) {
-    return [
-      'span',
-      mergeAttributes(HTMLAttributes, {
-        class: extensionTagAttributeClass,
-        [extensionTagAttributeDataVariable]: node.attrs[extensionTagAttributeName]
-      }),
-      `{${node.attrs[extensionTagAttributeName]}}` // text content of the span
-    ]
+    return renderVariable(node.attrs, HTMLAttributes)
   },
 
   renderText({ node }) {
