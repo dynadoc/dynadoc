@@ -115,41 +115,17 @@ export const ALLOWED_STUB_FAILURES: Array<{
   }
 ]
 
-/** A refusal by design: the stub names what it does not implement. */
+/**
+ * A refusal by design: the stub names what it does not implement. It says so in
+ * the X-Dynadoc-Stub header, which arrives with the status. The text is only
+ * for a spec that plays the stub's part with `route.fulfill`: the browser can
+ * lose it when the page closes or reloads.
+ */
 const REFUSED_BY_DESIGN =
   /^\[dynadoc local stub\] .*(is not implemented|are not implemented|implemented nowhere)/
 
-/**
- * Refusals by design recognised by route and status alone, for when the answer
- * cannot be read: the browser drops it once the page is closed or reloaded.
- * Only for a route the stub never serves, so that this status cannot mean
- * anything else (a refused /api/ipc/invoke call has the status of a real
- * failure, so it cannot be listed). An answer that can be read, even an empty
- * one, is always judged on what it says.
- */
-export const REFUSED_ROUTES: Array<{ route: string; status: number; why: string }> = [
-  {
-    route: 'GET /api/ipc/watch',
-    status: 404,
-    why:
-      'file watching is refused by the stub by design. The app opens this stream with a ' +
-      'document, so the refusal can land while the page is closing.'
-  },
-  {
-    route: 'GET /api/provisioning/status',
-    status: 404,
-    why:
-      'no account service behind the stub. The app asks at startup, and openApp() reloads the ' +
-      'page right after, so the refusal can land during the reload.'
-  },
-  {
-    route: 'POST /api/collab/token',
-    status: 404,
-    why:
-      'no collaboration service behind the stub. The app asks when it opens a document, so the ' +
-      'refusal can land while the page is closing.'
-  }
-]
+/** How long to wait for the text of a failed call: lost in a reload, it never comes. */
+const BODY_TIMEOUT_MS = 10_000
 
 export class Guard {
   readonly issues: string[] = []
@@ -205,12 +181,11 @@ export class Guard {
   }
 
   private async checkFailedResponse(response: Response): Promise<void> {
+    if (response.headers()['x-dynadoc-stub'] === 'not-implemented') return
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
-    // null: the page is gone and took the text with it. The route and status are
-    // then all we know, which an answer read as empty must not be confused with.
-    const body = await response.text().catch(() => null)
-    let error = ''
+    const body = await readBody(response)
+    let error = body === null ? '(its text could not be read)' : ''
     try {
       error = String(JSON.parse(body ?? '')?.error ?? '')
     } catch {
@@ -224,10 +199,6 @@ export class Guard {
       error
     }
     if (REFUSED_BY_DESIGN.test(failure.error)) return
-    const refusedRoute = REFUSED_ROUTES.some(
-      (entry) => entry.route === failure.route && entry.status === failure.status
-    )
-    if (body === null && refusedRoute) return
     const allowed = [...ALLOWED_STUB_FAILURES, ...this.extraStubFailures].some(
       (entry) =>
         entry.channel === failure.channel && entry.arg.test(failure.arg) && entry.error.test(error)
@@ -241,6 +212,17 @@ export class Guard {
   async settle(): Promise<void> {
     await Promise.allSettled(this.pending)
   }
+}
+
+/** The text of an answer, or null when the browser no longer has it. */
+async function readBody(response: Response): Promise<string | null> {
+  let timer: NodeJS.Timeout | undefined
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BODY_TIMEOUT_MS)
+  })
+  const body = await Promise.race([response.text().catch(() => null), timeout])
+  clearTimeout(timer)
+  return body
 }
 
 /** A file served by the web app itself (same origin, outside /api). */
