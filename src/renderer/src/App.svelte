@@ -339,32 +339,31 @@
     })()
   })
 
-  let _showContextMenu = false
-  let _menuItems: ContextMenuItem[] = []
-  let _contextMenuPositionX = 0
-  let _contextMenuPositionY = 0
-  let _lastMouseX = 0
-  let _lastMouseY = 0
+  // The in-app menu is open while it has items, so closing it also drops them:
+  // without items the widget would show the text editor's own menu.
+  let _menuItems = $state.raw<ContextMenuItem[]>([])
+  let _contextMenuPositionX = $state(0)
+  let _contextMenuPositionY = $state(0)
 
   onMount(() => {
-    const trackMouse = (event: MouseEvent) => {
-      _lastMouseX = event.clientX
-      _lastMouseY = event.clientY
+    // Every caller opens the menu from a `contextmenu` event. Its position is
+    // read here, before the caller runs: it is also right on a touch device or
+    // from the keyboard, where no mouse move comes first.
+    const trackPosition = (event: MouseEvent) => {
+      _contextMenuPositionX = event.clientX
+      _contextMenuPositionY = event.clientY
     }
 
     const handleWebMenu = (event: Event) => {
       const custom = event as CustomEvent<ContextMenuItem[]>
       _menuItems = Array.isArray(custom.detail) ? custom.detail : []
-      _contextMenuPositionX = _lastMouseX
-      _contextMenuPositionY = _lastMouseY
-      _showContextMenu = true
     }
 
-    window.addEventListener('mousemove', trackMouse)
+    window.addEventListener('contextmenu', trackPosition, true)
     window.addEventListener('show-web-menu', handleWebMenu as EventListener)
 
     return () => {
-      window.removeEventListener('mousemove', trackMouse)
+      window.removeEventListener('contextmenu', trackPosition, true)
       window.removeEventListener('show-web-menu', handleWebMenu as EventListener)
     }
   })
@@ -666,7 +665,12 @@
     <RegionSelector />
   {:else}
     <ContextMenuWidget
-      bind:__show={_showContextMenu}
+      bind:__show={
+        () => _menuItems.length > 0,
+        (show) => {
+          if (!show) _menuItems = []
+        }
+      }
       __x={_contextMenuPositionX}
       __y={_contextMenuPositionY}
       __menuItems={_menuItems}
