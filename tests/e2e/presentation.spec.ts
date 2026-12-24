@@ -13,7 +13,8 @@
  *     view mounts (#150: the windows threw on window.presentationAPI before
  *     the driver was installed, and the click opened two windows).
  *
- *   - the text typed into a slide shows in the slideshow.
+ *   - the text typed into a slide shows in the slideshow;
+ *   - Undo and Redo of the narrow ribbon act on that text (#120).
  *
  * Skipped, with the reason below: the .pptx export/re-import (no download
  * path on the web build against the stub).
@@ -177,6 +178,31 @@ test('the slideshow shows the text typed into a slide', async ({ page, context }
   await expect(show.locator('.slide-show-deck').first()).toBeVisible({ timeout: 30_000 })
   await show.keyboard.press('ArrowRight')
   await expect(show.getByText('Mon titre')).toBeVisible()
+})
+
+test('the narrow ribbon undoes the text typed in a slide, not an earlier canvas step (#120)', async ({
+  page
+}) => {
+  const stage = await newDeckWithContentSlide(page)
+  const boxes = slideEditors(page)
+  const boxCount = await boxes.count()
+  await page.setViewportSize({ width: 700, height: 900 })
+  const ribbon = page.locator('.mobile-ribbon').filter({ visible: true })
+  await expect(ribbon).toBeVisible()
+
+  await dblclickSlide(page, stage, 640, 95)
+  await expect(focusedSlideEditor(page)).toBeVisible()
+  await typeKeys(page, 'Mon titre')
+  const title = boxes.locator('h1', { hasText: 'Mon titre' })
+  await expect(title).toHaveCount(1)
+
+  await ribbon.getByRole('button', { name: 'Undo' }).click()
+  await expect(title).toHaveCount(0)
+  // The slide keeps its boxes, and the box being typed in keeps the caret.
+  await expect(boxes).toHaveCount(boxCount)
+  await expect(focusedSlideEditor(page)).toBeVisible()
+  await ribbon.getByRole('button', { name: 'Redo' }).click()
+  await expect(title).toHaveCount(1)
 })
 
 test('export to .pptx and import it back', async () => {
