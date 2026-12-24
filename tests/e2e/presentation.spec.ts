@@ -13,7 +13,8 @@
  *     view mounts (#150: the windows threw on window.presentationAPI before
  *     the driver was installed, and the click opened two windows).
  *
- *   - the text typed into a slide shows in the slideshow.
+ *   - the text typed into a slide shows in the slideshow;
+ *   - a right-click on a slide or on a text box shows its in-app menu (#148).
  *
  * Skipped, with the reason below: the .pptx export/re-import (no download
  * path on the web build against the stub).
@@ -177,6 +178,31 @@ test('the slideshow shows the text typed into a slide', async ({ page, context }
   await expect(show.locator('.slide-show-deck').first()).toBeVisible({ timeout: 30_000 })
   await show.keyboard.press('ArrowRight')
   await expect(show.getByText('Mon titre')).toBeVisible()
+})
+
+test('a right-click on a slide and on a text box shows their menus (#148)', async ({ page }) => {
+  const stage = await newDeckWithContentSlide(page)
+  await stage.scrollIntoViewIfNeeded()
+  const box = await stage.boundingBox()
+  if (!box) throw new Error('the slide has no box')
+  const scale = box.width / SLIDE_WIDTH
+  const menu = page.locator('.context-menu-root')
+
+  // The margin left of the title placeholder: the slide itself.
+  await page.mouse.click(box.x + 20 * scale, box.y + 95 * scale, { button: 'right' })
+  await expect(menu).toHaveCount(1)
+  await expect(menu.getByText('Full width', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // The title placeholder (x 64..1216, y 40..150), under its line of text:
+  // the text itself takes the pointer and starts editing.
+  await page.mouse.click(box.x + 640 * scale, box.y + 138 * scale, { button: 'right' })
+  await expect(menu).toHaveCount(1)
+  await expect(menu.getByText('Bring Forward', { exact: true })).toBeVisible()
+  await menu.getByText('Edit Text', { exact: true }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(focusedSlideEditor(page)).toBeVisible()
 })
 
 test('export to .pptx and import it back', async () => {

@@ -3,13 +3,14 @@ import { Workbook } from "@fortune-sheet/react";
 import "@fortune-sheet/react/dist/index.css";
 import "../../libs/fortune-sheet/app.css";
 import '../../libs/fortune-sheet/direction.css'
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import * as Y from "yjs";
 import { createSheetYjs } from "../../collab/collab";
 import { nodeApi } from '../../../../../utils/shims/node'
 import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
 import { SHEET_SNAPSHOT_VERSION, toSheetSnapshot, withTabOrder } from '../../utils/sheetSnapshot'
+import { seedInitialSelection, withInitialSelection } from '../../utils/initialSelection'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
 
@@ -117,7 +118,7 @@ export default function ReactSpreadsheetEditor({
       await awaitDriveReady().catch(() => {})
       if (cancelled) return
       if (disableCollab) {
-        setInitialData(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }]))
+        setInitialData(withInitialSelection(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }])))
         return
       }
       const collab = await createSheetYjs(rootPath, parentDoc, userInfo)
@@ -130,9 +131,9 @@ export default function ReactSpreadsheetEditor({
 
       const snapshot = ySnapshotRef.current.get("sheets")
       if (snapshot) {
-        setInitialData(withTabOrder(snapshot))
+        setInitialData(withInitialSelection(withTabOrder(snapshot)))
       } else {
-        setInitialData(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [] }]))
+        setInitialData(withInitialSelection(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [] }])))
       }
 
       /* -------------------------------------------
@@ -281,7 +282,7 @@ export default function ReactSpreadsheetEditor({
         // return sheets
       },
       getSheet: (options?: any) => workbookRef.current?.getSheet?.(options),
-      updateSheet: (data: any[]) => workbookRef.current?.updateSheet?.(data),
+      updateSheet: (data: any[]) => workbookRef.current?.updateSheet?.(withInitialSelection(data)),
       addSheet: (sheetId?: string) => workbookRef.current?.addSheet?.(sheetId),
       deleteSheet: (options?: any) => workbookRef.current?.deleteSheet?.(options),
       setSheetName: (name: string, options?: any) => workbookRef.current?.setSheetName?.(name, options),
@@ -320,7 +321,7 @@ export default function ReactSpreadsheetEditor({
       if (!workbookRef.current?.updateSheet) return;
       const sheets = detail?.sheets || [];
       const payload = JSON.parse(JSON.stringify(sheets || []));
-      workbookRef.current.updateSheet(payload);
+      workbookRef.current.updateSheet(withInitialSelection(payload));
     };
     window.addEventListener("dynadoc-sheet-sync", handler as any);
     return () => window.removeEventListener("dynadoc-sheet-sync", handler as any);
@@ -335,6 +336,11 @@ export default function ReactSpreadsheetEditor({
     parentDoc,
     readOnly
   })
+  // A sheet added from the + tab starts on A1 too (see initialSelection.ts).
+  const sheetHooks = useMemo(
+    () => ({ ...sheetVariables.hooks, beforeAddSheet: seedInitialSelection }),
+    [sheetVariables.hooks]
+  )
 
   /* -------------------------------------------
    * Wait until snapshot ready
@@ -388,7 +394,7 @@ export default function ReactSpreadsheetEditor({
         data={initialData}
         showToolbar={false}
         showFormulaBar={true}
-        hooks={sheetVariables.hooks}
+        hooks={sheetHooks}
         onOp={ops => {
         if (disableCollab || readOnly) return
         if (!ydocRef.current || !yOpsRef.current) return

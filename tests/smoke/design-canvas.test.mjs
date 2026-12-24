@@ -159,11 +159,11 @@ async function load(relPath) {
 
   const web = m.buildWebMenu(entries)
   check(
-    'in-app menu: actions kept, separators become groups',
+    'in-app menu: actions kept, separators become groups, none in the icon bar (group 0)',
     web.map((i) => [i.label, i.group, typeof i.action]),
     [
-      ['Duplicate', 0, 'function'],
-      ['Center', 1, 'function']
+      ['Duplicate', 1, 'function'],
+      ['Center', 2, 'function']
     ]
   )
 

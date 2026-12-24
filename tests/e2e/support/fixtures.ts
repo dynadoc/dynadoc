@@ -123,12 +123,22 @@ export class Guard {
   readonly issues: string[] = []
   private readonly extraConsole: AllowEntry[] = []
   private readonly extraStubFailures: typeof ALLOWED_STUB_FAILURES = []
+  private readonly extraPageErrors: AllowEntry[] = []
   private readonly pending: Promise<void>[] = []
   readonly stubCalls: Array<{ channel: string; arg: string }> = []
 
   /** Allow one more console error pattern for this test only, with a reason. */
   allowConsoleError(pattern: RegExp, why: string): void {
     this.extraConsole.push({ pattern, why })
+  }
+
+  /**
+   * Allow one uncaught page error for this test only, matched against its
+   * message and stack, with a reason. Only for a KNOWN BUG outside what the
+   * test is about, so the test can still guard the rest.
+   */
+  allowPageError(pattern: RegExp, why: string): void {
+    this.extraPageErrors.push({ pattern, why })
   }
 
   /** Allow one more failed stub call for this test only (a failure it injects), with a reason. */
@@ -138,7 +148,10 @@ export class Guard {
 
   attach(page: Page): void {
     page.on('pageerror', (error) => {
-      const where = (error.stack || '').split('\n').slice(1, 4).join(' | ').trim()
+      const message = `${error.name}: ${error.message}`
+      const stack = error.stack || ''
+      if (this.extraPageErrors.some((entry) => entry.pattern.test(`${message}\n${stack}`))) return
+      const where = stack.split('\n').slice(1, 4).join(' | ').trim()
       this.issues.push(`page error: ${error.name}: ${error.message}${where ? ` at ${where}` : ''}`)
     })
     page.on('console', (message) => {

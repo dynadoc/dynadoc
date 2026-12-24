@@ -727,20 +727,31 @@
     _canvasEl.style.cursor = 'default'
   }
 
+  // A right-click picks what the context menu acts on. Not done on pointerdown:
+  // when the in-app menu is already open, its backdrop takes that event and
+  // only `contextmenu` reaches the object. Ctrl+click on a Mac is a right-click
+  // too, and some browsers report it as button 0 with ctrlKey. A menu opened
+  // from the keyboard (button 0, no ctrlKey) keeps the selection. An object
+  // already in the selection keeps the whole selection.
+  function pickForContextMenu(e: MouseEvent, id?: string): void {
+    if (e.button !== 2 && !e.ctrlKey) return
+    if (!id || !__canvaCommands.getSelectedIds().includes(id)) __onSelect?.(id)
+  }
+
+  // Text objects are elements over the canvas: they report their own (below).
+  function onContextMenu(e: MouseEvent): void {
+    const pos = getCanvasPos(e, _canvasEl)
+    pickForContextMenu(e, hitTest(pos.x, pos.y)?.id)
+  }
+
   function onPointerDown(e: PointerEvent) {
     _canvasEl?.focus()
     // console.log('onPointer onPointerDown , ', { e, dragShapeId, dragging, activeShapeId })
 
     const pos = getCanvasPos(e, _canvasEl)
 
-    // A secondary button only picks what the context menu acts on: it never
-    // draws, types or starts a drag. An object already in the selection keeps
-    // the whole selection.
-    if (e.button !== 0) {
-      const hit = hitTest(pos.x, pos.y)
-      if (!hit || !__canvaCommands.getSelectedIds().includes(hit.id)) __onSelect?.(hit?.id)
-      return
-    }
+    // A secondary button never draws, types or starts a drag.
+    if (e.button !== 0) return
 
     // 1. PRIORITIZE TOOL: If drawing a rectangle, don't try to drag
     const tool = __canvaCommands.getSelectedTool()
@@ -933,6 +944,7 @@
     __shapes.observe(sync)
 
     _canvasEl?.addEventListener('pointerdown', onPointerDown)
+    _canvasEl?.addEventListener('contextmenu', onContextMenu)
     _canvasEl?.addEventListener('keydown', onKeyDown)
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
@@ -983,6 +995,7 @@
     __shapes.unobserve(sync)
     _surface?.delete()
     _canvasEl?.removeEventListener('pointerdown', onPointerDown)
+    _canvasEl?.removeEventListener('contextmenu', onContextMenu)
     _canvasEl?.removeEventListener('keydown', onKeyDown)
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
@@ -1038,6 +1051,7 @@
             __yText={getOrCreateTextFragment(__texts, shape.id)}
             {__awareness}
             __onSelect={(id, ev) => __onSelect?.(id || shape.id, ev)}
+            __onContextMenu={(ev) => pickForContextMenu(ev, shape.id)}
           />
         {/if}
       {/each}
