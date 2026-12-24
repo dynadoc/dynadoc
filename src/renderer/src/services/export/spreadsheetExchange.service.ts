@@ -298,11 +298,8 @@ export async function exportActiveSheetToFile(
     return
   }
 
-  const sheetRef = createSheetRef(
-    methods,
-    prepareSheetsForExport(sheetsToExport),
-    currentSheet
-  )
+  const exportSheets = prepareSheetsForExport(sheetsToExport, options.fileType)
+  const sheetRef = createSheetRef(methods, exportSheets, currentSheet)
   const dismissProgress = showProgressToast('Exporting spreadsheet…')
   let blob: Blob
   try {

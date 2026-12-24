@@ -6,6 +6,7 @@ type ExportCell = {
   /** 1 on text entered with a leading apostrophe, or stored as text in an .xlsx. */
   qp?: number
   hl?: unknown
+  f?: string
   [key: string]: unknown
 }
 
@@ -48,16 +49,26 @@ function withExportType(cell: ExportCell | null | undefined): ExportCell | null 
 }
 
 /**
+ * A .csv holds results, not formulas, and exceljs writes a formula whose result
+ * is 0 or FALSE as an empty field: the cell goes out as its result alone.
+ */
+function withResultOnly(cell: ExportCell | null | undefined): ExportCell | null | undefined {
+  return cell && typeof cell === 'object' && cell.f ? { ...cell, f: undefined } : cell
+}
+
+/**
  * The sheets to hand to fortune-excel, with every number typed as one. The
  * live workbook's own objects come in here: they are copied, never changed.
  */
-export function prepareSheetsForExport<T>(sheets: T[]): T[] {
+export function prepareSheetsForExport<T>(sheets: T[], fileType: 'xlsx' | 'csv'): T[] {
+  const prepare = (cell: ExportCell | null | undefined): ExportCell | null | undefined =>
+    fileType === 'csv' ? withResultOnly(withExportType(cell)) : withExportType(cell)
   return sheets.map((sheet) => {
     const data = (sheet as { data?: unknown } | null)?.data
     if (!Array.isArray(data)) return sheet
     return {
       ...sheet,
-      data: data.map((row) => (Array.isArray(row) ? row.map(withExportType) : row))
+      data: data.map((row) => (Array.isArray(row) ? row.map(prepare) : row))
     }
   })
 }

@@ -143,19 +143,20 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         savedToCopy = true
       }
       const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
+      const fileType = savedToCopy ? 'xlsx' : fileTypeRef.current
       const ref = {
         current: {
           ...workbook,
-          getAllSheets: () => prepareSheetsForExport(workbook.getAllSheets?.() || [])
+          getAllSheets: () => prepareSheetsForExport(workbook.getAllSheets?.() || [], fileType)
         }
       }
       const blob = await transformFortuneToExcel(
         ref,
-        (savedToCopy ? 'xlsx' : fileTypeRef.current) as Parameters<typeof transformFortuneToExcel>[1],
+        fileType as Parameters<typeof transformFortuneToExcel>[1],
         false
       )
       let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer())
-      if (savedToCopy || fileTypeRef.current === 'xlsx') {
+      if (fileType === 'xlsx') {
         const restored = await withDefinedNamesRestored(
           bytes,
           workbook.getAllSheets?.() || [],
