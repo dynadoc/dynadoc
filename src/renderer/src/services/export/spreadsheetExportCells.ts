@@ -11,18 +11,20 @@ type ExportCell = {
 }
 
 /**
- * The number a cell's text stands for, or null when it is not a plain decimal
- * or when the number would lose digits. Excel keeps 15 significant digits: a
- * longer whole number is an identifier (a card or an account number), a longer
- * decimal is a computed value if the number prints the same.
+ * The number a cell's text stands for, or null when writing it as a number
+ * would change what the text says. `+33612345678` and `1.10` are text: the
+ * number would lose the plus sign or the last zero. Excel stores some decimals
+ * with 17 digits (0.29 as 0.28999999999999998), so that form is a number too.
+ * Excel keeps 15 significant digits: a longer whole number is an identifier (a
+ * card or an account number).
  */
-function toExactNumber(value: string): number | null {
-  const number = toPlainNumber(value)
+function toExactNumber(text: string): number | null {
+  const number = toPlainNumber(text)
   if (number === null) return null
-  const text = value.trim()
+  const stored = number.toPrecision(17)
+  if (text !== String(number) && (text !== stored || stored.endsWith('0'))) return null
   const digits = text.replace(/\D/g, '').replace(/^0+/, '')
-  if (digits.length <= 15) return number
-  return text.includes('.') && String(number) === text ? number : null
+  return text.includes('.') || digits.length <= 15 ? number : null
 }
 
 /**
@@ -32,12 +34,17 @@ function toExactNumber(value: string): number | null {
  */
 function withExportType(cell: ExportCell | null | undefined): ExportCell | null | undefined {
   // The exporter writes a link as its text, whatever the type.
-  if (!cell || typeof cell !== 'object' || typeof cell.v !== 'string' || cell.hl) return cell
+  if (!cell || typeof cell !== 'object' || cell.hl) return cell
+  // Choosing the Text format for a number changes the type, not the value.
+  if (typeof cell.v === 'number' && cell.ct?.fa === '@' && cell.ct.t === 's' && !cell.f) {
+    return { ...cell, v: String(cell.v) }
+  }
+  if (typeof cell.v !== 'string') return cell
   const number = toExactNumber(cell.v)
   const type = cell.ct?.t
   if (type === 'n') {
     // Typed as a number, but reading it as one would lose what is shown:
-    // 01234 in a text-format cell, or a word in a cell formatted as 0.00.
+    // 01234 or 1.10 in a text-format cell, or a word in a cell formatted as 0.00.
     const isText = cell.ct?.fa === '@' ? number === null : Number.isNaN(Number(cell.v))
     return isText ? { ...cell, ct: { ...cell.ct, t: 's' } } : cell
   }
