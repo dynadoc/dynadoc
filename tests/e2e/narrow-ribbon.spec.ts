@@ -8,6 +8,7 @@ import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import {
   createFromDashboard,
+  dashboardHeading,
   expectSavedToDisk,
   newTextDocument,
   openApp,
@@ -93,6 +94,51 @@ test('Undo and Redo of the narrow ribbon work on a spreadsheet', async ({ page }
   await ribbon.getByRole('button', { name: 'Redo' }).click()
   await selectCell(page, 'A1')
   await expectCellSum(page, 'B2', '123')
+})
+
+test('Undo and Redo leave the spreadsheet of another tab alone', async ({ page }) => {
+  const tabs = page.locator('.title-bar-tabs .tablist-scroll [draggable="true"]')
+  /** Reads B2 of the visible grid; coming from A1 refreshes the status area. */
+  const expectB2 = async (sum: string): Promise<void> => {
+    await selectCell(page, 'A1')
+    await expectCellSum(page, 'B2', sum)
+  }
+  /** Shows a tab in the narrow window, without a click in its grid. */
+  const openTab = async (index: number): Promise<Locator> => {
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await tabs.nth(index).click()
+    await expect(tabs.nth(index)).toHaveClass(/tab-active/)
+    // A grid hidden during a resize only draws again on the next one.
+    const ribbon = await narrowRibbon(page)
+    await waitForSheet(page)
+    return ribbon
+  }
+
+  await openApp(page)
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '111')
+  await page.getByRole('button', { name: 'Home', exact: true }).first().click()
+  await expect(dashboardHeading(page)).toBeVisible()
+  await createFromDashboard(page, 'Spreadsheet')
+  await expect(tabs).toHaveCount(2)
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '222')
+  await expectB2('222')
+
+  let ribbon = await openTab(0)
+  await ribbon.getByRole('button', { name: 'Undo' }).click()
+  await selectCell(page, 'A1')
+  await selectCell(page, 'B2')
+  await expect(statArea(page)).not.toContainText('111')
+  await openTab(1)
+  await expectB2('222')
+
+  ribbon = await openTab(0)
+  await ribbon.getByRole('button', { name: 'Redo' }).click()
+  await expectB2('111')
+  await openTab(1)
+  await expectB2('222')
 })
 
 for (const theme of ['light', 'dark'] as const) {
