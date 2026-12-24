@@ -175,12 +175,17 @@ export class Guard {
   private async checkFailedResponse(response: Response): Promise<void> {
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
-    let error = ''
-    try {
-      const body = await response.json()
-      error = String(body?.error ?? '')
-    } catch {
-      // The page may be gone by now; the status alone is then all we know.
+    // The stub gives its reason in a header too: when a test reloads the page
+    // while a call is in flight, the body is lost and the headers are not.
+    const reason = response.headers()['x-dynadoc-stub-error']
+    let error = reason ? Buffer.from(reason, 'base64').toString('utf8') : ''
+    if (!error) {
+      try {
+        const body = await response.json()
+        error = String(body?.error ?? '')
+      } catch {
+        // The page may be gone by now; the status alone is then all we know.
+      }
     }
     const failure: StubFailure = {
       route: `${request.method()} ${new URL(response.url()).pathname}`,

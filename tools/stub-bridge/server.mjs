@@ -604,19 +604,27 @@ function corsHeaders() {
   }
 }
 
-function sendJson(response, status, body) {
+function sendJson(response, status, body, headers = {}) {
   const payload = JSON.stringify(body)
   response.writeHead(status, {
     ...corsHeaders(),
+    ...headers,
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(payload)
   })
   response.end(payload)
 }
 
-/** The bridge's shape for a refusal: HTTP 400 and a bare `error` string. */
+/**
+ * The bridge's shape for a refusal: HTTP 400 and a bare `error` string.
+ *
+ * The reason is also in a header, in base64 since a message can hold any
+ * character. A page that reloads loses the body of the answers in flight, not
+ * their headers: the e2e guard can still tell why the call was refused.
+ */
 function sendRefusal(response, message, status = 400) {
-  sendJson(response, status, { error: message })
+  const reason = Buffer.from(String(message).slice(0, 1000), 'utf8').toString('base64')
+  sendJson(response, status, { error: message }, { 'X-Dynadoc-Stub-Error': reason })
 }
 
 async function readBody(request) {
