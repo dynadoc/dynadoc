@@ -46,6 +46,16 @@ function dataToCelldata(data: unknown[][]): CellEntry[] {
   return celldata
 }
 
+/**
+ * The stored sheets, each with its place in the tabs. A new document's first
+ * sheet and the sheets of version 1 have no `order`, and the grid puts such a
+ * sheet after the ones added since, which do have one: the list's own order is
+ * the right one.
+ */
+export function withTabOrder<T extends { order?: unknown }>(sheets: T[]): T[] {
+  return sheets.map((sheet, order) => (sheet.order == null ? { ...sheet, order } : sheet))
+}
+
 /** The sheets as the snapshot stores them, from the grid's getAllSheets(). */
 export function toSheetSnapshot(sheets: LiveSheet[]): LiveSheet[] {
   return sheets.map(({ data, ...sheet }) => {
