@@ -443,6 +443,9 @@
     _rect.on('click tap', (e) => {
       __onSelect?.(__shape.id, e.evt)
       GenericFormatingEditorCommands.applySlideFormatPainterIfArmed?.()
+      // Konva also reports a right-click as a click: it opens the menu, and
+      // editing here would close it (the mousedown below counts as outside).
+      if (e?.evt?.button === 2) return
       if (!isBorderHit()) {
         enterEditMode()
         const clientX = e?.evt?.clientX
