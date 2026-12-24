@@ -16,7 +16,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -59,21 +59,22 @@ function check(name, actual, expected) {
 const work = mkdtempSync(path.join(tmpdir(), 'ddoc-history-shortcut-'))
 try {
   const compiled = path.join(work, 'historyShortcut.mjs')
-  const esbuild = path.join(repoRoot, 'node_modules', 'esbuild', 'bin', 'esbuild')
-  const build = spawnSync(
-    process.execPath,
-    [esbuild, SOURCE, '--bundle', '--platform=neutral', '--format=esm', `--outfile=${compiled}`],
-    { encoding: 'utf8' }
-  )
-  if (build.status !== 0) {
-    console.error(`[history-shortcut] FAIL: could not compile\n${build.stdout}${build.stderr}`)
-    process.exit(1)
-  }
+  // The API, not the command: node_modules/esbuild/bin/esbuild is a script or a
+  // native program depending on the platform and on --ignore-scripts.
+  buildSync({
+    entryPoints: [SOURCE],
+    outfile: compiled,
+    bundle: true,
+    platform: 'neutral',
+    format: 'esm',
+    logLevel: 'error'
+  })
   const { matchHistoryShortcut } = await import(pathToFileURL(compiled).href)
 
   // A minimal stand-in for an event target: what the matcher reads of it.
-  const element = (tagName, { editable = false, inProseMirror = false } = {}) => ({
+  const element = (tagName, { editable = false, inProseMirror = false, type } = {}) => ({
     tagName,
+    type,
     isContentEditable: editable,
     closest: (selector) => (selector === '.ProseMirror' && inProseMirror ? {} : null)
   })
@@ -127,6 +128,26 @@ try {
     'Ctrl+Z in an <input> is left to the field',
     matchHistoryShortcut(key('z', { ctrlKey: true, target: element('INPUT') })),
     null
+  )
+  for (const type of ['text', 'search', 'number', 'email']) {
+    check(
+      `Ctrl+Z in an <input type="${type}"> is left to the field`,
+      matchHistoryShortcut(key('z', { ctrlKey: true, target: element('INPUT', { type }) })),
+      null
+    )
+  }
+  // A ribbon checkbox keeps the focus after a click and has no undo of its own.
+  for (const type of ['checkbox', 'radio', 'range', 'color']) {
+    check(
+      `Ctrl+Z on an <input type="${type}"> undoes in the document`,
+      matchHistoryShortcut(key('z', { ctrlKey: true, target: element('INPUT', { type }) })),
+      'undo'
+    )
+  }
+  check(
+    'Ctrl+Z on a <select> undoes in the document',
+    matchHistoryShortcut(key('z', { ctrlKey: true, target: element('SELECT') })),
+    'undo'
   )
   check(
     'Ctrl+Z in a <textarea> is left to the field',
