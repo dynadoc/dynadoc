@@ -14,6 +14,8 @@ export type HistoryShortcutAction = 'undo' | 'redo'
 
 type TargetLike = {
   tagName?: string
+  /** Of an <input>: "text", "checkbox"… */
+  type?: string
   isContentEditable?: boolean
   closest?: (selector: string) => unknown
 } | null
@@ -28,7 +30,20 @@ type KeyLike = {
   target?: unknown
 }
 
-const FORM_FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
+// Inputs without text in them. They have no undo of their own, and they keep the
+// focus after a click: Ctrl+Z after ticking a box of the ribbon is meant for what
+// the box changed in the document.
+const INPUTS_WITHOUT_TEXT = new Set([
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit'
+])
 
 /**
  * True when the key belongs to a native text field (an input, a textarea, or
@@ -37,7 +52,9 @@ const FORM_FIELDS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
  */
 function isNativeTextTarget(target: TargetLike): boolean {
   if (!target) return false
-  if (FORM_FIELDS.has(String(target.tagName || '').toUpperCase())) return true
+  const tag = String(target.tagName || '').toUpperCase()
+  if (tag === 'TEXTAREA') return true
+  if (tag === 'INPUT') return !INPUTS_WITHOUT_TEXT.has(String(target.type || '').toLowerCase())
   if (!target.isContentEditable) return false
   return !target.closest?.('.ProseMirror')
 }
