@@ -39,11 +39,10 @@ export const variableParseRules: TagParseRule[] = [
     priority: 100,
     // Only a chip and nothing else. Documents reopened before this rule existed
     // carry the same attributes on a span around the chip, and text typed next
-    // to the chip can be inside it: a match there would drop that text.
+    // to the chip can be inside it: a match there would drop that text, even
+    // when it is only a space.
     getAttrs: (element) =>
-      element.textContent?.trim() === `{${element.getAttribute(tagAttributeDataVariable)?.trim()}}`
-        ? null
-        : false
+      element.textContent === `{${element.getAttribute(tagAttributeDataVariable)}}` ? null : false
   },
   // Older documents.
   { tag: tagName }
