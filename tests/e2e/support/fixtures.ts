@@ -121,17 +121,33 @@ const REFUSED_BY_DESIGN =
 
 /**
  * Refusals by design recognised by route and status alone, for when the answer
- * cannot be read: the browser drops it once the page is gone. Only for a route
- * the stub never serves, so that this status cannot mean anything else. An
- * answer that can be read is always judged on what it says.
+ * cannot be read: the browser drops it once the page is closed or reloaded.
+ * Only for a route the stub never serves, so that this status cannot mean
+ * anything else (a refused /api/ipc/invoke call has the status of a real
+ * failure, so it cannot be listed). An answer that can be read, even an empty
+ * one, is always judged on what it says.
  */
-const REFUSED_ROUTES: Array<{ route: string; status: number; why: string }> = [
+export const REFUSED_ROUTES: Array<{ route: string; status: number; why: string }> = [
   {
     route: 'GET /api/ipc/watch',
     status: 404,
     why:
       'file watching is refused by the stub by design. The app opens this stream with a ' +
       'document, so the refusal can land while the page is closing.'
+  },
+  {
+    route: 'GET /api/provisioning/status',
+    status: 404,
+    why:
+      'no account service behind the stub. The app asks at startup, and openApp() reloads the ' +
+      'page right after, so the refusal can land during the reload.'
+  },
+  {
+    route: 'POST /api/collab/token',
+    status: 404,
+    why:
+      'no collaboration service behind the stub. The app asks when it opens a document, so the ' +
+      'refusal can land while the page is closing.'
   }
 ]
 
@@ -191,11 +207,12 @@ export class Guard {
   private async checkFailedResponse(response: Response): Promise<void> {
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
-    // The page may be gone by now; the route and status are then all we know.
-    const body = await response.text().catch(() => '')
+    // null: the page is gone and took the text with it. The route and status are
+    // then all we know, which an answer read as empty must not be confused with.
+    const body = await response.text().catch(() => null)
     let error = ''
     try {
-      error = String(JSON.parse(body)?.error ?? '')
+      error = String(JSON.parse(body ?? '')?.error ?? '')
     } catch {
       // Not the stub's JSON: nothing to match an allow-list entry on.
     }
@@ -210,7 +227,7 @@ export class Guard {
     const refusedRoute = REFUSED_ROUTES.some(
       (entry) => entry.route === failure.route && entry.status === failure.status
     )
-    if (!body && refusedRoute) return
+    if (body === null && refusedRoute) return
     const allowed = [...ALLOWED_STUB_FAILURES, ...this.extraStubFailures].some(
       (entry) =>
         entry.channel === failure.channel && entry.arg.test(failure.arg) && entry.error.test(error)
