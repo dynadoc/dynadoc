@@ -530,7 +530,6 @@ export default class EditorHelpers {
       })
     }
 
-
     return result
   }
 
@@ -2295,10 +2294,17 @@ export default class EditorHelpers {
 
     console.log('Saving document editor register ...', { _$_documentEditorsList, documentEditor })
 
-    _$_documentEditorsList.register(
-      documentEditor.uuid || document.uuid || documentEditor.id,
-      documentEditor
-    )
+    // `documentEditor` was read before the save, which takes a while. The tab may
+    // have been left or closed since: which tab is active, and whether this one
+    // is still open, come from the store as it is now.
+    const editorId = documentEditor.uuid || document.uuid || documentEditor.id
+    const openEditor = _$_documentEditorsList.getItem(editorId)
+    if (openEditor) {
+      _$_documentEditorsList.register(
+        editorId,
+        new DocumentEditorModel({ ...documentEditor, isActive: openEditor.isActive })
+      )
+    }
 
     if (savedDocPath && !skipExportPrompt) {
       try {
