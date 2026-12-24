@@ -44,6 +44,7 @@ import {
 } from '../../../../../stores/ribbon.store'
 import { _$_wysiwygEditorDynamicReferenceIndexes } from '../../../../../extensions/tiptap/CustomDynamicReferenceNodeExtension/stores/common.store'
 import { activeSheet } from '../../../../../stores/sheetBridge.store'
+import { redoFor, undoFor } from '../../../../../stores/history.store'
 import {
   _$_activeSecondarySidebarItem,
   _$_secondarySidebarVisible
@@ -3928,6 +3929,37 @@ const EditorClipboardCommands = {
   }
 }
 
+/**
+ * Undo / redo on whatever is being edited: the spreadsheet grid, which keeps
+ * its own history, else the slide or design canvas or the text, through the
+ * history the title bar's buttons use.
+ */
+function runHistoryCommand(action: 'undo' | 'redo'): boolean {
+  const entry = _$_wysiwygEditorsList.getActiveEntry()
+  if (!entry?.editor) return false
+
+  // Not getActiveSheetMethods(): its context is only kept up to date by the
+  // desktop ribbon, which is not mounted in a narrow window.
+  if (entry.editor.isActive(CustomSpreadsheetExtensionProps.name)) {
+    const run = get(activeSheet)?.methods?.[action]
+    if (!run) return false
+    run()
+    return true
+  }
+
+  const nodeview = _$_wysiwygEditorsList.getActiveNodeview(entry.id)
+  const runFor = action === 'undo' ? undoFor : redoFor
+  runFor(entry.id.toString(), nodeview?.id)
+  // The button took the focus: give it back so typing can go on.
+  if (!nodeview) entry.editor.commands.focus()
+  return true
+}
+
+const EditorHistoryCommands = {
+  undo: () => runHistoryCommand('undo'),
+  redo: () => runHistoryCommand('redo')
+}
+
 const EditorNavigationCommands = {
   search: () => {
     if (getActiveSheetMethods()) return false
@@ -6353,6 +6385,7 @@ const EditorReviewCommands = {
 export const GenericFormatingEditorCommands = {
   ...EditorTableCommands,
   ...EditorClipboardCommands,
+  ...EditorHistoryCommands,
   ...EditorNavigationCommands,
   ...EditorFormattingCommands,
   ...EditorReviewCommands,
@@ -6365,6 +6398,7 @@ export const GenericFormatingEditorCommands = {
 
 export const EditorCommandGroups = {
   clipboard: EditorClipboardCommands,
+  history: EditorHistoryCommands,
   navigation: EditorNavigationCommands,
   formatting: EditorFormattingCommands,
   table: EditorTableCommands,
