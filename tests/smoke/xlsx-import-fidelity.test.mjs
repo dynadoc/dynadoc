@@ -911,6 +911,30 @@ const exportedCells = async (tables) => {
       ['String', '01234']
     ],
     [
+      'a phone number typed in a text-format cell',
+      { v: '+33612345678', m: '+33612345678', ct: { fa: '@', t: 'n' } },
+      ['String', '+33612345678']
+    ],
+    [
+      '1.10 typed in a text-format cell',
+      { v: '1.10', m: '1.10', ct: { fa: '@', t: 'n' } },
+      ['String', '1.10']
+    ],
+    [
+      '0.29 as Excel stores it, in a text-format cell',
+      { v: '0.28999999999999998', ct: { fa: '@', t: 'n' } },
+      ['Number', 0.29]
+    ],
+    [
+      'a number set to the Text format',
+      { v: 69000, m: '69000', ct: textFormat },
+      ['String', '69000']
+    ],
+    ['a phone number without a type', { v: '+33612345678' }, ['String', '+33612345678']],
+    ['1.10 without a type', { v: '1.10' }, ['String', '1.10']],
+    ['345 with spaces around it, without a type', { v: ' 345 ' }, ['String', ' 345 ']],
+    ['0.29 as Excel stores it, without a type', { v: '0.28999999999999998' }, ['Number', 0.29]],
+    [
       'a word formatted as 0.00',
       { v: 'abc', m: 'abc', ct: { fa: '0.00', t: 'n' } },
       ['String', 'abc']
