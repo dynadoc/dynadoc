@@ -11,6 +11,10 @@
  * Guards: after an import with "Replace all worksheets", the workbook has
  * exactly the imported sheets, the first one in front, and the cells hold the
  * imported values.
+ *
+ * Also here, as it needs a sheet inside a text document: a right-click on the
+ * frame of the sheet shows the in-app layout menu (#148), and one on a cell
+ * still shows the grid's own menu, alone.
  */
 import * as XLSX from 'xlsx'
 import type { Page } from '@playwright/test'
@@ -96,4 +100,32 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
   await selectCell(page, 'B1')
   await selectCell(page, 'A1')
   await expect(formulaBar).toHaveText('7')
+})
+
+test('a sheet in a document shows its menu on the frame, the grid keeps its own (#148)', async ({
+  page
+}) => {
+  await newTextDocument(page)
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  // The label opens the Worksheet menu; its first entry inserts an empty one.
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  await page.getByText('Insert New Excel Worksheet').click()
+  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+  const menu = page.locator('.context-menu-root')
+  const gridMenu = page.locator('.fortune-context-menu').filter({ visible: true })
+
+  // The sheet's own toolbar, over the grid, belongs to the frame.
+  await page.locator('.spreadsheet-node-view').hover()
+  await page.getByTitle('Delete spreadsheet').click({ button: 'right' })
+  await expect(menu).toHaveCount(1)
+  await expect(menu.getByText('Full width', { exact: true })).toBeVisible()
+  await expect(gridMenu).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  const box = await sheetCanvas(page).boundingBox()
+  if (!box) throw new Error('the grid has no box')
+  await page.mouse.click(box.x + 200, box.y + 150, { button: 'right' })
+  await expect(gridMenu).toHaveCount(1)
+  await expect(menu).toHaveCount(0)
 })

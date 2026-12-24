@@ -15,6 +15,8 @@
  *   - #100: the right-click menu template carried its click handlers, so
  *     cloning it threw DataCloneError and no menu opened. On the web the menu
  *     goes to the in-app context menu, without any clone;
+ *   - #148: that in-app menu was asked for but never drawn. It must show at
+ *     the pointer, run the entry chosen, and close;
  *   - #149: on the web every design shared assets/design/design.json at the
  *     drive root, so a new design showed the shapes of earlier ones. Each
  *     design must start empty and keep its file in its own document folder.
@@ -184,18 +186,41 @@ test('right-click asks for the in-app menu, without DataCloneError', async ({ pa
 })
 
 test('the in-app menu appears on right-click', async ({ page }) => {
-  test.fixme(
-    true,
-    'Known bug, web: App.svelte keeps `_showContextMenu` in a plain `let` in a runes-mode ' +
-      'component, so the show-web-menu handler sets it and nothing re-renders. The items ' +
-      'are requested (see the test above) but no menu is ever drawn.'
-  )
   const canvas = await openDesign(page)
   await drawRectangle(page, canvas)
+  const rows = page.locator('.adobe-layer-row')
+  await expect(rows).toHaveCount(1)
   const box = await canvas.boundingBox()
   if (!box) throw new Error('the canvas has no box')
-  await page.mouse.click(box.x + 250, box.y + 220, { button: 'right' })
-  await expect(page.getByText('Bring forward', { exact: true })).toBeVisible()
+  const shape = { x: box.x + 250, y: box.y + 220 }
+  const menu = page.locator('.context-menu-root')
+  const bringForward = menu.getByText('Bring forward', { exact: true })
+
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await expect(bringForward).toBeVisible()
+  // At the pointer: the menu's left edge, whether it opens below or above.
+  await expect
+    .poll(async () => Math.abs(((await menu.boundingBox())?.x ?? 0) - shape.x))
+    .toBeLessThan(10)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  // A second right-click, off the shape, replaces the menu and its items: the
+  // entries act on what is under the pointer, not on the earlier selection.
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await expect(bringForward).toBeVisible()
+  await page.mouse.click(box.x + 60, box.y + 60, { button: 'right' })
+  await expect(bringForward).toHaveCount(0)
+  await expect(menu).toHaveCount(1)
+  await expect(menu.getByText('Full width', { exact: true })).toBeVisible()
+  await page.mouse.click(box.x + 20, box.y + 20)
+  await expect(menu).toHaveCount(0)
+
+  // A choice runs, and closes the menu.
+  await page.mouse.click(shape.x, shape.y, { button: 'right' })
+  await menu.getByText('Delete', { exact: true }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(rows).toHaveCount(0)
 })
 
 test('a new design starts empty and has a file of its own (#149)', async ({ page }) => {
