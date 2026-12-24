@@ -45,12 +45,15 @@ const outDir = mkdtempSync(path.join(tmpdir(), 'html-style-set-content-'))
 const compiled = path.join(outDir, 'bundle.mjs')
 const ext =
   './src/renderer/src/extensions/tiptap/CustomHtmlStyleExtension/CustomHtmlStyleExtension.ts'
+const textStyle =
+  './src/renderer/src/extensions/tiptap/CustomTextStyleExtension/CustomTextStyleExtension.ts'
 const variableMarkup =
   './src/renderer/src/extensions/tiptap/CustomVarExtension/utils/variableMarkup.utils.ts'
 const entry = [
   `export { Editor, Node as TiptapNode } from '@tiptap/core'`,
   `export { default as StarterKit } from '@tiptap/starter-kit'`,
   `export * from ${JSON.stringify(ext)}`,
+  `export { CustomTextStyleExtension } from ${JSON.stringify(textStyle)}`,
   `export * from ${JSON.stringify(variableMarkup)}`
 ].join('\n')
 // Read from stdin with cwd = repo root, so imports resolve against node_modules.
@@ -181,6 +184,25 @@ check('the older <var> form still parses', paragraph(), [chip('client', 'ACME SA
 
 editor.commands.setContent('<p><span class="note">Texte</span></p>')
 check('any other span is still a styled span', paragraph()[0].type, 'inlineStyledSpan')
+
+// The same with the app's own text style, which reads the wrapper as a style:
+// there, text that is only a space was dropped with the wrapper.
+const styled = new m.Editor({
+  element: win.document.createElement('div'),
+  extensions: [
+    m.StarterKit.configure({ bold: false, italic: false, strike: false }),
+    m.CustomHtmlStyleExtension,
+    m.CustomTextStyleExtension,
+    VariableNode
+  ],
+  content: `<p>${wrap(`${chipHtml} `)}${chipHtml}</p>`
+})
+check(
+  'a single space typed inside such a wrapper is kept too',
+  styled.getJSON().content[0].content.map((node) => node.text ?? node.type),
+  ['variable', ' ', 'variable']
+)
+styled.destroy()
 
 editor.destroy()
 await win.happyDOM.close()
