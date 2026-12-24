@@ -24,6 +24,7 @@ import {
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
 import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
+import { withInitialSelection } from '../../utils/initialSelection'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
@@ -79,7 +80,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     if (!cloned.length) {
       cloned.push({ id: 'sheet-1', name: 'Sheet1', celldata: [] })
     }
-    setSheets(cloned)
+    setSheets(withInitialSelection(cloned))
   }
 
   const ensureWorkbookKey = () => setKey((k) => k + 1)
