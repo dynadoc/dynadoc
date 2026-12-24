@@ -10,16 +10,23 @@
  *
  * Guards: after an import with "Replace all worksheets", the workbook has
  * exactly the imported sheets, the first one in front, and the cells hold the
- * imported values.
+ * imported values. And after a reload the workbook looks the same (dynadoc#164):
+ * the saved snapshot kept the cells and nothing else, so merges, column widths,
+ * row heights, images and validation lists were gone.
  */
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import ExcelJS from 'exceljs'
 import * as XLSX from 'xlsx'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
-import { newTextDocument } from './support/app'
-import { selectCell, sheetCanvas } from './support/sheet'
+import { expectOpenDocumentPersisted, newTextDocument, uniqueToken } from './support/app'
+import { nameBox, savedSheets, selectCell, sheetCanvas } from './support/sheet'
+
+type WorkbookFile = { name: string; mimeType: string; buffer: Buffer }
 
 /** A small workbook made for the test: two sheets, values only. */
-function workbookFile(): { name: string; mimeType: string; buffer: Buffer } {
+function workbookFile(): WorkbookFile {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(
     book,
@@ -56,16 +63,14 @@ async function acceptUploads(page: Page): Promise<void> {
   })
 }
 
-test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({ page }) => {
-  await acceptUploads(page)
-  await newTextDocument(page)
-
+/** From an open text document, inserts a workbook with "Replace all worksheets". */
+async function insertWorkbook(page: Page, file: WorkbookFile): Promise<void> {
   await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
   // The label opens the Worksheet menu; the icon next to it inserts an empty one.
   await page.getByText('Worksheet', { exact: true }).first().click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByText('Insert existing Excel Worksheet').click()
-  await (await chooser).setFiles(workbookFile())
+  await (await chooser).setFiles(file)
 
   const modal = page.getByRole('dialog', { name: 'Import Spreadsheet' })
   await expect(modal).toBeVisible()
@@ -75,6 +80,13 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
   // The name box stays empty until a cell is clicked (#134), so wait on the
   // grid itself rather than on waitForSheet.
   await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+}
+
+test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({ page }) => {
+  await acceptUploads(page)
+  await newTextDocument(page)
+
+  await insertWorkbook(page, workbookFile())
 
   // Exactly the imported sheets, the first one in front.
   await expect(sheetTabs(page)).toHaveText(['Budget', 'Notes'])
@@ -96,4 +108,89 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
   await selectCell(page, 'B1')
   await selectCell(page, 'A1')
   await expect(formulaBar).toHaveText('7')
+})
+
+/** A 1 x 1 PNG. */
+const PIXEL =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
+/** A merged title, a wide column C, a tall row 2, a validation list on A3 and an image on E5. */
+async function styledWorkbookFile(title: string): Promise<WorkbookFile> {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Plan')
+  sheet.getCell('A1').value = title
+  sheet.mergeCells('A1:B1')
+  sheet.getColumn(3).width = 40
+  sheet.getRow(2).height = 60
+  sheet.getCell('A3').value = 'yes'
+  sheet.getCell('A3').dataValidation = {
+    type: 'list',
+    allowBlank: true,
+    formulae: ['"yes,no"']
+  }
+  const image = workbook.addImage({ base64: PIXEL, extension: 'png' })
+  sheet.addImage(image, { tl: { col: 4, row: 4 }, ext: { width: 120, height: 80 } })
+  workbook.addWorksheet('Notes').getCell('A1').value = 'second sheet'
+  return {
+    name: 'plan.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from(await workbook.xlsx.writeBuffer())
+  }
+}
+
+/** Clicks the grid at a distance from the corner of A1, and says which cell that is. */
+async function cellAt(page: Page, x: number, y: number): Promise<string> {
+  const box = await sheetCanvas(page).boundingBox()
+  if (!box) throw new Error('the grid has no box')
+  await page.mouse.click(box.x + 46 + x, box.y + 20 + y)
+  return (await nameBox(page).textContent()) ?? ''
+}
+
+/** The layout of styledWorkbookFile, as a person can tell from the grid. */
+async function expectStyledWorkbook(page: Page): Promise<void> {
+  // C is about 320 px wide: with default widths, 350 px from the left is E.
+  await expect.poll(() => cellAt(page, 350, 10), { message: 'column C is wide' }).toBe('C1')
+  // Row 2 is about 80 px high: with default heights, 75 px from the top is row 4.
+  await expect.poll(() => cellAt(page, 350, 75), { message: 'row 2 is tall' }).toBe('C2')
+  await expect
+    .poll(() => cellAt(page, 110, 10), { message: 'the place of B1 belongs to A1' })
+    .toMatch(/^A1/)
+
+  const image = page.locator('.luckysheet-modal-dialog-image img').filter({ visible: true })
+  await expect(image).toHaveCount(1)
+  await expect(image).toHaveAttribute('src', `data:image/png;base64,${PIXEL}`)
+
+  await expect.poll(() => cellAt(page, 30, 112), { message: 'A3 is selected' }).toBe('A3')
+  await page.locator('#luckysheet-dataVerification-dropdown-btn').click()
+  const choices = page.locator('#luckysheet-dataVerification-dropdown-List')
+  await expect(choices).toContainText('yes')
+  await expect(choices).toContainText('no')
+}
+
+test('an imported workbook looks the same after a reload', async ({ page }) => {
+  const title = uniqueToken()
+  await acceptUploads(page)
+  await newTextDocument(page)
+  await insertWorkbook(page, await styledWorkbookFile(title))
+  await expect(sheetTabs(page)).toHaveText(['Plan', 'Notes'])
+  await expectStyledWorkbook(page)
+
+  // The workbook is in the sheet's data file, and the document points at it.
+  await expect
+    .poll(
+      () => {
+        const file = savedSheets().find((sheet) => sheet.snapshot.includes(title))?.file
+        if (!file) return false
+        const main = path.resolve(path.dirname(file), '..', '..', 'index.html')
+        return existsSync(main) && readFileSync(main, 'utf8').includes(path.basename(file))
+      },
+      { message: 'the document and its workbook are saved', timeout: 30_000 }
+    )
+    .toBe(true)
+  await expectOpenDocumentPersisted()
+
+  await page.reload()
+  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+  await expect(sheetTabs(page)).toHaveText(['Plan', 'Notes'])
+  await expectStyledWorkbook(page)
 })
