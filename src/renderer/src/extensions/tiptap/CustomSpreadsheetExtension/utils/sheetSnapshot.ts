@@ -2,11 +2,12 @@
 // "snapshot": `sheets`, and `version`, the shape those sheets have.
 //
 // Version 1, which has no `version` key, kept only id, name, status and
-// celldata, so merges, sizes, images, validation and the rest were gone after a
-// reload (dynadoc#164). Version 2 is the whole fortune-sheet sheet object, less
-// what belongs to the open grid. Version 1 sheets are valid fortune-sheet
-// sheets with nothing but cells: they load as they are, and the next save
-// writes them as version 2.
+// celldata, so sizes, images, validation and the rest were gone after a reload
+// (dynadoc#164), the sheet's list of merges (config.merge) included: merged
+// cells were still drawn as one, from the `mc` each cell keeps. Version 2 is the
+// whole fortune-sheet sheet object, less what belongs to the open grid. Version
+// 1 sheets are valid fortune-sheet sheets with nothing but cells: they load as
+// they are, and the next save writes them as version 2.
 //
 // No import, so a smoke test can bundle it alone.
 // tests/smoke/spreadsheet-import-plan.test.mjs runs it.

@@ -10,8 +10,8 @@
  * which old sheets go; this checks each of those, and that the importer uses it.
  *
  * Then the imported sheets are saved and reloaded: sheetSnapshot.ts decides what
- * the document stores of them. It used to keep the cells only, so merges, sizes,
- * images and validation were gone after a reload (dynadoc#164).
+ * the document stores of them. It used to keep the cells only, so sizes, images,
+ * validation and the list of merges were gone after a reload (dynadoc#164).
  *
  * Usage
  *   npm run test:smoke:spreadsheet-import-plan
