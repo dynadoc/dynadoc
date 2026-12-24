@@ -604,19 +604,27 @@ function corsHeaders() {
   }
 }
 
-function sendJson(response, status, body) {
+function sendJson(response, status, body, headers = {}) {
   const payload = JSON.stringify(body)
   response.writeHead(status, {
     ...corsHeaders(),
+    ...headers,
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(payload)
   })
   response.end(payload)
 }
 
+/**
+ * Marks the refusal of something the stub does not implement. The e2e guard
+ * tells it from a real failure by this header, because a browser can lose the
+ * body of an answer when its page closes or reloads.
+ */
+const NOT_IMPLEMENTED = { 'X-Dynadoc-Stub': 'not-implemented' }
+
 /** The bridge's shape for a refusal: HTTP 400 and a bare `error` string. */
-function sendRefusal(response, message, status = 400) {
-  sendJson(response, status, { error: message })
+function sendRefusal(response, message, status = 400, headers = {}) {
+  sendJson(response, status, { error: message }, headers)
 }
 
 async function readBody(request) {
@@ -658,7 +666,9 @@ async function handleInvoke(request, response) {
       refusal(
         'multipart uploads are not implemented. They carry the drive upload channels, ' +
           'which need the full Dynadoc bridge.'
-      )
+      ),
+      400,
+      NOT_IMPLEMENTED
     )
     return
   }
@@ -680,7 +690,7 @@ async function handleInvoke(request, response) {
   const handler = channels[channel]
   if (!handler) {
     console.error(`refused  ${channel}`)
-    sendRefusal(response, unsupportedChannel(channel))
+    sendRefusal(response, unsupportedChannel(channel), 400, NOT_IMPLEMENTED)
     return
   }
 
@@ -777,7 +787,8 @@ const server = createServer((request, response) => {
           '/api/ipc/invoke-binary and /api/ipc/send. Uploads, conversion, sharing, ' +
           'collaboration and file watching need the full Dynadoc bridge.'
       ),
-      404
+      404,
+      NOT_IMPLEMENTED
     )
     return
   }
