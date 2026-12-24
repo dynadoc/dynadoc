@@ -616,15 +616,15 @@ function sendJson(response, status, body, headers = {}) {
 }
 
 /**
- * Marks the refusal of something the stub does not implement. The e2e guard
- * tells it from a real failure by this header, because a browser can lose the
- * body of an answer when its page closes or reloads.
+ * The bridge's shape for a refusal: HTTP 400 and a bare `error` string.
+ *
+ * The reason is also in a header, in base64 since a message can hold any
+ * character. A page that reloads loses the body of the answers in flight, not
+ * their headers: the e2e guard can still tell why the call was refused.
  */
-const NOT_IMPLEMENTED = { 'X-Dynadoc-Stub': 'not-implemented' }
-
-/** The bridge's shape for a refusal: HTTP 400 and a bare `error` string. */
-function sendRefusal(response, message, status = 400, headers = {}) {
-  sendJson(response, status, { error: message }, headers)
+function sendRefusal(response, message, status = 400) {
+  const reason = Buffer.from(String(message).slice(0, 1000), 'utf8').toString('base64')
+  sendJson(response, status, { error: message }, { 'X-Dynadoc-Stub-Error': reason })
 }
 
 async function readBody(request) {
@@ -666,9 +666,7 @@ async function handleInvoke(request, response) {
       refusal(
         'multipart uploads are not implemented. They carry the drive upload channels, ' +
           'which need the full Dynadoc bridge.'
-      ),
-      400,
-      NOT_IMPLEMENTED
+      )
     )
     return
   }
@@ -690,7 +688,7 @@ async function handleInvoke(request, response) {
   const handler = channels[channel]
   if (!handler) {
     console.error(`refused  ${channel}`)
-    sendRefusal(response, unsupportedChannel(channel), 400, NOT_IMPLEMENTED)
+    sendRefusal(response, unsupportedChannel(channel))
     return
   }
 
@@ -787,8 +785,7 @@ const server = createServer((request, response) => {
           '/api/ipc/invoke-binary and /api/ipc/send. Uploads, conversion, sharing, ' +
           'collaboration and file watching need the full Dynadoc bridge.'
       ),
-      404,
-      NOT_IMPLEMENTED
+      404
     )
     return
   }

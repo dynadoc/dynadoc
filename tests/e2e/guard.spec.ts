@@ -109,3 +109,9 @@ for (const { name, answer } of [
     ])
   })
 }
+
+test("a failure that is not the stub's is reported when its text never comes", async () => {
+  await page.route(/\/api\/ipc\/watch/, (route) => route.fulfill({ status: 502, body: 'Bad' }))
+  const response = await TEXT['its text never comes'](await call('GET /api/ipc/watch'))
+  expect(await issuesFor(response)).toEqual([expect.stringContaining('GET /api/ipc/watch 502')])
+})
