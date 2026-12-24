@@ -9,6 +9,7 @@ import { createSheetYjs } from "../../collab/collab";
 import { nodeApi } from '../../../../../utils/shims/node'
 import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
+import { SHEET_SNAPSHOT_VERSION, toSheetSnapshot } from '../../utils/sheetSnapshot'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
 
@@ -166,30 +167,6 @@ export default function ReactSpreadsheetEditor({
     }
   }, [rootPath, disableCollab])
 
-  function sheetDataToCelldata(sheet: any) {
-    const celldata: any[] = []
-
-    if (!sheet?.data) return celldata
-
-    for (let r = 0; r < sheet.data.length; r++) {
-      const row = sheet.data[r]
-      if (!row) continue
-
-      for (let c = 0; c < row.length; c++) {
-        let cell = row[c]
-        if (cell != null) {
-          if (cell && typeof cell === 'object' && cell.f) {
-            cell = { ...cell, v: undefined }
-          }
-          celldata.push({ r, c, v: cell })
-        }
-      }
-    }
-
-    return celldata
-  }
-
-
   /* -------------------------------------------
    * Snapshot saver (debounced)
    * -----------------------------------------*/
@@ -202,17 +179,11 @@ export default function ReactSpreadsheetEditor({
 
       const sheets = workbookRef.current.getAllSheets()
 
-      const normalized = sheets.map(s => ({
-        id: s.id,
-        name: s.name,
-        status: s.status,
-        // celldata: s.data ?? []
-        celldata: sheetDataToCelldata(s)
-      }))
+      const normalized = toSheetSnapshot(sheets)
 
       ydocRef.current.transact(() => {
         ySnapshotRef.current!.set("sheets", normalized)
-        // ySnapshotRef.current!.set("sheets", sheets)
+        ySnapshotRef.current!.set("version", SHEET_SNAPSHOT_VERSION)
       }, LOCAL_ORIGIN)
 
       console.log("[Sheet] snapshot saved", { sheets, normalized })
