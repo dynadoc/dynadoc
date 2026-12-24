@@ -11,12 +11,16 @@
  * Guards: after an import with "Replace all worksheets", the workbook has
  * exactly the imported sheets, the first one in front, and the cells hold the
  * imported values.
+ *
+ * Also here, as it needs a sheet inside a text document: a right-click on the
+ * frame of the sheet shows the in-app layout menu (#148), and one on a cell
+ * still shows the grid's own menu, alone.
  */
 import * as XLSX from 'xlsx'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import { newTextDocument } from './support/app'
-import { selectCell, sheetCanvas } from './support/sheet'
+import { nameBox, selectCell, sheetCanvas, waitForSheet } from './support/sheet'
 
 /** A small workbook made for the test: two sheets, values only. */
 function workbookFile(): { name: string; mimeType: string; buffer: Buffer } {
@@ -72,9 +76,9 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
   await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
   await modal.getByRole('button', { name: 'Import', exact: true }).click()
   await expect(modal).toBeHidden()
-  // The name box stays empty until a cell is clicked (#134), so wait on the
-  // grid itself rather than on waitForSheet.
-  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+  await waitForSheet(page)
+  // Imported sheets come with a complete selection (#134).
+  await expect(nameBox(page)).toHaveText('A1')
 
   // Exactly the imported sheets, the first one in front.
   await expect(sheetTabs(page)).toHaveText(['Budget', 'Notes'])
@@ -90,10 +94,38 @@ test('an .xlsx inserted with "Replace all worksheets" shows its cells', async ({
 
   // The second sheet came in too.
   await sheetTabs(page).filter({ hasText: 'Notes' }).click()
-  // The tabs sit under the grid: bring its top back into view, then pick
-  // another cell first, since a fresh tab's name box reads "A1:NaN" (#134).
+  // The second imported sheet starts on A1 too, not "A1:NaN" (#134).
+  await expect(nameBox(page)).toHaveText('A1')
+  // The tabs sit under the grid: bring its top back into view.
   await sheetCanvas(page).evaluate((canvas) => canvas.scrollIntoView({ block: 'start' }))
-  await selectCell(page, 'B1')
   await selectCell(page, 'A1')
   await expect(formulaBar).toHaveText('7')
+})
+
+test('a sheet in a document shows its menu on the frame, the grid keeps its own (#148)', async ({
+  page
+}) => {
+  await newTextDocument(page)
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  // The label opens the Worksheet menu; its first entry inserts an empty one.
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  await page.getByText('Insert New Excel Worksheet').click()
+  await expect(sheetCanvas(page)).toBeVisible({ timeout: 60_000 })
+  const menu = page.locator('.context-menu-root')
+  const gridMenu = page.locator('.fortune-context-menu').filter({ visible: true })
+
+  // The sheet's own toolbar, over the grid, belongs to the frame.
+  await page.locator('.spreadsheet-node-view').hover()
+  await page.getByTitle('Delete spreadsheet').click({ button: 'right' })
+  await expect(menu).toHaveCount(1)
+  await expect(menu.getByText('Full width', { exact: true })).toBeVisible()
+  await expect(gridMenu).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+
+  const box = await sheetCanvas(page).boundingBox()
+  if (!box) throw new Error('the grid has no box')
+  await page.mouse.click(box.x + 200, box.y + 150, { button: 'right' })
+  await expect(gridMenu).toHaveCount(1)
+  await expect(menu).toHaveCount(0)
 })
