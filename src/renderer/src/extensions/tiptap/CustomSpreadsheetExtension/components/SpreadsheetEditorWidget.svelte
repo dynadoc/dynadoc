@@ -99,15 +99,16 @@
     // FortuneSheet measures its container once on mount and only re-fits on a
     // window resize. In full-bleed mode the container's real height isn't
     // settled at mount, so the grid paints into a zero-height box. Nudge it to
-    // re-measure whenever the host element resizes to a non-zero size.
+    // re-measure whenever the host element resizes to a non-zero size. That
+    // includes coming back from a hidden tab at the same height as before: any
+    // resize sent meanwhile made the hidden grid measure itself as empty.
     if (_rootEl && typeof ResizeObserver !== 'undefined') {
       let lastH = 0
       _resizeObserver = new ResizeObserver(() => {
         const h = _rootEl?.clientHeight ?? 0
-        if (h > 0 && h !== lastH) {
-          lastH = h
-          window.dispatchEvent(new Event('resize'))
-        }
+        if (h === lastH) return
+        lastH = h
+        if (h > 0) window.dispatchEvent(new Event('resize'))
       })
       _resizeObserver.observe(_rootEl)
     }
