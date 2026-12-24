@@ -20,6 +20,7 @@
     __provider,
     __awareness,
     __onSelect,
+    __onContextMenu,
     __syncTick
   }: {
     __canvaId: any
@@ -29,6 +30,7 @@
     __provider: any
     __awareness: any
     __onSelect: any
+    __onContextMenu: (e: MouseEvent) => void
     __syncTick: number
   } = $props()
 
@@ -112,6 +114,8 @@
    * ------------------------------ */
 
   function onPointerDown(e: PointerEvent) {
+    // A right-click selects on `contextmenu`, as on the canvas.
+    if (e.button !== 0) return
     __onSelect?.(__shape.id, e)
     // enterEditMode()
   }
@@ -168,6 +172,7 @@
     _$_wysiwygEditorsList.register(__shape.id, editor, '', editorEl, null, null, false)
 
     editorEl.addEventListener('pointerdown', onPointerDown)
+    editorEl.addEventListener('contextmenu', __onContextMenu)
     editorEl.addEventListener('dblclick', onDblClick)
   })
 
