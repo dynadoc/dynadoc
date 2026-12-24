@@ -88,12 +88,11 @@ export const ALLOWED_STUB_FAILURES: Array<{
 }> = [
   {
     channel: 'fs:readFile',
-    arg: /\.(config|info)\.json$/,
+    arg: /^home\/.*\.(config|info)\.json$/,
     error: /^ENOENT/,
     why:
       'a new document is opened before its sidecar files are read back; the app falls back ' +
-      'to defaults. Some of these probes resolve against the drive root ("New Document.config.json"), ' +
-      'which is worth a look in the app but is not what these specs guard.'
+      'to defaults. Only in the home folder: a read at the drive root is the bug of #70.'
   },
   {
     channel: 'fs:readFile',
