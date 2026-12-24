@@ -119,6 +119,22 @@ export const ALLOWED_STUB_FAILURES: Array<{
 const REFUSED_BY_DESIGN =
   /^\[dynadoc local stub\] .*(is not implemented|are not implemented|implemented nowhere)/
 
+/**
+ * Refusals by design recognised by route and status alone, for when the answer
+ * cannot be read: the browser drops it once the page is gone. Only for a route
+ * the stub never serves, so that this status cannot mean anything else. An
+ * answer that can be read is always judged on what it says.
+ */
+const REFUSED_ROUTES: Array<{ route: string; status: number; why: string }> = [
+  {
+    route: 'GET /api/ipc/watch',
+    status: 404,
+    why:
+      'file watching is refused by the stub by design. The app opens this stream with a ' +
+      'document, so the refusal can land while the page is closing.'
+  }
+]
+
 export class Guard {
   readonly issues: string[] = []
   private readonly extraConsole: AllowEntry[] = []
@@ -175,12 +191,13 @@ export class Guard {
   private async checkFailedResponse(response: Response): Promise<void> {
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
+    // The page may be gone by now; the route and status are then all we know.
+    const body = await response.text().catch(() => '')
     let error = ''
     try {
-      const body = await response.json()
-      error = String(body?.error ?? '')
+      error = String(JSON.parse(body)?.error ?? '')
     } catch {
-      // The page may be gone by now; the status alone is then all we know.
+      // Not the stub's JSON: nothing to match an allow-list entry on.
     }
     const failure: StubFailure = {
       route: `${request.method()} ${new URL(response.url()).pathname}`,
@@ -190,6 +207,10 @@ export class Guard {
       error
     }
     if (REFUSED_BY_DESIGN.test(failure.error)) return
+    const refusedRoute = REFUSED_ROUTES.some(
+      (entry) => entry.route === failure.route && entry.status === failure.status
+    )
+    if (!body && refusedRoute) return
     const allowed = [...ALLOWED_STUB_FAILURES, ...this.extraStubFailures].some(
       (entry) =>
         entry.channel === failure.channel && entry.arg.test(failure.arg) && entry.error.test(error)
