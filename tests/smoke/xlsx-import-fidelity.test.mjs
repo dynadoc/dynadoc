@@ -511,7 +511,10 @@ const recalculate = (tables) => {
 const exportTables = async (tables) => {
   const blob = await FortuneExcel.transformFortuneToExcel(
     {
-      current: { getAllSheets: () => M.prepareSheetsForExport(tables), getSheet: () => tables[0] }
+      current: {
+        getAllSheets: () => M.prepareSheetsForExport(tables, 'xlsx'),
+        getSheet: () => tables[0]
+      }
     },
     'xlsx',
     false
@@ -847,6 +850,19 @@ const workbookXml = (b) => M.strFromU8(M.unzipSync(b)['xl/workbook.xml'])
 // --- cell types: numbers are exported as numbers, text as text (#132) --------
 const typeName = (type) =>
   Object.keys(ExcelJS.ValueType).find((name) => ExcelJS.ValueType[name] === type)
+const exportedCsv = async (tables) => {
+  const blob = await FortuneExcel.transformFortuneToExcel(
+    {
+      current: {
+        getAllSheets: () => M.prepareSheetsForExport(tables, 'csv'),
+        getSheet: () => tables[0]
+      }
+    },
+    'csv',
+    false
+  )
+  return (await blob.text()).split('\n')
+}
 const exportedCells = async (tables) => {
   const book = new ExcelJS.Workbook()
   await book.xlsx.load((await exportTables(tables)).bytes)
@@ -907,7 +923,27 @@ const exportedCells = async (tables) => {
     const got = cellAt(`A${row + 1}`)
     check(`export: ${what} gives ${json(want)}`, json(got) === json(want), json(got))
   })
-  check('export: the live workbook is not changed', json(tables) === before)
+  // Formulas typed in the grid, and formulas of a document imported before the
+  // import gave cells their type.
+  const formulas = [
+    [{ v: 0, m: '0', f: '=A1-A1', ct: general }, '0'],
+    [{ v: false, m: 'FALSE', f: '=1>2', ct: { fa: 'General', t: 'b' } }, 'false'],
+    [{ v: '0', f: '=A1-A1' }, '0'],
+    [{ v: '690', f: '=A1*2' }, '690'],
+    [{ v: 'x', m: 'x', f: '="x"', ct: { fa: 'General', t: 'g' } }, 'x']
+  ]
+  const csvTables = [{ id: 's', name: 'S', data: formulas.map(([cell]) => [cell]) }]
+  const beforeCsv = json(csvTables)
+  const csv = await exportedCsv(csvTables)
+  check(
+    'csv export: a formula goes out as its result, 0 and FALSE included',
+    json(csv) === json(formulas.map(([, want]) => want)),
+    json(csv)
+  )
+  check(
+    'export: the live workbook is not changed',
+    json(tables) === before && json(csvTables) === beforeCsv
+  )
 }
 {
   const book = new ExcelJS.Workbook()
@@ -952,6 +988,16 @@ const exportedCells = async (tables) => {
     'import: a bold TRUE shows TRUE in the grid, not 1',
     bold.v === true && bold.m === 'TRUE' && bold.bl === 1,
     json(bold)
+  )
+  const csv = await exportedCsv(toTables(typed.sheets))
+  check(
+    'import then csv export: numbers, booleans and results are all there, 0 and FALSE included',
+    json(csv) ===
+      json([
+        ...['345', '690', '1e-7', '345', '01234', 'true', '34', '0.2', 'true', 'false'],
+        ...['false', 'false', '0', '345', '12345678901234567890']
+      ]),
+    json(csv)
   )
   const cellAt = await exportedCells(toTables(typed.sheets))
   const want = {
