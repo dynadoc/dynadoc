@@ -11,8 +11,8 @@
  * Guards: after an import with "Replace all worksheets", the workbook has
  * exactly the imported sheets, the first one in front, and the cells hold the
  * imported values. And after a reload the workbook looks the same (dynadoc#164):
- * the saved snapshot kept the cells and nothing else, so merges, column widths,
- * row heights, images and validation lists were gone.
+ * the saved snapshot kept the cells and nothing else, so column widths, row
+ * heights, images, validation lists and the sheet's list of merges were gone.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -152,9 +152,9 @@ async function expectStyledWorkbook(page: Page): Promise<void> {
   await expect.poll(() => cellAt(page, 350, 10), { message: 'column C is wide' }).toBe('C1')
   // Row 2 is about 80 px high: with default heights, 75 px from the top is row 4.
   await expect.poll(() => cellAt(page, 350, 75), { message: 'row 2 is tall' }).toBe('C2')
-  await expect
-    .poll(() => cellAt(page, 110, 10), { message: 'the place of B1 belongs to A1' })
-    .toMatch(/^A1/)
+  // Without the sheet's list of merges the two cells are still drawn as one, from
+  // what each cell keeps of the merge, but the name box reads "A1:B1".
+  await expect.poll(() => cellAt(page, 110, 10), { message: 'A1:B1 is merged' }).toBe('A1')
 
   const image = page.locator('.luckysheet-modal-dialog-image img').filter({ visible: true })
   await expect(image).toHaveCount(1)
