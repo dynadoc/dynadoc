@@ -25,6 +25,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import lodash from 'lodash'
 import * as Y from 'yjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -69,7 +70,7 @@ try {
   const { planReplaceAll, applyReplaceAll, celldataToData } = await load(
     'services/export/spreadsheetImportPlan.ts'
   )
-  const { toSheetSnapshot } = await load(
+  const { toSheetSnapshot, withTabOrder } = await load(
     'extensions/tiptap/CustomSpreadsheetExtension/utils/sheetSnapshot.ts'
   )
 
@@ -327,6 +328,28 @@ try {
     )
     const again = reload(toSheetSnapshot(sheets)).sheets
     check('and is the same once saved again', again[0].data, sheets[0].data)
+  }
+
+  {
+    // The tabs as the grid draws them, and "+", which gives the new sheet the
+    // number of sheets as its order.
+    const tabs = (sheets) => lodash.sortBy(sheets, (s) => Number(s.order)).map((s) => s.name)
+    const opensThenAdds = (stored, name) => {
+      const grid = gridWith([], stored[0].id)
+      grid.ctx.luckysheetfile = withTabOrder(structuredClone(stored))
+      core.addSheet(grid.ctx, { generateSheetId: () => name }, undefined, false, name)
+      return grid.ctx.luckysheetfile
+    }
+    const abc = ['A', 'B', 'C'].map((name) => ({ id: name, name, status: 0, celldata: [] }))
+    const live = opensThenAdds(abc, 'D')
+    check('a sheet added to a document from before #164 is the last tab', tabs(live), [...'ABCD'])
+    const { stored } = reload(toSheetSnapshot(live))
+    check('and still is after a save and a reload', tabs(withTabOrder(stored)), [...'ABCD'])
+    const moved = [
+      { id: 'A', name: 'A', order: 1 },
+      { id: 'B', name: 'B', order: 0 }
+    ]
+    check('tabs the user moved stay where they are', tabs(withTabOrder(moved)), ['B', 'A'])
   }
 
   // The importer uses the plan for "Replace all worksheets".
