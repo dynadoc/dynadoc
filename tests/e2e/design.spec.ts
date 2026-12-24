@@ -231,3 +231,21 @@ test('a design shows its shapes again after a reload (#149)', async ({ page }) =
   await canvas.click({ position: { x: 40, y: 40 } })
   await expect(page.locator('.adobe-layer-row').filter({ visible: true })).toHaveCount(1)
 })
+
+test('the narrow ribbon undoes and redoes a shape (#120)', async ({ page }) => {
+  const canvas = await openDesign(page)
+  const whole = { x: 0, y: 0, width: 4000, height: 4000 }
+  const blank = await inkIn(canvas, whole)
+  await drawRectangle(page, canvas)
+  await expect(page.locator('.adobe-layer-row').filter({ visible: true })).toHaveCount(1)
+
+  // The Layers panel folds in a narrow window: the canvas itself is checked.
+  await page.setViewportSize({ width: 700, height: 900 })
+  const ribbon = page.locator('.mobile-ribbon').filter({ visible: true })
+  await expect.poll(() => inkIn(canvas, whole)).toBeGreaterThan(blank)
+
+  await ribbon.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => inkIn(canvas, whole)).toBe(blank)
+  await ribbon.getByRole('button', { name: 'Redo' }).click()
+  await expect.poll(() => inkIn(canvas, whole)).toBeGreaterThan(blank)
+})
