@@ -493,7 +493,8 @@
     if (activeTab && scrollContainer) {
       // Small delay to ensure DOM is updated
       setTimeout(() => {
-        const activeEl = scrollContainer.querySelector('.tab-active')
+        // The list may be gone by now: a narrow window replaces it.
+        const activeEl = scrollContainer?.querySelector('.tab-active')
         if (activeEl) {
           activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
         }
