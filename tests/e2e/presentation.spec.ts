@@ -179,6 +179,29 @@ test('the slideshow shows the text typed into a slide', async ({ page, context }
   await expect(show.getByText('Mon titre')).toBeVisible()
 })
 
+test('Ctrl+Z in a slide undoes the slide, not the deck around it', async ({ page }) => {
+  // Two slides: the deck has a step of its own to undo, the added slide.
+  const stage = await newDeckWithContentSlide(page)
+  // Not every `li`: the thumbnail of this layout holds a bulleted list.
+  const slides = page.getByRole('complementary', { name: 'Slides' }).locator('ol > li')
+  const boxes = slideEditors(page)
+  await expect(boxes).not.toHaveCount(0)
+  const boxCount = await boxes.count()
+
+  // Selects the title box by its edge: a click inside would start editing.
+  await stage.scrollIntoViewIfNeeded()
+  const box = await stage.boundingBox()
+  if (!box) throw new Error('the slide has no box')
+  const scale = box.width / SLIDE_WIDTH
+  await page.mouse.click(box.x + 66 * scale, box.y + 95 * scale)
+  await page.keyboard.press('Delete')
+  await expect(boxes).toHaveCount(boxCount - 1)
+
+  await page.keyboard.press('Control+z')
+  await expect(boxes).toHaveCount(boxCount)
+  await expect(slides).toHaveCount(2)
+})
+
 test('export to .pptx and import it back', async () => {
   test.skip(
     true,
