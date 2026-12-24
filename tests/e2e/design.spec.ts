@@ -250,27 +250,47 @@ async function sendContextMenu(
   }, init)
 }
 
+/** Adds a text object, 260 x 80 px, `left` px from the left edge of the canvas. */
+async function addText(page: Page, canvas: Locator, left: number): Promise<void> {
+  await page
+    .getByTitle(/^Add text — /)
+    .filter({ visible: true })
+    .first()
+    .click()
+  await canvas.click({ position: { x: left, y: 150 } })
+  await expect(page.locator('.skia-text')).toBeVisible()
+}
+
 // With a menu open, its backdrop takes the pointerdown of the next click: the
-// canvas must still pick the shape under the pointer, or Delete would remove
-// the one picked before.
-for (const gesture of ['right-click', 'Mac Ctrl+click'] as const) {
-  test(`with a menu open, a ${gesture} on another shape picks that shape`, async ({ page }) => {
+// object under the pointer must still be picked, or Delete would remove the one
+// picked before. A text is not drawn on the canvas, it is an element over it.
+for (const [gesture, target] of [
+  ['right-click', 'rectangle'],
+  ['Mac Ctrl+click', 'rectangle'],
+  ['right-click', 'text'],
+  ['Mac Ctrl+click', 'text']
+] as const) {
+  test(`with a menu open, a ${gesture} on another object (${target}) picks it`, async ({ page }) => {
     const canvas = await openDesign(page)
     await drawRectangle(page, canvas)
     const rows = page.locator('.adobe-layer-row')
     await expect(rows).toHaveCount(1)
     // The tool stays on after a shape: a click to select the canvas would draw.
-    await dragRectangle(page, canvas, 480)
+    if (target === 'text') await addText(page, canvas, 480)
+    else await dragRectangle(page, canvas, 480)
     await expect(rows).toHaveCount(2)
     // The Layers panel lists the shapes in the order they were drawn.
     const [firstRow, secondRow] = [rows.nth(0), rows.nth(1)]
     const box = await canvas.boundingBox()
     if (!box) throw new Error('the canvas has no box')
-    const y = box.y + 220
+    const y = box.y + 190
     const first = box.x + 230
     const second = box.x + 580
     const menu = page.locator('.context-menu-root')
 
+    // A new text is added to the selection: start from the first shape alone.
+    await firstRow.click()
+    await expect(secondRow).not.toHaveClass(/\bselected\b/)
     await page.mouse.click(first, y, { button: 'right' })
     await expectMenuAt(page, first)
     await expect(firstRow).toHaveClass(/\bselected\b/)
@@ -304,11 +324,34 @@ for (const gesture of ['right-click', 'Mac Ctrl+click'] as const) {
 
     await menu.getByText('Delete', { exact: true }).click()
     await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText('Rectangle')
     // The first shape is the one left: it still answers a right-click.
     await page.mouse.click(first, y, { button: 'right' })
     await expect(menu.getByText('Bring forward', { exact: true })).toBeVisible()
   })
 }
+
+test('a right-click on a text of the selection keeps the whole selection', async ({ page }) => {
+  const canvas = await openDesign(page)
+  await drawRectangle(page, canvas)
+  await addText(page, canvas, 480)
+  const selected = page.locator('.adobe-layer-row.selected')
+  // A new text joins the selection the rectangle was in.
+  await expect(selected).toHaveCount(2)
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('the canvas has no box')
+  const y = box.y + 190
+
+  // From no menu, then with one open on the rectangle.
+  await page.mouse.click(box.x + 580, y, { button: 'right' })
+  await expectMenuAt(page, box.x + 580)
+  await expect(selected).toHaveCount(2)
+  await page.mouse.click(box.x + 230, y, { button: 'right' })
+  await expectMenuAt(page, box.x + 230)
+  await page.mouse.click(box.x + 580, y, { button: 'right' })
+  await expectMenuAt(page, box.x + 580)
+  await expect(selected).toHaveCount(2)
+})
 
 test('a new design starts empty and has a file of its own (#149)', async ({ page }) => {
   const rows = page.locator('.adobe-layer-row').filter({ visible: true })
