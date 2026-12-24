@@ -869,6 +869,24 @@ const exportedCells = async (tables) => {
     ['a variable holding 01234', { v: '01234', m: '01234', ct: textFormat }, ['String', '01234']],
     ['345 formatted as text', { v: '345', m: '345', ct: textFormat }, ['String', '345']],
     ['01234 without a type', { v: '01234' }, ['String', '01234']],
+    [
+      'a 20-digit identifier without a type',
+      { v: '12345678901234567890' },
+      ['String', '12345678901234567890']
+    ],
+    [
+      'a 16-digit card number without a type',
+      { v: '4111111111111111' },
+      ['String', '4111111111111111']
+    ],
+    ['15 digits without a type', { v: '123456789012345' }, ['Number', 123456789012345]],
+    ['a computed decimal without a type', { v: '0.30000000000000004' }, ['Number', 0.1 + 0.2]],
+    [
+      'a decimal longer than a number can hold',
+      { v: '0.12345678901234567890' },
+      ['String', '0.12345678901234567890']
+    ],
+    ['a boolean imported as 1', { v: '1', ct: { fa: 'General', t: 'b' } }, ['Boolean', true]],
     ['text marked by an apostrophe', { v: '345', qp: 1 }, ['String', '345']],
     ['text of an imported file', { v: '345', ct: { fa: 'General', t: 'g' } }, ['String', '345']],
     [
@@ -903,8 +921,24 @@ const exportedCells = async (tables) => {
   sheet.getCell('A7').value = { formula: '"3"&"4"', result: '34' }
   sheet.getCell('A8').value = 0.2
   sheet.getCell('A8').numFmt = '0.00'
+  sheet.getCell('A9').value = true
+  sheet.getCell('A10').value = false
+  sheet.getCell('A11').value = { formula: '1>2', result: false }
+  sheet.getCell('A12').value = { formula: '1>2', result: false }
+  sheet.getCell('A13').value = { formula: '1-1', result: 0 }
+  sheet.getCell('A14').value = 345
+  for (const bold of ['A9', 'A10', 'A12', 'A14']) sheet.getCell(bold).font = { bold: true }
+  sheet.getCell('A15').value = 'inline'
+  // Text written in the cell itself, which exceljs does not do.
+  const zip = M.unzipSync(new Uint8Array(await book.xlsx.writeBuffer()))
+  zip['xl/worksheets/sheet1.xml'] = M.strToU8(
+    M.strFromU8(zip['xl/worksheets/sheet1.xml']).replace(
+      /<c r="A15"[^>]*>.*?<\/c>/,
+      '<c r="A15" t="inlineStr"><is><t>12345678901234567890</t></is></c>'
+    )
+  )
   const typed = await M.importXlsxFile(
-    new File([await book.xlsx.writeBuffer()], 'types.xlsx', { type: XLSX_TYPE }),
+    new File([M.zipSync(zip)], 'types.xlsx', { type: XLSX_TYPE }),
     () => 'unused'
   )
   const number = cellOf(typed.sheets, 'Types', 'A1')
@@ -912,6 +946,12 @@ const exportedCells = async (tables) => {
     'import: a General number is a number cell, so the grid can sum it',
     json([number.v, number.m, number.ct]) === json([345, '345', { fa: 'General', t: 'n' }]),
     json(number)
+  )
+  const bold = cellOf(typed.sheets, 'Types', 'A9')
+  check(
+    'import: a bold TRUE shows TRUE in the grid, not 1',
+    bold.v === true && bold.m === 'TRUE' && bold.bl === 1,
+    json(bold)
   )
   const cellAt = await exportedCells(toTables(typed.sheets))
   const want = {
@@ -922,7 +962,14 @@ const exportedCells = async (tables) => {
     A5: ['String', '01234'],
     A6: ['Boolean', true],
     A7: ['Formula', '"3"&"4"', '34'],
-    A8: ['Number', 0.2]
+    A8: ['Number', 0.2],
+    A9: ['Boolean', true],
+    A10: ['Boolean', false],
+    A11: ['Formula', '1>2', false],
+    A12: ['Formula', '1>2', false],
+    A13: ['Formula', '1-1', 0],
+    A14: ['Number', 345],
+    A15: ['String', '12345678901234567890']
   }
   for (const [address, expected] of Object.entries(want)) {
     const got = cellAt(address)
