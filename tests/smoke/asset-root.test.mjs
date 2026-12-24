@@ -10,6 +10,8 @@
 //   root. The same helper serves slides and sheets. And the file name never
 //   moved past `design.json`: the web `fs:readdir` answers entry objects, which
 //   the name picker read as "[object Object]".
+//   #70: the expiry badges looked for a document's .config.json and .info.json
+//   the same way, and read them at the drive root.
 //
 // Usage
 //   npm run test:smoke:asset-root
@@ -56,10 +58,8 @@ try {
     }
     return import(`file://${compiled}`)
   }
-  const { documentAssetRoot, isDriveRootAssetPath, copyDriveRootStore } = await compile(
-    SOURCE,
-    'assetRoot.mjs'
-  )
+  const { documentAssetRoot, documentSidecarLocation, isDriveRootAssetPath, copyDriveRootStore } =
+    await compile(SOURCE, 'assetRoot.mjs')
   const { pickUniqueName, directoryEntryName } = await compile(UNIQUE_NAME, 'uniqueName.mjs')
 
   // What a web document got before the fix: the desktop fallback
@@ -116,6 +116,49 @@ try {
       rootOutsideCache: () => 'outside'
     }),
     '/x/Doc'
+  )
+
+  // Where the configuration and info files of a document are read.
+  const sidecar = (documentPath, { isDirectory = false, isDesktop = false } = {}) => {
+    const { dir, baseName } = documentSidecarLocation({
+      documentPath,
+      cacheDir: isDesktop ? '/cache' : 'cache',
+      isDesktop,
+      isDirectory,
+      rootFromCache: isDesktop ? () => '/cache/u/Doc' : desktopFallback,
+      path: path.posix
+    })
+    return `${dir}/${baseName}.config.json`
+  }
+  check(
+    'web: the config of a document folder is inside it',
+    sidecar('home/0f/New Document', { isDirectory: true }),
+    'home/0f/New Document/index.config.json'
+  )
+  check(
+    'web: a dot in the folder name is not an extension',
+    sidecar('home/0f/Plan v1.2', { isDirectory: true }),
+    'home/0f/Plan v1.2/index.config.json'
+  )
+  check(
+    'web: the config of a main file is next to it',
+    sidecar('home/0f/New Document/index.html'),
+    'home/0f/New Document/index.config.json'
+  )
+  check(
+    'web: the config of a loose file has its name',
+    sidecar('home/Welcome.html'),
+    'home/Welcome.config.json'
+  )
+  check(
+    'desktop: the config of a main file, unchanged',
+    sidecar('/cache/u/Doc/index.html', { isDesktop: true }),
+    '/cache/u/Doc/index.config.json'
+  )
+  check(
+    'desktop: the config of a document folder is its main file one',
+    sidecar('/cache/u/Doc', { isDesktop: true, isDirectory: true }),
+    '/cache/u/Doc/index.config.json'
   )
 
   check('shared store path', isDriveRootAssetPath('assets/design/design.json', 'design'), true)

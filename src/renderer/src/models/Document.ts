@@ -65,7 +65,7 @@ import {
   convertDocxToHtml,
   convertHtmlToDocx
 } from '../utils/documentFileUtils'
-import { documentAssetRoot } from '../utils/assetRoot'
+import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
 import { NavigationTab } from './Tab'
 import { type } from 'process'
 import SecurityHelpers from '../utils/SecurityHelpers'
@@ -3147,9 +3147,22 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     try {
       const cacheDir = await window.api.getCacheDir()
       if (!cacheDir) return null
-      const cachePath = getFileRootFromBaseDir(cacheDir, documentPath)
+      let isDirectory = false
+      if (await nodeApi.fsPromises.exists(documentPath)) {
+        // The web answers the bridge's drive entry, the desktop a Stats object.
+        const stat = await nodeApi.fsPromises.stat(documentPath)
+        isDirectory =
+          typeof stat?.isDirectory === 'function' ? stat.isDirectory() : Boolean(stat?.is_dir)
+      }
+      const { dir: cachePath, baseName } = documentSidecarLocation({
+        documentPath,
+        cacheDir,
+        isDesktop: Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop,
+        isDirectory,
+        rootFromCache: getFileRootFromBaseDir,
+        path: nodeApi.path
+      })
       if (!cachePath || !(await nodeApi.fsPromises.exists(cachePath))) return null
-      const baseName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
       const configRaw = await DocumentModel._getConfigurationFileContentAsync(
         cachePath,
         false,
