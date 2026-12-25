@@ -4,6 +4,7 @@
  */
 import type { Node as PMNode } from 'prosemirror-model'
 import type { Transaction } from 'prosemirror-state'
+import { CustomFileIncludeExtensionProps } from '../CustomFileIncludeExtension/utils/common.utils'
 import { getMonacoContentBySrc } from './monacoContentRegistry'
 
 export interface FindOptions {
@@ -49,9 +50,15 @@ function inlineText(node: PMNode): string {
   return text
 }
 
-/** Text suggested for deletion belongs to the review until it is resolved. */
-const isSuggestedDeletion = (node: PMNode): boolean =>
-  node.type.name === 'review' && node.attrs.mode === 'delete'
+/**
+ * Whether the text inside a node is not the document's to change: an atom, an
+ * included file (shown read-only, and read again from its source), or text
+ * suggested for deletion, which belongs to the review until it is resolved.
+ */
+const locksContent = (node: PMNode): boolean =>
+  node.isAtom ||
+  node.type.name === CustomFileIncludeExtensionProps.name ||
+  (node.type.name === 'review' && node.attrs.mode === 'delete')
 
 /**
  * Every match in document order. A match may span several text nodes of the
@@ -78,7 +85,7 @@ export function findMatches(doc: PMNode, query: string, options: FindOptions = {
           results.push({ from: pos, to: pos + child.nodeSize, isAtom: true, locked: true })
         }
       } else if (!child.isLeaf) {
-        visit(child, pos + 1, locked || child.isAtom || isSuggestedDeletion(child))
+        visit(child, pos + 1, locked || locksContent(child))
       }
     })
   }

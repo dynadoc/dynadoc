@@ -4,8 +4,8 @@
  * Runs a headless Tiptap editor (happy-dom provides the DOM) with the find
  * extension and checks that a match may span formatting, that the replacement
  * takes the formatting of its first character, that Replace all is one undo
- * step, and that chips, code blocks, suggested deletions, read-only documents
- * and Suggesting mode are left alone.
+ * step, and that chips, code blocks, included files, suggested deletions,
+ * read-only documents and Suggesting mode are left alone.
  */
 
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
@@ -96,6 +96,13 @@ const Review = m.Node.create({
   parseHTML: () => [{ tag: 'review' }],
   renderHTML: ({ HTMLAttributes }) => ['review', HTMLAttributes, 0]
 })
+const Include = m.Node.create({
+  name: 'include',
+  group: 'block',
+  content: 'block+',
+  parseHTML: () => [{ tag: 'include' }],
+  renderHTML: () => ['include', 0]
+})
 const Monaco = m.Node.create({
   name: 'monacoCodeBlock',
   group: 'block',
@@ -110,7 +117,7 @@ const open = (content) => {
   win.document.body.appendChild(element)
   return new m.Editor({
     element,
-    extensions: [m.StarterKit, Chip, Review, Monaco, m.CustomFindReplaceExtension],
+    extensions: [m.StarterKit, Chip, Review, Include, Monaco, m.CustomFindReplaceExtension],
     content
   })
 }
@@ -187,21 +194,27 @@ check(
 )
 {
   m.registerMonacoContent('/doc/a.js', 'const acme = 1')
-  const html = '<p><review mode="delete">Acme</review></p><monaco src="a.js"></monaco><p>Acme</p>'
+  const html =
+    '<p><review mode="delete">Acme</review></p><monaco src="a.js"></monaco>' +
+    '<include><ul><li><p>Included Acme text</p></li></ul></include><p>Acme</p>'
   const editor = open(html)
   editor.commands.setFindQuery('acme')
   await Promise.resolve()
   let state
   m._$_findBar.subscribe((s) => (state = s))()
-  check('locked matches are found and counted', [state.totalCount, state.lockedCount], [3, 2])
+  check('locked matches are found and counted', [state.totalCount, state.lockedCount], [4, 3])
 
-  editor.commands.replaceCurrentMatch('X')
-  editor.commands.replaceCurrentMatch('X')
+  for (let i = 0; i < 3; i++) editor.commands.replaceCurrentMatch('X')
   check('Replace steps over locked matches', editor.getHTML(), open(html).getHTML())
   editor.commands.replaceCurrentMatch('X')
   check(
     'only the replaceable match changes',
     editor.getHTML(),
+    open(html).getHTML().replace('<p>Acme</p>', '<p>X</p>')
+  )
+  check(
+    'Replace all changes only that match too',
+    replaced(html, 'acme', 'X'),
     open(html).getHTML().replace('<p>Acme</p>', '<p>X</p>')
   )
   editor.destroy()
