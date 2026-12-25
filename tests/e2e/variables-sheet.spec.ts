@@ -5,7 +5,9 @@
  *   - the closing-dropdown bug: the @ menu in a cell closed after a key or
  *     two, so a name could not be typed out; it must stay open after every key;
  *   - picking a variable puts its value in the cell;
- *   - a variable inside a formula (`=B4*@taux`) computes.
+ *   - a variable inside a formula (`=B4*@taux`) computes;
+ *   - a formula with a variable still being typed when a sheet is added is
+ *     computed in its own sheet.
  */
 import { test, expect } from './support/fixtures'
 import { createFromDashboard, createVariableFromMenu, openApp, variableMenu } from './support/app'
@@ -63,4 +65,36 @@ test('a variable inside a formula computes', async ({ page }) => {
   await page.keyboard.press('Enter')
 
   await expectCellSum(page, 'C2', '20')
+})
+
+test('adding a sheet while a formula with a variable is typed keeps both', async ({ page }) => {
+  await selectCell(page, 'D1')
+  await page.keyboard.type('@taux', { delay: 40 })
+  await createVariableFromMenu(page, '0.2')
+  await page.keyboard.press('Enter')
+
+  const tabs = page.locator('.luckysheet-sheets-item-name').filter({ visible: true })
+  const firstSheet = tabs.filter({ hasText: /^sheet$/ })
+  const formulaBar = page.locator('.fortune-fx-input').filter({ visible: true }).first()
+  const addSheet = page.getByRole('button', { name: 'New sheet' }).filter({ visible: true })
+  await selectCell(page, 'C2')
+  await page.keyboard.type('=@taux*70', { delay: 40 })
+  await addSheet.click()
+  await expect(tabs).toHaveCount(2)
+  await waitForSheet(page)
+  await selectCell(page, 'C2')
+  await expect(formulaBar).toHaveText('')
+  await firstSheet.click()
+  await expectCellSum(page, 'C2', '14')
+  await expect(formulaBar).toHaveText('=@taux*70')
+
+  // The same when the formula typed takes the place of the one with a variable.
+  await selectCell(page, 'C2')
+  await page.keyboard.type('=3*5', { delay: 40 })
+  await addSheet.click()
+  await expect(tabs).toHaveCount(3)
+  await waitForSheet(page)
+  await firstSheet.click()
+  await expectCellSum(page, 'C2', '15')
+  await expect(formulaBar).toHaveText('=3*5')
 })

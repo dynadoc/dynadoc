@@ -21,6 +21,7 @@ import {
   type CellVarResolution
 } from '../../../CustomVarExtension/utils/sheetVariables.utils'
 import { showCellSource } from '../../utils/showCellSource'
+import { writeAfterCommit } from '../../utils/writeAfterCommit'
 
 export const VAR_SOURCE_KEY = 'varSource'
 
@@ -28,7 +29,14 @@ type SheetCell = { v?: unknown; m?: unknown; f?: string; [key: string]: unknown 
 
 // The part of FortuneSheet's workbook API used here.
 type WorkbookApi = {
-  getSheet?: () => { id?: string; name?: string; data?: (SheetCell | null)[][] }
+  getSheet?: (options?: { id?: string }) => {
+    id?: string
+    name?: string
+    data?: (SheetCell | null)[][]
+  }
+  getAllSheets?: () => { id?: string }[]
+  activateSheet?: (options: { id: string }) => void
+  applyOp?: (ops: { op: string; id?: string; path: (string | number)[]; value: unknown }[]) => void
   getSelection?: () => { row?: number[]; column?: number[] }[]
   getCellValue?: (row: number, column: number) => unknown
   setCellValue: (row: number, column: number, value: object) => void
@@ -47,7 +55,7 @@ type Options = {
 
 type SheetHooks = {
   beforeUpdateCell: (row: number, column: number, value: unknown) => boolean
-  afterActivateSheet: () => void
+  beforeActivateSheet: () => boolean
 }
 
 type CreateForm = {
@@ -91,17 +99,19 @@ export function useSheetVariables({
   const resolve = (name: string): CellVarResolution =>
     getSheetVariablesApi()?.resolve(name, parentDocRef.current) || { found: false }
 
-  const applySource = (row: number, column: number, source: string): void => {
+  // `id`: the sheet of the cell, when it is not the one shown.
+  const applySource = (row: number, column: number, source: string, id?: string): void => {
     const workbook = workbookRef.current
     if (!workbook) return
     const result = evaluateCellVarInput(source, resolve)
-    const sheetId = workbook.getSheet?.()?.id
+    const sheet = workbook.getSheet?.(id ? { id } : {})
+    const sheetId = sheet?.id
     applied.current.set(`${sheetId}:${row}:${column}`, JSON.stringify(result))
     if (result.kind === 'formula') {
       workbook.setCellValue(row, column, { f: result.formula, [VAR_SOURCE_KEY]: source })
     } else {
       const value = result.value
-      const cell = workbook.getSheet?.()?.data?.[row]?.[column]
+      const cell = sheet?.data?.[row]?.[column]
       const isTextFormat = (cell?.ct as { fa?: string } | undefined)?.fa === '@'
       // FortuneSheet reads number-like text ('01234', '1e3') as a number unless
       // the cell is formatted as text; a number put back gets General again.
@@ -165,24 +175,37 @@ export function useSheetVariables({
 
   const hooks = useMemo<SheetHooks>(
     () => ({
-      // Runs inside FortuneSheet's state update, so writes wait until it is
-      // done. Delete and "Clear content" empty the whole cell, source included;
+      // Runs inside FortuneSheet's state update: see writeAfterCommit. Delete and "Clear content" empty the whole cell, source included;
       // any other input that has no `@name` replaces the variable.
       beforeUpdateCell: (row, column, value) => {
         if (readOnlyRef.current || typeof value !== 'string') return true
         if (!hasCellVarTokens(value)) {
           const cell = workbookRef.current?.getSheet?.()?.data?.[row]?.[column]
           if (cell?.[VAR_SOURCE_KEY]) {
-            setTimeout(() =>
-              workbookRef.current?.setCellFormat?.(row, column, VAR_SOURCE_KEY, null)
-            )
+            writeAfterCommit(workbookRef, (workbook, id, switched) => {
+              // setCellFormat would give this sheet's column widths and merges
+              // to the sheet shown.
+              if (switched) {
+                const path = ['data', row, column, VAR_SOURCE_KEY]
+                workbook.applyOp?.([{ op: 'replace', id, path, value: null }])
+              } else {
+                workbook.setCellFormat?.(row, column, VAR_SOURCE_KEY, null)
+              }
+            })
           }
           return true
         }
-        setTimeout(() => applySourceRef.current(row, column, value))
+        writeAfterCommit(workbookRef, (_workbook, id) =>
+          applySourceRef.current(row, column, value, id)
+        )
         return false
       },
-      afterActivateSheet: () => scheduleRefresh()
+      // Not afterActivateSheet: FortuneSheet 1.0.4 reads it from a state it has
+      // already released, so it throws and never calls it.
+      beforeActivateSheet: () => {
+        scheduleRefresh()
+        return true
+      }
     }),
     []
   )

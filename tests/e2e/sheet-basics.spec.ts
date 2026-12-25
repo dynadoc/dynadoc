@@ -122,15 +122,7 @@ test('the name box reads A1 when a spreadsheet opens, and when it is reopened', 
   await expect(page.locator('.fortune-fx-input').first()).toHaveText(value)
 })
 
-test('a sheet added from the + tab starts on A1', async ({ page, guard }) => {
-  guard.allowPageError(
-    /^TypeError: Cannot perform 'get' on a proxy that has been revoked/,
-    'KNOWN BUG, not #134: fortune-sheet 1.0.4 changeSheet() reads ctx.hooks in a setTimeout, ' +
-      'after the immer draft it was given is revoked, whenever an afterActivateSheet hook is ' +
-      'set (useSheetVariables sets one). Adding a sheet goes through changeSheet, so the + tab ' +
-      'throws this on main too.'
-  )
-
+test('a sheet added from the + tab starts on A1', async ({ page }) => {
   await openApp(page)
   await createFromDashboard(page, 'Spreadsheet')
   await waitForSheet(page)

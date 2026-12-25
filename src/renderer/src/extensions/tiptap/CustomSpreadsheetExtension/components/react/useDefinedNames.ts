@@ -20,11 +20,13 @@ import {
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
 import { showCellSource } from '../../utils/showCellSource'
+import { writeAfterCommit } from '../../utils/writeAfterCommit'
 
 // The part of FortuneSheet's workbook API used here.
 type WorkbookApi = {
   getSheet?: () => FortuneSheetLike
   getAllSheets?: () => FortuneSheetLike[]
+  activateSheet?: (options: { id: string }) => void
   getSelection?: () => { row?: number[]; column?: number[] }[] | undefined
   setCellValue: (row: number, column: number, value: object) => void
   applyOp?: (ops: { op: string; path: string[]; value: unknown }[]) => void
@@ -98,7 +100,7 @@ export function useDefinedNames({
     return () => root.removeEventListener('keydown', onKeyDown, true)
   }, [ready, readOnly])
 
-  // Runs inside FortuneSheet's state update, so the write waits until it is done.
+  // Runs inside FortuneSheet's state update: see writeAfterCommit.
   return useCallback((row, column, value) => {
     const workbook = workbookRef.current
     if (readOnlyRef.current || !workbook) return true
@@ -117,10 +119,10 @@ export function useDefinedNames({
     const cell: FortuneCellValue | null | undefined = sheet?.data?.[row]?.[column]
     // Edited and left as it was: nothing to write.
     const unchanged = cell?.f === next.f && namedFormulaOf(cell, sheet?.name) === value
-    setTimeout(() => {
+    writeAfterCommit(workbookRef, (current) => {
       // A list of functions left open by the name would show in the next edit.
-      workbookRef.current?.applyOp?.([{ op: 'replace', path: ['functionCandidates'], value: [] }])
-      if (!unchanged) workbookRef.current?.setCellValue(row, column, next)
+      current.applyOp?.([{ op: 'replace', path: ['functionCandidates'], value: [] }])
+      if (!unchanged) current.setCellValue(row, column, next)
     })
     return false
   }, [])
