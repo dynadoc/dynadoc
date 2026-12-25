@@ -5,6 +5,9 @@
  *   - a formula that uses a defined name (`=B1*TauxTVA`) computes in the app:
  *     changing B1 recalculates it, where fortune-sheet alone has no names and
  *     gives #NAME?;
+ *   - the formula bar and the cell editor show `=B1*TauxTVA`, and a formula
+ *     typed or edited with the name computes and is saved with the name, in the
+ *     viewer and in a sheet of a document;
  *   - the import report appears and counts what was kept, approximated and
  *     lost (here a chart, added to the package by hand);
  *   - the viewer's first save asks before it overwrites a file that lost
@@ -22,9 +25,9 @@
  */
 import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, uniqueToken } from './support/app'
+import { newTextDocument, openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, expectCellSum, waitForSheet } from './support/sheet'
+import { cellInput, enterCell, expectCellSum, selectCell, waitForSheet } from './support/sheet'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -122,6 +125,97 @@ test('an .xlsx computes its defined names, reports what it lost and asks before 
   const { paused } = await importAndKeepOriginal(page)
   await expect(paused.getByRole('button', { name: 'Save a copy' })).toBeVisible()
   await expect(paused.getByRole('button', { name: 'Save over the original' })).toBeVisible()
+})
+
+const formulaBar = (page: Page): Locator =>
+  page.locator('.fortune-fx-input').filter({ visible: true }).first()
+
+/** Selects a cell, checks the bar shows `formula`, and the same in the cell once edited. */
+async function editCell(page: Page, address: string, formula: string): Promise<void> {
+  await selectCell(page, address)
+  await expect(formulaBar(page)).toHaveText(formula)
+  await page.keyboard.press('F2')
+  await expect(cellInput(page)).toHaveText(formula)
+  await page.keyboard.press('End')
+}
+
+test('formulas show and take the defined names of the file, and are saved with them', async ({
+  page
+}) => {
+  const { name, onDrive, paused } = await importAndKeepOriginal(page)
+
+  // Opened and left as it was: still the formula of the file.
+  await editCell(page, 'B3', '=B1*TauxTVA')
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B3', '40')
+
+  // Edited, keeping the name.
+  await editCell(page, 'B3', '=B1*TauxTVA')
+  await page.keyboard.type('*3', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B3', '120')
+  await expect(formulaBar(page)).toHaveText('=B1*TauxTVA*3')
+
+  // Typed in an empty cell; both follow the cell the name stands for.
+  await enterCell(page, 'B4', '=TauxTVA*1000')
+  await expectCellSum(page, 'B4', '200')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*1000')
+  await enterCell(page, 'B2', '0.5')
+  await expectCellSum(page, 'B4', '500')
+  await expectCellSum(page, 'B3', '300')
+
+  // A value typed over such a formula replaces it. The name comes last here:
+  // Enter commits it, and does not pick a function from the list under the cell.
+  await enterCell(page, 'B5', '=TauxTVA')
+  await expectCellSum(page, 'B5', '0.5')
+  await enterCell(page, 'B5', '7')
+  await expectCellSum(page, 'B5', '7')
+  await expect(formulaBar(page)).toHaveText('7')
+
+  const copy = path.join(path.dirname(onDrive), name.replace(/\.xlsx$/, ' (copy).xlsx'))
+  await paused.getByRole('button', { name: 'Save a copy' }).click()
+  await expect.poll(() => existsSync(copy), { timeout: 15_000 }).toBe(true)
+  await expect.poll(async () => (await readBack(copy)).b3, { timeout: 15_000 }).toBe('B1*TauxTVA*3')
+  const saved = new ExcelJS.Workbook()
+  await saved.xlsx.load(readFileSync(copy))
+  expect(saved.worksheets[0].getCell('B4').formula).toBe('TauxTVA*1000')
+  expect(saved.worksheets[0].getCell('B5').formula).toBeFalsy()
+  expect((await readBack(copy)).names).toContain('TauxTVA')
+})
+
+test('a sheet of a document shows and takes the defined names of an imported .xlsx', async ({
+  page
+}) => {
+  // The bridge's part of the upload: the app reads the picked file from memory.
+  await page.route('**/fs/upload?**', async (route) => {
+    const remote = new URL(route.request().url()).searchParams.get('path') || ''
+    await route.fulfill({ json: { path: remote } })
+  })
+  await newTextDocument(page)
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Insert existing Excel Worksheet').click()
+  await (
+    await chooser
+  ).setFiles({
+    name: 'names.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: await fixture()
+  })
+  const modal = page.getByRole('dialog', { name: 'Import Spreadsheet' })
+  await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
+  await modal.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(modal).toBeHidden()
+  await waitForSheet(page)
+  const report = page.getByRole('status', { name: 'Import report' })
+  await report.getByRole('button', { name: 'Close' }).click()
+
+  await selectCell(page, 'B3')
+  await expect(formulaBar(page)).toHaveText('=B1*TauxTVA')
+  await enterCell(page, 'B4', '=TauxTVA*1000')
+  await expectCellSum(page, 'B4', '200')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*1000')
 })
 
 test('"Save over the original" writes the file, with the formula and the name as Excel wrote them', async ({
