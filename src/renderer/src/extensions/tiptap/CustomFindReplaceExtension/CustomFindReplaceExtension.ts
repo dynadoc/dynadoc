@@ -1,17 +1,29 @@
-import { Extension } from '@tiptap/core'
+import { Extension, isMacOS, type CommandProps, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection, NodeSelection } from 'prosemirror-state'
+import type { Node as PMNode } from 'prosemirror-model'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { _$_findBar } from './findBar.store'
-import { getMonacoContentBySrc } from './monacoContentRegistry'
+import { _$_findBar, openReplaceBar } from './findBar.store'
+import {
+  findMatches,
+  replaceAllMatches,
+  replaceMatch,
+  type FindOptions,
+  type Match
+} from './findMatches'
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    findReplace: {
+      /** Replaces the current match of the find bar, then moves to the next one. */
+      replaceCurrentMatch: (replacement: string) => ReturnType
+      /** Replaces every match of `query` in the document, as one undo step. */
+      replaceMatches: (query: string, replacement: string, options?: FindOptions) => ReturnType
+    }
+  }
+}
 
 const findKey = new PluginKey<FindPluginState>('findReplace')
 const META = 'findReplace'
-
-interface Match {
-  from: number
-  to: number
-  isAtom?: boolean // true for Monaco block matches (whole-node decoration)
-}
 
 interface FindPluginState {
   query: string
@@ -22,48 +34,19 @@ interface FindPluginState {
   decorations: DecorationSet
 }
 
-const MONACO_NODE_NAME = 'monacoCodeBlock'
-
-function textMatches(text: string, q: string, wholeWord: boolean, idx: number, qLen: number): boolean {
-  if (!wholeWord) return true
-  const before = idx > 0 ? text[idx - 1] : '\n'
-  const after = idx + qLen < text.length ? text[idx + qLen] : '\n'
-  return !/\w/.test(before) && !/\w/.test(after)
+function matchSelection(doc: PMNode, match: Match): TextSelection | NodeSelection {
+  return match.isAtom
+    ? NodeSelection.create(doc, match.from)
+    : TextSelection.create(doc, match.from, match.to)
 }
 
-function buildMatches(doc: any, query: string, caseSensitive: boolean, wholeWord: boolean): Match[] {
-  const results: Match[] = []
-  if (!query) return results
-
-  const q = caseSensitive ? query : query.toLowerCase()
-
-  doc.descendants((node: any, pos: number) => {
-    if (node.isText && node.text) {
-      const text: string = caseSensitive ? node.text : node.text.toLowerCase()
-      let i = text.indexOf(q)
-      while (i !== -1) {
-        if (textMatches(text, q, wholeWord, i, q.length)) {
-          results.push({ from: pos + i, to: pos + i + q.length })
-        }
-        i = text.indexOf(q, i + 1)
-      }
-      return
-    }
-
-    // Monaco code block — search in registered file content
-    if (node.type?.name === MONACO_NODE_NAME) {
-      const src: string = node.attrs?.src || ''
-      const content = getMonacoContentBySrc(src)
-      if (content) {
-        const hay = caseSensitive ? content : content.toLowerCase()
-        if (hay.includes(q)) {
-          results.push({ from: pos, to: pos + node.nodeSize, isAtom: true })
-        }
-      }
-    }
-  })
-
-  return results
+/**
+ * In Suggesting mode only typed and pasted text becomes a suggestion: a
+ * replace would change the document behind the review, so it is refused.
+ */
+function canReplace(editor: Editor): boolean {
+  const review = (editor.storage as { review?: { enabled?: boolean } }).review
+  return editor.isEditable && !review?.enabled
 }
 
 function buildDecorations(doc: any, matches: Match[], currentIdx: number): DecorationSet {
@@ -89,6 +72,11 @@ export const CustomFindReplaceExtension = Extension.create({
       'Mod-f': () => {
         _$_findBar.update((s) => ({ ...s, open: true }))
         return true
+      },
+      // Cmd+H hides the app on macOS.
+      [isMacOS() ? 'Mod-Alt-f' : 'Mod-h']: () => {
+        openReplaceBar()
+        return true
       }
     }
   },
@@ -99,7 +87,14 @@ export const CustomFindReplaceExtension = Extension.create({
         (query: string, opts: { caseSensitive?: boolean; wholeWord?: boolean } = {}) =>
         ({ state, dispatch }: any) => {
           if (dispatch)
-            dispatch(state.tr.setMeta(META, { query, caseSensitive: opts.caseSensitive ?? false, wholeWord: opts.wholeWord ?? false, currentIdx: 0 }))
+            dispatch(
+              state.tr.setMeta(META, {
+                query,
+                caseSensitive: opts.caseSensitive ?? false,
+                wholeWord: opts.wholeWord ?? false,
+                currentIdx: 0
+              })
+            )
           return true
         },
 
@@ -111,10 +106,10 @@ export const CustomFindReplaceExtension = Extension.create({
           const nextIdx = (ps.currentIdx + 1) % ps.matches.length
           if (dispatch) {
             const match = ps.matches[nextIdx]
-            const sel = match.isAtom
-              ? NodeSelection.create(state.doc, match.from)
-              : TextSelection.create(state.doc, match.from, match.to)
-            dispatch(state.tr.setMeta(META, { currentIdx: nextIdx }).setSelection(sel).scrollIntoView())
+            const sel = matchSelection(state.doc, match)
+            dispatch(
+              state.tr.setMeta(META, { currentIdx: nextIdx }).setSelection(sel).scrollIntoView()
+            )
           }
           return true
         },
@@ -127,12 +122,45 @@ export const CustomFindReplaceExtension = Extension.create({
           const prevIdx = (ps.currentIdx - 1 + ps.matches.length) % ps.matches.length
           if (dispatch) {
             const match = ps.matches[prevIdx]
-            const sel = match.isAtom
-              ? NodeSelection.create(state.doc, match.from)
-              : TextSelection.create(state.doc, match.from, match.to)
-            dispatch(state.tr.setMeta(META, { currentIdx: prevIdx }).setSelection(sel).scrollIntoView())
+            const sel = matchSelection(state.doc, match)
+            dispatch(
+              state.tr.setMeta(META, { currentIdx: prevIdx }).setSelection(sel).scrollIntoView()
+            )
           }
           return true
+        },
+
+      replaceCurrentMatch:
+        (replacement: string) =>
+        ({ editor, state, tr, dispatch }: CommandProps) => {
+          const ps = findKey.getState(state)
+          const match = ps?.matches[ps.currentIdx]
+          if (!ps || !match || !canReplace(editor)) return false
+          if (dispatch) {
+            let resumeAt = match.to
+            // A match that cannot be replaced is only stepped over.
+            if (!match.locked) {
+              replaceMatch(tr, match, replacement)
+              resumeAt = match.from + replacement.length
+            }
+            const matches = findMatches(tr.doc, ps.query, ps)
+            const nextIdx = Math.max(
+              0,
+              matches.findIndex((m) => m.from >= resumeAt)
+            )
+            tr.setMeta(META, { currentIdx: nextIdx })
+            if (matches[nextIdx]) tr.setSelection(matchSelection(tr.doc, matches[nextIdx]))
+            tr.scrollIntoView()
+          }
+          return true
+        },
+
+      replaceMatches:
+        (query: string, replacement: string, options: FindOptions = {}) =>
+        ({ editor, tr, dispatch }: CommandProps) => {
+          if (!canReplace(editor)) return false
+          if (!dispatch) return findMatches(tr.doc, query, options).some((m) => !m.locked)
+          return replaceAllMatches(tr, query, replacement, options) > 0
         },
 
       clearFind:
@@ -173,7 +201,7 @@ export const CustomFindReplaceExtension = Extension.create({
 
             const needsRebuild = !!(meta || tr.docChanged)
             const matches = needsRebuild
-              ? buildMatches(newState.doc, query, caseSensitive, wholeWord)
+              ? findMatches(newState.doc, query, { caseSensitive, wholeWord })
               : prev.matches
 
             if (currentIdx >= matches.length) currentIdx = 0
@@ -186,10 +214,11 @@ export const CustomFindReplaceExtension = Extension.create({
 
             // Sync counts back to the Svelte store
             const total = matches.length
+            const locked = matches.filter((m) => m.locked).length
             queueMicrotask(() => {
               _$_findBar.update((s) =>
-                s.totalCount !== total || s.currentIdx !== currentIdx
-                  ? { ...s, totalCount: total, currentIdx }
+                s.totalCount !== total || s.lockedCount !== locked || s.currentIdx !== currentIdx
+                  ? { ...s, totalCount: total, lockedCount: locked, currentIdx }
                   : s
               )
             })
