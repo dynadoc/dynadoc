@@ -13,6 +13,7 @@ import {
   textEditor,
   uniqueToken
 } from './support/app'
+import type { Locator } from '@playwright/test'
 
 test('the app loads against the stub and shows the dashboard', async ({ page }) => {
   await openApp(page, { firstVisitOnly: true })
@@ -30,6 +31,56 @@ test('the app loads against the stub and shows the dashboard', async ({ page }) 
 test('a returning user sees the dashboard again after a reload', async ({ page }) => {
   await openApp(page)
   await expect(dashboardHeading(page)).toBeVisible()
+})
+
+test('the home rail expands to show its labels and stays expanded', async ({ page, guard }) => {
+  await openApp(page, { firstVisitOnly: true })
+  await page.waitForFunction(() => Boolean(localStorage.getItem('ddoc.access_token')))
+  const rail = page.locator('#home-rail')
+  const toggle = rail.getByRole('button', { name: 'Navigation Pane' })
+  const home = rail.getByRole('button', { name: 'Home', exact: true })
+  const icon = home.locator('i')
+  const content = page.getByRole('main')
+  const widthOf = async (target: Locator): Promise<number> =>
+    Math.round((await target.boundingBox())?.width ?? 0)
+  const iconLeft = async (): Promise<number> => (await icon.boundingBox())?.x ?? -1
+
+  // Collapsed by default: icons only, the label is a tooltip.
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(await widthOf(rail)).toBe(68)
+  await expect(rail.getByText('Home', { exact: true })).toHaveCount(0)
+  await expect(home).toHaveAttribute('title', 'Home')
+  const collapsedIconLeft = await iconLeft()
+  const collapsedContent = await widthOf(content)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  for (const label of ['Home', 'New', 'Recent', 'Starred', 'Shared', 'Cloud Documents']) {
+    await expect(rail.getByText(label, { exact: true })).toBeVisible()
+  }
+  await expect(rail.getByText('Open file manager')).toBeVisible()
+  expect(await widthOf(rail)).toBe(232)
+  // The icons stay where they were; the content makes room.
+  expect(Math.abs((await iconLeft()) - collapsedIconLeft)).toBeLessThan(1)
+  expect(await widthOf(content)).toBe(collapsedContent - 164)
+
+  // A reload drops the body of a refusal the guard is still reading.
+  await guard.settle()
+  await page.reload()
+  await expect(dashboardHeading(page)).toBeVisible({ timeout: 120_000 })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(rail.getByText('Home', { exact: true })).toBeVisible()
+
+  // On a narrow window the open rail covers the content instead of crushing it.
+  await page.setViewportSize({ width: 600, height: 900 })
+  expect(await widthOf(rail)).toBe(232)
+  const coveredContent = await widthOf(content)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(await widthOf(rail)).toBe(68)
+  expect(await widthOf(content)).toBe(coveredContent)
+  await expect(rail.getByText('Home', { exact: true })).toHaveCount(0)
 })
 
 test('a document created on the very first visit stays open', async ({ page }) => {
