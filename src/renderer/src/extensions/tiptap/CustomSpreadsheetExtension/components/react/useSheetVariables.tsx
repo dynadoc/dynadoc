@@ -225,14 +225,13 @@ export function useSheetVariables({
   useEffect(() => {
     if (!ready || readOnly) return
     const root = containerRef.current
-    const cellInput = root?.querySelector<HTMLElement>('#luckysheet-rich-text-editor')
-    const fxInput = root?.querySelector<HTMLElement>('#luckysheet-functionbox-cell')
-    const inputBox = root?.querySelector<HTMLElement>('.luckysheet-input-box')
-    if (!root || !cellInput || !fxInput || !inputBox) return
+    if (!root) return
 
-    for (const el of [cellInput, fxInput]) {
-      el.setAttribute('data-var-allow', 'true')
-      el.setAttribute('data-var-input-type', '@name')
+    const allowVariables = (...inputs: HTMLElement[]): void => {
+      for (const el of inputs) {
+        el.setAttribute('data-var-allow', 'true')
+        el.setAttribute('data-var-input-type', '@name')
+      }
     }
 
     const selectedSource = (): string | null => {
@@ -244,7 +243,7 @@ export function useSheetVariables({
       return typeof source === 'string' && source ? source : null
     }
 
-    const stopShowingSource = showCellSource(root, selectedSource)
+    const stopShowingSource = showCellSource(root, selectedSource, allowVariables)
 
     const menuObserver = new MutationObserver(() => {
       const menu = root.querySelector<HTMLElement>(
@@ -273,6 +272,8 @@ export function useSheetVariables({
         if (!selection) return
         const row = selection.row?.[0]
         const column = selection.column?.[0]
+        const inputBox = root.querySelector<HTMLElement>('.luckysheet-input-box')
+        if (!inputBox) return
         const rect = menu.getBoundingClientRect()
         // Closes the menu the way a click beside it does. The click lands on
         // the selected cell (where the input box sits), so the grid, which

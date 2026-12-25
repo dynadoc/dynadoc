@@ -10,6 +10,8 @@
  *     viewer and in a sheet of a document;
  *   - a formula with a name still being typed when a sheet is added is computed
  *     in its own sheet, and the new sheet is empty;
+ *   - undoing an added sheet, which makes the grid draw its inputs anew, keeps
+ *     the names shown and saved;
  *   - the import report appears and counts what was kept, approximated and
  *     lost (here a chart, added to the package by hand);
  *   - the viewer's first save asks before it overwrites a file that lost
@@ -234,6 +236,31 @@ async function addSheetWhileTyping(page: Page): Promise<void> {
 test('adding a sheet while a formula with a name is typed keeps both', async ({ page }) => {
   await importAndKeepOriginal(page)
   await addSheetWhileTyping(page)
+})
+
+test('undoing an added sheet keeps the names shown and saved', async ({ page }) => {
+  const { name, onDrive, paused } = await importAndKeepOriginal(page)
+  const tabs = page.locator('.luckysheet-sheets-item-name').filter({ visible: true })
+  await page.getByRole('button', { name: 'New sheet' }).filter({ visible: true }).click()
+  await expect(tabs).toHaveCount(2)
+  await selectCell(page, 'A1')
+  await page.keyboard.press('Control+z')
+  await expect(tabs).toHaveCount(1)
+  await waitForSheet(page)
+
+  await editCell(page, 'B3', '=B1*TauxTVA')
+  await page.keyboard.type('*3', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B3', '120')
+  await expect(formulaBar(page)).toHaveText('=B1*TauxTVA*3')
+  await enterCell(page, 'B4', '=TauxTVA*50')
+  await expectCellSum(page, 'B4', '10')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*50')
+
+  const copy = path.join(path.dirname(onDrive), name.replace(/\.xlsx$/, ' (copy).xlsx'))
+  await paused.getByRole('button', { name: 'Save a copy' }).click()
+  await expect.poll(() => existsSync(copy), { timeout: 15_000 }).toBe(true)
+  await expect.poll(async () => (await readBack(copy)).b3, { timeout: 15_000 }).toBe('B1*TauxTVA*3')
 })
 
 test('a sheet of a document shows and takes the defined names of an imported .xlsx', async ({

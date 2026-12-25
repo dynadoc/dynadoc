@@ -7,7 +7,8 @@
  *   - picking a variable puts its value in the cell;
  *   - a variable inside a formula (`=B4*@taux`) computes;
  *   - a formula with a variable still being typed when a sheet is added is
- *     computed in its own sheet.
+ *     computed in its own sheet;
+ *   - undoing an added sheet keeps the variables shown and the @ menu working.
  */
 import { test, expect } from './support/fixtures'
 import { createFromDashboard, createVariableFromMenu, openApp, variableMenu } from './support/app'
@@ -97,4 +98,30 @@ test('adding a sheet while a formula with a variable is typed keeps both', async
   await firstSheet.click()
   await expectCellSum(page, 'C2', '15')
   await expect(formulaBar).toHaveText('=3*5')
+})
+
+test('undoing an added sheet keeps the variables shown and the @ menu', async ({ page }) => {
+  await selectCell(page, 'D1')
+  await page.keyboard.type('@taux', { delay: 40 })
+  await createVariableFromMenu(page, '0.2')
+  await page.keyboard.press('Enter')
+  await enterCell(page, 'C2', '=@taux*70')
+  await expectCellSum(page, 'C2', '14')
+
+  const tabs = page.locator('.luckysheet-sheets-item-name').filter({ visible: true })
+  await page.getByRole('button', { name: 'New sheet' }).filter({ visible: true }).click()
+  await expect(tabs).toHaveCount(2)
+  await waitForSheet(page)
+  await selectCell(page, 'A1')
+  await page.keyboard.press('Control+z')
+  await expect(tabs).toHaveCount(1)
+  await waitForSheet(page)
+
+  await selectCell(page, 'C2')
+  await expect(page.locator('.fortune-fx-input').filter({ visible: true }).first()).toHaveText(
+    '=@taux*70'
+  )
+  await selectCell(page, 'B2')
+  await page.keyboard.type('@tau', { delay: 40 })
+  await expect(variableMenu(page).getByRole('option', { name: /taux/ }).first()).toBeVisible()
 })

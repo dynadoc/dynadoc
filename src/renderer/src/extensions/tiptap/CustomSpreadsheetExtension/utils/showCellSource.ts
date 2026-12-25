@@ -7,24 +7,29 @@ import { functionHTMLGenerate } from '@fortune-sheet/core'
  * defined names of an imported .xlsx.
  *
  * `selectedSource` gives that input for the selected cell, or null to leave
- * what fortune-sheet shows. fortune-sheet draws nothing on its first render, so
- * this waits for its inputs to be there. Returns the function that stops it.
+ * what fortune-sheet shows. fortune-sheet draws nothing on its first render,
+ * and draws everything anew when the sheet shown goes away (undoing the + tab),
+ * so this follows its inputs. `onInputs` gets the cell editor and the bar each
+ * time they are new. Returns the function that stops it.
  */
 export function showCellSource(
   root: HTMLElement | null | undefined,
-  selectedSource: () => string | null
+  selectedSource: () => string | null,
+  onInputs?: (cellInput: HTMLElement, fxInput: HTMLElement) => void
 ): () => void {
   if (!root) return () => {}
-  let stop = attach(root, selectedSource)
-  if (stop) return stop
-  const waiting = new MutationObserver(() => {
-    stop = attach(root, selectedSource)
-    if (stop) waiting.disconnect()
-  })
-  waiting.observe(root, { childList: true, subtree: true })
+  let attached: Attached | null = null
+  const follow = (): void => {
+    if (attached?.inputs.every((input) => input.isConnected)) return
+    attached?.stop()
+    attached = attach(root, selectedSource, onInputs)
+  }
+  follow()
+  const rootObserver = new MutationObserver(follow)
+  rootObserver.observe(root, { childList: true, subtree: true })
   return () => {
-    waiting.disconnect()
-    stop?.()
+    rootObserver.disconnect()
+    attached?.stop()
   }
 }
 
@@ -49,12 +54,19 @@ function writeSource(input: HTMLElement, source: string): void {
   input.textContent = source
 }
 
+type Attached = { inputs: HTMLElement[]; stop: () => void }
+
 /** Null when fortune-sheet has not drawn its inputs yet. */
-function attach(root: HTMLElement, selectedSource: () => string | null): (() => void) | null {
+function attach(
+  root: HTMLElement,
+  selectedSource: () => string | null,
+  onInputs?: (cellInput: HTMLElement, fxInput: HTMLElement) => void
+): Attached | null {
   const cellInput = root.querySelector<HTMLElement>('#luckysheet-rich-text-editor')
   const fxInput = root.querySelector<HTMLElement>('#luckysheet-functionbox-cell')
   const inputBox = root.querySelector<HTMLElement>('.luckysheet-input-box')
   if (!cellInput || !fxInput || !inputBox) return null
+  onInputs?.(cellInput, fxInput)
 
   let editing = false
   const boxObserver = new MutationObserver(() => {
@@ -74,7 +86,7 @@ function attach(root: HTMLElement, selectedSource: () => string | null): (() => 
   boxObserver.observe(inputBox, { attributes: true, attributeFilter: ['style'] })
 
   const showInBar = (): void => {
-    if (editing || document.activeElement === fxInput) return
+    if (editing || !fxInput.isConnected || document.activeElement === fxInput) return
     const source = selectedSource()
     if (source) writeSource(fxInput, source)
   }
@@ -89,9 +101,12 @@ function attach(root: HTMLElement, selectedSource: () => string | null): (() => 
   // The bar may already show the selected cell.
   showInBar()
 
-  return () => {
-    boxObserver.disconnect()
-    fxObserver.disconnect()
-    fxInput.removeEventListener('blur', onBlur)
+  return {
+    inputs: [cellInput, fxInput, inputBox],
+    stop: () => {
+      boxObserver.disconnect()
+      fxObserver.disconnect()
+      fxInput.removeEventListener('blur', onBlur)
+    }
   }
 }
