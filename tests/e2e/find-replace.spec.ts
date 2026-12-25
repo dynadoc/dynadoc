@@ -41,6 +41,26 @@ const history = (editor: Locator, step: 'undo' | 'redo'): Promise<boolean> =>
     step
   )
 
+/**
+ * Clicks a paragraph and moves to its end, until the editor really has its
+ * caret there: a pending focus of the app can still put it back elsewhere.
+ */
+async function placeCaretAtEnd(page: Page, paragraph: Locator): Promise<void> {
+  await expect(async () => {
+    await paragraph.click()
+    await page.keyboard.press('End')
+    const placed = await paragraph.evaluate((element) => {
+      const selection = document.getSelection()
+      const editor = element.closest('.ProseMirror')
+      return (
+        document.activeElement === editor &&
+        Boolean(selection?.isCollapsed && element.contains(selection.focusNode))
+      )
+    })
+    expect(placed).toBe(true)
+  }).toPass({ timeout: 15_000 })
+}
+
 const findBar = (page: Page): Locator => page.locator('.find-bar').filter({ visible: true })
 
 test('replaces a phrase split by formatting, in one undo step', async ({ page }) => {
@@ -48,10 +68,9 @@ test('replaces a phrase split by formatting, in one undo step', async ({ page })
   const token = uniqueToken()
   await typeKeys(page, 'Acme Corp')
   await page.keyboard.press('Enter')
-  await typeKeys(page, `Acme Corp ${token} @acme`)
-  await createVariableFromMenu(page, 'Acme Corp', { name: `acme${token}` })
+  await typeKeys(page, `Acme Corp ${token} `)
   // Bold "Corp" in the first line.
-  await editor.locator('p').first().click()
+  await page.keyboard.press('ArrowUp')
   await page.keyboard.press('End')
   for (let i = 0; i < 'Corp'.length; i++) await page.keyboard.press('Shift+ArrowLeft')
   await page
@@ -60,10 +79,17 @@ test('replaces a phrase split by formatting, in one undo step', async ({ page })
     .click()
   const bold = editor.locator('[style*="font-weight"]')
   await expect(bold).toHaveText('Corp')
+  // The chip comes last: it is inserted after its menu closes, and takes the
+  // caret with it, so nothing that depends on the caret may follow too soon.
+  await placeCaretAtEnd(page, editor.locator('p').last())
+  await typeKeys(page, '@acme')
+  await createVariableFromMenu(page, 'Acme Corp', { name: `acme${token}` })
+  await expect(editor.locator('p').last()).toHaveText(/Acme Corp.*Acme Corp/)
   const before = await editor.innerText()
   // Saved means these edits are an undo step of their own.
   await expectSavedToDisk('font-weight')
-  await expectSavedToDisk(token)
+  await expectSavedToDisk(`acme${token}`)
+  await expect(editor).toBeFocused()
 
   await page.keyboard.press('ControlOrMeta+h')
   const bar = findBar(page)
@@ -185,13 +211,22 @@ test('a presentation keeps a bar that only finds', async ({ page }) => {
   await expect(page.locator('.konvajs-content').first()).toBeVisible({ timeout: 60_000 })
   const deck = page.locator('.tiptap.ProseMirror.rm-with-pagination').first()
 
-  await deck.focus()
+  // The text under the slides. A new deck starts with its slide selected, and
+  // the shortcuts do not reach the editor then.
+  const paragraph = deck.locator(':scope > p').last()
+  await placeCaretAtEnd(page, paragraph)
+  await typeKeys(page, 'Acme')
+  await expect(paragraph).toHaveText('Acme')
+  await expect(deck).toBeFocused()
   await page.keyboard.press('ControlOrMeta+h')
   await expect(page.locator('.find-bar')).toHaveCount(0)
 
+  await expect(deck).toBeFocused()
   await page.keyboard.press('ControlOrMeta+f')
   const bar = findBar(page)
   await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
+  await typeKeys(page, 'acme')
+  await expect(bar).toContainText('1 / 1')
   await page.keyboard.press('ControlOrMeta+h')
   await expect(bar.getByTitle('Show or hide replace')).toHaveCount(0)
   await expect(bar.getByLabel('Replace with')).toHaveCount(0)
