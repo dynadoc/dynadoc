@@ -35,6 +35,11 @@ interface FindPluginState {
   reveals: number // changes each time the bar moves to a match
 }
 
+export interface FindReplaceOptions {
+  /** Whether the replace row exists for the active document. */
+  replaceAvailable: () => boolean
+}
+
 function matchSelection(doc: PMNode, match: Match): TextSelection | NodeSelection {
   return match.isAtom
     ? NodeSelection.create(doc, match.from)
@@ -76,8 +81,12 @@ function revealCurrentMatch(view: EditorView): void {
     ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-export const CustomFindReplaceExtension = Extension.create({
+export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
   name: 'findReplace',
+
+  addOptions() {
+    return { replaceAvailable: () => true }
+  },
 
   addKeyboardShortcuts() {
     return {
@@ -87,6 +96,7 @@ export const CustomFindReplaceExtension = Extension.create({
       },
       // Cmd+H hides the app on macOS.
       [isMacOS() ? 'Mod-Alt-f' : 'Mod-h']: () => {
+        if (!this.options.replaceAvailable()) return false
         openReplaceBar()
         return true
       }

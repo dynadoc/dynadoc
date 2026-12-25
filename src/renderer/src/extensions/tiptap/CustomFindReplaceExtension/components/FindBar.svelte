@@ -4,6 +4,7 @@
   import { _ } from 'svelte-i18n'
   import { isMacOS, type Editor } from '@tiptap/core'
   import { _$_documentEditorsList } from '../../../../stores/editor.store'
+  import { _$_isTextDocument } from '../../../../stores/docKind.store'
   import { resolveReviewMode } from '../../EditorModeBar/editorModeBar.utils'
   import { _$_findBar, openReplaceBar } from '../findBar.store'
 
@@ -19,7 +20,9 @@
   let totalCount = $state(0)
   let lockedCount = $state(0)
   let replacement = $state('')
-  const replaceOpen = $derived($_$_findBar.replaceOpen)
+  // The bar also serves presentations, whose slides it cannot reach: finding
+  // only, there.
+  const replaceOpen = $derived($_$_isTextDocument && $_$_findBar.replaceOpen)
 
   // Sync currentIdx/totalCount from plugin back to local state
   const unsub = _$_findBar.subscribe((s) => {
@@ -150,7 +153,7 @@
       ? e.metaKey && e.altKey && e.code === 'KeyF'
       : e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'h'
     // The bar of a document in a background tab stays mounted, but hidden.
-    if (isReplace && barEl?.offsetParent) {
+    if (isReplace && $_$_isTextDocument && barEl?.offsetParent) {
       e.preventDefault()
       e.stopPropagation()
       openReplaceBar()
@@ -179,15 +182,17 @@
 <div class="find-bar-anchor">
   <div bind:this={barEl} class="find-bar" role="search">
     <div class="find-input-row">
-      <button
-        class="nav-btn"
-        title={$_('Show or hide replace')}
-        aria-label={$_('Show or hide replace')}
-        aria-expanded={replaceOpen}
-        onclick={toggleReplace}
-      >
-        <i class="ph-light {replaceOpen ? 'ph-caret-down' : 'ph-caret-right'}"></i>
-      </button>
+      {#if $_$_isTextDocument}
+        <button
+          class="nav-btn"
+          title={$_('Show or hide replace')}
+          aria-label={$_('Show or hide replace')}
+          aria-expanded={replaceOpen}
+          onclick={toggleReplace}
+        >
+          <i class="ph-light {replaceOpen ? 'ph-caret-down' : 'ph-caret-right'}"></i>
+        </button>
+      {/if}
       <input
         bind:this={inputEl}
         bind:value={query}

@@ -25,7 +25,7 @@ import EditorCommonUtils, { cryptoRandomUUID } from '../../../../../utils/common
 import { DocumentModel } from '../../../../../models/Document'
 import { ShapeType } from '../../../../../utils/canvas.utils'
 import { openPrimarySearchPane } from '../../../../../stores/search.store'
-import { _$_activeDocKind } from '../../../../../stores/docKind.store'
+import { _$_isTextDocument } from '../../../../../stores/docKind.store'
 import { openReplaceBar } from '../../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
 import { openTextInputModal } from '../../../../../stores/textInputModal.store'
 import { openTranslationPickerModal } from '../../../../../stores/translationPickerModal.store'
@@ -3943,8 +3943,7 @@ const EditorNavigationCommands = {
   },
   replace: () => {
     if (getActiveSheetMethods()) return false
-    const kind = get(_$_activeDocKind)
-    if ((kind === 'writer' || kind === 'form') && _$_wysiwygEditorsList.getActiveEntry()?.editor) {
+    if (get(_$_isTextDocument) && _$_wysiwygEditorsList.getActiveEntry()?.editor) {
       openReplaceBar()
       return true
     }
