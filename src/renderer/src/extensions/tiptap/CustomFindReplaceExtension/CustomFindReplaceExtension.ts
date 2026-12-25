@@ -1,7 +1,7 @@
 import { Extension, isMacOS, type CommandProps, type Editor } from '@tiptap/core'
 import { Plugin, PluginKey, TextSelection, NodeSelection } from 'prosemirror-state'
 import type { Node as PMNode } from 'prosemirror-model'
-import { Decoration, DecorationSet } from 'prosemirror-view'
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { _$_findBar, openReplaceBar } from './findBar.store'
 import {
   findMatches,
@@ -32,6 +32,7 @@ interface FindPluginState {
   currentIdx: number
   matches: Match[]
   decorations: DecorationSet
+  reveals: number // changes each time the bar moves to a match
 }
 
 function matchSelection(doc: PMNode, match: Match): TextSelection | NodeSelection {
@@ -62,6 +63,17 @@ function buildDecorations(doc: any, matches: Match[], currentIdx: number): Decor
     })
   })
   return DecorationSet.create(doc, decos)
+}
+
+/**
+ * Brings the current match into view. ProseMirror's own scrollIntoView() does
+ * nothing while the browser selection is outside the editor, which is the
+ * normal case here: the keyboard is in the find bar.
+ */
+function revealCurrentMatch(view: EditorView): void {
+  view.dom
+    .querySelector('.find-match--current, .find-match-block--current')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 export const CustomFindReplaceExtension = Extension.create({
@@ -107,9 +119,7 @@ export const CustomFindReplaceExtension = Extension.create({
           if (dispatch) {
             const match = ps.matches[nextIdx]
             const sel = matchSelection(state.doc, match)
-            dispatch(
-              state.tr.setMeta(META, { currentIdx: nextIdx }).setSelection(sel).scrollIntoView()
-            )
+            dispatch(state.tr.setMeta(META, { currentIdx: nextIdx }).setSelection(sel))
           }
           return true
         },
@@ -123,9 +133,7 @@ export const CustomFindReplaceExtension = Extension.create({
           if (dispatch) {
             const match = ps.matches[prevIdx]
             const sel = matchSelection(state.doc, match)
-            dispatch(
-              state.tr.setMeta(META, { currentIdx: prevIdx }).setSelection(sel).scrollIntoView()
-            )
+            dispatch(state.tr.setMeta(META, { currentIdx: prevIdx }).setSelection(sel))
           }
           return true
         },
@@ -150,7 +158,6 @@ export const CustomFindReplaceExtension = Extension.create({
             )
             tr.setMeta(META, { currentIdx: nextIdx })
             if (matches[nextIdx]) tr.setSelection(matchSelection(tr.doc, matches[nextIdx]))
-            tr.scrollIntoView()
           }
           return true
         },
@@ -184,7 +191,8 @@ export const CustomFindReplaceExtension = Extension.create({
               wholeWord: false,
               currentIdx: 0,
               matches: [],
-              decorations: DecorationSet.empty
+              decorations: DecorationSet.empty,
+              reveals: 0
             }
           },
           apply(tr, prev, _old, newState): FindPluginState {
@@ -223,9 +231,20 @@ export const CustomFindReplaceExtension = Extension.create({
               )
             })
 
-            return { query, caseSensitive, wholeWord, currentIdx, matches, decorations }
+            const reveals = meta ? prev.reveals + 1 : prev.reveals
+            return { query, caseSensitive, wholeWord, currentIdx, matches, decorations, reveals }
           }
         },
+        view: () => ({
+          update(view, prevState) {
+            if (findKey.getState(view.state)?.reveals === findKey.getState(prevState)?.reveals)
+              return
+            // Once the update is over: ProseMirror may restore the scroll position in it.
+            queueMicrotask(() => {
+              if (!view.isDestroyed) revealCurrentMatch(view)
+            })
+          }
+        }),
         props: {
           decorations(state) {
             return findKey.getState(state)?.decorations ?? DecorationSet.empty

@@ -219,6 +219,28 @@ check(
   editor.destroy()
 }
 
+// --- the current match is shown, even though the editor has no focus --------
+{
+  const shown = []
+  win.Element.prototype.scrollIntoView = function () {
+    shown.push(this.closest('p').textContent)
+  }
+  const editor = open('<p>1 Acme</p><p>2 Acme</p><p>3 Acme</p>')
+  const run = async (command, ...args) => {
+    shown.length = 0
+    editor.commands[command](...args)
+    await Promise.resolve()
+    return shown.slice()
+  }
+  check('typing a query shows the first match', await run('setFindQuery', 'Acme'), ['1 Acme'])
+  check('Replace shows the next match', await run('replaceCurrentMatch', 'X'), ['2 Acme'])
+  check('Next shows its match', await run('findNext'), ['3 Acme'])
+  check('Previous shows its match', await run('findPrev'), ['2 Acme'])
+  check('other edits do not scroll', await run('insertContentAt', 1, 'Z'), [])
+  check('closing the bar does not scroll', await run('clearFind'), [])
+  editor.destroy()
+}
+
 // --- whole word and case ----------------------------------------------------
 {
   const editor = open('<p>Société générale, élan, café. İstanbul Izmir (a+b)</p>')
