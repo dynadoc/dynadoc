@@ -24,7 +24,7 @@
   } = $props()
 
   // --- State ---
-  let activeTab: 'fluent' | 'antd' | 'mui' = $state('fluent') 
+  let activeTab: 'fluent' | 'antd' | 'mui' = $state('fluent')
   let _wysiwygEditor
   let formRequireAuth = $state(false)
   let formIsOpen = $state(true)
@@ -238,9 +238,9 @@
     <div
       class="flex items-center justify-between px-3 py-2 {adobeColors.header} border-b {adobeColors.border}"
     >
-      <span class="text-[10px] font-bold uppercase tracking-widest text-[#e1e1e1]"
-        >{$_('Form Elements')}</span
-      >
+      <span class="text-[10px] font-bold uppercase tracking-widest text-[#e1e1e1]">
+        {$_('Form Elements')}
+      </span>
       <div class="i-theme-workflow:form w-4 h-4 opacity-50"></div>
     </div>
 
@@ -349,9 +349,9 @@
           ></span>
 
           {#if layout === 'pane'}
-            <span class="text-[10px] font-medium text-[#aaa] group-hover:text-base-content"
-              >{component.label}</span
-            >
+            <span class="text-[10px] font-medium text-[#aaa] group-hover:text-base-content">
+              {component.label}
+            </span>
           {/if}
 
           {#if layout === 'ribbon'}

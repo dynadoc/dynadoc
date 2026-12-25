@@ -357,9 +357,9 @@
           ></i>
         {/if}
         {#if !authState.authenticated}
-          <span class="titlebar-action-label titlebar-signin-label text-[12px] font-500"
-            >{$_('Sign In')}</span
-          >
+          <span class="titlebar-action-label titlebar-signin-label text-[12px] font-500">
+            {$_('Sign In')}
+          </span>
         {/if}
       </button>
       <svelte:fragment slot="content">

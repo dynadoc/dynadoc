@@ -170,9 +170,9 @@
       class="absolute inset-0 flex flex-col items-center justify-center bg-black/10 backdrop-blur-sm z-10"
     >
       <vscode-progress-ring></vscode-progress-ring>
-      <span class="mt-4 text-xs font-bold uppercase tracking-widest opacity-50"
-        >{$_('Processing PDF')}</span
-      >
+      <span class="mt-4 text-xs font-bold uppercase tracking-widest opacity-50">
+        {$_('Processing PDF')}
+      </span>
     </div>
   {/if}
 

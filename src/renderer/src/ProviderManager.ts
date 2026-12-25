@@ -112,8 +112,7 @@ export class ProviderManager {
       },
       ...this.config.share
     }
-    console.log('[collab provider] fetchToken', { payload, "conf": this.config })
-
+    console.log('[collab provider] fetchToken', { payload, conf: this.config })
 
     try {
       const res = await fetch(`${apiBase}/api/collab/token`, {
@@ -125,7 +124,9 @@ export class ProviderManager {
         body: JSON.stringify(payload)
       })
       if (!res.ok) {
-        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', { res })
+        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', {
+          res
+        })
 
         return null
       }

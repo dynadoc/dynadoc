@@ -425,8 +425,10 @@
         onpointerdown={(event) => startPress('undo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canUndo}><i class="ph-light ph-arrow-u-up-left"></i></button
+        disabled={!canUndo}
       >
+        <i class="ph-light ph-arrow-u-up-left"></i>
+      </button>
       <button
         class="rail-btn text-base-content/70 !px-1.5"
         class:rail-btn--disabled={!canRedo}
@@ -437,8 +439,10 @@
         onpointerdown={(event) => startPress('redo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canRedo}><i class="ph-light ph-arrow-u-up-right"></i></button
+        disabled={!canRedo}
       >
+        <i class="ph-light ph-arrow-u-up-right"></i>
+      </button>
     </div>
   </div>
 

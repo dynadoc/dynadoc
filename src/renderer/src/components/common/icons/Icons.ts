@@ -173,7 +173,6 @@ import fluentUIconLightbulb from '../../../assets/fonts/fluentui-system-icons/sv
 // CitationAddIns (alternative: Add Circle)
 import fluentUIconAddCircle from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_add_circle_24_regular.svg?raw'
 
-
 // Editor (alternative: Text Proofing)
 import fluentUIconTextProofingTools from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_text_proofing_tools_24_regular.svg?raw'
 
@@ -225,7 +224,6 @@ import fluentUIconHistory from '../../../assets/fonts/fluentui-system-icons/svg/
 // MarkAllHighlightsAsRead (alternative: Highlight Accent)
 import fluentUIconHighlightAccent from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_highlight_24_filled.svg?raw'
 
-
 // AudioReader (alternative: Audio)
 import fluentUIconAudio from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_immersive_reader_24_regular.svg?raw'
 
@@ -259,7 +257,6 @@ import fluentUIconSun from '../../../assets/fonts/fluentui-system-icons/svg/ic_f
 // ReadingMode (alternative: Book Open)
 import fluentUIconBookOpen from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_book_open_24_regular.svg?raw'
 
-
 import fluentUIconVariable from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_flash_24_regular.svg?raw'
 import fluentUIconVariable2 from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_braces_variable_24_regular.svg?raw'
 import fluentUIconShield from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_lock_shield_24_regular.svg?raw'
@@ -284,7 +281,6 @@ import fluentUIconTableImage from '../../../assets/fonts/fluentui-system-icons/s
 import fluentUIconSpreadsheet from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_document_table_24_regular.svg?raw'
 import fluentUIconWindowText from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_window_text_24_regular.svg?raw'
 
-
 import fluentUIconLayerDiagonal from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_layer_diagonal_24_regular.svg?raw'
 import fluentUIconLayer from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_layer_24_regular.svg?raw'
 import fluentUIconStarAdd from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_star_add_24_regular.svg?raw'
@@ -298,76 +294,73 @@ import fluentUIconSelectAllOn from '../../../assets/fonts/fluentui-system-icons/
 import fluentUIconGlobeDesktop from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_globe_desktop_24_regular.svg?raw'
 import fluentUIconDesignIdeas from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_design_ideas_24_regular.svg?raw'
 
-
 // --- Table & Grid ---
-import fluentUIconTableSettings from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_settings_24_regular.svg?raw';
-import fluentUIconTableGrid from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_grid_24_regular.svg?raw';
+import fluentUIconTableSettings from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_settings_24_regular.svg?raw'
+import fluentUIconTableGrid from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_grid_24_regular.svg?raw'
 
 // --- Draw & Erase ---
-import fluentUIconTableDraw from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_tab_add_24_regular.svg?raw';
-import fluentUIconEraser from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_eraser_24_regular.svg?raw';
+import fluentUIconTableDraw from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_tab_add_24_regular.svg?raw'
+import fluentUIconEraser from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_eraser_24_regular.svg?raw'
 
 // --- Delete & Insert ---
-import fluentUIconDeleteColumn from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_delete_column_24_regular.svg?raw';
-import fluentUIconDeleteRow from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_delete_row_24_regular.svg?raw';
-import fluentUIconTableDelete from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_dismiss_24_regular.svg?raw';
-import fluentUIconTableInsertRow from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_insert_row_24_regular.svg?raw';
-import fluentUIconTableInsertRowBefore from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_above_24_regular.svg?raw';
-import fluentUIconTableInsertRowAfter from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_below_24_regular.svg?raw';
+import fluentUIconDeleteColumn from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_delete_column_24_regular.svg?raw'
+import fluentUIconDeleteRow from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_delete_row_24_regular.svg?raw'
+import fluentUIconTableDelete from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_dismiss_24_regular.svg?raw'
+import fluentUIconTableInsertRow from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_insert_row_24_regular.svg?raw'
+import fluentUIconTableInsertRowBefore from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_above_24_regular.svg?raw'
+import fluentUIconTableInsertRowAfter from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_below_24_regular.svg?raw'
 // import fluentUIconTableInsertRowAfter from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_insert_row_24_regular.svg?raw';
-import fluentUIconTableInsertColumnLeft from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_left_24_regular.svg?raw';
-import fluentUIconTableInsertColumnRight from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_right_24_regular.svg?raw';
+import fluentUIconTableInsertColumnLeft from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_left_24_regular.svg?raw'
+import fluentUIconTableInsertColumnRight from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_move_right_24_regular.svg?raw'
 
 // --- Merge & Split ---
-import fluentUIconTableCellsMerge from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_merge_24_regular.svg?raw';
-import fluentUIconTableCellsSplit from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_split_24_regular.svg?raw';
-import fluentUIconTableSplit from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_split_24_regular.svg?raw';
+import fluentUIconTableCellsMerge from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_merge_24_regular.svg?raw'
+import fluentUIconTableCellsSplit from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_split_24_regular.svg?raw'
+import fluentUIconTableSplit from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_cells_split_24_regular.svg?raw'
 
 // --- Sizing & Alignment ---
-import fluentUIconTableResize from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_resize_row_24_regular.svg?raw';
-import fluentUIconRowHeight from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_arrow_autofit_height_20_regular.svg?raw';
-import fluentUIconColumnWidth from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_column_20_filled.svg?raw';
-import fluentUIconTextDirection from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_text_direction_vertical_24_regular.svg?raw';
+import fluentUIconTableResize from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_table_resize_row_24_regular.svg?raw'
+import fluentUIconRowHeight from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_arrow_autofit_height_20_regular.svg?raw'
+import fluentUIconColumnWidth from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_column_20_filled.svg?raw'
+import fluentUIconTextDirection from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_text_direction_vertical_24_regular.svg?raw'
 
 // --- Data & Formulas ---
 // import fluentUIconMathFormula from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_math_formula_24_regular.svg?raw';
-import fluentUIconArrowSort from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_arrow_sort_24_regular.svg?raw';
-import fluentUIconForm from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_form_24_regular.svg?raw';
-import fluentUIconSurvey from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_document_bullet_list_24_regular.svg?raw';
+import fluentUIconArrowSort from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_arrow_sort_24_regular.svg?raw'
+import fluentUIconForm from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_form_24_regular.svg?raw'
+import fluentUIconSurvey from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_document_bullet_list_24_regular.svg?raw'
 
 // --- VIEW MODES ---
-import fluentUIconDualScreen from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_dual_screen_24_regular.svg?raw';
-import fluentUIconSideBySide from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_column_triple_24_regular.svg?raw';
-import fluentUIconTextWrap from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_text_wrap_24_regular.svg?raw';
+import fluentUIconDualScreen from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_dual_screen_24_regular.svg?raw'
+import fluentUIconSideBySide from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_column_triple_24_regular.svg?raw'
+import fluentUIconTextWrap from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_text_wrap_24_regular.svg?raw'
 
 // --- LANGUAGE PAIRS ---
-import fluentUIconLocalLanguage from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_local_language_24_regular.svg?raw';
+import fluentUIconLocalLanguage from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_local_language_24_regular.svg?raw'
 // import fluentUIconTranslate from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_translate_24_regular.svg?raw';
 
 // --- AI & MEMORY ---
-import fluentUIconTranslateAuto from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_translate_auto_24_regular.svg?raw';
-import fluentUIconDatabaseSearch from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_database_search_24_regular.svg?raw';
-import fluentUIconSparkle from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_sparkle_24_regular.svg?raw';
+import fluentUIconTranslateAuto from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_translate_auto_24_regular.svg?raw'
+import fluentUIconDatabaseSearch from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_database_search_24_regular.svg?raw'
+import fluentUIconSparkle from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_sparkle_24_regular.svg?raw'
 
 // --- REVIEW & QA ---
-import fluentUIconCheckmarkCircle from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_checkmark_circle_24_regular.svg?raw';
-import fluentUIconSearchInfo from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_search_info_24_regular.svg?raw';
+import fluentUIconCheckmarkCircle from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_checkmark_circle_24_regular.svg?raw'
+import fluentUIconSearchInfo from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_search_info_24_regular.svg?raw'
 // import fluentUIconCommentMultiple from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_comment_multiple_24_regular.svg?raw';
 
 // --- CHARTS ---
-import fluentUIconChartMultiple from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_chart_multiple_24_regular.svg?raw';
+import fluentUIconChartMultiple from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_chart_multiple_24_regular.svg?raw'
 
 // --- EXPORT ---
-import fluentUIconCloudArrowUp from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_cloud_arrow_up_24_regular.svg?raw';
-import fluentUIconBraces from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_braces_24_regular.svg?raw';
+import fluentUIconCloudArrowUp from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_cloud_arrow_up_24_regular.svg?raw'
+import fluentUIconBraces from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_braces_24_regular.svg?raw'
 
-import fluentUIconChart from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_chart_multiple_24_color.svg?raw';
-
+import fluentUIconChart from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_chart_multiple_24_color.svg?raw'
 
 // export const fluentUIconClipboardPaste
 // export { fluentUIconClipboardPaste };
 export const fluentUIcons = {
-
   fluentUIconDualScreen,
   fluentUIconSideBySide,
   fluentUIconTextWrap,
@@ -574,8 +567,7 @@ export const fluentUIcons = {
   fluentUIconContentView,
   fluentUIconAI,
   fluentUIconChart
-};
-
+}
 
 // Toolbar Icons - Photoshop 2025 Style
 // Photoshop 2025 Toolbar Icons (Spectrum Workflow Icons)
@@ -612,7 +604,6 @@ import spectrumIconHand from '../../../assets/fonts/spectrum-css-workflow-icons/
 
 import spectrumIconZoom from '../../../assets/fonts/spectrum-css-workflow-icons/svg/S2_Icon_Search_20_N.svg?raw'
 import spectrumIconSelect from '../../../assets/fonts/spectrum-css-workflow-icons/svg/S2_Icon_Select_20_N.svg?raw'
-
 
 import spectrumIconNew from '../../../assets/fonts/spectrum-css-workflow-icons/svg/S2_Icon_New_20_N.svg?raw'
 import spectrumIconFolder from '../../../assets/fonts/spectrum-css-workflow-icons/svg/S2_Icon_Folder_20_N.svg?raw'
@@ -662,7 +653,7 @@ export const spectrumIcons = {
 
   // Eraser
   eraserTool: spectrumIconEraser,
-  // 
+  //
   gradientTool: spectrumIconGradient,
   blurTool: spectrumIconBlur,
   dodgeTool: `
@@ -685,10 +676,9 @@ export const spectrumIcons = {
 
   // Navigation
   handTool: spectrumIconHand,
-  zoomTool: spectrumIconZoom,
+  zoomTool: spectrumIconZoom
 }
 export const svgIcons = {
-
   mermaid: `
     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path fill="#fd366e" d="M29.973 4.478A14.24 14.24 0 0 0 16 13.842c-2.107-5.82-7.787-9.628-13.973-9.364a14.25 14.25 0 0 0 6.2 12.36a7.65 7.65 0 0 1 3.316 6.32v4.376h8.916V23.16a7.65 7.65 0 0 1 3.315-6.32a14.25 14.25 0 0 0 6.2-12.36z"/></svg>`,
 

@@ -2352,8 +2352,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       let isDirectory = false
       // On the web a stat of a missing path is a failed bridge call, and a new
       // document's main file is not written yet when its content is built.
-      const mayStat =
-        isDesktop ? document.startsWith(cacheDir) : await nodeApi.fsPromises.exists(document)
+      const mayStat = isDesktop
+        ? document.startsWith(cacheDir)
+        : await nodeApi.fsPromises.exists(document)
       if (mayStat) {
         try {
           const stat = await nodeApi.fsPromises.lstat(document)

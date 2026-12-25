@@ -547,8 +547,9 @@
               <span
                 class="flex-none flex items-center justify-center"
                 style="width:16px;height:16px;color:{badge.color};line-height:1;"
-                ><i class="{badge.icon} text-[15px]"></i></span
               >
+                <i class="{badge.icon} text-[15px]"></i>
+              </span>
               <span class="truncate tracking-wider flex-grow text-left">
                 {element.displayTitle || $_('Untitled')}
                 {#if element.isDirty}
@@ -755,9 +756,9 @@
                     <span class="ml-1 text-[10px] opacity-50">— {element.suffix}</span>
                   {/if}
                   {#if Platform.isDesktopPlatform && element.isDirty}
-                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400"
-                      >{$_('Unsaved')}</span
-                    >
+                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400">
+                      {$_('Unsaved')}
+                    </span>
                   {/if}
 
                   {#if badge}
@@ -868,8 +869,8 @@
                 onclick={() => EditorCommonUtils.saveAllUnsavedDocuments()}
                 title={$_('Save All Unsaved')}
               >
-                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}</button
-              >
+                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}
+              </button>
             {/if}
             <button
               id="add-new-document-editor"

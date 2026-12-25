@@ -530,7 +530,6 @@ export default class EditorHelpers {
       })
     }
 
-
     return result
   }
 

@@ -5,11 +5,14 @@ import FormFieldView from './components/FormFieldView.svelte'
 import { mount, unmount } from 'svelte'
 import { initNodeFieldValues } from './stores/field.store'
 import { SvelteNodeViewRenderer } from 'svelte-tiptap'
-import { FormComponentFrameWorks, FormComponentNames, FormComponentPacks } from './components/fields/libs/componentRegistry'
+import {
+  FormComponentFrameWorks,
+  FormComponentNames,
+  FormComponentPacks
+} from './components/fields/libs/componentRegistry'
 import { CustomFormFieldExtensionUtils } from './utils/utils'
 // import  FormFieldViewReact  from './components/FormFieldViewReact'
 // import FormFieldView from '../components/FormFieldView.svelte'
-
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -79,9 +82,8 @@ function assignUuidsToNodes(editor: Editor) {
   }
 }
 
-
-export const extensionName = "form_field"
-export const extensionTagName = "form-field"
+export const extensionName = 'form_field'
+export const extensionTagName = 'form-field'
 
 export const CustomFormFieldExtension = Node.create({
   name: CustomFormFieldExtensionUtils.extensionName,
@@ -120,7 +122,7 @@ export const CustomFormFieldExtension = Node.create({
       disabled: { default: false },
       width: { default: 150 },
       height: { default: 60 },
-      lockAspectRatio: { default: false },
+      lockAspectRatio: { default: false }
     }
   },
 
@@ -131,8 +133,6 @@ export const CustomFormFieldExtension = Node.create({
   renderHTML({ HTMLAttributes }) {
     return [extensionTagName, mergeAttributes(HTMLAttributes)]
   },
-
-
 
   /* renderHTML({ node, HTMLAttributes }) {
   const { type, label, value, placeholder, options } = node.attrs
@@ -181,10 +181,7 @@ export const CustomFormFieldExtension = Node.create({
   onCreate({ editor }) {
     initNodeFieldValues()
 
-
-
     // assignUuidsToNodes(editor)
-
 
     editor.toPDFHTML = function () {
       const json = editor.getJSON()
@@ -250,7 +247,6 @@ export const CustomFormFieldExtension = Node.create({
   },
 
   onUpdate({ editor }) {
-
     assignUuidsToNodes(editor)
   },
 
@@ -317,7 +313,6 @@ export const CustomFormFieldExtension = Node.create({
         return SvelteNodeViewRenderer(FormFieldView)
     }
     // }
-
 
     // return SvelteNodeViewRenderer(FormFieldView);
 
@@ -388,70 +383,70 @@ export const CustomFormFieldExtension = Node.create({
   }*/
   },
 
-
   addCommands() {
     return {
       insertFormField:
         (attrs = {}) =>
-          // ({ state, dispatch, editor }) => {
-          ({ chain, state }) => {
-            const type = attrs?.component || attrs?.type || 'TextField'
-            const nextId = attrs?.id || uuidv4()
-            const label = attrs?.label || (typeof type === 'string' ? type.replace(/([A-Z])/g, ' $1').trim() : 'Field')
-            const name =
-              attrs?.name ||
-              label
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '_')
-                .replace(/^_+|_+$/g, '') ||
-              `field_${nextId.slice(0, 8)}`
+        // ({ state, dispatch, editor }) => {
+        ({ chain, state }) => {
+          const type = attrs?.component || attrs?.type || 'TextField'
+          const nextId = attrs?.id || uuidv4()
+          const label =
+            attrs?.label ||
+            (typeof type === 'string' ? type.replace(/([A-Z])/g, ' $1').trim() : 'Field')
+          const name =
+            attrs?.name ||
+            label
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '_')
+              .replace(/^_+|_+$/g, '') ||
+            `field_${nextId.slice(0, 8)}`
 
-            chain()
-              .focus()
-              .insertContent({
-                type: extensionName,
-                attrs: {
-                  framework: FormComponentFrameWorks.svelte,
-                  pack: FormComponentPacks.fluent,
-                  component: type,
-                  id: nextId,
-                  label,
-                  name,
-                  required: false,
-                  ...attrs,
-                }
-                // attrs: {
-                //   // framework: FormComponentFrameWorks.svelte,
-                //   framework: FormComponentFrameWorks.react,
-                //   pack: FormComponentPacks.fluent,
-                //   component: FormComponentNames.Button,
-                //   ...attrs,
-                //   /* props: {
-                //     appearance: 'primary',
-                //     children: 'Click me',
-                //   }, */
-                // },
-              })
-              .run()
-            return true
-
-            // editor.chain().focus().insertContent({
-            chain().focus().insertContent({
+          chain()
+            .focus()
+            .insertContent({
               type: extensionName,
-              attrs: attrs,
+              attrs: {
+                framework: FormComponentFrameWorks.svelte,
+                pack: FormComponentPacks.fluent,
+                component: type,
+                id: nextId,
+                label,
+                name,
+                required: false,
+                ...attrs
+              }
+              // attrs: {
+              //   // framework: FormComponentFrameWorks.svelte,
+              //   framework: FormComponentFrameWorks.react,
+              //   pack: FormComponentPacks.fluent,
+              //   component: FormComponentNames.Button,
+              //   ...attrs,
+              //   /* props: {
+              //     appearance: 'primary',
+              //     children: 'Click me',
+              //   }, */
+              // },
+            })
+            .run()
+          return true
+
+          // editor.chain().focus().insertContent({
+          chain()
+            .focus()
+            .insertContent({
+              type: extensionName,
+              attrs: attrs
               /* attrs: {
                 type: type,
                 label: 'Name',
                 placeholder: 'Enter your name',
               }, */
-            }).run()
-            // .focus()
-            return true
-          },
+            })
+            .run()
+          // .focus()
+          return true
+        }
     }
-  },
-
-
-
-
+  }
 })
