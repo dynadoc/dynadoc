@@ -4,22 +4,31 @@
  * Guards dynadoc#140: a phrase split by formatting is found and replaced, a
  * variable chip is left alone, one undo reverts the replace, the ribbon's
  * Replace button opens this row rather than the multi-file search, and
- * replacing is off in Suggesting and Viewing modes. The matching rules are
+ * replacing is off in Suggesting and Viewing modes. Each match is shown before
+ * Replace changes it, and presentations keep a bar that only finds. The matching rules are
  * covered case by case in tests/smoke/find-replace.test.mjs.
  */
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import {
+  createFromDashboard,
   createVariableFromMenu,
   expectSavedToDisk,
   newTextDocument,
+  openApp,
   typeKeys,
   uniqueToken
 } from './support/app'
 
 /** The Tiptap editor its root element carries, as far as this test uses it. */
 type WithEditor = HTMLElement & {
-  editor?: { commands: { undo: () => boolean; redo: () => boolean } }
+  editor?: {
+    commands: {
+      undo: () => boolean
+      redo: () => boolean
+      setContent: (content: string) => boolean
+    }
+  }
 }
 
 /**
@@ -119,4 +128,71 @@ test('the ribbon opens the row, which is off when suggesting or viewing', async 
   await field.fill('Globex')
   await all.click()
   await expect(editor).toHaveText('Globex')
+})
+
+test('each match is shown while the keyboard stays in the bar', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  // One match at the start, one in the middle and one at the end.
+  const lines = Array.from({ length: 121 }, (_, i) => `<p>${i % 60 ? 'line' : 'needle'} ${i}</p>`)
+  await editor.evaluate(
+    (element, html) => (element as WithEditor).editor?.commands.setContent(html),
+    lines.join('')
+  )
+  await expect(editor).toContainText('needle 120')
+  const line = (text: string): Locator => editor.getByText(text, { exact: true })
+  await expect(line('needle 60')).not.toBeInViewport()
+
+  await editor.click({ position: { x: 100, y: 70 } })
+  await page.keyboard.press('ControlOrMeta+h')
+  const bar = findBar(page)
+  await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
+  await typeKeys(page, 'needle')
+  await expect(bar).toContainText('1 / 3')
+  await page.keyboard.press('ControlOrMeta+h')
+  const field = bar.getByLabel('Replace with')
+  await expect(field).toBeFocused()
+  await typeKeys(page, 'X')
+
+  await page.keyboard.press('Enter')
+  await expect(line('X 0')).toHaveCount(1)
+  await expect(line('needle 60')).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeFocused()
+  await expect(bar).toBeInViewport({ ratio: 1 })
+
+  await page.keyboard.press('Enter')
+  await expect(line('X 60')).toHaveCount(1)
+  await expect(line('needle 120')).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeFocused()
+
+  // Up again: the match must not end up under the bar.
+  await bar.getByPlaceholder('Find', { exact: true }).fill('X')
+  await expect(line('X 0')).toBeInViewport({ ratio: 1 })
+  await bar.getByTitle('Next match (Enter)').click()
+  await expect(line('X 60')).toBeInViewport({ ratio: 1 })
+  await bar.getByTitle('Previous match (Shift+Enter)').click()
+  await expect(line('X 0')).toBeInViewport({ ratio: 1 })
+  await bar.getByTitle('Next match (Enter)').click()
+  await bar.getByPlaceholder('Find', { exact: true }).fill('line 30')
+  await expect(line('line 30')).toBeInViewport({ ratio: 1 })
+  const barBox = await bar.boundingBox()
+  const lineBox = await line('line 30').boundingBox()
+  expect(lineBox!.y).toBeGreaterThanOrEqual(barBox!.y + barBox!.height)
+})
+
+test('a presentation keeps a bar that only finds', async ({ page }) => {
+  await openApp(page)
+  await createFromDashboard(page, 'Presentation')
+  await expect(page.locator('.konvajs-content').first()).toBeVisible({ timeout: 60_000 })
+  const deck = page.locator('.tiptap.ProseMirror.rm-with-pagination').first()
+
+  await deck.focus()
+  await page.keyboard.press('ControlOrMeta+h')
+  await expect(page.locator('.find-bar')).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+f')
+  const bar = findBar(page)
+  await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+h')
+  await expect(bar.getByTitle('Show or hide replace')).toHaveCount(0)
+  await expect(bar.getByLabel('Replace with')).toHaveCount(0)
 })
