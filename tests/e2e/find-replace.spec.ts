@@ -231,3 +231,47 @@ test('a presentation keeps a bar that only finds', async ({ page }) => {
   await expect(bar.getByTitle('Show or hide replace')).toHaveCount(0)
   await expect(bar.getByLabel('Replace with')).toHaveCount(0)
 })
+
+test('an empty replacement deletes in a table, and an included file is left alone', async ({
+  page
+}) => {
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element) =>
+    (element as WithEditor).editor?.commands.setContent(
+      '<p>Intro Acme</p>' +
+        '<table><tr><td>one Acme two three four</td></tr><tr><td>five Acme six seven</td></tr></table>' +
+        '<include><p>Included Acme text</p></include><p>End</p>'
+    )
+  )
+  const cells = editor.locator('td')
+  await expect(cells).toHaveText(['one Acme two three four', 'five Acme six seven'])
+  const included = editor.getByText('Included Acme text')
+  await expect(included).toBeVisible()
+  const intro = editor.locator('p').first()
+  await placeCaretAtEnd(page, intro)
+
+  await page.keyboard.press('ControlOrMeta+h')
+  const bar = findBar(page)
+  await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
+  await typeKeys(page, 'Acme ')
+  await expect(bar).toContainText('1 / 3')
+  await expect(bar).toContainText('1 not replaceable')
+
+  // Next selects a match in the table, then Replace deletes it.
+  await bar.getByTitle('Next match (Enter)').click()
+  await expect(bar).toContainText('2 / 3')
+  await bar.getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect(cells).toHaveText(['one Acme two three four', 'five six seven'])
+  expect(await history(editor, 'undo')).toBe(true)
+  await expect(cells).toHaveText(['one Acme two three four', 'five Acme six seven'])
+
+  await bar.getByRole('button', { name: 'Replace all' }).click()
+  await expect(cells).toHaveText(['one two three four', 'five six seven'])
+  await expect(included).toBeVisible()
+  await expect(bar).toContainText('1 / 1')
+  await expect(page.getByText('Delete embedded content?')).toHaveCount(0)
+
+  expect(await history(editor, 'undo')).toBe(true)
+  await expect(cells).toHaveText(['one Acme two three four', 'five Acme six seven'])
+  await expect(page.getByText('Delete embedded content?')).toHaveCount(0)
+})

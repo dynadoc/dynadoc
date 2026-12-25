@@ -98,7 +98,9 @@ export function findMatches(doc: PMNode, query: string, options: FindOptions = {
 /** Replaces one match; the new text takes the formatting of its first character. */
 export function replaceMatch(tr: Transaction, match: Match, replacement: string): void {
   if (!replacement) {
-    tr.delete(match.from, match.to)
+    // Only text goes away: a match in a table must not raise the warning about
+    // deleting embedded content (CustomDeleteWarningExtension).
+    tr.delete(match.from, match.to).setMeta('bypassWarning', true)
     return
   }
   const marks = tr.doc.nodeAt(match.from)?.marks
