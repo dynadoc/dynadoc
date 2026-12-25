@@ -12,6 +12,9 @@
  *     says the changes are not saved; "Save over the original" then writes the
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
  *     both with the formula and the defined name back in Excel form.
+ *   - formulas started from the viewer's toolbar (dynadoc#68): after AutoSum or
+ *     the function dialog, the caret stays inside the parentheses, so a number
+ *     typed or a cell clicked goes there.
  *
  * The workbook is built here with exceljs, never a real file. The stub has no
  * upload endpoint (multipart is refused by design and /fs/upload does not
@@ -24,7 +27,14 @@ import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, expectCellSum, waitForSheet } from './support/sheet'
+import {
+  cellInput,
+  enterCell,
+  expectCellSum,
+  selectCell,
+  sheetCanvas,
+  waitForSheet
+} from './support/sheet'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -151,4 +161,58 @@ test('"Save a copy" writes a copy next to the file and leaves the original', asy
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
   expect(sha(onDrive), 'the original file is left as it was').toBe(before)
+})
+
+test.describe('formulas started from the toolbar', () => {
+  // Wide enough for AutoSum to be on the toolbar, not in its "More" menu.
+  test.use({ viewport: { width: 2400, height: 900 } })
+
+  test('AutoSum leaves the caret inside the parentheses', async ({ page }) => {
+    await importAndKeepOriginal(page)
+    const autoSum = page.getByRole('button', { name: /^Auto SUM:\s*$/ })
+
+    await selectCell(page, 'E8')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM()')
+    await page.keyboard.type('7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText('=SUM(7)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'E8', '7')
+
+    // A click on a cell puts its reference in the formula (B1 holds 200).
+    await selectCell(page, 'G12')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM()')
+    const grid = await sheetCanvas(page).boundingBox()
+    if (!grid) throw new Error('the grid has no box')
+    await page.mouse.click(grid.x + 46 + 74 + 37, grid.y + 20 + 10)
+    await expect(cellInput(page)).toHaveText('=SUM(B1)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'G12', '200')
+
+    // Under numbers, their range is filled in and the caret is after it.
+    await enterCell(page, 'D2', '3')
+    await enterCell(page, 'D3', '5')
+    await selectCell(page, 'D4')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM(D2:D3)')
+    await page.keyboard.type(',7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText('=SUM(D2:D3,7)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'D4', '15')
+  })
+
+  test('the function dialog leaves the caret after the parenthesis', async ({ page }) => {
+    await importAndKeepOriginal(page)
+    await selectCell(page, 'E8')
+    await page.getByRole('button', { name: /^Auto SUM: \S/ }).click()
+    await page.getByText('Learn more...', { exact: true }).click()
+    const dialog = page.locator('#luckysheet-search-formula')
+    await dialog.locator('#searchFormulaListInput').fill('AVERAGE')
+    await dialog.locator('.formulaList .listBox').first().click()
+    await dialog.locator('.button-primary').click()
+    await expect(cellInput(page)).toHaveText(/^=AVERAGE\w*\($/)
+    await page.keyboard.type('7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText(/^=AVERAGE\w*\(7$/)
+  })
 })
