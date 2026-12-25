@@ -24,6 +24,7 @@ import {
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
 import { withInitialSelection } from '../../utils/initialSelection'
+import { useCellEditorCaret } from './useCellEditorCaret'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
@@ -300,8 +301,12 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     }
   }, [filePath])
 
+  const viewerRef = useRef<HTMLDivElement | null>(null)
+  useCellEditorCaret(viewerRef, !readOnly)
+
   return (
     <div
+      ref={viewerRef}
       className="react-spreadsheet-file-viewer"
       // FortuneSheet only supports LTR layout: keep it LTR under an RTL page
       dir="ltr"

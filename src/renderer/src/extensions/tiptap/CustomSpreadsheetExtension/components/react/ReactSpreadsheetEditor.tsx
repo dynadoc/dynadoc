@@ -9,6 +9,7 @@ import { createSheetYjs } from "../../collab/collab";
 import { nodeApi } from '../../../../../utils/shims/node'
 import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
+import { useCellEditorCaret } from './useCellEditorCaret'
 import { seedInitialSelection, withInitialSelection } from '../../utils/initialSelection'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
@@ -365,6 +366,7 @@ export default function ReactSpreadsheetEditor({
     parentDoc,
     readOnly
   })
+  useCellEditorCaret(containerRef, ready && !readOnly)
   // A sheet added from the + tab starts on A1 too (see initialSelection.ts).
   const sheetHooks = useMemo(
     () => ({ ...sheetVariables.hooks, beforeAddSheet: seedInitialSelection }),
