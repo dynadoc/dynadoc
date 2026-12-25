@@ -1,4 +1,3 @@
-import { transformExcelToFortune } from '@corbe30/fortune-excel'
 import { createImportFidelityCollector, type ImportFidelityReport } from './importFidelity'
 import {
   readXlsxWorkbook,
@@ -76,6 +75,7 @@ export async function importXlsxFile(
   options: XlsxImportOptions = {}
 ): Promise<XlsxImportResult> {
   const convert = async (input: File): Promise<FortuneSheetLike[]> => {
+    const { transformExcelToFortune } = await import('@corbe30/fortune-excel')
     let sheets: FortuneSheetLike[] = []
     await transformExcelToFortune(
       input,

@@ -11,7 +11,6 @@ import Fuse from 'fuse.js'
 import { mount, unmount } from 'svelte'
 import CustomAIExtensionComponent from './components/CustomAIExtensionComponent.svelte'
 import CustomAIExtensionDropdown from './components/CustomAIExtensionDropdown.svelte'
-import { caption1StrongerClassNames } from '@fluentui/react-components'
 import { SvelteNodeViewRenderer } from 'svelte-tiptap'
 import { CustomAIExtensionProps } from './utils/common.utils'
 import {

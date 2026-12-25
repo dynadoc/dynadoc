@@ -39,7 +39,6 @@ import { prosemirrorJSONToYDoc } from 'y-prosemirror'
 import Platform from '../libs/platform'
 
 // import * as monaco from 'monaco-editor'
-import * as svelte from 'svelte/compiler'
 import { Parser } from 'htmlparser2'
 
 import { CustomUuidIdentificationExtension } from '../extensions/tiptap/CustomUuidIdentificationExtension'
@@ -919,9 +918,9 @@ export default class EditorHelpers {
   /**
    * Reactive compiled code store.
    * @param {string} templateCode - The Svelte template to compile dynamically.
-   * @returns {import('svelte/store').Readable<{js: string, css: string}>}
+   * @returns {Promise<{js: string, css: string}>}
    */
-  public static createReactiveCompileStore(computedVars, templateCode) {
+  public static async createReactiveCompileStore(computedVars, templateCode) {
     console.log('createReactiveCompileStore Compiled JS updated:', templateCode)
     // return derived(computedVars, ($computedVars) => {
     // Inject current vars into code
@@ -1018,6 +1017,7 @@ export default class EditorHelpers {
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'client' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
+    const svelte = await import('svelte/compiler')
     const { js, css } = svelte.compile(codeWithVars, {})
     /* const { js, css } = svelte.compile(codeWithVars, {
       name: 'NewComponent', compatibility: {

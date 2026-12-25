@@ -35,6 +35,24 @@ import { presetDaisy } from 'unocss-preset-daisy'
 // console.log(Object.keys(phIcons.icons)) // verify keys like 'copy', 'text-align-justify'
 
 export default defineConfig({
+  // The dev server builds virtual:uno.css from the classes it has seen so far,
+  // and the entry asks for it before any component is transformed. The missing
+  // classes are meant to follow over HMR, which the desktop config turns off, so
+  // they never arrived and the interface stayed half styled. Reading the sources
+  // up front makes the first sheet complete. Relative to the Vite root.
+  content: {
+    filesystem: ['src/**/*.svelte', 'src/**/*.tsx']
+  },
+  // Most candidates found in those files are script, not classes, and each one
+  // is tried against every rule. Skipping what cannot be a class cuts that pass
+  // from about 2.8 s to 0.7 s for the same stylesheet.
+  blocklist: [
+    /^[^[]*[;{}=,'"`<>?|\\+]/, // code punctuation outside an arbitrary value
+    /^[\w.]*[a-z][A-Z]/, // camelCase identifiers
+    /^(?!\d+xl:)[A-Z_\d.]/, // constants, numbers
+    /^\w+(\.[A-Za-z_]\w*)+/, // property access
+    /^[\w.!]+\(/ // function calls
+  ],
   presets: [
     presetUno() // ⭐ enables dark: variants and utility classes
     /* presetDaisy({

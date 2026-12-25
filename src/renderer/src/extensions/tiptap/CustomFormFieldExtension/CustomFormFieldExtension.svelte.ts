@@ -9,7 +9,7 @@ import {
   FormComponentFrameWorks,
   FormComponentNames,
   FormComponentPacks
-} from './components/fields/libs/componentRegistry'
+} from './components/fields/libs/formComponentNames'
 import { CustomFormFieldExtensionUtils } from './utils/utils'
 // import  FormFieldViewReact  from './components/FormFieldViewReact'
 // import FormFieldView from '../components/FormFieldView.svelte'

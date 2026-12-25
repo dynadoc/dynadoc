@@ -5,7 +5,7 @@
     FormComponentFrameWorks,
     FormComponentNames,
     FormComponentPacks
-  } from '../../../../../extensions/tiptap/CustomFormFieldExtension/components/fields/libs/componentRegistry'
+  } from '../../../../../extensions/tiptap/CustomFormFieldExtension/components/fields/libs/formComponentNames'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import { authStore } from '../../../../../stores/auth.store'
   import {

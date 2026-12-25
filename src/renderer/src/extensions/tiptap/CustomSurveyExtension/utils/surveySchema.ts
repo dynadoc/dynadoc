@@ -3,7 +3,7 @@ import {
   FormComponentFrameWorks,
   FormComponentNames,
   FormComponentPacks
-} from '../../CustomFormFieldExtension/components/fields/libs/componentRegistry'
+} from '../../CustomFormFieldExtension/components/fields/libs/formComponentNames'
 
 export type SurveyQuestionType =
   | 'short_text'

@@ -83,7 +83,6 @@ import { CustomSpreadsheetExtensionProps } from '../extensions/tiptap/CustomSpre
 import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExtension/utils/common.utils'
 import { CustomAIExtensionProps } from '../extensions/tiptap/CustomAIExtension/utils/common.utils'
 import { GenericCustomExtensionProps } from '../extensions/tiptap/utils/common.utils'
-import { getThisBodyNodePosition } from '../extensions/tiptap/tiptap-extension-pagination/src/utils/nodes/body/bodyPosition'
 import Platform from '../libs/platform'
 import { authStore } from '../stores/auth.store'
 import { DriveActions } from '../utils/driveActions'

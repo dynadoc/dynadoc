@@ -9,7 +9,6 @@
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
 
   // import 'ag-psd/initialize-canvas' // only needed for reading image data and thumbnails
-  import { readPsd } from 'ag-psd'
   import { nodeApi } from '../../utils/shims/node'
   import { toLocalPath } from '../../utils/assetUrl'
 
@@ -82,6 +81,7 @@
     const load = async (): Promise<void> => {
       try {
         const buffer = await nodeApi.fsPromises.readFile(_path)
+        const { readPsd } = await import('ag-psd')
         const psd = readPsd(buffer)
         container.appendChild(psd.canvas)
         _loaded = true

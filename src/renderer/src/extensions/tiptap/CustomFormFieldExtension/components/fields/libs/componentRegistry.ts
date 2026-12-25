@@ -48,31 +48,7 @@ import React from 'react'
 // import * as MUI from '@mui/material'
 // export { FluentUI }
 
-export type FormComponentFrameWork = 'svelte' | 'react' | 'vue'
-export const FormComponentFrameWorks = {
-  svelte: 'svelte',
-  react: 'react',
-  vue: 'vue'
-}
-
-// export type FormComponentPack =
-//     'fluent' | 'antd' | 'mui'
-export const FormComponentPacks = {
-  fluent: 'fluent',
-  antd: 'antd',
-  mui: 'mui'
-}
-export const FormComponentNames = {
-  // Button: 'Button'
-  Button: 'Button',
-  TextField: 'TextField',
-  Checkbox: 'Checkbox',
-  RadioGroup: 'RadioGroup',
-  Select: 'Select',
-  DatePicker: 'DatePicker',
-  Slider: 'Slider',
-  Switch: 'Switch'
-}
+import { FormComponentFrameWorks, FormComponentNames } from './formComponentNames'
 
 export const fluent2 = {
   [FormComponentNames.Button]: {

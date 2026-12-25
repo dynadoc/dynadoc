@@ -1,6 +1,4 @@
 import { generateHTML } from '@tiptap/html'
-import html2canvas from 'html2canvas'
-import { exportTiptapToPdf } from './pdfExport.service'
 import { openExportOptionsModal } from '../../stores/exportOptionsModal.store'
 import type { ExportPreset, ExportTarget } from '../../stores/exportOptionsModal.store'
 import EditorExtensionHelpers from '../../utils/EditorExtensionHelpers'
@@ -146,6 +144,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
       defaultPaginationOptions
 
     const watermarkText = options.watermarkText?.trim()
+    const { exportTiptapToPdf } = await import('./pdfExport.service')
     const outputPath = await exportTiptapToPdf({
       editor: context.activeEntry.editor,
       // context.activeDocument,
@@ -221,6 +220,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
   const backgroundColor = options.backgroundColor || '#ffffff'
   const scale = preset === 'web' ? 1 : preset === 'high' ? 3 : 2
 
+  const { default: html2canvas } = await import('html2canvas')
   const canvas = await html2canvas(domRoot, {
     backgroundColor,
     scale,

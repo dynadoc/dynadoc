@@ -16,8 +16,6 @@
   import { _$_tabListOrder } from '../../../stores/common.store'
 
   import DocumentEditor from '../../../DocumentEditor.svelte'
-  import Ribbon from '../ribbon/Ribbon.svelte'
-  import MobileRibbon from '../ribbon/MobileRibbon.svelte'
   import { viewport } from '../../../stores/viewport.store'
   import { NavigationTab } from '../../../models/Tab'
   import { _$_ribbbonVisible, _$_ribbonAutoHidden } from '../../../stores/ribbon.store'
@@ -913,10 +911,14 @@
             <svelte:fragment slot="ribbon">
               <!-- {#if $_$_ribbbonVisible} -->
               {#if $viewport.isMobile}
-                <MobileRibbon />
+                {#await import('../ribbon/MobileRibbon.svelte') then { default: MobileRibbon }}
+                  <MobileRibbon />
+                {/await}
               {:else}
                 <div class="bg-base-100 animate-in fade-in duration-300">
-                  <Ribbon />
+                  {#await import('../ribbon/Ribbon.svelte') then { default: Ribbon }}
+                    <Ribbon />
+                  {/await}
                 </div>
               {/if}
               <!-- {/if} -->

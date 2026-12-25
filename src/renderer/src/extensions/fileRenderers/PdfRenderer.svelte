@@ -2,7 +2,6 @@
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
   import { v4 as uuidv4 } from 'uuid'
-  import * as pdfjsLib from 'pdfjs-dist'
   import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
   import { _$_wysiwygEditorsList } from '../../stores/editor.store'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
@@ -10,7 +9,11 @@
   import Platform from '../../libs/platform'
   import { toLocalPath } from '../../utils/assetUrl'
 
-  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
+  const loadPdfjs = async (): Promise<typeof import('pdfjs-dist')> => {
+    const pdfjsLib = await import('pdfjs-dist')
+    pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
+    return pdfjsLib
+  }
 
   interface Props {
     __src?: string
@@ -67,6 +70,7 @@
     try {
       // Fetch via your optimized Go serveAsset bridge
       const asset = await nodeApi.fsPromises.readAssetBlob(path)
+      const pdfjsLib = await loadPdfjs()
       if (Platform.isDesktopPlatform) {
         _blobUrl = asset.url
         _pdfDoc = await pdfjsLib.getDocument(_blobUrl).promise

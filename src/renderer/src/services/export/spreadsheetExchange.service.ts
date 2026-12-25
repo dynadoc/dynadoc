@@ -1,4 +1,3 @@
-import { transformFortuneToExcel } from '@corbe30/fortune-excel'
 import { get } from 'svelte/store'
 import { v4 as uuidv4 } from 'uuid'
 import { activeSheet } from '../../stores/sheetBridge.store'
@@ -304,6 +303,7 @@ export async function exportActiveSheetToFile(
   const dismissProgress = showProgressToast('Exporting spreadsheet…')
   let blob: Blob
   try {
+    const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
     blob = await transformFortuneToExcel(sheetRef, options.fileType, false)
   } finally {
     dismissProgress()
