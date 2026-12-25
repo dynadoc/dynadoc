@@ -617,6 +617,41 @@ export function inlineDefinedNames(
   return current
 }
 
+/** The user's formula, with its names, while the cell still computes it; null otherwise. */
+export function namedFormulaOf(
+  cell: FortuneCellValue | null | undefined,
+  sheetName: string | undefined
+): string | null {
+  const source = cell?.[XLSX_FORMULA_KEY]
+  const used = cell?.[XLSX_NAMES_KEY]
+  if (typeof source !== 'string' || !Array.isArray(used)) return null
+  return cell?.f === `=${inlineDefinedNames(source.slice(1), used, sheetName, [])}` ? source : null
+}
+
+/**
+ * What a cell gets for a formula typed with defined names: the formula with
+ * the names written out, the one typed, and the names it uses. Null when it
+ * uses no name of the workbook. A name that points at a sheet the workbook
+ * does not have is left as typed.
+ */
+export function cellForNamedFormula(
+  input: string,
+  names: XlsxDefinedName[],
+  sheetName: string | undefined,
+  sheetNames: string[]
+): FortuneCellValue | null {
+  if (!input.startsWith('=')) return null
+  const usable = names.filter((n) => referencedSheets(n.ref).every((s) => sheetNames.includes(s)))
+  const used: XlsxDefinedName[] = []
+  const computed = inlineDefinedNames(input.slice(1), usable, sheetName, used)
+  if (!used.length) return null
+  return {
+    f: `=${computed}`,
+    [XLSX_FORMULA_KEY]: input,
+    [XLSX_NAMES_KEY]: used.map((n) => ({ ...n }))
+  }
+}
+
 // --- cells ------------------------------------------------------------------
 
 const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30)
@@ -1032,20 +1067,17 @@ export async function restoreXlsxExport(
           notes.push({ sheet: sheet.name, address: toA1(r, c), note })
         }
         if (!cell.f) return
-        const source = cell[XLSX_FORMULA_KEY]
-        const used = cell[XLSX_NAMES_KEY]
-        const named =
-          typeof source === 'string' &&
-          Array.isArray(used) &&
-          cell.f === `=${inlineDefinedNames(source.slice(1), used, sheet.name, [])}`
-        if (named) for (const n of used) if (!names.has(nameKey(n))) names.set(nameKey(n), n)
+        const source = namedFormulaOf(cell, sheet.name)
+        if (source !== null)
+          for (const n of cell[XLSX_NAMES_KEY] || [])
+            if (!names.has(nameKey(n))) names.set(nameKey(n), n)
         const array = cell[XLSX_ARRAY_KEY]
         const isArray = Boolean(array && array.f === cell.f)
-        if (!named && !isArray) return
+        if (source === null && !isArray) return
         restores.push({
           sheet: sheet.name,
           address: toA1(r, c),
-          formula: (named ? (source as string) : cell.f).slice(1),
+          formula: (source ?? cell.f).slice(1),
           ...(isArray ? { array: array?.ref } : {})
         })
       })
