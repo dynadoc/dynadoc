@@ -20,6 +20,7 @@ import {
   isCellVarName,
   type CellVarResolution
 } from '../../../CustomVarExtension/utils/sheetVariables.utils'
+import { showCellSource } from '../../utils/showCellSource'
 
 export const VAR_SOURCE_KEY = 'varSource'
 
@@ -220,27 +221,7 @@ export function useSheetVariables({
       return typeof source === 'string' && source ? source : null
     }
 
-    let editing = false
-    const boxObserver = new MutationObserver(() => {
-      const nowEditing = inputBox.style.zIndex === '19'
-      if (nowEditing && !editing) {
-        const source = selectedSource()
-        // Empty when typing over the cell: then the typed text wins.
-        if (source && cellInput.innerText.trim() !== '') {
-          cellInput.textContent = source
-          fxInput.textContent = source
-        }
-      }
-      editing = nowEditing
-    })
-    boxObserver.observe(inputBox, { attributes: true, attributeFilter: ['style'] })
-
-    const fxObserver = new MutationObserver(() => {
-      if (editing || document.activeElement === fxInput) return
-      const source = selectedSource()
-      if (source && fxInput.innerText !== source) fxInput.textContent = source
-    })
-    fxObserver.observe(fxInput, { childList: true, characterData: true, subtree: true })
+    const stopShowingSource = showCellSource(root, selectedSource)
 
     const menuObserver = new MutationObserver(() => {
       const menu = root.querySelector<HTMLElement>(
@@ -295,8 +276,7 @@ export function useSheetVariables({
     menuObserver.observe(root, { childList: true, subtree: true })
 
     return () => {
-      boxObserver.disconnect()
-      fxObserver.disconnect()
+      stopShowingSource()
       menuObserver.disconnect()
     }
   }, [ready, readOnly, rootPath])
