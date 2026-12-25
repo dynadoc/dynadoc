@@ -36,6 +36,8 @@ export function showCellSource(
  * it was read as markup).
  */
 function writeSource(input: HTMLElement, source: string): void {
+  // Already there: writing it again would lose the caret a click just placed.
+  if (input.textContent === source) return
   if (source.startsWith('=')) {
     const template = document.createElement('template')
     template.innerHTML = functionHTMLGenerate(source)
@@ -65,22 +67,31 @@ function attach(root: HTMLElement, selectedSource: () => string | null): (() => 
         writeSource(fxInput, source)
       }
     }
+    const ended = editing && !nowEditing
     editing = nowEditing
+    if (ended) showInBar()
   })
   boxObserver.observe(inputBox, { attributes: true, attributeFilter: ['style'] })
 
   const showInBar = (): void => {
     if (editing || document.activeElement === fxInput) return
     const source = selectedSource()
-    if (source && fxInput.textContent !== source) writeSource(fxInput, source)
+    if (source) writeSource(fxInput, source)
   }
   const fxObserver = new MutationObserver(showInBar)
   fxObserver.observe(fxInput, { childList: true, characterData: true, subtree: true })
+  // A click on another cell writes its formula in the bar while the bar still
+  // has the focus.
+  const onBlur = (): void => {
+    setTimeout(showInBar)
+  }
+  fxInput.addEventListener('blur', onBlur)
   // The bar may already show the selected cell.
   showInBar()
 
   return () => {
     boxObserver.disconnect()
     fxObserver.disconnect()
+    fxInput.removeEventListener('blur', onBlur)
   }
 }

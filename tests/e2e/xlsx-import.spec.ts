@@ -8,6 +8,8 @@
  *   - the formula bar and the cell editor show `=B1*TauxTVA`, and a formula
  *     typed or edited with the name computes and is saved with the name, in the
  *     viewer and in a sheet of a document;
+ *   - a formula with a name still being typed when a sheet is added is computed
+ *     in its own sheet, and the new sheet is empty;
  *   - the import report appears and counts what was kept, approximated and
  *     lost (here a chart, added to the package by hand);
  *   - the viewer's first save asks before it overwrites a file that lost
@@ -27,7 +29,14 @@ import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { newTextDocument, openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { cellInput, enterCell, expectCellSum, selectCell, waitForSheet } from './support/sheet'
+import {
+  cellInput,
+  enterCell,
+  expectCellSum,
+  selectCell,
+  sheetCanvas,
+  waitForSheet
+} from './support/sheet'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -164,6 +173,22 @@ test('formulas show and take the defined names of the file, and are saved with t
   await expectCellSum(page, 'B4', '500')
   await expectCellSum(page, 'B3', '300')
 
+  // From the formula bar straight to another cell: the bar shows that cell's.
+  await selectCell(page, 'B3')
+  await formulaBar(page).click()
+  await selectCell(page, 'B4')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*1000')
+  await expectCellSum(page, 'B3', '300')
+
+  // Edited in the bar itself.
+  await selectCell(page, 'B4')
+  await formulaBar(page).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('*2', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B4', '1000')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*1000*2')
+
   // A value typed over such a formula replaces it. The name comes last here:
   // Enter commits it, and does not pick a function from the list under the cell.
   await enterCell(page, 'B5', '=TauxTVA')
@@ -178,9 +203,37 @@ test('formulas show and take the defined names of the file, and are saved with t
   await expect.poll(async () => (await readBack(copy)).b3, { timeout: 15_000 }).toBe('B1*TauxTVA*3')
   const saved = new ExcelJS.Workbook()
   await saved.xlsx.load(readFileSync(copy))
-  expect(saved.worksheets[0].getCell('B4').formula).toBe('TauxTVA*1000')
+  expect(saved.worksheets[0].getCell('B4').formula).toBe('TauxTVA*1000*2')
   expect(saved.worksheets[0].getCell('B5').formula).toBeFalsy()
   expect((await readBack(copy)).names).toContain('TauxTVA')
+})
+
+/** Types a formula in B6 and adds a sheet without committing it: it must land in B6. */
+async function addSheetWhileTyping(page: Page): Promise<void> {
+  const tabs = page.locator('.luckysheet-sheets-item-name').filter({ visible: true })
+  const before = await tabs.count()
+  await selectCell(page, 'B6')
+  await page.keyboard.type('=TauxTVA*70', { delay: 40 })
+  await page.getByRole('button', { name: 'New sheet' }).filter({ visible: true }).click()
+  await expect(tabs).toHaveCount(before + 1)
+  await waitForSheet(page)
+  // In a document, the tabs sit under the grid: bring its top back into view.
+  const showTop = (): Promise<void> =>
+    sheetCanvas(page).evaluate((canvas) => canvas.scrollIntoView({ block: 'start' }))
+  await showTop()
+  // The new sheet is the one shown, and it is empty.
+  await expect(page.locator('.luckysheet-sheets-item-active')).not.toContainText('Données')
+  await selectCell(page, 'B6')
+  await expect(formulaBar(page)).toHaveText('')
+  await tabs.filter({ hasText: 'Données' }).click()
+  await showTop()
+  await expectCellSum(page, 'B6', '14')
+  await expect(formulaBar(page)).toHaveText('=TauxTVA*70')
+}
+
+test('adding a sheet while a formula with a name is typed keeps both', async ({ page }) => {
+  await importAndKeepOriginal(page)
+  await addSheetWhileTyping(page)
 })
 
 test('a sheet of a document shows and takes the defined names of an imported .xlsx', async ({
@@ -216,6 +269,7 @@ test('a sheet of a document shows and takes the defined names of an imported .xl
   await enterCell(page, 'B4', '=TauxTVA*1000')
   await expectCellSum(page, 'B4', '200')
   await expect(formulaBar(page)).toHaveText('=TauxTVA*1000')
+  await addSheetWhileTyping(page)
 })
 
 test('"Save over the original" writes the file, with the formula and the name as Excel wrote them', async ({
