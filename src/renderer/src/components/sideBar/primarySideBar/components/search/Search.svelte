@@ -58,7 +58,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
     _activeSearchHitEl?.classList.remove('search-hit-active')
     _activeSearchHitEl = null
   }
-  function markActiveSearchHit(el: HTMLElement) {
+  function markActiveSearchHit(el: HTMLElement): void {
     clearActiveSearchHit()
     _activeSearchHitEl = el
     el.classList.add('search-hit-active')
@@ -357,7 +357,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   /** Selects the chip of a variable result: it is a node, with no text to find. */
-  function highlightVariable(editor: Editor, match: SearchMatch) {
+  function highlightVariable(editor: Editor, match: SearchMatch): boolean {
     const name = match.match.replace(/^@/, '').trim().toLowerCase()
     const positions: number[] = []
     editor.state.doc.descendants((node, pos) => {
