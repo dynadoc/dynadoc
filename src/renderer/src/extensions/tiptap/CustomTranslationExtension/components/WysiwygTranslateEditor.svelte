@@ -858,7 +858,7 @@
   {#if popupVisible}
     <div
       class="fixed z-1000 pointer-events-none p-4 w-80 rounded-xl border border-white/10
-             bg-[rgba(45,45,45,0.85)] backdrop-blur-20px shadow-2xl transition-transform duration-200"
+             bg-[rgba(45,45,45,0.97)] shadow-2xl transition-transform duration-200"
       style="left: {popupPos.x}px; top: {popupPos.y}px; transform: translate(20px, 20px);"
     >
       <div class="flex justify-between items-center mb-2">

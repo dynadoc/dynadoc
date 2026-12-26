@@ -26,6 +26,8 @@ export interface CollabConfig {
   token?: string
   wsUrl?: string
   share?: CollabShareInfo
+  /** The session is known and nobody is signed in. Leave out while it is unknown. */
+  signedOut?: boolean
 }
 
 type CollabTokenResponse = {
@@ -108,6 +110,11 @@ export class ProviderManager {
     if (cachedToken) {
       this.clearCachedToken()
     }
+    // Nobody is signed in and the document is not shared, so there is no room to
+    // join. Asking anyway held the editor for the whole timeout above whenever
+    // the server did not answer, on documents that are only on this computer.
+    if (this.config.signedOut && !accessToken && !isSharedDocument(this.config.share)) return null
+
     const payload = {
       docId: this.config.docId,
       role: this.config.role,
@@ -201,6 +208,13 @@ function getAccessToken(): string | null {
   } catch {
     return null
   }
+}
+
+// Every document on this computer has a share context, with an empty id. A shared
+// one has an id, or lies in a folder for shared files when it is opened again.
+function isSharedDocument(share?: CollabShareInfo): boolean {
+  if (!share) return false
+  return Boolean(share.shareId) || /(^|[\\/])(shared|share-cache)[\\/]/.test(share.path || '')
 }
 
 function isJwtExpired(token: string, skewSeconds = 30): boolean {

@@ -33,8 +33,11 @@
     __placeholder = 'Enter value...',
     __buttonText = 'Save',
     __overrideNodeContent = false,
-    __onFormulaSave = (formula: any, insertMode?: VariableInsertMode, insertVariable?: boolean) =>
-      {},
+    __onFormulaSave = (
+      formula: any,
+      insertMode?: VariableInsertMode,
+      insertVariable?: boolean
+    ) => {},
     __variant = 'primary',
     __pulse = false
   } = $props()
@@ -43,7 +46,8 @@
     primary:
       'bg-primary/20 border-primary/40 text-primary shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)]',
     warning: 'bg-orange-500/20 border-orange-500/40 text-orange-400',
-    ghost: 'bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-white/10 text-base-content/40'
+    ghost:
+      'bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-white/10 text-base-content/40'
   }
 </script>
 
@@ -94,7 +98,6 @@
   /* Inter or any clean Sans is the standard for Adobe 2025 */
   div {
     font-family: var(--brand-font-sans);
-    backdrop-filter: blur(4px); /* Glassmorphism depth */
   }
 
   /* Define the primary RGB for the shadow variable */

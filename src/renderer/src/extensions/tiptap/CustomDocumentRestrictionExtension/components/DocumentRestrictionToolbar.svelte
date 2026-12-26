@@ -217,7 +217,6 @@
     padding: 0 1rem;
     height: 32px; /* Fixed height for header/footer alignment */
     background: rgba(15, 23, 42, 0.9);
-    backdrop-filter: blur(12px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     color: #94a3b8;
     font-family: 'JetBrains Mono', ui-monospace, monospace;

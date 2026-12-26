@@ -209,7 +209,9 @@ ucao ceremonie, geometre, video demo dynadoc
        Consider removing it or reducing duration for wheel events specifically.
     */
     transition: transform 0.1s ease-out;
-    will-change: transform;
+    /* No `will-change` here: it kept the whole document, not just the visible
+       part, in a graphics layer of its own for as long as it was open. The
+       transition gets its layer from the browser while it runs. */
   }
 
   .zoom-controls-container.hidden {

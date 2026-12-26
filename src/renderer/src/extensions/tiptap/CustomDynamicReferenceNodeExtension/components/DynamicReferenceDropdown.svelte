@@ -3,7 +3,10 @@
   import { CustomAIExtensionProps } from '../../CustomAIExtension/utils/common.utils'
   import { CustomDesignExtensionProps } from '../../CustomDesignExtension/utils/common.utils'
   import { CustomChartExtensionProps } from '../../CustomChartExtension/utils/common.utils'
-  import { CustomFileExtensionProps, CustomFolderExtensionProps } from '../../CustomFileFolderExtension/utils/common.utils'
+  import {
+    CustomFileExtensionProps,
+    CustomFolderExtensionProps
+  } from '../../CustomFileFolderExtension/utils/common.utils'
   import { CustomSlideExtensionProps } from '../../CustomSlideExtension/utils/common.utils'
   import { CustomSpreadsheetExtensionProps } from '../../CustomSpreadsheetExtension/utils/common.utils'
   import { CustomVarExtensionProps } from '../../CustomVarExtension/utils/common.utils'
@@ -94,7 +97,11 @@
     if (content.includes('<blockquote')) return 'Quote...'
 
     // 4. Handle Custom Variables or AI tags
-    if (item?.type === CustomVarExtensionProps.name || item?.type === CustomFileExtensionProps.name || item?.type === CustomFolderExtensionProps.name) {
+    if (
+      item?.type === CustomVarExtensionProps.name ||
+      item?.type === CustomFileExtensionProps.name ||
+      item?.type === CustomFolderExtensionProps.name
+    ) {
       return item.display || '{Variable}'
     }
     if (content.includes(`<${CustomAIExtensionProps.name}`)) return 'AI Generated Response'
@@ -124,7 +131,7 @@
   bind:this={container}
   onscroll={handleScroll}
   class="fixed z-[1000] flex flex-col overflow-y-auto
-         rounded-xl border border-white/10 bg-base-100/80 backdrop-blur-2xl
+         rounded-xl border border-white/10 bg-base-100
          shadow-[0_24px_48px_-12px_rgba(0,0,0,0.5)] ring-1 ring-white/5"
   style="width: 360px; max-height: 480px;"
   style:left="{position?.x ?? 0}px"
@@ -132,7 +139,7 @@
   style:visibility={position?.x ? 'visible' : 'hidden'}
 >
   <div
-    class="sticky top-0 z-10 flex items-center justify-between border-b border-white/5 bg-base-100/40 px-4 py-2 backdrop-blur-md"
+    class="sticky top-0 z-10 flex items-center justify-between border-b border-white/5 bg-base-100 px-4 py-2"
   >
     <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/40">
       {$_('Select Reference')}
@@ -148,7 +155,9 @@
         data-index={i}
         onclick={() => selectItem(item)}
         class="group relative flex w-full flex-col gap-2 rounded-lg border-none bg-transparent p-3 text-left transition-all duration-200 cursor-pointer
-               {i === activeIndex ? 'bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] shadow-inner' : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+               {i === activeIndex
+          ? 'bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] shadow-inner'
+          : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
       >
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -195,13 +204,17 @@
 
   {#if items.length <= 0}
     <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-base-content/20">
-      <div class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"></div>
+      <div
+        class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"
+      ></div>
       <span class="font-medium uppercase tracking-tighter">{$_('Loading references...')}</span>
     </div>
   {/if}
   {#if items.length > visibleCount}
     <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-base-content/20">
-      <div class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"></div>
+      <div
+        class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"
+      ></div>
       <span class="font-medium uppercase tracking-tighter">{$_('Loading more assets')}</span>
     </div>
   {/if}
