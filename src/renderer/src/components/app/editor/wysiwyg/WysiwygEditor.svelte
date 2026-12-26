@@ -252,6 +252,7 @@
   import WordCommentGutter from '../../../../extensions/tiptap/CustomWordCommentExtension/components/WordCommentGutter.svelte'
   import FindBar from '../../../../extensions/tiptap/CustomFindReplaceExtension/components/FindBar.svelte'
   import { CustomFindReplaceExtension } from '../../../../extensions/tiptap/CustomFindReplaceExtension/CustomFindReplaceExtension'
+  import { _$_isTextDocument } from '../../../../stores/docKind.store'
   import { _$_findBar } from '../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
   import MeetingFloatingToolbar from '../meeting/MeetingFloatingToolbar.svelte'
   import { CustomMeetingNoteTakingExtension } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/CustomMeetingNoteTakingExtension'
@@ -2162,7 +2163,7 @@ if (yXml.length === 0) {
       CustomPresentationExtension.configure({ pagination: _paginationOptions }),
       // CustomPresentationExtension.configure(_paginationOptions),
       CustomAnimationExtension,
-      CustomFindReplaceExtension
+      CustomFindReplaceExtension.configure({ replaceAvailable: () => get(_$_isTextDocument) })
     ]
 
     _isEditorReady = false

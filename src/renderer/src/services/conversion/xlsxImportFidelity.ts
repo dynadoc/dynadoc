@@ -91,6 +91,8 @@ export type XlsxFinding = {
 
 export type XlsxPackageScan = {
   sheetNames: string[]
+  /** The sheets with at least one cell that holds a value or a formula. */
+  filledSheets: string[]
   definedNames: XlsxDefinedName[]
   comments: number
   pictures: number
@@ -129,6 +131,7 @@ const decodeXml = (text: string): string =>
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
     .replace(/&amp;/g, '&')
 
 const encodeXml = (text: string): string =>
@@ -295,6 +298,7 @@ const KNOWN_PARTS = [
 export function scanXlsxPackage(bytes: Uint8Array): XlsxPackageScan {
   const scan: XlsxPackageScan = {
     sheetNames: [],
+    filledSheets: [],
     definedNames: [],
     comments: 0,
     pictures: 0,
@@ -407,6 +411,10 @@ export function scanXlsxPackage(bytes: Uint8Array): XlsxPackageScan {
       lost('hiddenSheets', 'a hidden sheet is saved visible', 1, { sheet })
     const xml = text(targets[attr(sheetElement, 'r:id') || ''] || '')
     if (!xml) continue
+    // Only between the sheetData tags: extensions have formulas of their own.
+    const cellsXml = /<((?:\w+:)?)sheetData[\s>][\s\S]*?<\/\1sheetData>/.exec(xml)?.[0] || ''
+    if (/<(?:\w+:)?(?:[vf](?:\s[^>]*[^/>])?>\s*[^<\s]|is[\s>])/.test(cellsXml))
+      scan.filledSheets.push(sheet)
     if (/<(?:\w+:)?sheetProtection[\s/>]/.test(xml))
       lost('protection', 'sheet and workbook protection is not kept', 1, { sheet })
     for (const block of xml.match(/<conditionalFormatting\b[\s\S]*?<\/conditionalFormatting>/g) ||
@@ -735,7 +743,8 @@ export async function readXlsxWorkbook(
         cells.push({
           r: Number(cell.row) - 1,
           c: Number(cell.col) - 1,
-          value: valueOf(raw, text, cell.numFmt),
+          // `value` leaves out a formula's result when it is FALSE or 0.
+          value: valueOf(formula ? cell.result : raw, text, cell.numFmt),
           ...(formula ? { formula } : {}),
           ...(object?.shareType === 'array' && typeof object.ref === 'string'
             ? { arrayRef: object.ref }
@@ -782,7 +791,48 @@ export function sheetsFromWorkbook(
 }
 
 /**
- * Puts the formulas and comments of `content` on `sheets` (the output of
+ * fortune-excel brings General cells without a style in as strings without a
+ * type (`{ v: '345' }`), so the grid does not sum them and an export writes
+ * them as text. Gives such a cell the value and the type the file has. Text of
+ * the file is marked `qp` and stays as it is. A boolean in a cell with a style
+ * has its type but the value '1' or '0': it gets the boolean.
+ */
+function restoreType(v: FortuneCellValue, source: FortuneCellValue): void {
+  const type = source.ct?.t
+  if (v.v === undefined || v.v === null) return
+  if (v.ct?.t === 'b' && type === 'b') {
+    v.v = source.v
+    v.m = source.m
+    return
+  }
+  if (v.ct || v.qp) return
+  if (type !== 'n' && type !== 'b' && type !== 'g') return
+  v.v = source.v
+  v.m = source.m
+  v.ct = { fa: 'General', t: type }
+}
+
+/**
+ * The sheets that have cells in the file and came out of the conversion with
+ * none: valid files can do that (every tag prefixed, "<x:row>", or cells
+ * without their address), and no converter reports it. An empty sheet of the
+ * file is not one of them. fortune-excel leaves a sheet's name as the XML has
+ * it ("P &amp; L"), exceljs decodes it: both are looked up.
+ */
+export function sheetsLeftEmpty(sheets: FortuneSheetLike[], scan: XlsxPackageScan): string[] {
+  // A note, or the workbook's names on A1, is put there by the import itself.
+  const isCell = (entry: FortuneCellEntry): boolean =>
+    Object.entries(entry.v || {}).some(
+      ([key, value]) => value !== undefined && key !== 'ps' && key !== XLSX_WORKBOOK_KEY
+    )
+  return sheets
+    .filter((sheet) => !(sheet.celldata || []).some(isCell))
+    .map((sheet) => [sheet.name, decodeXml(sheet.name)])
+    .flatMap((names) => names.find((name) => scan.filledSheets.includes(name)) ?? [])
+}
+
+/**
+ * Puts the value types, formulas and comments of `content` on `sheets` (the output of
  * either converter), keeps the workbook's names on the first sheet, rebuilds
  * each sheet's calculation chain, and reports formulas, defined names and
  * comments to `collector`. Returns new sheets.
@@ -828,6 +878,7 @@ export function restoreWorkbookContent(
 
     for (const cell of source) {
       const place = { sheet: sheet.name, cell: toA1(cell.r, cell.c) }
+      if (byAddress.has(`${cell.r}_${cell.c}`)) restoreType(cellAt(cell), cell.value)
       if (cell.note) {
         cellAt(cell).ps = {
           left: null,

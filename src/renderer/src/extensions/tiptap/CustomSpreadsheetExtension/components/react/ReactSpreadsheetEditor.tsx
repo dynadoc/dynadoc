@@ -9,6 +9,8 @@ import { createSheetYjs } from "../../collab/collab";
 import { nodeApi } from '../../../../../utils/shims/node'
 import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
+import { SHEET_SNAPSHOT_VERSION, toSheetSnapshot, withTabOrder } from '../../utils/sheetSnapshot'
+import { useCellEditorCaret } from './useCellEditorCaret'
 import { useDefinedNames } from './useDefinedNames'
 import { seedInitialSelection, withInitialSelection } from '../../utils/initialSelection'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
@@ -118,7 +120,7 @@ export default function ReactSpreadsheetEditor({
       await awaitDriveReady().catch(() => {})
       if (cancelled) return
       if (disableCollab) {
-        setInitialData(withInitialSelection([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }]))
+        setInitialData(withInitialSelection(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [], data: [] }])))
         return
       }
       const collab = await createSheetYjs(rootPath, parentDoc, userInfo)
@@ -131,9 +133,9 @@ export default function ReactSpreadsheetEditor({
 
       const snapshot = ySnapshotRef.current.get("sheets")
       if (snapshot) {
-        setInitialData(withInitialSelection(snapshot))
+        setInitialData(withInitialSelection(withTabOrder(snapshot)))
       } else {
-        setInitialData(withInitialSelection([{ id: "sheet-1", name: sheetName, celldata: [] }]))
+        setInitialData(withInitialSelection(withTabOrder([{ id: "sheet-1", name: sheetName, celldata: [] }])))
       }
 
       /* -------------------------------------------
@@ -168,30 +170,6 @@ export default function ReactSpreadsheetEditor({
     }
   }, [rootPath, disableCollab])
 
-  function sheetDataToCelldata(sheet: any) {
-    const celldata: any[] = []
-
-    if (!sheet?.data) return celldata
-
-    for (let r = 0; r < sheet.data.length; r++) {
-      const row = sheet.data[r]
-      if (!row) continue
-
-      for (let c = 0; c < row.length; c++) {
-        let cell = row[c]
-        if (cell != null) {
-          if (cell && typeof cell === 'object' && cell.f) {
-            cell = { ...cell, v: undefined }
-          }
-          celldata.push({ r, c, v: cell })
-        }
-      }
-    }
-
-    return celldata
-  }
-
-
   /* -------------------------------------------
    * Snapshot saver (debounced)
    * -----------------------------------------*/
@@ -204,17 +182,11 @@ export default function ReactSpreadsheetEditor({
 
       const sheets = workbookRef.current.getAllSheets()
 
-      const normalized = sheets.map(s => ({
-        id: s.id,
-        name: s.name,
-        status: s.status,
-        // celldata: s.data ?? []
-        celldata: sheetDataToCelldata(s)
-      }))
+      const normalized = toSheetSnapshot(sheets)
 
       ydocRef.current.transact(() => {
         ySnapshotRef.current!.set("sheets", normalized)
-        // ySnapshotRef.current!.set("sheets", sheets)
+        ySnapshotRef.current!.set("version", SHEET_SNAPSHOT_VERSION)
       }, LOCAL_ORIGIN)
 
       console.log("[Sheet] snapshot saved", { sheets, normalized })
@@ -247,8 +219,8 @@ export default function ReactSpreadsheetEditor({
     if (!ready || !workbookRef.current) return;
 
     const methods = {
-      undo: () => workbookRef.current?.undo?.(),
-      redo: () => workbookRef.current?.redo?.(),
+      undo: () => workbookRef.current?.handleUndo?.(),
+      redo: () => workbookRef.current?.handleRedo?.(),
       getSelection: () => workbookRef.current?.getSelection?.(),
       getSelectionCoordinates: () => workbookRef.current?.getSelectionCoordinates?.(),
       getFlattenRange: (range: any) => workbookRef.current?.getFlattenRange?.(range),
@@ -367,6 +339,7 @@ export default function ReactSpreadsheetEditor({
     readOnly
   })
   const updateNamedFormula = useDefinedNames({ workbookRef, containerRef, ready, readOnly })
+  useCellEditorCaret(containerRef, ready && !readOnly)
   // A sheet added from the + tab starts on A1 too (see initialSelection.ts).
   const sheetHooks = useMemo(
     () => ({

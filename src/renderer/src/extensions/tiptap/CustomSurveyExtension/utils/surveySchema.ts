@@ -3,7 +3,7 @@ import {
   FormComponentFrameWorks,
   FormComponentNames,
   FormComponentPacks
-} from '../../CustomFormFieldExtension/components/fields/libs/componentRegistry'
+} from '../../CustomFormFieldExtension/components/fields/libs/formComponentNames'
 
 export type SurveyQuestionType =
   | 'short_text'
@@ -16,7 +16,6 @@ export type SurveyQuestionType =
   | 'slider'
   | 'file_upload'
   | 'section_header'
-
 
 export type SurveyDocV1 = {
   version: 1
@@ -195,14 +194,20 @@ export function coerceSurveyDoc(input: any): SurveyDocV1 {
     publish: input.publish && typeof input.publish === 'object' ? input.publish : undefined,
     settings: { ...defaultSurveyDocV1().settings, ...(input.settings || {}) },
     theme: { ...defaultSurveyDocV1().theme, ...(input.theme || {}) },
-    sections: Array.isArray(input.sections) && input.sections.length ? input.sections : defaultSurveyDocV1().sections
+    sections:
+      Array.isArray(input.sections) && input.sections.length
+        ? input.sections
+        : defaultSurveyDocV1().sections
   }
   // Ensure IDs exist
   doc.sections = doc.sections.map((s: any, index: number) => ({
     id: s?.id || uuidv4(),
     title: typeof s?.title === 'string' ? s.title : `Section ${index + 1}`,
     description: typeof s?.description === 'string' ? s.description : '',
-    questions: Array.isArray(s?.questions) && s.questions.length ? s.questions : [defaultQuestionV1('short_text')]
+    questions:
+      Array.isArray(s?.questions) && s.questions.length
+        ? s.questions
+        : [defaultQuestionV1('short_text')]
   }))
   doc.sections = doc.sections.map((s) => ({
     ...s,
@@ -285,5 +290,3 @@ export interface SurveyDoc {
   description?: string
   sections: SurveySection[]
 }
-
-

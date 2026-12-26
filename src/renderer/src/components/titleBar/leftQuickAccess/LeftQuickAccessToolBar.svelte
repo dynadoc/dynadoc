@@ -32,15 +32,11 @@
     subscribeToHistoryChanges,
     undoFor
   } from '../../../stores/history.store'
+  import { matchHistoryShortcut } from '../../../services/history/historyShortcut'
   import EditorHelpers from '../../../utils/EditorHelpers'
   import SecurityHelpers from '../../../utils/SecurityHelpers'
   import Utils from '../../../utils/Utils'
   import Platform from '../../../libs/platform'
-  import { promptAndExport } from '../../../services/export/editorExport.service'
-  import {
-    exportActiveEditorToDocx,
-    exportActiveEditorToOdt
-  } from '../../../services/export/docxExport.service'
   import { openFileBackstage } from '../../../stores/fileBackstage.store'
   import { _ } from 'svelte-i18n'
   import { saveActiveDocument } from '../../../services/save/savePipeline.service'
@@ -50,7 +46,7 @@
     notifySecureLeaseRequired,
     secureLeaseStore
   } from '../../../stores/secureLease.store'
-  import { svgIcons } from '../../common/icons/Icons'
+  import { svgIcons } from '../../common/icons/svgIcons'
   import ContextMenu from '../../common/contextMenu/ContextMenu.svelte'
   import { _$_ribbonDisplayPreferences, _$_ribbonUserVisible } from '../../../stores/ribbon.store'
   import { openSettingsModal } from '../../../stores/settingsModal.store'
@@ -222,15 +218,11 @@
     )
 
     const handler = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return
-      const key = event.key.toLowerCase()
-      if (key === 'z' && !event.shiftKey) {
-        event.preventDefault()
-        handleUndo()
-      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
-        event.preventDefault()
-        handleRedo()
-      }
+      const action = matchHistoryShortcut(event)
+      if (!action) return
+      event.preventDefault()
+      if (action === 'undo') handleUndo()
+      else handleRedo()
     }
     window.addEventListener('keydown', handler)
     const clickHandler = (event: MouseEvent) => {
@@ -273,6 +265,7 @@
   }
 
   async function handleConvertToDocx() {
+    const { exportActiveEditorToDocx } = await import('../../../services/export/docxExport.service')
     await exportActiveEditorToDocx({
       reasonLabel: $_('Exported successfully'),
       promptSelection: true
@@ -280,6 +273,7 @@
   }
 
   async function handleConvertToOdt() {
+    const { exportActiveEditorToOdt } = await import('../../../services/export/docxExport.service')
     await exportActiveEditorToOdt({
       reasonLabel: $_('Exported successfully'),
       promptSelection: true
@@ -287,6 +281,7 @@
   }
 
   async function handleConvertToPDF() {
+    const { promptAndExport } = await import('../../../services/export/editorExport.service')
     await promptAndExport(Utils.FILE_TYPES.pdf)
     // html: activeEntry.editor.toPDFHTML(),
   }
@@ -425,8 +420,10 @@
         onpointerdown={(event) => startPress('undo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canUndo}><i class="ph-light ph-arrow-u-up-left"></i></button
+        disabled={!canUndo}
       >
+        <i class="ph-light ph-arrow-u-up-left"></i>
+      </button>
       <button
         class="rail-btn text-base-content/70 !px-1.5"
         class:rail-btn--disabled={!canRedo}
@@ -437,8 +434,10 @@
         onpointerdown={(event) => startPress('redo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canRedo}><i class="ph-light ph-arrow-u-up-right"></i></button
+        disabled={!canRedo}
       >
+        <i class="ph-light ph-arrow-u-up-right"></i>
+      </button>
     </div>
   </div>
 

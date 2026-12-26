@@ -7,6 +7,9 @@
  *     with no end row or column. It must read `A1`, for a new spreadsheet, for
  *     a saved one reopened after a reload, and for a sheet added from the +
  *     tab. (Imported sheets: spreadsheet-import.spec.ts.)
+ *   - dynadoc#68: typing on a selected cell replaces its value; F2 and a
+ *     double-click keep it and type after it, even when the keys arrive before
+ *     fortune-sheet has moved the caret to the end.
  *   - opening a sheet is not an edit: the grid sends no `dynadoc-sheet-dirty`
  *     event, the one that marks the document as modified.
  *
@@ -18,9 +21,16 @@ import path from 'node:path'
 import * as Y from 'yjs'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
-import { createFromDashboard, openApp, uniqueToken } from './support/app'
+import { createFromDashboard, createVariableFromMenu, openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, nameBox, selectCell, waitForSheet } from './support/sheet'
+import {
+  cellInput,
+  enterCell,
+  expectCellSum,
+  nameBox,
+  selectCell,
+  waitForSheet
+} from './support/sheet'
 
 type Recorder = { __sheetDirty: number; __nameBoxTexts: string[] }
 
@@ -138,4 +148,115 @@ test('a sheet added from the + tab starts on A1', async ({ page }) => {
 
   await expect(nameBox(page)).toHaveText('A1')
   await expectNameBoxNeverNaN(page, 'of the added sheet, before any click')
+})
+
+/**
+ * Presses keys (F2 or digits) without waiting for the page between them, after
+ * an optional double-click: the way input queues up when the page is busy.
+ */
+async function pressTogether(
+  page: Page,
+  keys: string[],
+  doubleClickAt?: { x: number; y: number }
+): Promise<void> {
+  const cdp = await page.context().newCDPSession(page)
+  const sent: Promise<unknown>[] = []
+  if (doubleClickAt) {
+    for (const clickCount of [1, 2]) {
+      for (const type of ['mousePressed', 'mouseReleased'] as const) {
+        sent.push(
+          cdp.send('Input.dispatchMouseEvent', {
+            type,
+            ...doubleClickAt,
+            button: 'left',
+            clickCount
+          })
+        )
+      }
+    }
+  }
+  for (const key of keys) {
+    const text = key === 'F2' ? undefined : key
+    const base = {
+      key,
+      code: text ? `Digit${key}` : key,
+      windowsVirtualKeyCode: text ? key.charCodeAt(0) : 113
+    }
+    sent.push(
+      cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...base }),
+      cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
+    )
+  }
+  await Promise.all(sent)
+  await cdp.detach()
+}
+
+test('typing on a cell replaces its value', async ({ page }) => {
+  await openApp(page)
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '3')
+  await enterCell(page, 'B3', '5')
+  await enterCell(page, 'C2', '=SUM(B2:B3)')
+
+  await selectCell(page, 'D5')
+  await selectCell(page, 'B2')
+  await pressTogether(page, ['1', '0'])
+  await expect(cellInput(page)).toHaveText('10')
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B2', '10')
+  await expectCellSum(page, 'C2', '15')
+})
+
+test('keys typed right after F2 go after the value', async ({ page }) => {
+  await openApp(page)
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '3')
+  await selectCell(page, 'B2')
+  await pressTogether(page, ['F2', '1', '0'])
+  await expect(cellInput(page)).toHaveText('310')
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B2', '310')
+
+  // A cell with a variable shows the variable's name while it is edited.
+  await selectCell(page, 'D1')
+  await page.keyboard.type('@taux', { delay: 40 })
+  await createVariableFromMenu(page, '0.2')
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'D1', '0.2')
+  await pressTogether(page, ['F2', '1', '0'])
+  await expect(cellInput(page)).toHaveText('@taux10')
+})
+
+test('keys typed right after a double-click go after the value', async ({ page }) => {
+  await openApp(page)
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '3')
+  await selectCell(page, 'B2')
+  // The hidden input box sits on the selected cell.
+  const cell = await page.locator('.luckysheet-input-box').first().boundingBox()
+  if (!cell) throw new Error('the selected cell has no box')
+  await selectCell(page, 'D5')
+  await pressTogether(page, ['0'], { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 })
+  await expect(cellInput(page)).toHaveText('30')
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B2', '30')
+})
+
+test('editing in the formula bar keeps the focus there', async ({ page }) => {
+  await openApp(page)
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await enterCell(page, 'B2', '3')
+  await selectCell(page, 'B2')
+  const formulaBar = page.locator('.fortune-fx-input').first()
+  await formulaBar.click()
+  await expect(cellInput(page)).toHaveText('3')
+  await expect(formulaBar).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type('0', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expectCellSum(page, 'B2', '30')
 })

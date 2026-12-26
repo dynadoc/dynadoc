@@ -1,11 +1,8 @@
 import { generateHTML } from '@tiptap/html'
-import html2canvas from 'html2canvas'
-import { exportTiptapToPdf } from './pdfExport.service'
 import { openExportOptionsModal } from '../../stores/exportOptionsModal.store'
 import type { ExportPreset, ExportTarget } from '../../stores/exportOptionsModal.store'
 import EditorExtensionHelpers from '../../utils/EditorExtensionHelpers'
 import {
-
   defaultPaginationOptions,
   getPaginationImpactedExtensionOptions,
   type PaginationPlusOptions
@@ -136,7 +133,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
   }
 
   try {
-     EditorCommonUtils.toggleDocumentBodyLoading()
+    EditorCommonUtils.toggleDocumentBodyLoading()
     const html = buildActiveEditorHtml(context, options.selectionOnly)
     const domRoot = resolveCaptureRoot(context)
     const preset = options.preset || 'print'
@@ -147,6 +144,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
       defaultPaginationOptions
 
     const watermarkText = options.watermarkText?.trim()
+    const { exportTiptapToPdf } = await import('./pdfExport.service')
     const outputPath = await exportTiptapToPdf({
       editor: context.activeEntry.editor,
       // context.activeDocument,
@@ -222,6 +220,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
   const backgroundColor = options.backgroundColor || '#ffffff'
   const scale = preset === 'web' ? 1 : preset === 'high' ? 3 : 2
 
+  const { default: html2canvas } = await import('html2canvas')
   const canvas = await html2canvas(domRoot, {
     backgroundColor,
     scale,
@@ -314,11 +313,7 @@ function resolveWatermarkDefaults(context: ActiveEditorContext) {
   }
 }
 
-function applyCanvasWatermark(
-  canvas: HTMLCanvasElement,
-  text: string,
-  opacity: number = 0.12
-) {
+function applyCanvasWatermark(canvas: HTMLCanvasElement, text: string, opacity: number = 0.12) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const width = canvas.width
@@ -461,7 +456,10 @@ export async function exportSelectionToFile(options: {
   } else {
     const tables = extractTables(html)
     if (tables.length) {
-      content = tables.map((table) => tableToMarkdown(table)).filter(Boolean).join('\n\n')
+      content = tables
+        .map((table) => tableToMarkdown(table))
+        .filter(Boolean)
+        .join('\n\n')
     } else {
       content = htmlToPlainText(html)
     }
@@ -521,9 +519,15 @@ export async function exportTablesToFile(options: {
   if (options.format === 'html') {
     content = `<html><body>${tables.map((t) => t.outerHTML).join('\n')}</body></html>`
   } else if (options.format === 'markdown') {
-    content = tables.map((t) => tableToMarkdown(t)).filter(Boolean).join('\n\n')
+    content = tables
+      .map((t) => tableToMarkdown(t))
+      .filter(Boolean)
+      .join('\n\n')
   } else {
-    content = tables.map((t) => tableToCsv(t)).filter(Boolean).join('\n\n')
+    content = tables
+      .map((t) => tableToCsv(t))
+      .filter(Boolean)
+      .join('\n\n')
   }
 
   const suggestedName = `${context.activeDocument?.document?.name || 'tables'}.${extension}`
