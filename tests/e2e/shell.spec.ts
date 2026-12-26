@@ -39,19 +39,29 @@ test('the home rail expands to show its labels and stays expanded', async ({ pag
   const rail = page.locator('#home-rail')
   const toggle = rail.getByRole('button', { name: 'Navigation Pane' })
   const home = rail.getByRole('button', { name: 'Home', exact: true })
-  const icon = home.locator('i')
-  const content = page.getByRole('main')
-  const widthOf = async (target: Locator): Promise<number> =>
-    Math.round((await target.boundingBox())?.width ?? 0)
-  const iconLeft = async (): Promise<number> => (await icon.boundingBox())?.x ?? -1
+  const fileManager = rail.getByRole('button', { name: 'Open file manager' })
+  const boxOf = async (target: Locator): Promise<{ x: number; width: number; height: number }> => {
+    const box = await target.boundingBox()
+    if (!box) throw new Error('the element has no box')
+    return box
+  }
+  const railWidth = async (): Promise<number> => Math.round((await boxOf(rail)).width)
+  // Where the content starts, counted from the rail's left edge.
+  const contentStart = async (): Promise<number> =>
+    Math.round((await boxOf(page.getByRole('main'))).x - (await boxOf(rail)).x)
+  // The centre, not the edge: the glyph is narrower until the icon font loads.
+  const iconCentre = async (): Promise<number> => {
+    const box = await boxOf(home.locator('i'))
+    return box.x + box.width / 2
+  }
 
   // Collapsed by default: icons only, the label is a tooltip.
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  expect(await widthOf(rail)).toBe(68)
+  expect(await railWidth()).toBe(68)
+  expect(await contentStart()).toBe(68)
   await expect(rail.getByText('Home', { exact: true })).toHaveCount(0)
   await expect(home).toHaveAttribute('title', 'Home')
-  const collapsedIconLeft = await iconLeft()
-  const collapsedContent = await widthOf(content)
+  const collapsedIconCentre = await iconCentre()
 
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -59,10 +69,10 @@ test('the home rail expands to show its labels and stays expanded', async ({ pag
     await expect(rail.getByText(label, { exact: true })).toBeVisible()
   }
   await expect(rail.getByText('Open file manager')).toBeVisible()
-  expect(await widthOf(rail)).toBe(232)
+  expect(await railWidth()).toBe(232)
   // The icons stay where they were; the content makes room.
-  expect(Math.abs((await iconLeft()) - collapsedIconLeft)).toBeLessThan(1)
-  expect(await widthOf(content)).toBe(collapsedContent - 164)
+  expect(Math.abs((await iconCentre()) - collapsedIconCentre)).toBeLessThan(1)
+  expect(await contentStart()).toBe(232)
 
   // A reload drops the body of a refusal the guard is still reading.
   await guard.settle()
@@ -73,13 +83,23 @@ test('the home rail expands to show its labels and stays expanded', async ({ pag
 
   // On a narrow window the open rail covers the content instead of crushing it.
   await page.setViewportSize({ width: 600, height: 900 })
-  expect(await widthOf(rail)).toBe(232)
-  const coveredContent = await widthOf(content)
+  await expect.poll(contentStart).toBe(68)
+  expect(await railWidth()).toBe(232)
 
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  expect(await widthOf(rail)).toBe(68)
-  expect(await widthOf(content)).toBe(coveredContent)
+  // In a low window (a phone in landscape) the rail scrolls: no button shrinks.
+  await page.setViewportSize({ width: 844, height: 390 })
+  for (const expanded of ['true', 'false']) {
+    await expect(toggle).toHaveAttribute('aria-expanded', expanded)
+    await expect.poll(contentStart).toBe(68)
+    for (const button of await rail.getByRole('button').all()) {
+      await button.scrollIntoViewIfNeeded()
+      await expect(button).toBeInViewport({ ratio: 1 })
+      expect((await boxOf(button)).height).toBe(44)
+    }
+    await expect(fileManager).toBeInViewport({ ratio: 1 })
+    if (expanded === 'true') await toggle.click()
+  }
+  expect(await railWidth()).toBe(68)
   await expect(rail.getByText('Home', { exact: true })).toHaveCount(0)
 })
 
