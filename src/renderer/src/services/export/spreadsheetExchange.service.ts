@@ -352,9 +352,12 @@ export async function exportActiveSheetToFile(
     (await window.api.saveDialogFile({
       title: 'Export Spreadsheet',
       defaultPath,
+      // Only the chosen format: the dialog grants the exact name it returns, so
+      // an extension added to it below would be another, refused, file.
       filters: [
-        { name: 'Excel Workbook', extensions: ['xlsx'] },
-        { name: 'CSV', extensions: ['csv'] }
+        options.fileType === 'csv'
+          ? { name: 'CSV', extensions: ['csv'] }
+          : { name: 'Excel Workbook', extensions: ['xlsx'] }
       ]
     }))
 
@@ -365,7 +368,16 @@ export async function exportActiveSheetToFile(
     : `${savePath}.${options.fileType}`
 
   // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
-  await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
+  try {
+    await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
+  } catch (error) {
+    console.error('Export spreadsheet failed', error)
+    await openAlertModal({
+      title: 'Export Spreadsheet',
+      message: 'The file could not be saved. Choose another folder and try again.'
+    })
+    return
+  }
   setLastExportDir(nodeApi.path.dirname(finalPath))
 
   showExportToast('Spreadsheet export ready', finalPath, {

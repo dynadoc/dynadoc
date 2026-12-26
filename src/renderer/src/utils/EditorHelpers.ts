@@ -2419,7 +2419,13 @@ export default class EditorHelpers {
     if (!safePath) return
     const parentDir = nodeApi.path.dirname(safePath)
     if (parentDir && parentDir !== '.') {
-      await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
+      try {
+        await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
+      } catch (error) {
+        // Not fatal: a file chosen in a dialog is granted without its folder,
+        // which exists anyway. When it does not, the write below fails and says so.
+        console.warn('writeFileEnsuringDirAsync: folder not created', error)
+      }
     }
     if (encoding) {
       await nodeApi.fsPromises.writeFile(safePath, content, encoding)
