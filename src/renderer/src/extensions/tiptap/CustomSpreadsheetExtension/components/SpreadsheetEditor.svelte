@@ -436,7 +436,8 @@
 
   // Makes this document's editor the active one, which the ribbon follows. The
   // editor does it itself when it gets the focus, but a click in the grid leaves
-  // the focus to the cell (see the plugin in CustomSpreadsheetExtension).
+  // the focus to the cell (see the plugin in CustomSpreadsheetExtension). A right
+  // click counts too: it sends `auxclick`, never `click`.
   function activateEditor(): void {
     if (!editor.isEditable) return
     const entry = _$_wysiwygEditorsList.getList().find((item) => item?.editor === editor)
@@ -584,6 +585,7 @@
       bind:this={_nodeViewRoot}
       onmousedown={handleClick}
       onclick={activateEditor}
+      onauxclick={activateEditor}
       ondblclick={openEditorModal}
     >
       {#if !_fillContainer}
