@@ -303,9 +303,10 @@
   width: 232px;
 }
 
-/* Sous 768 px, 232 px de rail écraseraient le contenu : déplié, il passe
-   par-dessus et garde ses 68 px dans la mise en page. */
-@media (max-width: 767px) {
+/* Sous 1024 px, 232 px de rail écraseraient le contenu et feraient se
+   chevaucher les commandes de l'en-tête : déplié, il passe par-dessus et garde
+   ses 68 px dans la mise en page. */
+@media (max-width: 1023px) {
   .dash-rail--open {
     position: relative;
     z-index: 20;
