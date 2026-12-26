@@ -115,6 +115,11 @@ export default defineConfig({
     } */
   },
   renderer: {
+    // The web dev server uses node_modules/.vite, and Vite discards a dependency
+    // cache written under another config. Sharing the folder meant every switch
+    // between `npm run dev` and `npm run dev:web` started cold. Nested in .vite
+    // so that deleting that folder still clears both.
+    cacheDir: path.resolve(__dirname, 'node_modules/.vite/desktop'),
     server: {
       // host: '127.0.0.1',
       hmr: false, // 🚫 disable vite hot module replacement for renderer
