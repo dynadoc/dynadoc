@@ -3,6 +3,11 @@ import { HocuspocusProvider } from '@hocuspocus/provider'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { resolveApiBaseUrl } from './lib/api/shared/baseUrl'
 
+// The editor is not created until the token request settles. Without a bound, a
+// server that is down or unreachable held every document, local ones included,
+// for as long as the system takes to give up on a connection.
+const TOKEN_REQUEST_TIMEOUT_MS = 3000
+
 export interface CollabShareInfo {
   shareId?: string
   docUuid?: string
@@ -112,8 +117,7 @@ export class ProviderManager {
       },
       ...this.config.share
     }
-    console.log('[collab provider] fetchToken', { payload, "conf": this.config })
-
+    console.log('[collab provider] fetchToken', { payload, conf: this.config })
 
     try {
       const res = await fetch(`${apiBase}/api/collab/token`, {
@@ -122,10 +126,13 @@ export class ProviderManager {
           'Content-Type': 'application/json',
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS)
       })
       if (!res.ok) {
-        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', { res })
+        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', {
+          res
+        })
 
         return null
       }

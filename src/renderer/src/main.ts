@@ -235,6 +235,34 @@ const isPublishedSurveyLanding =
   !isMeetingSharingToolbar
 
 /**
+ * Stylesheets and icon fonts the interface is laid out with.
+ *
+ * Loaded before the mount, not after: they used to start once the splash was
+ * already gone, so the first frames showed the interface unstyled. They still
+ * follow the component import, because main.css has to come after the vendor
+ * sheets Main.svelte brings in to keep the same cascade.
+ */
+const loadUiAssets = async () => {
+  if (isMeetingLaserPointer || isMeetingSharingToolbar) return
+  logBoot('uiAssets:start')
+  const results = await Promise.allSettled([
+    import('./assets/main.css'),
+    import('./assets/css/editor.css'),
+    import('simplebar'),
+    import('simplebar/dist/simplebar.css'),
+    import('@phosphor-icons/web/light'),
+    import('@phosphor-icons/web/bold')
+  ])
+  // A module that could not be fetched gets the same treatment as a failed
+  // boot: without the application stylesheets the shell is unstyled text.
+  const stale = results.find(
+    (result) => result.status === 'rejected' && isStaleModuleError(result.reason)
+  ) as PromiseRejectedResult | undefined
+  if (stale) throw stale.reason
+  logBoot('uiAssets:done')
+}
+
+/**
  * STRATEGY: Mount the component lazily but await it before mounting.
  */
 async function mountApp() {
@@ -287,6 +315,7 @@ async function mountApp() {
   if (isPresentation || isPresenterView) {
     await (window as Window & { __ddocDriverReady?: Promise<unknown> }).__ddocDriverReady
   }
+  await loadUiAssets()
   logBoot(
     'mount:start ' + (ComponentModule?.default?.name || 'UnknownComponent') + ' to #' + targetId
   )
@@ -295,34 +324,6 @@ async function mountApp() {
   })
   logBoot('mount:done')
   return app
-}
-
-/**
- * Deferred UI assets to prevent blocking the initial mount
- */
-const loadNonCriticalAssets = async () => {
-  if (isMeetingLaserPointer || isMeetingSharingToolbar) return
-  logBoot('nonCriticalAssets:start')
-  try {
-    const results = await Promise.allSettled([
-      import('./assets/main.css'),
-      import('./assets/css/editor.css'),
-      import('simplebar'),
-      import('simplebar/dist/simplebar.css'),
-      import('@phosphor-icons/web/light'),
-      import('@phosphor-icons/web/bold')
-    ])
-    // The application stylesheets arrive here, so "non-critical" is generous:
-    // without them the shell renders as unstyled text. A module that could
-    // not be fetched gets the same treatment as a failed boot.
-    const stale = results.find(
-      (result) => result.status === 'rejected' && isStaleModuleError(result.reason)
-    ) as PromiseRejectedResult | undefined
-    if (stale) recoverFromBootFailure(stale.reason)
-  } catch (e) {
-    console.warn('Non-critical assets load failed', e)
-  }
-  logBoot('nonCriticalAssets:done')
 }
 
 /**
@@ -428,9 +429,6 @@ async function bootstrap() {
   }
 
   await Promise.all([deepLinksPromise, authCallbackPromise, appPromise])
-
-  // Final UI Polish
-  loadNonCriticalAssets() // Background
 
   updateSplash({
     status: t('splash.statusReady'),
