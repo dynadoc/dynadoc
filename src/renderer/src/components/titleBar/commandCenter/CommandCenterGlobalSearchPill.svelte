@@ -21,7 +21,6 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 
-
 <div
   class="search-pill group flex items-center gap-3 px-[5px] py-[1px] rounded
             bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/10 hover:border-primary/50
@@ -39,19 +38,20 @@
     <div class="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
       <kbd
         class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-black text-base-content/40"
-        >⌘</kbd
       >
+        ⌘
+      </kbd>
       <kbd
         class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-black text-base-content/40"
-        >{$_('P')}</kbd
       >
+        {$_('P')}
+      </kbd>
     </div>
   </div>
 </div>
 
 <style>
   .search-pill {
-    backdrop-filter: blur(10px);
     box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);
   }
 </style>

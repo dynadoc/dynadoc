@@ -65,7 +65,12 @@
       <!-- <button class="action-btn" class:active={!isMicMuted} onclick={() => isMicMuted = !isMicMuted} title="Mute/Unmute">
         <i class="ph-light {isMicMuted ? 'ph-microphone-slash' : 'ph-microphone'}"></i>
       </button> -->
-      <button class="action-btn" class:muted={isMicMuted} onclick={toggleMute} title={$_('Mute/Unmute')}>
+      <button
+        class="action-btn"
+        class:muted={isMicMuted}
+        onclick={toggleMute}
+        title={$_('Mute/Unmute')}
+      >
         <div class="icon-wrapper">
           <i class="ph-light {isMicMuted ? 'ph-microphone-slash' : 'ph-microphone'}"></i>
           {#if isMicMuted}<div class="mute-slash"></div>{/if}
@@ -150,7 +155,6 @@
     gap: 8px;
     background: rgba(20, 20, 20, 0.85);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(20px);
     padding: 6px 12px;
     border-radius: 14px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
@@ -210,9 +214,6 @@
   .collapsed span {
     display: none;
   }
-
-
-
 
   .action-btn.muted {
     color: #ff3b30;

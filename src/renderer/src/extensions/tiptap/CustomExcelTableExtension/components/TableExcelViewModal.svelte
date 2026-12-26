@@ -327,14 +327,14 @@
             <span>{$_('Apply selection only')}</span>
           </label>
           <button class="excel-btn ghost" onclick={() => componentState.onReload?.()}>
-            <i class="ph-light ph-arrows-clockwise"></i>{$_('Reload')}</button
-          >
+            <i class="ph-light ph-arrows-clockwise"></i>{$_('Reload')}
+          </button>
           <button class="excel-btn ghost" onclick={() => componentState.onClose?.()}>
-            <i class="ph-light ph-x"></i>{$_('Close')}</button
-          >
+            <i class="ph-light ph-x"></i>{$_('Close')}
+          </button>
           <button class="excel-btn primary" onclick={applyChanges}>
-            <i class="ph-light ph-check"></i>{$_('Apply Changes')}</button
-          >
+            <i class="ph-light ph-check"></i>{$_('Apply Changes')}
+          </button>
         </div>
       </div>
 
@@ -358,7 +358,6 @@
     position: fixed;
     inset: 0;
     background: rgba(10, 10, 10, 0.6);
-    backdrop-filter: blur(6px);
     z-index: 10050;
     display: flex;
     align-items: center;

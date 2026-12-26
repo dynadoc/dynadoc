@@ -57,8 +57,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(180deg, rgba(var(--theme-text-rgb), 0.08), rgba(var(--theme-text-rgb), 0.16));
-    backdrop-filter: blur(2px);
+    background: linear-gradient(
+      180deg,
+      rgba(var(--theme-text-rgb), 0.08),
+      rgba(var(--theme-text-rgb), 0.16)
+    );
     cursor: pointer;
     z-index: 2;
   }

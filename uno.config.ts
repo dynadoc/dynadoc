@@ -43,7 +43,11 @@ export default defineConfig({
     /^[\w.]*[a-z][A-Z]/, // camelCase identifiers
     /^(?!\d+xl:)[A-Z_\d.]/, // constants, numbers
     /^\w+(\.[A-Za-z_]\w*)+/, // property access
-    /^[\w.!]+\(/ // function calls
+    /^[\w.!]+\(/, // function calls
+    // No background blur anywhere in the app. The browser keeps a copy of all that
+    // is behind the element in graphics memory and blurs it again on each change:
+    // about 100 MB for one overlay. Use a more solid background instead.
+    /(^|[:!])backdrop-blur/
   ],
   presets: [
     presetUno() // ⭐ enables dark: variants and utility classes

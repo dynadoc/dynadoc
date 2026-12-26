@@ -112,17 +112,17 @@
 
   :global(.shepherd-modal-overlay-container) {
     /* width: 100vw !important; */
-    @apply !w-[100vw] !h-[100vh] !bg-transparent !backdrop-blur-sm !bg-opacity-30;
+    /* Dimmed but not blurred: blurring the whole window took about 100 MB of
+       graphics memory for as long as a tour was open. */
+    @apply !w-[100vw] !h-[100vh] !bg-transparent !bg-opacity-30;
   }
   /* The main popover container */
   :global(.shepherd-element) {
     /* background: var(--theme-popover-bg) !important; */
 
-    background: color-mix(in srgb, var(--theme-popover-bg), transparent 20%) !important;
+    background: var(--theme-popover-bg) !important;
 
     /* The Blur Effect */
-    backdrop-filter: blur(30px) saturate(180%);
-    -webkit-backdrop-filter: blur(30px) saturate(180%); /* Safari support */
 
     /* Border and Shadow to make the blur "pop" */
     /* border: 1px solid var(--theme-border-subtle) !important; */
@@ -144,9 +144,7 @@
     /* background: var(--theme-popover-bg) !important;
     border: 1px solid var(--theme-border-subtle); */
 
-    background: color-mix(in srgb, var(--theme-popover-bg), transparent 20%) !important;
-    backdrop-filter: blur(30px);
-    -webkit-backdrop-filter: blur(30px);
+    background: var(--theme-popover-bg) !important;
   }
 
   /* Header/Title styling */
