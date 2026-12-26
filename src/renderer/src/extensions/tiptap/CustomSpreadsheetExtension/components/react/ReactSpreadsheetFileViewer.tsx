@@ -15,6 +15,7 @@ import {
   type ImportFidelityReport
 } from '../../../../../services/conversion/importFidelity'
 import { showImportFidelityReport } from '../../../../../services/conversion/importFidelityToast'
+import { rememberViewerReport } from '../../../../../services/conversion/importReportStore'
 import {
   importXlsxFile,
   withDefinedNamesRestored
@@ -276,6 +277,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         const imported = JSON.parse(JSON.stringify(result.sheets))
         if (cancelled) return
         reportRef.current = result.report
+        rememberViewerReport(filePath, result.report)
         namesRef.current = collectKeptNames(result.sheets)
         setSavingTo(null)
         decisionRef.current = 'unknown'
