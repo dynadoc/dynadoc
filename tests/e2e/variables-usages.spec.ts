@@ -80,6 +80,26 @@ function allowOpeningResults(guard: Guard): void {
   guard.allowStubFailure('fs:mkdirSync', /\/index\.html$/, /^EEXIST/, why)
 }
 
+/**
+ * Closes the only tab, once the app has stopped calling the stub: a save that
+ * ends after the click puts the document back in the list of tabs.
+ */
+async function closeOnlyTab(page: Page, guard: Guard): Promise<void> {
+  let seen = -1
+  await expect
+    .poll(
+      () => {
+        const quiet = guard.stubCalls.length === seen
+        seen = guard.stubCalls.length
+        return quiet
+      },
+      { message: 'the app stops calling the stub', intervals: [1500], timeout: 30_000 }
+    )
+    .toBe(true)
+  await page.locator('.ph-x').first().click()
+  await expect(dashboardHeading(page)).toBeVisible()
+}
+
 /** Opens variable mode from the file tree of the active document; returns its input. */
 async function findVariableUsagesFromTree(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Show left sidebar' }).click()
@@ -159,8 +179,7 @@ test('a result in a closed document opens it and selects the chip', async ({ pag
   await typeKeys(page, ` fin${token}`)
   await expect(closed.locator('span[data-variable]')).toHaveCount(2)
   await expectSavedToDisk(`fin${token}`)
-  await page.locator('.ph-x').first().click()
-  await expect(dashboardHeading(page)).toBeVisible()
+  await closeOnlyTab(page, guard)
 
   // The search starts from another document, which has a chip of that name too.
   await createFromDashboard(page, 'Document')
