@@ -11,7 +11,8 @@
  *   - with the sheet node selected and the focus on the editor root, typing,
  *     pasting, cutting, Backspace and Delete do not remove the `<sheet>`;
  *     neither does Ctrl+A then typing;
- *   - a cell click still selects the sheet, so the sheet ribbon shows;
+ *   - a cell click still selects the sheet, so the sheet ribbon shows, also when
+ *     the first click is a right click;
  *   - that click leaves the focus to the cell, so digits typed right after it
  *     all reach the cell, in order (dynadoc#130), and a click on a cell while a
  *     formula is typed still adds its reference;
@@ -116,6 +117,14 @@ test.describe('in a spreadsheet document', () => {
 
   test('a cell click selects the sheet, so the sheet ribbon shows', async ({ page }) => {
     await selectCell(page, 'B2')
+    await page.getByRole('button', { name: 'Data', exact: true }).first().click()
+    await expect(page.getByText('Manage Duplicates').first()).toBeVisible()
+  })
+
+  test('a right click as the first click shows the sheet ribbon too', async ({ page }) => {
+    const { x, y } = await cellCenter(page, 'B2')
+    await page.mouse.click(x, y, { button: 'right' })
+    await expect(page.locator('.fortune-context-menu').first()).toBeVisible()
     await page.getByRole('button', { name: 'Data', exact: true }).first().click()
     await expect(page.getByText('Manage Duplicates').first()).toBeVisible()
   })
