@@ -32,6 +32,7 @@
     subscribeToHistoryChanges,
     undoFor
   } from '../../../stores/history.store'
+  import { matchHistoryShortcut } from '../../../services/history/historyShortcut'
   import EditorHelpers from '../../../utils/EditorHelpers'
   import SecurityHelpers from '../../../utils/SecurityHelpers'
   import Utils from '../../../utils/Utils'
@@ -217,15 +218,11 @@
     )
 
     const handler = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return
-      const key = event.key.toLowerCase()
-      if (key === 'z' && !event.shiftKey) {
-        event.preventDefault()
-        handleUndo()
-      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
-        event.preventDefault()
-        handleRedo()
-      }
+      const action = matchHistoryShortcut(event)
+      if (!action) return
+      event.preventDefault()
+      if (action === 'undo') handleUndo()
+      else handleRedo()
     }
     window.addEventListener('keydown', handler)
     const clickHandler = (event: MouseEvent) => {
