@@ -16,10 +16,13 @@
  * frame of the sheet shows the in-app layout menu (#148), and one on a cell
  * still shows the grid's own menu, alone.
  */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import * as XLSX from 'xlsx'
 import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import { newTextDocument } from './support/app'
+import { STUB_ROOT } from './support/env'
 import { nameBox, selectCell, sheetCanvas, waitForSheet } from './support/sheet'
 
 /** A small workbook made for the test: two sheets, values only. */
@@ -49,13 +52,17 @@ function sheetTabs(page: Page): ReturnType<Page['locator']> {
 /**
  * The stub has no upload channel (multipart uploads are refused by name, and
  * the legacy `/fs/upload` is not served), so the picked file would never
- * reach the app. Answer the legacy upload the way the bridge does: with the
- * path. The app keeps the picked File in memory under that path and the
- * importer reads it from there, which is the code under test.
+ * reach the app. Do what the bridge does with the legacy upload: put the file
+ * on the drive, where the importer reads it, and answer with the path.
  */
 async function acceptUploads(page: Page): Promise<void> {
   await page.route('**/fs/upload?**', async (route) => {
     const uploadPath = new URL(route.request().url()).searchParams.get('path') || ''
+    const bytes = route.request().postDataBuffer()
+    if (!bytes) throw new Error('the upload has no body')
+    const onDrive = path.join(STUB_ROOT, uploadPath)
+    mkdirSync(path.dirname(onDrive), { recursive: true })
+    writeFileSync(onDrive, bytes)
     await route.fulfill({ status: 200, json: { path: uploadPath } })
   })
 }
