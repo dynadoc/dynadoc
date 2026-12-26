@@ -1,19 +1,16 @@
-
 <script lang="ts">
-  
-// const nodeApi =
-//   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-// const fs = nodeApi?.fs
-// const path = nodeApi?.path
+  // const nodeApi =
+  //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  // const fs = nodeApi?.fs
+  // const path = nodeApi?.path
 
-import { _ } from 'svelte-i18n'
+  import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
 
   // import 'ag-psd/initialize-canvas' // only needed for reading image data and thumbnails
-  import { readPsd } from 'ag-psd'
-import { nodeApi } from '../../utils/shims/node'
-import { toLocalPath } from '../../utils/assetUrl'
+  import { nodeApi } from '../../utils/shims/node'
+  import { toLocalPath } from '../../utils/assetUrl'
 
   interface Props {
     __src?: string
@@ -84,6 +81,7 @@ import { toLocalPath } from '../../utils/assetUrl'
     const load = async (): Promise<void> => {
       try {
         const buffer = await nodeApi.fsPromises.readFile(_path)
+        const { readPsd } = await import('ag-psd')
         const psd = readPsd(buffer)
         container.appendChild(psd.canvas)
         _loaded = true
@@ -97,13 +95,23 @@ import { toLocalPath } from '../../utils/assetUrl'
 </script>
 
 {#if !_path}
-  <MissingFilePlaceholder __title={$_('PSD missing')} __subtitle={$_('The PSD file could not be found.')} __path={__src} />
+  <MissingFilePlaceholder
+    __title={$_('PSD missing')}
+    __subtitle={$_('The PSD file could not be found.')}
+    __path={__src}
+  />
 {:else if _exists === 'checking'}
-  <div class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
+  <div
+    class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+  >
     <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
   </div>
 {:else if _exists === false}
-  <MissingFilePlaceholder __title={$_('PSD missing')} __subtitle={$_('The PSD file could not be found.')} __path={_path} />
+  <MissingFilePlaceholder
+    __title={$_('PSD missing')}
+    __subtitle={$_('The PSD file could not be found.')}
+    __path={_path}
+  />
 {:else}
   <div class="w-full my-4 canvas-container">
     <div bind:this={container}></div>

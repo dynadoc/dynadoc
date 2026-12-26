@@ -54,6 +54,18 @@ export async function createFromDashboard(page: Page, kind: DocumentKind): Promi
   await page.getByRole('button', { name: kind, exact: true }).first().click()
 }
 
+/** The tabs of the open documents, in the order they were opened. */
+export function documentTabs(page: Page): Locator {
+  return page.locator('.tablist-scroll button[draggable="true"]')
+}
+
+/** Opens a document from its tab, and waits for the switch to be done. */
+export async function switchToTab(page: Page, index: number): Promise<void> {
+  const tab = documentTabs(page).nth(index)
+  await tab.click()
+  await expect(tab).toHaveClass(/tab-active/)
+}
+
 /** The rich-text editor of the active document. */
 export function textEditor(page: Page): Locator {
   return page.locator('.tiptap.ProseMirror[contenteditable="true"]').first()

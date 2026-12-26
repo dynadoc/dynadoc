@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Workbook } from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
 import '../../libs/fortune-sheet/direction.css'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import EditorHelpers from '../../../../../utils/EditorHelpers'
 import { nodeApi } from '../../../../../utils/shims/node'
@@ -15,6 +15,7 @@ import {
   type ImportFidelityReport
 } from '../../../../../services/conversion/importFidelity'
 import { showImportFidelityReport } from '../../../../../services/conversion/importFidelityToast'
+import { fitGridToHost } from '../../utils/fitGridToHost'
 import { rememberViewerReport } from '../../../../../services/conversion/importReportStore'
 import {
   importXlsxFile,
@@ -24,11 +25,15 @@ import {
   collectKeptNames,
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
 import { withInitialSelection } from '../../utils/initialSelection'
+import { useCellEditorCaret } from './useCellEditorCaret'
+import { useDefinedNames } from './useDefinedNames'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
 function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
+  const hostRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<any>(null)
   const [sheets, setSheets] = useState<any[]>([])
   const [key, setKey] = useState(0)
@@ -51,6 +56,15 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   // The workbook API of the last edit, for the save that runs on close,
   // when the Workbook ref is already gone.
   const lastWorkbookRef = useRef<any>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  const beforeUpdateCell = useDefinedNames({
+    workbookRef: sheetRef,
+    containerRef: gridRef,
+    ready: !loading && !error,
+    readOnly,
+    baseNamesRef: namesRef
+  })
+  const sheetHooks = useMemo(() => ({ beforeUpdateCell }), [beforeUpdateCell])
 
   const toBuffer = (input: any) => {
     if (!input) return Buffer.from([])
@@ -76,11 +90,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   }
 
   const applySheets = (nextSheets: any[]) => {
-    const cloned = JSON.parse(JSON.stringify(nextSheets || []))
-    if (!cloned.length) {
-      cloned.push({ id: 'sheet-1', name: 'Sheet1', celldata: [] })
-    }
-    setSheets(withInitialSelection(cloned))
+    setSheets(withInitialSelection(JSON.parse(JSON.stringify(nextSheets))))
   }
 
   const ensureWorkbookKey = () => setKey((k) => k + 1)
@@ -144,14 +154,20 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         savedToCopy = true
       }
       const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
-      const ref = { current: workbook }
+      const fileType = savedToCopy ? 'xlsx' : fileTypeRef.current
+      const ref = {
+        current: {
+          ...workbook,
+          getAllSheets: () => prepareSheetsForExport(workbook.getAllSheets?.() || [], fileType)
+        }
+      }
       const blob = await transformFortuneToExcel(
         ref,
-        (savedToCopy ? 'xlsx' : fileTypeRef.current) as Parameters<typeof transformFortuneToExcel>[1],
+        fileType as Parameters<typeof transformFortuneToExcel>[1],
         false
       )
       let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer())
-      if (savedToCopy || fileTypeRef.current === 'xlsx') {
+      if (fileType === 'xlsx') {
         const restored = await withDefinedNamesRestored(
           bytes,
           workbook.getAllSheets?.() || [],
@@ -286,7 +302,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
           showImportFidelityReport(result.report)
         }
 
-        if (!cancelled) applySheets(imported || [])
+        if (!cancelled) applySheets(imported)
       } catch (err) {
         console.error('[SpreadsheetViewer] Load failed', err)
         if (!cancelled) setError('Failed to parse the Excel file.')
@@ -302,8 +318,13 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     }
   }, [filePath])
 
+  useEffect(() => fitGridToHost(hostRef.current), [])
+
+  useCellEditorCaret(hostRef, !readOnly)
+
   return (
     <div
+      ref={hostRef}
       className="react-spreadsheet-file-viewer"
       // FortuneSheet only supports LTR layout: keep it LTR under an RTL page
       dir="ltr"
@@ -356,15 +377,19 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
       ) : error ? (
         <div className="react-spreadsheet-file-loading">{error}</div>
       ) : (
-        <Workbook
-          key={key}
-          ref={sheetRef}
-          data={sheets.length ? sheets : [{ id: 'sheet-1', name: 'Sheet1', celldata: [] }]}
-          allowEdit={!readOnly}
-          showToolbar={!readOnly}
-          showFormulaBar={!readOnly}
-          onOp={() => scheduleSave()}
-        />
+        // No box of its own: the grid is laid out in the viewer itself.
+        <div ref={gridRef} style={{ display: 'contents' }}>
+          <Workbook
+            key={key}
+            ref={sheetRef}
+            data={sheets.length ? sheets : [{ id: 'sheet-1', name: 'Sheet1', celldata: [] }]}
+            allowEdit={!readOnly}
+            showToolbar={!readOnly}
+            showFormulaBar={!readOnly}
+            hooks={sheetHooks}
+            onOp={() => scheduleSave()}
+          />
+        </div>
       )}
     </div>
   )

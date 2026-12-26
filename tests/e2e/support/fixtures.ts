@@ -88,12 +88,11 @@ export const ALLOWED_STUB_FAILURES: Array<{
 }> = [
   {
     channel: 'fs:readFile',
-    arg: /\.(config|info)\.json$/,
+    arg: /^home\/.*\.(config|info)\.json$/,
     error: /^ENOENT/,
     why:
       'a new document is opened before its sidecar files are read back; the app falls back ' +
-      'to defaults. Some of these probes resolve against the drive root ("New Document.config.json"), ' +
-      'which is worth a look in the app but is not what these specs guard.'
+      'to defaults. Only in the home folder: a read at the drive root is the bug of #70.'
   },
   {
     channel: 'fs:readFile',
@@ -170,7 +169,7 @@ export class Guard {
     page.on('response', (response) => {
       if (response.status() < 400) return
       if (isStubCall(response.url())) {
-        this.pending.push(this.checkFailedResponse(response))
+        this.pending.push(this.checkFailedResponse(withBodyLimit(response)))
       } else if (isOwnAsset(response.url(), page)) {
         // A chunk, a stylesheet or a font of the app itself that is missing.
         this.issues.push(`app asset failed: ${response.status()} ${response.url()}`)
@@ -188,12 +187,17 @@ export class Guard {
   private async checkFailedResponse(response: Response): Promise<void> {
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
-    let error = ''
-    try {
-      const body = await response.json()
-      error = String(body?.error ?? '')
-    } catch {
-      // The page may be gone by now; the status alone is then all we know.
+    // The stub gives its reason in a header too: when a test reloads the page
+    // while a call is in flight, the body is lost and the headers are not.
+    const reason = response.headers()['x-dynadoc-stub-error']
+    let error = reason ? Buffer.from(reason, 'base64').toString('utf8') : ''
+    if (!error) {
+      try {
+        const body = await response.json()
+        error = String(body?.error ?? '')
+      } catch {
+        // The page may be gone by now; the status alone is then all we know.
+      }
     }
     const failure: StubFailure = {
       route: `${request.method()} ${new URL(response.url()).pathname}`,
@@ -216,6 +220,26 @@ export class Guard {
   async settle(): Promise<void> {
     await Promise.allSettled(this.pending)
   }
+}
+
+/** How long to wait for the text of a failed call. */
+const BODY_LIMIT_MS = 10_000
+
+/**
+ * The same answer, but its text is given up after a while. A reload can lose it
+ * for good: waiting for it would hang the test until its own timeout, which says
+ * nothing of the call that failed. The stub's answers do not need it, their
+ * reason is in a header; this is for the others, such as a proxy error.
+ */
+function withBodyLimit(response: Response): Response {
+  const json = (): Promise<unknown> => {
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no text')), BODY_LIMIT_MS)
+    })
+    return Promise.race([response.json(), late]).finally(() => clearTimeout(timer))
+  }
+  return Object.create(response, { json: { value: json } }) as Response
 }
 
 /** A file served by the web app itself (same origin, outside /api). */

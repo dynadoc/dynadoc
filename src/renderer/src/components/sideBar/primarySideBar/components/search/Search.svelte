@@ -10,6 +10,7 @@
   import Utils from '../../../../../utils/Utils'
   import type { Editor } from '@tiptap/core'
   import { TextSelection } from '@tiptap/pm/state'
+  import { createTextMatcher, type TextMatchOptions } from '../../../../../shared/textMatch'
 import { nodeApi } from '../../../../../utils/shims/node'
 
   type SearchMatch = {
@@ -80,6 +81,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
   let isRegex = $state(false)
   let isCaseSensitive = $state(false)
   let isWholeWord = $state(false)
+  let isIgnoreAccents = $state(false)
+
+  // The search the listed results come from: a click finds them again in the document.
+  let lastSearch: { query: string; options: TextMatchOptions } = { query: '', options: {} }
 
   let flatFocusIdx = $state(-1)
   const flatResults = $derived(
@@ -183,6 +188,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
       isRegex,
       caseSensitive: isCaseSensitive,
       wholeWord: isWholeWord,
+      ignoreAccents: isIgnoreAccents,
       includePattern: normalizedInclude,
       excludePattern: normalizedExclude,
       maxResults: 5000,
@@ -215,6 +221,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
     errorMessage = ''
     flatFocusIdx = -1
+    lastSearch = { query, options: payload }
     results = (response.files || [])
       .map((item) => ({
         ...item,
@@ -256,6 +263,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
       isRegex,
       caseSensitive: isCaseSensitive,
       wholeWord: isWholeWord,
+      ignoreAccents: isIgnoreAccents,
       includePattern: filesToInclude,
       excludePattern: filesToExclude,
       restrictToPaths: [filePath]
@@ -289,6 +297,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
       isRegex,
       caseSensitive: isCaseSensitive,
       wholeWord: isWholeWord,
+      ignoreAccents: isIgnoreAccents,
       includePattern: filesToInclude,
       excludePattern: filesToExclude
     })
@@ -339,46 +348,29 @@ import { nodeApi } from '../../../../../utils/shims/node'
     return `${text.slice(0, max).trim()}…`
   }
 
+  type DocRange = { from: number; to: number }
+
+  /** Matches in the document model, one text node at a time, the way the file search sees them. */
+  function findInDocument(editor: Editor, query: string, options: TextMatchOptions): DocRange[] {
+    const findMatches = createTextMatcher(query, options)
+    const ranges: DocRange[] = []
+    editor.state.doc.descendants((node, pos) => {
+      if (!node.isText) return
+      for (const { start, end } of findMatches(node.text || '')) {
+        if (end > start) ranges.push({ from: pos + start, to: pos + end })
+      }
+    })
+    return ranges
+  }
+
   function highlightMatch(editor: Editor, match: SearchMatch) {
     const target = (match?.match || '').trim()
     if (!target) return false
 
-    const occurrenceIndex = match?.occurrence ?? 0
-    const needle = isCaseSensitive ? target : target.toLowerCase()
-    const doc = editor.state.doc
-
-    let count = 0
-    let found: { from: number; to: number } | null = null
-
-    // Walk Tiptap document model (not rendered DOM) to find exact text positions
-    doc.descendants((node, pos) => {
-      if (found || !node.isText) return
-      const rawText = node.text || ''
-      const hay = isCaseSensitive ? rawText : rawText.toLowerCase()
-      let idx = hay.indexOf(needle)
-      while (idx !== -1) {
-        if (count === occurrenceIndex) {
-          found = { from: pos + idx, to: pos + idx + target.length }
-          return false
-        }
-        count++
-        idx = hay.indexOf(needle, idx + Math.max(1, needle.length))
-      }
-    })
-
-    // Fallback: first occurrence regardless of index
-    if (!found) {
-      doc.descendants((node, pos) => {
-        if (found || !node.isText) return
-        const rawText = node.text || ''
-        const hay = isCaseSensitive ? rawText : rawText.toLowerCase()
-        const idx = hay.indexOf(needle)
-        if (idx !== -1) {
-          found = { from: pos + idx, to: pos + idx + target.length }
-          return false
-        }
-      })
-    }
+    let ranges = findInDocument(editor, lastSearch.query, lastSearch.options)
+    // A pattern can depend on the rest of its line in the file: look for the text it found.
+    if (!ranges.length) ranges = findInDocument(editor, target, { caseSensitive: true })
+    const found = ranges[match?.occurrence ?? 0] ?? ranges[0]
 
     if (!found) {
       // text not found in doc — occurrence may have been edited since search ran
@@ -486,6 +478,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
     const _regex = isRegex
     const _case = isCaseSensitive
     const _word = isWholeWord
+    const _accents = isIgnoreAccents
     void _q
     void _i
     void _e
@@ -495,6 +488,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
     void _regex
     void _case
     void _word
+    void _accents
 
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => executeSearch(), 220)
@@ -539,6 +533,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
           <div class="flex items-center gap-0.5 shrink-0">
             <button class="search-flag-btn {isCaseSensitive ? 'active' : ''}" title={$_('Match Case')} onmousedown={(e) => e.preventDefault()} onclick={() => (isCaseSensitive = !isCaseSensitive)}>Aa</button>
             <button class="search-flag-btn {isWholeWord ? 'active' : ''}" title={$_('Match Whole Word')} onmousedown={(e) => e.preventDefault()} onclick={() => (isWholeWord = !isWholeWord)}><span class="underline">ab</span></button>
+            <button class="search-flag-btn {isIgnoreAccents ? 'active' : ''}" title={$_('Ignore Accents')} onmousedown={(e) => e.preventDefault()} onclick={() => (isIgnoreAccents = !isIgnoreAccents)}>é</button>
             <button class="search-flag-btn {isRegex ? 'active' : ''}" title={$_('Use Regular Expression')} onmousedown={(e) => e.preventDefault()} onclick={() => (isRegex = !isRegex)}>.*</button>
           </div>
         </div>
