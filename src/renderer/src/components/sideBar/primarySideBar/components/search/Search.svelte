@@ -6,10 +6,14 @@
   import { _$_documentEditorsList } from '../../../../../stores/editor.store'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import EditorCommonUtils from '../../../../../utils/common.utils.js'
-  import { _$_searchRequest, type SearchMode } from '../../../../../stores/search.store'
+  import {
+    _$_searchRequest,
+    openPrimarySearchPane,
+    type SearchMode
+  } from '../../../../../stores/search.store'
   import Utils from '../../../../../utils/Utils'
   import type { Editor } from '@tiptap/core'
-  import { TextSelection } from '@tiptap/pm/state'
+  import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { nodeApi } from '../../../../../utils/shims/node'
 
   type SearchMatch = {
@@ -34,6 +38,8 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
   type SearchResponse = {
     ok: boolean
+    /** The mode that was searched; absent from a bridge that only knows text. */
+    mode?: SearchMode
     files: Array<Omit<SearchResultFile, 'expanded'>>
     totalMatches: number
     scannedFiles: number
@@ -51,6 +57,13 @@ import { nodeApi } from '../../../../../utils/shims/node'
   function clearActiveSearchHit() {
     _activeSearchHitEl?.classList.remove('search-hit-active')
     _activeSearchHitEl = null
+  }
+  function markActiveSearchHit(el: HTMLElement) {
+    clearActiveSearchHit()
+    _activeSearchHitEl = el
+    el.classList.add('search-hit-active')
+    el.classList.add('search-hit-flash')
+    setTimeout(() => el.classList.remove('search-hit-flash'), 2200)
   }
 
   let isReplaceOpen = $state(false)
@@ -146,15 +159,8 @@ import { nodeApi } from '../../../../../utils/shims/node'
     return ''
   }
 
-  function normalizeQueryForMode(rawValue: string) {
-    const raw = rawValue.trim()
-    if (!raw) return ''
-    if (mode === 'variable' && !raw.includes('{{')) return `{{${raw}}}`
-    return raw
-  }
-
   async function executeSearch() {
-    const query = normalizeQueryForMode(searchQuery)
+    const query = searchQuery.trim()
     if (!query) {
       resetResults()
       return
@@ -168,6 +174,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
     }
 
     const seq = ++searchRequestSeq
+    const requestMode = mode
     isLoading = true
     replaceSummary = ''
 
@@ -180,6 +187,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
     const payload = {
       rootPath: baseScope,
       query,
+      mode: requestMode,
       isRegex,
       caseSensitive: isCaseSensitive,
       wholeWord: isWholeWord,
@@ -213,6 +221,14 @@ import { nodeApi } from '../../../../../utils/shims/node'
       return
     }
 
+    // Results of a plain text search would pass for uses of the variable.
+    if (requestMode === 'variable' && response.mode !== 'variable') {
+      resetResults()
+      errorMessage = $_('Finding variables is not available here.')
+      isLoading = false
+      return
+    }
+
     errorMessage = ''
     flatFocusIdx = -1
     results = (response.files || [])
@@ -221,6 +237,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
         expanded: true,
         items: (item.items || [])
           .filter((match) => {
+            if (requestMode === 'variable') return true
             const visibleLine = sanitizeSnippet(
               `${match.before || ''}${match.match || ''}${match.after || ''}`
             )
@@ -239,7 +256,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   async function replaceInFile(filePath: string) {
-    const query = normalizeQueryForMode(searchQuery)
+    const query = searchQuery.trim()
     if (!query || !replaceQuery) return
 
     const baseScope = scopePath || getEditorScopeFallback()
@@ -272,7 +289,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   async function replaceAll() {
-    const query = normalizeQueryForMode(searchQuery)
+    const query = searchQuery.trim()
     if (!query || !replaceQuery) return
 
     const baseScope = scopePath || getEditorScopeFallback()
@@ -339,6 +356,33 @@ import { nodeApi } from '../../../../../utils/shims/node'
     return `${text.slice(0, max).trim()}…`
   }
 
+  /** Selects the chip of a variable result: it is a node, with no text to find. */
+  function highlightVariable(editor: Editor, match: SearchMatch) {
+    const name = match.match.replace(/^@/, '').trim().toLowerCase()
+    const positions: number[] = []
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== 'variable') return
+      if (String(node.attrs.name).trim().toLowerCase() === name) positions.push(pos)
+    })
+    const found = positions[match.occurrence ?? 0] ?? positions[0]
+    if (found === undefined) return false
+
+    editor
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        tr.setSelection(NodeSelection.create(tr.doc, found))
+        return true
+      })
+      .scrollIntoView()
+      .run()
+    const chip = editor.view.nodeDOM(found)
+    if (chip instanceof HTMLElement) markActiveSearchHit(chip)
+    // Return focus to search input so Enter keeps cycling
+    setTimeout(() => inputEl?.focus(), 50)
+    return true
+  }
+
   function highlightMatch(editor: Editor, match: SearchMatch) {
     const target = (match?.match || '').trim()
     if (!target) return false
@@ -397,11 +441,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
         domNode?.closest?.('p, li, h1, h2, h3, h4, h5, h6, td, th, blockquote') ??
         domNode?.parentElement
       if (parent instanceof HTMLElement) {
-        clearActiveSearchHit()
-        _activeSearchHitEl = parent
-        parent.classList.add('search-hit-active')
-        parent.classList.add('search-hit-flash')
-        setTimeout(() => parent.classList.remove('search-hit-flash'), 2200)
+        markActiveSearchHit(parent)
       }
     } catch (err) { console.warn('[search] DOM highlight failed at pos', found.from, err) }
 
@@ -428,7 +468,8 @@ import { nodeApi } from '../../../../../utils/shims/node'
       console.warn('[search] openResult: editor not ready after 2s for', filePath)
       return
     }
-    highlightMatch(editor, match)
+    if (mode === 'variable') highlightVariable(editor, match)
+    else highlightMatch(editor, match)
   }
 
   async function deleteResultFile(filePath: string) {
@@ -519,9 +560,11 @@ import { nodeApi } from '../../../../../utils/shims/node'
   <!-- Inputs -->
   <div class="px-3 pt-2.5 pb-2 flex flex-col gap-1.5 shrink-0 border-b border-base-content/10 bg-base-200">
     <div class="flex items-start gap-1">
+      <!-- No replace in variable mode: replacing text would break the chips. -->
       <button
         onclick={() => (isReplaceOpen = !isReplaceOpen)}
-        class="mt-1.5 p-0.5 rounded-sm hover:bg-base-content/10 transition-transform {isReplaceOpen ? 'rotate-90' : ''}"
+        disabled={mode === 'variable'}
+        class="mt-1.5 p-0.5 rounded-sm hover:bg-base-content/10 transition-transform {isReplaceOpen ? 'rotate-90' : ''} {mode === 'variable' ? 'invisible' : ''}"
       >
         <i class="ph-light ph-caret-right w-3 h-3 opacity-40"></i>
       </button>
@@ -536,14 +579,30 @@ import { nodeApi } from '../../../../../utils/shims/node'
             class="search-input-bare"
             placeholder={mode === 'variable' ? $_('Variable key…') : $_('Search')}
           />
+          {#if mode !== 'variable'}
           <div class="flex items-center gap-0.5 shrink-0">
             <button class="search-flag-btn {isCaseSensitive ? 'active' : ''}" title={$_('Match Case')} onmousedown={(e) => e.preventDefault()} onclick={() => (isCaseSensitive = !isCaseSensitive)}>Aa</button>
             <button class="search-flag-btn {isWholeWord ? 'active' : ''}" title={$_('Match Whole Word')} onmousedown={(e) => e.preventDefault()} onclick={() => (isWholeWord = !isWholeWord)}><span class="underline">ab</span></button>
             <button class="search-flag-btn {isRegex ? 'active' : ''}" title={$_('Use Regular Expression')} onmousedown={(e) => e.preventDefault()} onclick={() => (isRegex = !isRegex)}>.*</button>
           </div>
+          {/if}
         </div>
 
-        {#if isReplaceOpen}
+        {#if mode === 'variable'}
+          <div class="flex items-center gap-1 text-[10px] text-primary">
+            <span>{$_('Variable Mode')}</span>
+            <button
+              class="p-0.5 rounded-sm hover:bg-base-content/10"
+              title={$_('Leave variable mode')}
+              aria-label={$_('Leave variable mode')}
+              onclick={() => openPrimarySearchPane({ mode: 'text', query: '' })}
+            >
+              <i class="ph-light ph-x"></i>
+            </button>
+          </div>
+        {/if}
+
+        {#if isReplaceOpen && mode !== 'variable'}
           <div class="relative">
             <input type="text" bind:value={replaceQuery} class="search-input" placeholder={$_('Replace')} />
             <button
@@ -586,7 +645,6 @@ import { nodeApi } from '../../../../../utils/shims/node'
     {:else if searchQuery.trim() && results.length > 0}
       {totalMatches} {$_('results in')} {results.length} {$_('files')}
       {#if isTruncated}<span class="text-amber-400 ml-1">({$_('truncated')})</span>{/if}
-      {#if mode === 'variable'}<span class="text-primary ml-2">{$_('Variable mode')}</span>{/if}
     {:else if searchQuery.trim()}
       {$_('No results')}
     {:else}
@@ -618,7 +676,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
             {#if parts.dir}<span class="text-[10px] opacity-30 truncate min-w-0 ml-0.5">{parts.dir}</span>{/if}
             <div class="ml-auto flex items-center gap-1 shrink-0 pl-2">
               <span class="search-badge">{res.items.length}</span>
-              {#if isReplaceOpen && replaceQuery}
+              {#if isReplaceOpen && replaceQuery && mode !== 'variable'}
                 <button class="search-row-btn opacity-0 group-hover:opacity-100" title={$_('Replace in file')}
                   onclick={(e) => { e.stopPropagation(); replaceInFile(res.path).catch(err => { errorMessage = $_('Replace failed'); console.error('[search] replaceInFile', err) }) }}>
                   <i class="ph-light ph-arrows-left-right"></i>

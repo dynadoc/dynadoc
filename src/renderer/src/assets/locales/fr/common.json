@@ -847,6 +847,8 @@
   "Use remote": "Utiliser le distant",
   "Username": "Nom d’utilisateur",
   "Value / Source": "Valeur / Source",
+  "Leave variable mode": "Quitter le mode variable",
+  "Finding variables is not available here.": "La recherche de variables n’est pas disponible ici.",
   "Variable Inspector": "Inspecteur de variables",
   "Variable Mode": "Mode variable",
   "Variable Name": "Nom de variable",

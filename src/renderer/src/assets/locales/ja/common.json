@@ -847,6 +847,8 @@
   "Use remote": "リモートを使用",
   "Username": "ユーザー名",
   "Value / Source": "値 / ソース",
+  "Leave variable mode": "変数モードを終了",
+  "Finding variables is not available here.": "ここでは変数を検索できません。",
   "Variable Inspector": "変数インスペクター",
   "Variable Mode": "変数モード",
   "Variable Name": "変数名",
