@@ -45,6 +45,7 @@ declare global {
         isRegex?: boolean
         caseSensitive?: boolean
         wholeWord?: boolean
+        ignoreAccents?: boolean
         includePattern?: string
         excludePattern?: string
         maxResults?: number
@@ -58,6 +59,7 @@ declare global {
         isRegex?: boolean
         caseSensitive?: boolean
         wholeWord?: boolean
+        ignoreAccents?: boolean
         includePattern?: string
         excludePattern?: string
         restrictToPaths?: string[]

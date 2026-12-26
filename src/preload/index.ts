@@ -205,6 +205,7 @@ const api = {
     isRegex?: boolean
     caseSensitive?: boolean
     wholeWord?: boolean
+    ignoreAccents?: boolean
     includePattern?: string
     excludePattern?: string
     maxResults?: number
@@ -218,6 +219,7 @@ const api = {
     isRegex?: boolean
     caseSensitive?: boolean
     wholeWord?: boolean
+    ignoreAccents?: boolean
     includePattern?: string
     excludePattern?: string
     restrictToPaths?: string[]

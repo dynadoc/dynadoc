@@ -1,4 +1,3 @@
-import { transformFortuneToExcel } from '@corbe30/fortune-excel'
 import { get } from 'svelte/store'
 import { v4 as uuidv4 } from 'uuid'
 import { activeSheet } from '../../stores/sheetBridge.store'
@@ -13,8 +12,10 @@ import EditorHelpers from '../../utils/EditorHelpers'
 import Utils from '../../utils/Utils'
 import { hasFidelityLoss, type ImportFidelityReport } from '../conversion/importFidelity'
 import { showImportFidelityReport } from '../conversion/importFidelityToast'
+import { storeSheetReport } from '../conversion/importReportStore'
 import { importXlsxFile, withDefinedNamesRestored } from '../conversion/xlsxImport'
 import { collectKeptNames, withFreeSheetNames, withSheetId } from '../conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from './spreadsheetExportCells'
 import { applyReplaceAll, planReplaceAll } from './spreadsheetImportPlan'
 
 // const nodeApi =
@@ -129,7 +130,11 @@ function showProgressToast(title: string): () => void {
   }
 }
 
-function showExportToast(title: string, path: string, options: { onOpen?: () => void; onReveal?: () => void }) {
+function showExportToast(
+  title: string,
+  path: string,
+  options: { onOpen?: () => void; onReveal?: () => void }
+) {
   ensureToastStyles()
   const toast = document.createElement('div')
   toast.className = 'spreadsheet-export-toast'
@@ -204,19 +209,23 @@ function ensureUniqueSheetIds(sheets: any[], existingIds: Set<string>) {
   })
 }
 
-async function createFileFromPath(filePath: string) {
+async function createFileFromPath(filePath: string): Promise<File> {
+  // The drive first: the file may have changed there since it was picked, by an
+  // edit in the spreadsheet viewer for one (dynadoc#131). The picked file, still
+  // in memory, only serves when the drive cannot give it.
+  try {
+    return await readFileFromDrive(filePath)
+  } catch (error) {
+    const isTemporary = filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
+    const picked = getUploadedFile(filePath) || (isTemporary ? getLastUploadedFile() : null)
+    if (!picked) throw error
+    console.warn('[SpreadsheetImport] drive read failed, using the picked file', error)
+    return picked
+  }
+}
+
+async function readFileFromDrive(filePath: string): Promise<File> {
   // An .xls stays as it is: importXlsxFile() converts it and says so in its report.
-  const cached = getUploadedFile(filePath)
-  if (cached) {
-    return cached
-  }
-  const fallback =
-    filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
-      ? getLastUploadedFile()
-      : null
-  if (fallback) {
-    return fallback
-  }
   const shouldDebug = (() => {
     try {
       return localStorage.getItem('ddoc.upload.debug') === 'true'
@@ -224,24 +233,31 @@ async function createFileFromPath(filePath: string) {
       return false
     }
   })()
-  const buffer = await nodeApi.fsPromises.readFile(filePath)
-  const normalizedBuffer =
-    typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
-  const byteLength =
-    (normalizedBuffer as any)?.byteLength ?? (normalizedBuffer as any)?.length ?? 0
+  // On the web, readFile answers text, which breaks an .xlsx, and keeps its
+  // answer in memory; readAssetBlob brings the bytes the drive has now. The
+  // desktop has no readAssetBlob: its readFile reads the bytes from the disk.
+  const asset = await nodeApi.fsPromises.readAssetBlob?.(filePath)
+  if (asset?.url) URL.revokeObjectURL(asset.url)
+  const buffer = asset?.blob
+    ? await asset.blob.arrayBuffer()
+    : await nodeApi.fsPromises.readFile(filePath)
+  const normalizedBuffer = typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
+  const byteLength = (normalizedBuffer as any)?.byteLength ?? (normalizedBuffer as any)?.length ?? 0
   if (!byteLength) {
     if (shouldDebug) {
       console.warn('[SpreadsheetImport] Empty file data', { filePath, bufferType: typeof buffer })
     }
     throw new Error('Empty file data')
   }
-  const name = nodeApi.path.basename(filePath)
+  // An upload may be stored under another name: the picked file has the user's.
+  const name = getUploadedFile(filePath)?.name || nodeApi.path.basename(filePath)
   const ext = nodeApi.path.extname(name).toLowerCase()
-  const type = ext === '.csv'
-    ? 'text/csv'
-    : ext === '.xls'
-      ? 'application/vnd.ms-excel'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const type =
+    ext === '.csv'
+      ? 'text/csv'
+      : ext === '.xls'
+        ? 'application/vnd.ms-excel'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   return new File([normalizedBuffer], name, { type })
 }
 
@@ -297,10 +313,12 @@ export async function exportActiveSheetToFile(
     return
   }
 
-  const sheetRef = createSheetRef(methods, sheetsToExport, currentSheet)
+  const exportSheets = prepareSheetsForExport(sheetsToExport, options.fileType)
+  const sheetRef = createSheetRef(methods, exportSheets, currentSheet)
   const dismissProgress = showProgressToast('Exporting spreadsheet…')
   let blob: Blob
   try {
+    const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
     blob = await transformFortuneToExcel(sheetRef, options.fileType, false)
   } finally {
     dismissProgress()
@@ -324,8 +342,7 @@ export async function exportActiveSheetToFile(
     }
   }
 
-  const suggestedName = (currentSheet?.name || 'Spreadsheet')
-    .replace(/[\\/:*?"<>|]/g, '_')
+  const suggestedName = (currentSheet?.name || 'Spreadsheet').replace(/[\\/:*?"<>|]/g, '_')
   const lastDir = getLastExportDir()
   const defaultPath = lastDir
     ? nodeApi.path.join(lastDir, `${suggestedName}.${options.fileType}`)
@@ -336,9 +353,12 @@ export async function exportActiveSheetToFile(
     (await window.api.saveDialogFile({
       title: 'Export Spreadsheet',
       defaultPath,
+      // Only the chosen format: the dialog grants the exact name it returns, so
+      // an extension added to it below would be another, refused, file.
       filters: [
-        { name: 'Excel Workbook', extensions: ['xlsx'] },
-        { name: 'CSV', extensions: ['csv'] }
+        options.fileType === 'csv'
+          ? { name: 'CSV', extensions: ['csv'] }
+          : { name: 'Excel Workbook', extensions: ['xlsx'] }
       ]
     }))
 
@@ -349,7 +369,16 @@ export async function exportActiveSheetToFile(
     : `${savePath}.${options.fileType}`
 
   // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
-  await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
+  try {
+    await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
+  } catch (error) {
+    console.error('Export spreadsheet failed', error)
+    await openAlertModal({
+      title: 'Export Spreadsheet',
+      message: 'The file could not be saved. Choose another folder and try again.'
+    })
+    return
+  }
   setLastExportDir(nodeApi.path.dirname(finalPath))
 
   showExportToast('Spreadsheet export ready', finalPath, {
@@ -485,11 +514,12 @@ export async function importSpreadsheetFileToActiveSheet(
         ? { keepFirstSheetAs: currentSheet.name }
         : {})
     })
-    if (result.sheets.length) setSheets(result.sheets)
+    setSheets(result.sheets)
     report = result.report
   } finally {
     dismissProgress()
   }
+  await storeSheetReport(entry.rootPath, report, options.mode === 'replaceAll')
   if (report && hasFidelityLoss(report)) showImportFidelityReport(report)
   return report
 }
@@ -529,13 +559,13 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   const doc = parser.parseFromString(html, 'text/html')
   const sheetNode = doc.querySelector('sheet')
   let rootPath = sheetNode?.getAttribute('src') || ''
-  
+
   if (!rootPath) {
     // If we're on desktop and it's a new document, the path might not be in HTML yet
-    const docPath = activeDocument.document.path;
-    const docName = activeDocument.document.name;
+    const docPath = activeDocument.document.path
+    const docName = activeDocument.document.name
     if (docPath) {
-       rootPath = nodeApi.path.join(nodeApi.path.dirname(docPath), docName + ".sheet");
+      rootPath = nodeApi.path.join(nodeApi.path.dirname(docPath), docName + '.sheet')
     }
   }
 
@@ -553,7 +583,10 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   return documentEditors
 }
 
-export async function waitForSheetReady(rootPath: string, timeoutMs = 12000) {
+// The import starts as soon as the sheet says it is ready; the limit is only
+// there for an editor that never loads. It was 12 seconds, which a first open
+// after an update, or a slow connection, could exceed (dynadoc#131).
+export async function waitForSheetReady(rootPath: string, timeoutMs = 120_000) {
   const registry = await import('../../stores/sheetBridge.store')
   const snapshot = registry.sheetRegistry.getSnapshot?.() || {}
   if (snapshot[rootPath]) return snapshot[rootPath]
@@ -561,7 +594,8 @@ export async function waitForSheetReady(rootPath: string, timeoutMs = 12000) {
   return new Promise((resolve) => {
     let timeoutId: any
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent).detail as { rootPath?: string; methods?: any } | undefined
+      const detail = (event as CustomEvent).detail as
+        { rootPath?: string; methods?: any } | undefined
       if (detail?.rootPath !== rootPath) return
       window.removeEventListener('dynadoc-sheet-ready', handler)
       clearTimeout(timeoutId)
