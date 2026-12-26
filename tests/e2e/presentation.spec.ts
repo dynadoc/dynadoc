@@ -113,6 +113,27 @@ test('a new deck keeps one file per slide in its own folder (#149)', async ({ pa
   expect(new Set(created().map((file) => file.split('/').slice(0, 3).join('/'))).size).toBe(1)
 })
 
+test('a new slide keeps its layout when the write that reserves its file is slow', async ({
+  page
+}) => {
+  // Creating a slide writes its file twice: a placeholder that takes the name,
+  // then the layout. The placeholder used not to be waited for, and the slide
+  // was blank whenever it landed last.
+  let reserved = 0
+  await page.route('**/api/ipc/invoke', async (route) => {
+    const { channel, args } = route.request().postDataJSON() ?? {}
+    if (channel === 'fs:writeFile' && /\/slide\d*\.json$/.test(args[0]) && args[1] === '{}') {
+      reserved += 1
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+    await route.continue()
+  })
+  await newDeckWithContentSlide(page)
+  // The title and the body of "Title and content".
+  await expect(slideEditors(page)).toHaveCount(2)
+  expect(reserved).toBeGreaterThan(0)
+})
+
 test('the slideshow opens one window, shows the slides and ends on Escape (#150)', async ({
   page,
   context
