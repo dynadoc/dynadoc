@@ -39,7 +39,6 @@ import { prosemirrorJSONToYDoc } from 'y-prosemirror'
 import Platform from '../libs/platform'
 
 // import * as monaco from 'monaco-editor'
-import * as svelte from 'svelte/compiler'
 import { Parser } from 'htmlparser2'
 
 import { CustomUuidIdentificationExtension } from '../extensions/tiptap/CustomUuidIdentificationExtension'
@@ -530,7 +529,6 @@ export default class EditorHelpers {
       })
     }
 
-
     return result
   }
 
@@ -920,9 +918,9 @@ export default class EditorHelpers {
   /**
    * Reactive compiled code store.
    * @param {string} templateCode - The Svelte template to compile dynamically.
-   * @returns {import('svelte/store').Readable<{js: string, css: string}>}
+   * @returns {Promise<{js: string, css: string}>}
    */
-  public static createReactiveCompileStore(computedVars, templateCode) {
+  public static async createReactiveCompileStore(computedVars, templateCode) {
     console.log('createReactiveCompileStore Compiled JS updated:', templateCode)
     // return derived(computedVars, ($computedVars) => {
     // Inject current vars into code
@@ -1019,6 +1017,7 @@ export default class EditorHelpers {
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'client' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
+    const svelte = await import('svelte/compiler')
     const { js, css } = svelte.compile(codeWithVars, {})
     /* const { js, css } = svelte.compile(codeWithVars, {
       name: 'NewComponent', compatibility: {
@@ -2295,10 +2294,17 @@ export default class EditorHelpers {
 
     console.log('Saving document editor register ...', { _$_documentEditorsList, documentEditor })
 
-    _$_documentEditorsList.register(
-      documentEditor.uuid || document.uuid || documentEditor.id,
-      documentEditor
-    )
+    // `documentEditor` was read before the save, which takes a while. The tab may
+    // have been left or closed since: which tab is active, and whether this one
+    // is still open, come from the store as it is now.
+    const editorId = documentEditor.uuid || document.uuid || documentEditor.id
+    const openEditor = _$_documentEditorsList.getItem(editorId)
+    if (openEditor) {
+      _$_documentEditorsList.register(
+        editorId,
+        new DocumentEditorModel({ ...documentEditor, isActive: openEditor.isActive })
+      )
+    }
 
     if (savedDocPath && !skipExportPrompt) {
       try {

@@ -708,7 +708,8 @@ export async function readXlsxWorkbook(
         cells.push({
           r: Number(cell.row) - 1,
           c: Number(cell.col) - 1,
-          value: valueOf(raw, text, cell.numFmt),
+          // `value` leaves out a formula's result when it is FALSE or 0.
+          value: valueOf(formula ? cell.result : raw, text, cell.numFmt),
           ...(formula ? { formula } : {}),
           ...(object?.shareType === 'array' && typeof object.ref === 'string'
             ? { arrayRef: object.ref }
@@ -755,6 +756,28 @@ export function sheetsFromWorkbook(
 }
 
 /**
+ * fortune-excel brings General cells without a style in as strings without a
+ * type (`{ v: '345' }`), so the grid does not sum them and an export writes
+ * them as text. Gives such a cell the value and the type the file has. Text of
+ * the file is marked `qp` and stays as it is. A boolean in a cell with a style
+ * has its type but the value '1' or '0': it gets the boolean.
+ */
+function restoreType(v: FortuneCellValue, source: FortuneCellValue): void {
+  const type = source.ct?.t
+  if (v.v === undefined || v.v === null) return
+  if (v.ct?.t === 'b' && type === 'b') {
+    v.v = source.v
+    v.m = source.m
+    return
+  }
+  if (v.ct || v.qp) return
+  if (type !== 'n' && type !== 'b' && type !== 'g') return
+  v.v = source.v
+  v.m = source.m
+  v.ct = { fa: 'General', t: type }
+}
+
+/**
  * The sheets that have cells in the file and came out of the conversion with
  * none: valid files can do that (every tag prefixed, "<x:row>", or cells
  * without their address), and no converter reports it. An empty sheet of the
@@ -774,7 +797,7 @@ export function sheetsLeftEmpty(sheets: FortuneSheetLike[], scan: XlsxPackageSca
 }
 
 /**
- * Puts the formulas and comments of `content` on `sheets` (the output of
+ * Puts the value types, formulas and comments of `content` on `sheets` (the output of
  * either converter), keeps the workbook's names on the first sheet, rebuilds
  * each sheet's calculation chain, and reports formulas, defined names and
  * comments to `collector`. Returns new sheets.
@@ -820,6 +843,7 @@ export function restoreWorkbookContent(
 
     for (const cell of source) {
       const place = { sheet: sheet.name, cell: toA1(cell.r, cell.c) }
+      if (byAddress.has(`${cell.r}_${cell.c}`)) restoreType(cellAt(cell), cell.value)
       if (cell.note) {
         cellAt(cell).ps = {
           left: null,

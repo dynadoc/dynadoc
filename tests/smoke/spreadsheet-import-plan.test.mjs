@@ -9,6 +9,10 @@
  * spreadsheetImportPlan.ts decides the ids, the order, which sheet is shown and
  * which old sheets go; this checks each of those, and that the importer uses it.
  *
+ * Then the imported sheets are saved and reloaded: sheetSnapshot.ts decides what
+ * the document stores of them. It used to keep the cells only, so sizes, images,
+ * validation and the list of merges were gone after a reload (dynadoc#164).
+ *
  * Usage
  *   npm run test:smoke:spreadsheet-import-plan
  */
@@ -21,6 +25,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import lodash from 'lodash'
+import * as Y from 'yjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
@@ -39,26 +45,34 @@ const check = (what, got, expected) => {
 
 const outDir = mkdtempSync(path.join(tmpdir(), 'spreadsheet-import-plan-'))
 try {
-  const compiled = path.join(outDir, 'spreadsheetImportPlan.mjs')
-  const esbuild = path.join(repoRoot, 'node_modules', '.bin', 'esbuild')
-  const build = spawnSync(
-    esbuild,
-    [
-      path.join(repoRoot, 'src/renderer/src/services/export/spreadsheetImportPlan.ts'),
-      '--bundle',
-      '--platform=node',
-      '--format=esm',
-      `--outfile=${compiled}`
-    ],
-    { encoding: 'utf-8' }
-  )
-  if (build.status !== 0) {
-    console.error(
-      `[spreadsheet-import-plan] FAIL: could not compile\n${build.stdout}${build.stderr}`
+  const load = (source) => {
+    const compiled = path.join(outDir, `${path.basename(source, '.ts')}.mjs`)
+    const esbuild = path.join(repoRoot, 'node_modules', '.bin', 'esbuild')
+    const build = spawnSync(
+      esbuild,
+      [
+        path.join(repoRoot, 'src/renderer/src', source),
+        '--bundle',
+        '--platform=node',
+        '--format=esm',
+        `--outfile=${compiled}`
+      ],
+      { encoding: 'utf-8' }
     )
-    process.exit(1)
+    if (build.status !== 0) {
+      console.error(
+        `[spreadsheet-import-plan] FAIL: could not compile ${source}\n${build.stdout}${build.stderr}`
+      )
+      process.exit(1)
+    }
+    return import(`file://${compiled}`)
   }
-  const { planReplaceAll, applyReplaceAll, celldataToData } = await import(`file://${compiled}`)
+  const { planReplaceAll, applyReplaceAll, celldataToData } = await load(
+    'services/export/spreadsheetImportPlan.ts'
+  )
+  const { toSheetSnapshot, withTabOrder } = await load(
+    'extensions/tiptap/CustomSpreadsheetExtension/utils/sheetSnapshot.ts'
+  )
 
   // A new grid holds one empty sheet; fortune-excel names the .xlsx sheets by
   // their sheetId.
@@ -209,6 +223,133 @@ try {
     core.execFunctionGroup(grid.ctx, 1, 1, 100, 'sheet-1', data)
     const refreshed = (grid.ctx.groupValuesRefreshData || []).map((x) => `${x.r},${x.c}=${x.v}`)
     check('after a reopen, the formula on the renamed sheet recomputes', refreshed, ['2,1=200'])
+  }
+
+  // Save and reload: the sheets go through the document's Yjs file, then the
+  // grid expands them the way it does when it mounts.
+  const reload = (sheets) => {
+    const saved = new Y.Doc()
+    saved.getMap('snapshot').set('sheets', sheets)
+    const opened = new Y.Doc()
+    Y.applyUpdate(opened, Y.encodeStateAsUpdate(saved))
+    const stored = opened.getMap('snapshot').get('sheets')
+    const grid = gridWith([], stored[0].id)
+    grid.ctx.luckysheetfile = structuredClone(stored)
+    grid.ctx.luckysheetfile.forEach((sheet, i) => core.api.initSheetData(grid.ctx, i, sheet))
+    return { stored, sheets: grid.ctx.luckysheetfile }
+  }
+
+  {
+    const settings = {
+      config: {
+        merge: { '0_0': { r: 0, c: 0, rs: 1, cs: 2 } },
+        columnlen: { 2: 240 },
+        rowlen: { 1: 60 },
+        rowhidden: { 3: 0 },
+        borderInfo: [{ rangeType: 'range', borderType: 'border-all' }]
+      },
+      images: [{ id: 'img-1', src: 'data:image/png;base64,AA==', left: 5, top: 6 }],
+      dataVerification: { '3_0': { type: 'dropdown', value1: 'yes,no' } },
+      luckysheet_conditionformat_save: [{ type: 'default', conditionName: 'greaterThan' }],
+      frozen: { type: 'rangeRow', range: { row_focus: 0, column_focus: 0 } },
+      filter_select: { row: [1, 4], column: [0, 2] },
+      hyperlink: { '1_1': { linkType: 'webpage', linkAddress: 'https://example.org' } },
+      color: '#ff0000',
+      zoomRatio: 1.5
+    }
+    const grid = gridWith([{ id: 'sheet-1', name: 'Sheet1' }], 'sheet-1')
+    applyReplaceAll(
+      grid.methods,
+      planReplaceAll(grid.ctx.luckysheetfile, 'sheet-1', [
+        {
+          id: '1',
+          name: 'Budget',
+          ...settings,
+          scrollTop: 300,
+          luckysheet_select_save: [{ row: [2, 2], column: [1, 1] }],
+          calcChain: [{ r: 2, c: 1, id: '1' }],
+          celldata: [
+            { r: 0, c: 0, v: { v: 'Title', mc: { r: 0, c: 0, rs: 1, cs: 2 } } },
+            { r: 0, c: 1, v: { mc: { r: 0, c: 0 } } },
+            { r: 1, c: 1, v: { v: 42, m: '42' } },
+            { r: 2, c: 1, v: { v: 84, f: '=B2*2' } }
+          ]
+        },
+        { id: '2', name: 'Notes', hide: 1, celldata: [] }
+      ])
+    )
+    // Rows added in the grid after the import, still empty.
+    const live = grid.ctx.luckysheetfile
+    for (let i = 0; i < 3; i++) live[0].data.push(Array(live[0].data[0].length).fill(null))
+
+    const { stored, sheets } = reload(toSheetSnapshot(live))
+    for (const [key, value] of Object.entries(settings)) {
+      check(`after a save and a reload, the sheet keeps its ${key}`, sheets[0][key], value)
+    }
+    check('the cells come back, less the result of a formula', sheets[0].data.slice(0, 3), [
+      [{ v: 'Title', mc: { r: 0, c: 0, rs: 1, cs: 2 } }, { mc: { r: 0, c: 0 } }, null, null, null],
+      [null, { v: 42, m: '42' }, null, null, null],
+      [null, { f: '=B2*2' }, null, null, null]
+    ])
+    check('the grid keeps its size, added rows included', sheets[0].data.length, 8)
+    check(
+      'names, tab order and hidden sheets are kept',
+      sheets.map((s) => [s.name, s.order, s.hide]),
+      [
+        ['Budget', 0, undefined],
+        ['Notes', 1, 1]
+      ]
+    )
+    check(
+      'what belongs to the open grid is not stored',
+      ['data', 'luckysheet_select_save', 'scrollTop', 'calcChain'].filter((k) => k in stored[0]),
+      []
+    )
+    check('saving leaves the sheets of the open grid alone', 'calcChain' in live[0], true)
+  }
+
+  check(
+    'a copied sheet the grid has not opened yet keeps its cells',
+    toSheetSnapshot([{ id: 'c', name: 'Copy', celldata: [{ r: 0, c: 0, v: { v: 1 } }] }])[0]
+      .celldata,
+    [{ r: 0, c: 0, v: { v: 1 } }]
+  )
+
+  {
+    // What documents saved before #164 hold.
+    const old = [
+      { id: 'sheet-1', name: 'Old', status: 1, celldata: [{ r: 1, c: 1, v: { v: 42, m: '42' } }] }
+    ]
+    const { sheets } = reload(old)
+    check(
+      'a snapshot from before #164 still loads',
+      [sheets[0].name, sheets[0].data[1][1]],
+      ['Old', { v: 42, m: '42' }]
+    )
+    const again = reload(toSheetSnapshot(sheets)).sheets
+    check('and is the same once saved again', again[0].data, sheets[0].data)
+  }
+
+  {
+    // The tabs as the grid draws them, and "+", which gives the new sheet the
+    // number of sheets as its order.
+    const tabs = (sheets) => lodash.sortBy(sheets, (s) => Number(s.order)).map((s) => s.name)
+    const opensThenAdds = (stored, name) => {
+      const grid = gridWith([], stored[0].id)
+      grid.ctx.luckysheetfile = withTabOrder(structuredClone(stored))
+      core.addSheet(grid.ctx, { generateSheetId: () => name }, undefined, false, name)
+      return grid.ctx.luckysheetfile
+    }
+    const abc = ['A', 'B', 'C'].map((name) => ({ id: name, name, status: 0, celldata: [] }))
+    const live = opensThenAdds(abc, 'D')
+    check('a sheet added to a document from before #164 is the last tab', tabs(live), [...'ABCD'])
+    const { stored } = reload(toSheetSnapshot(live))
+    check('and still is after a save and a reload', tabs(withTabOrder(stored)), [...'ABCD'])
+    const moved = [
+      { id: 'A', name: 'A', order: 1 },
+      { id: 'B', name: 'B', order: 0 }
+    ]
+    check('tabs the user moved stay where they are', tabs(withTabOrder(moved)), ['B', 'A'])
   }
 
   // The importer uses the plan for "Replace all worksheets".

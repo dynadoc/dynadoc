@@ -1065,6 +1065,7 @@
   "NUMBERED": "NUMBERED",
   "Unable to load shares.": "共有を読み込めませんでした。",
   "Match Whole Word": "単語単位で一致",
+  "Ignore Accents": "アクセント記号を無視",
   "Introduce online service URL...": "オンラインサービスのURLを入力…",
   "2-Factor": "2要素",
   "The spreadsheet file could not be found.": "スプレッドシートが見つかりません。",
