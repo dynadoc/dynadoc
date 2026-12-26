@@ -115,6 +115,11 @@ export default defineConfig({
     } */
   },
   renderer: {
+    // The web dev server uses node_modules/.vite, and Vite discards a dependency
+    // cache written under another config. Sharing the folder meant every switch
+    // between `npm run dev` and `npm run dev:web` started cold. Nested in .vite
+    // so that deleting that folder still clears both.
+    cacheDir: path.resolve(__dirname, 'node_modules/.vite/desktop'),
     server: {
       // host: '127.0.0.1',
       // Start on the launch modules while Electron itself is still starting.
@@ -308,7 +313,9 @@ export default defineConfig({
         '@tiptap/extension-underline',
         '@xterm/addon-fit',
         '@xterm/xterm',
-        'unocss-preset-daisy'
+        'unocss-preset-daisy',
+        // Missed by Vite's scan. Also listed in web.vite.config.mts.
+        'process'
         // 3. Force-include everything from  dependencies object at cold start
         // ...allDependencies,
         /* '@fluentui/react-datepicker-compat',
