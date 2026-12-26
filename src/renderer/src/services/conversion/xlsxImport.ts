@@ -8,6 +8,7 @@ import {
   restoreXlsxExport,
   scanXlsxPackage,
   sheetsFromWorkbook,
+  sheetsLeftEmpty,
   type FortuneSheetLike,
   type XlsxDefinedName,
   type XlsxPackageScan,
@@ -68,7 +69,10 @@ async function sha256(bytes: Uint8Array): Promise<string | undefined> {
 /**
  * Converts `file` (.xlsx, .xls or .csv) to fortune-sheet sheets, with the
  * import report. Throws when neither converter can read the file: a
- * fallback that drops formulas would be worse than an error.
+ * fallback that drops formulas would be worse than an error. Throws too when
+ * the result has no sheet, or an empty one the file has values for: shown as
+ * an empty grid, it would look like an empty file, and the next save would
+ * write it over the data (dynadoc#131).
  */
 export async function importXlsxFile(
   file: File,
@@ -90,6 +94,7 @@ export async function importXlsxFile(
 
   if (isCsv(file)) {
     const sheets = await convert(file)
+    if (!sheets.length) throw new Error('The CSV file could not be read.')
     return {
       sheets: options.keepFirstSheetAs ? sheets.slice(0, 1) : sheets,
       report: null
@@ -98,6 +103,8 @@ export async function importXlsxFile(
 
   const sourceName = file.name || 'spreadsheet.xlsx'
   const original = new Uint8Array(await file.arrayBuffer())
+  // SheetJS turns an .xls of zero bytes into a workbook with an empty sheet.
+  if (!original.length) throw new Error('The spreadsheet file is empty (0 bytes).')
   const collector = createImportFidelityCollector({
     name: sourceName,
     kind: isXls(sourceName) ? 'xls' : 'xlsx',
@@ -139,11 +146,16 @@ export async function importXlsxFile(
     if (!content) throw new Error('The spreadsheet could not be read.')
     converted = sheetsFromWorkbook(content, newId)
   }
+  if (!converted.length) throw new Error('The spreadsheet has no worksheet.')
   if (options.keepFirstSheetAs) converted = converted.slice(0, 1)
 
   let sheets = content
     ? restoreWorkbookContent(converted, content, scan?.definedNames || [], collector)
     : converted
+  const leftEmpty = scan ? sheetsLeftEmpty(sheets, scan) : []
+  if (leftEmpty.length) {
+    throw new Error(`The cells of these sheets could not be read: ${leftEmpty.join(', ')}.`)
+  }
   if (scan) reportXlsxPackage(scan, sheets, collector)
   if (options.keepFirstSheetAs && sheets[0]) {
     sheets = renameSheet(sheets, sheets[0].name, options.keepFirstSheetAs)

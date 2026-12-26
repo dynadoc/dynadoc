@@ -839,6 +839,62 @@ const workbookXml = (b) => M.strFromU8(M.unzipSync(b)['xl/workbook.xml'])
   )
 }
 
+// --- values in the file, none in the grid: an error, not an empty grid (#131)
+{
+  const small = new ExcelJS.Workbook()
+  small.addWorksheet('Data').getCell('A1').value = 'rent'
+  small.addWorksheet('Rich').getCell('A1').value = { richText: [{ text: 'a' }, { text: 'b' }] }
+  small.addWorksheet('Formula').getCell('A1').value = { formula: 'Data!A1' }
+  small.addWorksheet('Blank')
+  const bytes = new Uint8Array(await small.xlsx.writeBuffer())
+  const withSheets = (part, edit) => {
+    const parts = M.unzipSync(bytes)
+    for (const name of Object.keys(parts)) {
+      if (part.test(name)) parts[name] = M.strToU8(edit(M.strFromU8(parts[name])))
+    }
+    return M.zipSync(parts)
+  }
+  const prefixed = (xml) =>
+    xml.replace(/<(\/?)([A-Za-z])/g, '<$1x:$2').replace('xmlns="', 'xmlns:x="')
+  const outcome = async (content, name = 'book.xlsx') => {
+    try {
+      const { sheets } = await M.importXlsxFile(new File([content], name), () => 'id')
+      return sheets.map((sheet) => sheet.name).join()
+    } catch (error) {
+      return `error: ${error.message}`
+    }
+  }
+  const expectOutcome = async (what, expected, ...args) => {
+    const got = await outcome(...args)
+    check(what, got === expected, got)
+  }
+
+  await expectOutcome('a workbook with a blank sheet imports', 'Data,Rich,Formula,Blank', bytes)
+  await expectOutcome(
+    'worksheets with prefixed tags are refused, the blank one is not blamed',
+    'error: The cells of these sheets could not be read: Data, Rich.',
+    withSheets(/worksheets\/sheet|sharedStrings/, prefixed)
+  )
+  await expectOutcome(
+    'one unreadable sheet among readable ones is refused by name',
+    'error: The cells of these sheets could not be read: Data.',
+    withSheets(/worksheets\/sheet1\.xml$/, (xml) => xml.replace(/<(c|row) r="[^"]*"/g, '<$1'))
+  )
+  const blank = new ExcelJS.Workbook()
+  blank.addWorksheet('Blank')
+  await expectOutcome(
+    'a workbook with no cell at all still opens',
+    'Blank',
+    new Uint8Array(await blank.xlsx.writeBuffer())
+  )
+  await expectOutcome(
+    'an .xls of zero bytes is an error, not an empty sheet',
+    'error: The spreadsheet file is empty (0 bytes).',
+    new Uint8Array(0),
+    'book.xls'
+  )
+}
+
 rmSync(outDir, { recursive: true, force: true })
 let failed = 0
 for (const [what, passed, detail] of results) {

@@ -49,7 +49,7 @@ export type FortuneCellValue = {
   v?: unknown
   m?: string
   f?: string
-  ct?: { fa?: string; t?: string }
+  ct?: { fa?: string; t?: string; s?: unknown[] }
   ps?: {
     left: number | null
     top: number | null
@@ -91,6 +91,8 @@ export type XlsxFinding = {
 
 export type XlsxPackageScan = {
   sheetNames: string[]
+  /** The sheets with at least one cell that holds a value. */
+  filledSheets: string[]
   definedNames: XlsxDefinedName[]
   comments: number
   pictures: number
@@ -295,6 +297,7 @@ const KNOWN_PARTS = [
 export function scanXlsxPackage(bytes: Uint8Array): XlsxPackageScan {
   const scan: XlsxPackageScan = {
     sheetNames: [],
+    filledSheets: [],
     definedNames: [],
     comments: 0,
     pictures: 0,
@@ -407,6 +410,7 @@ export function scanXlsxPackage(bytes: Uint8Array): XlsxPackageScan {
       lost('hiddenSheets', 'a hidden sheet is saved visible', 1, { sheet })
     const xml = text(targets[attr(sheetElement, 'r:id') || ''] || '')
     if (!xml) continue
+    if (/<(?:\w+:)?(?:v(?:\s[^>]*)?>[^<]|is[\s>])/.test(xml)) scan.filledSheets.push(sheet)
     if (/<(?:\w+:)?sheetProtection[\s/>]/.test(xml))
       lost('protection', 'sheet and workbook protection is not kept', 1, { sheet })
     for (const block of xml.match(/<conditionalFormatting\b[\s\S]*?<\/conditionalFormatting>/g) ||
@@ -744,6 +748,21 @@ export function sheetsFromWorkbook(
       ...(Object.keys(merge).length ? { config: { merge } } : {})
     }
   })
+}
+
+/**
+ * The sheets that have values in the file and came out of the conversion with
+ * none: valid files can do that (every tag prefixed, "<x:row>", or cells
+ * without their address), and no converter reports it. An empty sheet of the
+ * file is not one of them.
+ */
+export function sheetsLeftEmpty(sheets: FortuneSheetLike[], scan: XlsxPackageScan): string[] {
+  const holdsValue = (entry: FortuneCellEntry): boolean =>
+    entry.v != null && (entry.v.v != null || Boolean(entry.v.f) || Boolean(entry.v.ct?.s?.length))
+  return sheets
+    .filter((sheet) => scan.filledSheets.includes(sheet.name))
+    .filter((sheet) => !(sheet.celldata || []).some(holdsValue))
+    .map((sheet) => sheet.name)
 }
 
 /**
