@@ -65,7 +65,7 @@ import {
   convertDocxToHtml,
   convertHtmlToDocx
 } from '../utils/documentFileUtils'
-import { documentAssetRoot } from '../utils/assetRoot'
+import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
 import { assetFilePaths } from '../utils/assetFiles'
 import { NavigationTab } from './Tab'
 import { type } from 'process'
@@ -3137,6 +3137,34 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
   }
 
+  /**
+   * What a document's `<baseName>.config.json` or `<baseName>.info.json` says
+   * now, or null when it cannot be read.
+   *
+   * For a badge, which only looks: nothing is created or renamed, and on the
+   * web the answer is not kept for the session. Kept, it would be the copy that
+   * opening the document reads and writes back, over security settings changed
+   * since on another device.
+   */
+  private static async _peekSidecar(
+    dir: string,
+    baseName: string,
+    kind: string
+  ): Promise<Record<string, unknown> | null> {
+    const { fsPromises, path } = nodeApi
+    // The same name as _getConfigurationFilePathAsync and _getInfoFilePathAsync.
+    const name = path.basename(baseName, path.extname(baseName))
+    try {
+      const filePath = path.join(dir, `${name}.${kind}.json`)
+      const raw: string = fsPromises.readFileUncached
+        ? await fsPromises.readFileUncached(filePath, 'utf-8')
+        : await fsPromises.readFile(filePath, 'utf-8')
+      return raw?.trim() ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
+  }
+
   public static async getEphemeralStatusForPath(documentPath: string): Promise<{
     deadlineAt: string
     remainingMs: number
@@ -3147,21 +3175,37 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     try {
       const cacheDir = await window.api.getCacheDir()
       if (!cacheDir) return null
-      const cachePath = getFileRootFromBaseDir(cacheDir, documentPath)
-      if (!cachePath || !(await nodeApi.fsPromises.exists(cachePath))) return null
-      const baseName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
-      const configRaw = await DocumentModel._getConfigurationFileContentAsync(
+      let isDirectory = false
+      // A path to index.html is a document's main file: no need to ask the drive.
+      const isMainFile = nodeApi.path.basename(documentPath) === Utils.MAIN_DOCUMENT_FILE
+      if (!isMainFile && (await nodeApi.fsPromises.exists(documentPath))) {
+        // The web answers the bridge's drive entry, the desktop a Stats object.
+        const stat = await nodeApi.fsPromises.stat(documentPath)
+        isDirectory =
+          typeof stat?.isDirectory === 'function' ? stat.isDirectory() : Boolean(stat?.is_dir)
+      }
+      const { dir: cachePath, baseName } = documentSidecarLocation({
+        documentPath,
+        cacheDir,
+        isDesktop: Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop,
+        isDirectory,
+        rootFromCache: getFileRootFromBaseDir,
+        path: nodeApi.path
+      })
+      if (!cachePath) return null
+      const configData = await DocumentModel._peekSidecar(
         cachePath,
-        false,
-        baseName
+        baseName,
+        Utils.DOCUMENT_CONFIG_FILE_NAME
       )
-      const infoRaw = await DocumentModel._getInfoFileContentAsync(cachePath, false, baseName)
-      if (!configRaw || !infoRaw) return null
-      const config = DocumentConfiguration.fromJSON(JSON.parse(configRaw))
-      const info = DocumentInfo.fromJSON(JSON.parse(infoRaw))
-      const security = config?.security ?? null
+      if (!configData) return null
+      const security = DocumentConfiguration.fromJSON(configData)?.security ?? null
       const ephemeral = security?.ephemeral
       if (!ephemeral?.enabled) return null
+      const info = DocumentInfo.fromJSON(
+        (await DocumentModel._peekSidecar(cachePath, baseName, Utils.DOCUMENT_INFO_FILE_NAME)) ??
+          createDefaultDocumentInfo().toJSON()
+      )
 
       const userEmail = DocumentModel._getCurrentUserEmail()
       const ownerEmail = (security?.ownerEmail || '').toString().trim().toLowerCase()
