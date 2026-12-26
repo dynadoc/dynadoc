@@ -263,6 +263,14 @@ export const CustomSpreadsheetExtension = Node.create({
                         return isSpreadsheetDocument(view.state.doc) && selectionHoldsSheet(view.state)
                     },
                     handleDOMEvents: {
+                        // A click in the grid is the workbook's own. ProseMirror
+                        // took the focus on mouseup to select the node, and keys
+                        // typed before the cell editor had it back were dropped
+                        // (dynadoc#130). The node view's own mousedown handler
+                        // still selects the node, without moving the focus.
+                        mousedown: (_view, event) =>
+                            event.target instanceof Element &&
+                            event.target.closest('react-spreadsheet-editor') !== null,
                         // Cutting a sheet out of a text document is a move; out
                         // of a spreadsheet document it would empty the document.
                         cut: (view, event) => {

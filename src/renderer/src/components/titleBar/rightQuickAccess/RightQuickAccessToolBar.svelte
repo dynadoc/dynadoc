@@ -28,7 +28,9 @@
     _$_secondarySidebarVisible,
     _$_terminalVisible
   } from '../../../stores/common.store'
-  import { fluentUIcons } from '../../common/icons/Icons'
+  // Imported one by one: the Icons barrel loads close to 200 SVG files.
+  import fluentUIconCodeBlock from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_code_block_24_regular.svg?raw'
+  import fluentUIconWindowConsole from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_window_console_20_regular.svg?raw'
   import { meetingStore } from '../../../extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import { slide } from 'svelte/transition'
   import { authStore, initializeAuthStore } from '../../../stores/auth.store'
@@ -160,7 +162,7 @@
         onclick={() => toggle('documentCodeEditor')}
       >
         <span class="size-4 opacity-60 group-hover:opacity-100 transition-opacity">
-          {@html fluentUIcons.fluentUIconCodeBlock}
+          {@html fluentUIconCodeBlock}
         </span>
       </button>
       {#if isDesktopPlatform}
@@ -169,7 +171,7 @@
           onclick={() => toggle('terminal')}
         >
           <span class="size-4 opacity-60 group-hover:opacity-100 transition-opacity">
-            {@html fluentUIcons.fluentUIconWindowConsole}
+            {@html fluentUIconWindowConsole}
           </span>
         </button>
       {/if}
@@ -357,9 +359,9 @@
           ></i>
         {/if}
         {#if !authState.authenticated}
-          <span class="titlebar-action-label titlebar-signin-label text-[12px] font-500"
-            >{$_('Sign In')}</span
-          >
+          <span class="titlebar-action-label titlebar-signin-label text-[12px] font-500">
+            {$_('Sign In')}
+          </span>
         {/if}
       </button>
       <svelte:fragment slot="content">

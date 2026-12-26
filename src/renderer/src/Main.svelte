@@ -28,12 +28,6 @@
   // import { register as vueAdvancedChatRegister } from 'vue-advanced-chat'
   import GlobalCodeEditor from './components/app/editor/code/GlobalCodeEditor.svelte'
   import TitleBar from './components/titleBar/TitleBar.svelte'
-  import StatusBar from './components/titleBar/StatusBar.svelte'
-  import ActionBar from './components/sideBar/secondarySideBar/ActionBar.svelte'
-  import SecondarySideBar from './components/sideBar/secondarySideBar/SecondarySideBar.svelte'
-  import Terminal from './components/app/panel/Terminal.svelte'
-  import PrimarySideBar from './components/sideBar/primarySideBar/PrimarySideBar.svelte'
-  import ActivityBar from './components/sideBar/primarySideBar/ActivityBar.svelte'
   import SidebarEdgeHandle from './components/sideBar/SidebarEdgeHandle.svelte'
   import App from './App.svelte'
   import Utils from './utils/Utils'
@@ -132,9 +126,7 @@
   import TabList from './components/app/navigation/TabList.svelte'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
   import { DocumentModel } from './models/Document'
-  import PresenterWindow from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindow.svelte'
   import PresenterWindowModal from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindowModal.svelte'
-  import MeetingWindow from './components/app/editor/meeting/MeetingWindow.svelte'
   import { meetingStore } from './extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import MeetingWindowWidget from './components/sideBar/secondarySideBar/components/MeetingWindowWidget.svelte'
   import SplitPane from './components/common/layout/splitPane/SplitPane.svelte'
@@ -147,22 +139,23 @@
   import ShareManagerModal from './components/common/modal/ShareManagerModal.svelte'
   import ExportOptionsModal from './components/common/modal/ExportOptionsModal.svelte'
   import ExportUpdateModal from './components/common/modal/ExportUpdateModal.svelte'
-  import SettingsModal from './components/settings/SettingsModal.svelte'
-  import FileBackstage from './components/app/backstage/FileBackstage.svelte'
   import toast, { Toaster } from 'svelte-hot-french-toast'
   import DownloadManager from './components/common/download/DownloadManager.svelte'
-  import { initGlobalVarDropdown } from './extensions/tiptap/CustomVarExtension/utils/globalVarDropdown.svelte'
   import { setupOverlaySource } from './utils/overlayBridge'
-  import IncludeFromDocumentModal from './components/common/modal/IncludeFromDocumentModal.svelte'
+  import LazyComponent from './components/common/layout/LazyComponent.svelte'
+  import { _$_addFilesToDocumentModal } from './stores/addFilesToDocumentModal.store'
+  import { _$_includeFromDocumentModal } from './stores/includeFromDocumentModal.store'
+  import { _$_settingsModal } from './stores/settingsModal.store'
+  import { _$_latexProjectModal } from './stores/latexProjectModal.store'
+  import { _$_folderStructureModal } from './stores/folderStructureModal.store'
+  import { _$_spreadsheetEditorModal } from './stores/spreadsheetEditorModal.store'
+  import { _$_chartInspectorModal } from './stores/chartInspectorModal.store'
+  import { _$_fileBackstageOpen } from './stores/fileBackstage.store'
   import UpgradePlanModal from './components/common/upgrade/UpgradePlanModal.svelte'
-  import LatexProjectModal from './components/common/modal/LatexProjectModal.svelte'
   import SpreadsheetExportModal from './components/common/modal/SpreadsheetExportModal.svelte'
   import SpreadsheetImportModal from './components/common/modal/SpreadsheetImportModal.svelte'
-  import SpreadsheetEditorModal from './components/common/modal/SpreadsheetEditorModal.svelte'
-  import ChartInspectorModal from './components/common/modal/ChartInspectorModal.svelte'
   import SessionRecoveryModal from './components/common/modal/SessionRecoveryModal.svelte'
   import ConditionalFormattingModal from './components/common/modal/ConditionalFormattingModal.svelte'
-  import UtilityBar from './components/app/editor/wysiwyg/components/UtilityBar.svelte'
   import { startAutosave, stopAutosave } from './services/save/savePipeline.service'
   import TranslationPickerModal from './components/common/modal/TranslationPickerModal.svelte'
   import LinkPreviewBubble from './components/common/interaction/LinkPreviewBubble.svelte'
@@ -172,11 +165,8 @@
   import { openShareModal } from './stores/shareModal.store'
   import { openAlertModal } from './stores/alertModal.store'
   import { openConfirmModal } from './stores/confirmModal.store'
-  import { GenericFormatingEditorCommands } from './components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte'
   import { initializeThemeStore } from './stores/theme.store'
   import GrammarSettingsModal from './extensions/tiptap/CustomGrammarCheckExtension/components/GrammarSettingsModal.svelte'
-  import FolderStructureModal from './components/common/modal/FolderStructureModal.svelte'
-  import AddFilesToDocumentModal from './components/common/modal/AddFilesToDocumentModal.svelte'
 
   // import { provideFluentDesignSystem, fluentButton, fluentCard, setTheme } from '@fluentui/web-components'
   // import { provideFluentDesignSystem, allComponents } from '@fluentui/web-components'
@@ -220,6 +210,16 @@
   // const _$_secondarySidebarVisible = writable(false)
   // const _$_terminalVisible = writable(false)
   const renderStart = performance.now()
+  // The editor commands import every editor extension. Nothing on the home
+  // screen needs them, so they load with the first menu action that does.
+  const loadEditorCommands = async (): Promise<
+    typeof import('./components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte').GenericFormatingEditorCommands
+  > =>
+    (
+      await import('./components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte')
+    ).GenericFormatingEditorCommands
+  let varDropdownCleanup: (() => void) | null = null
+  let varDropdownRequested = false
   let overlayCleanup: (() => void) | null = null
   let themeCleanup: (() => void) | null = null
   const baseTitle = document.title || 'Dynadoc'
@@ -452,73 +452,73 @@
             _$_primarySidebarVisible.set(!$_$_primarySidebarVisible)
             return
           case 'format:bold':
-            GenericFormatingEditorCommands.bold()
+            ;(await loadEditorCommands()).bold()
             return
           case 'format:italic':
-            GenericFormatingEditorCommands.italic()
+            ;(await loadEditorCommands()).italic()
             return
           case 'format:underline':
-            GenericFormatingEditorCommands.underline()
+            ;(await loadEditorCommands()).underline()
             return
           case 'format:strike':
-            GenericFormatingEditorCommands.strike()
+            ;(await loadEditorCommands()).strike()
             return
           case 'format:h1':
-            GenericFormatingEditorCommands.heading(1)
+            ;(await loadEditorCommands()).heading(1)
             return
           case 'format:h2':
-            GenericFormatingEditorCommands.heading(2)
+            ;(await loadEditorCommands()).heading(2)
             return
           case 'format:paragraph':
-            GenericFormatingEditorCommands.paragraph()
+            ;(await loadEditorCommands()).paragraph()
             return
           case 'format:align-left':
-            GenericFormatingEditorCommands.alignLeft()
+            ;(await loadEditorCommands()).alignLeft()
             return
           case 'format:align-center':
-            GenericFormatingEditorCommands.alignCenter()
+            ;(await loadEditorCommands()).alignCenter()
             return
           case 'format:align-right':
-            GenericFormatingEditorCommands.alignRight()
+            ;(await loadEditorCommands()).alignRight()
             return
           case 'format:bullet':
-            GenericFormatingEditorCommands.bulletList()
+            ;(await loadEditorCommands()).bulletList()
             return
           case 'format:ordered':
-            GenericFormatingEditorCommands.orderedList()
+            ;(await loadEditorCommands()).orderedList()
             return
           case 'review:toggle':
-            GenericFormatingEditorCommands.toggleTrackChanges()
+            ;(await loadEditorCommands()).toggleTrackChanges()
             return
           case 'review:comment':
-            await GenericFormatingEditorCommands.addComment()
+            await (await loadEditorCommands()).addComment()
             return
           case 'review:accept':
-            GenericFormatingEditorCommands.acceptSelection()
+            ;(await loadEditorCommands()).acceptSelection()
             return
           case 'review:reject':
-            GenericFormatingEditorCommands.rejectSelection()
+            ;(await loadEditorCommands()).rejectSelection()
             return
           case 'review:next':
-            GenericFormatingEditorCommands.nextChange()
+            ;(await loadEditorCommands()).nextChange()
             return
           case 'review:prev':
-            GenericFormatingEditorCommands.previousChange()
+            ;(await loadEditorCommands()).previousChange()
             return
           case 'insert:table':
-            GenericFormatingEditorCommands.insertTable()
+            ;(await loadEditorCommands()).insertTable()
             return
           case 'insert:image':
-            await GenericFormatingEditorCommands.insertImageFromDevice()
+            await (await loadEditorCommands()).insertImageFromDevice()
             return
           case 'insert:codeblock':
-            GenericFormatingEditorCommands.insertMonacoCodeBlock()
+            ;(await loadEditorCommands()).insertMonacoCodeBlock()
             return
           case 'insert:slide':
-            GenericFormatingEditorCommands.insertSlide()
+            ;(await loadEditorCommands()).insertSlide()
             return
           case 'insert:spreadsheet':
-            GenericFormatingEditorCommands.insertSpreadsheet()
+            ;(await loadEditorCommands()).insertSpreadsheet()
             return
           default:
             return
@@ -535,7 +535,6 @@
       (action) => handler(null, action === 'save-as' ? 'file:save-as' : 'file:save'),
       isMacPlatform(navigator)
     )
-    const cleanupVarDropdown = initGlobalVarDropdown()
     if (!_isDesktopPlatform) {
       _$_terminalVisible.set(false)
     }
@@ -552,7 +551,7 @@
       saveShortcutCleanup()
       overlayCleanup?.()
       overlayCleanup = null
-      cleanupVarDropdown?.()
+      varDropdownCleanup?.()
       if (_autosaveId && _autosaveEditor) {
         stopAutosave(_autosaveEditor)
       }
@@ -660,6 +659,17 @@
 
   $effect(() => {
     _activeEditor = $activeDocumentEditorStore
+  })
+
+  // Variables belong to a document: there is nothing to suggest before one opens.
+  $effect(() => {
+    if (!_activeEditor || varDropdownRequested) return
+    varDropdownRequested = true
+    void import('./extensions/tiptap/CustomVarExtension/utils/globalVarDropdown.svelte').then(
+      ({ initGlobalVarDropdown }) => {
+        varDropdownCleanup = initGlobalVarDropdown()
+      }
+    )
   })
 
   // Drive the WPS-style per-file-type accent: tag <html> with the active
@@ -918,7 +928,11 @@
                 out:fly={{ x: -72, duration: 180 }}
               >
                 {#if _ischildReadyForRender.activityBar}
-                  <ActivityBar />
+                  {#await import('./components/sideBar/primarySideBar/ActivityBar.svelte')}
+                    <div class="skeleton h-full w-full"></div>
+                  {:then { default: ActivityBar }}
+                    <ActivityBar />
+                  {/await}
                 {:else}
                   <div class="flex h-full w-full flex-col gap-4">
                     <div class="skeleton h-full w-full"></div>
@@ -962,7 +976,11 @@
                   >
                     <!-- {#if $childReady} -->
                     {#if _ischildReadyForRender.primarySideBar}
-                      <PrimarySideBar />
+                      {#await import('./components/sideBar/primarySideBar/PrimarySideBar.svelte')}
+                        <div class="skeleton h-full w-full"></div>
+                      {:then { default: PrimarySideBar }}
+                        <PrimarySideBar />
+                      {/await}
                     {:else}
                       <div class="flex h-full w-full flex-col gap-4">
                         <div class="skeleton h-full w-full"></div>
@@ -1036,7 +1054,11 @@
                           class="h-full min-h-0 overflow-hidden"
                         >
                           {#if _isDesktopPlatform && _ischildReadyForRender.terminal}
-                            <Terminal />
+                            {#await import('./components/app/panel/Terminal.svelte')}
+                              <div class="skeleton h-full w-full"></div>
+                            {:then { default: Terminal }}
+                              <Terminal />
+                            {/await}
                             <!-- <Terminal __codeEditorId={1} __wysiwygEditorId={1} /> -->
                           {:else}
                             <div class="flex h-full w-full flex-col gap-4">
@@ -1072,7 +1094,11 @@
                       >
                         <!-- <SecondarySideBar /> -->
                         {#if _ischildReadyForRender.secondarySideBar}
-                          <SecondarySideBar />
+                          {#await import('./components/sideBar/secondarySideBar/SecondarySideBar.svelte')}
+                            <div class="skeleton h-full w-full"></div>
+                          {:then { default: SecondarySideBar }}
+                            <SecondarySideBar />
+                          {/await}
                         {:else}
                           <div class="flex h-full w-full flex-col gap-4">
                             <div class="skeleton h-full w-full"></div>
@@ -1114,7 +1140,11 @@
                 out:fly={{ x: 72, duration: 180 }}
               >
                 {#if _ischildReadyForRender.actionBar}
-                  <ActionBar />
+                  {#await import('./components/sideBar/secondarySideBar/ActionBar.svelte')}
+                    <div class="skeleton h-full w-full"></div>
+                  {:then { default: ActionBar }}
+                    <ActionBar />
+                  {/await}
                 {:else}
                   <div class="flex h-full w-full flex-col gap-4">
                     <div class="skeleton h-full w-full"></div>
@@ -1159,7 +1189,9 @@
             >
               <!-- <div id="status-bar-left" class="flex items-center flex-1 min-w-0 h-full overflow-auto"> -->
               <!-- <LimitToolbar /> -->
-              <StatusBar />
+              {#await import('./components/titleBar/StatusBar.svelte') then { default: StatusBar }}
+                <StatusBar />
+              {/await}
             </div>
 
             <div
@@ -1168,7 +1200,11 @@
             >
               <span class="i-carbon-script"></span>
               <span class="status-document-label truncate">{$_('Main Document')}</span>
-              <div class="status-utility-bar"><UtilityBar /></div>
+              <div class="status-utility-bar">
+                {#await import('./components/app/editor/wysiwyg/components/UtilityBar.svelte') then { default: UtilityBar }}
+                  <UtilityBar />
+                {/await}
+              </div>
               <!-- <UtilityBar {_editorPaginationOptions} {_editor} {__wysiwygEditorId} /> -->
             </div>
 
@@ -1210,7 +1246,9 @@
             <!-- Left -->
             <!-- <div id="status-bar-left" class=""> -->
             <div id="status-bar-left" class="flex items-center flex-1 min-w-0">
-              <StatusBar />
+              {#await import('./components/titleBar/StatusBar.svelte') then { default: StatusBar }}
+                <StatusBar />
+              {/await}
             </div>
 
             <!-- Center -->
@@ -1293,8 +1331,14 @@
 
 <Toaster position="bottom-start" />
 
-<AddFilesToDocumentModal />
-<IncludeFromDocumentModal />
+<LazyComponent
+  __when={$_$_addFilesToDocumentModal.open}
+  __load={() => import('./components/common/modal/AddFilesToDocumentModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_includeFromDocumentModal.open}
+  __load={() => import('./components/common/modal/IncludeFromDocumentModal.svelte')}
+/>
 <UpgradePlanModal />
 <TextInputModal />
 <ConfirmModal />
@@ -1305,23 +1349,41 @@
 <ShareManagerModal />
 <ExportOptionsModal />
 <ExportUpdateModal />
-<SettingsModal />
+<LazyComponent
+  __when={$_$_settingsModal.open}
+  __load={() => import('./components/settings/SettingsModal.svelte')}
+/>
 <ExportOptionsModal />
-<LatexProjectModal />
+<LazyComponent
+  __when={$_$_latexProjectModal.open}
+  __load={() => import('./components/common/modal/LatexProjectModal.svelte')}
+/>
 <SessionRecoveryModal />
 <TranslationPickerModal />
-<FolderStructureModal />
+<LazyComponent
+  __when={$_$_folderStructureModal.open}
+  __load={() => import('./components/common/modal/FolderStructureModal.svelte')}
+/>
 
 <SpreadsheetExportModal />
 <SpreadsheetImportModal />
-<SpreadsheetEditorModal />
-<ChartInspectorModal />
+<LazyComponent
+  __when={$_$_spreadsheetEditorModal.open}
+  __load={() => import('./components/common/modal/SpreadsheetEditorModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_chartInspectorModal.open}
+  __load={() => import('./components/common/modal/ChartInspectorModal.svelte')}
+/>
 <ConditionalFormattingModal />
 <LinkPreviewBubble />
 
 <DownloadManager />
 <GrammarSettingsModal />
-<FileBackstage />
+<LazyComponent
+  __when={$_$_fileBackstageOpen}
+  __load={() => import('./components/app/backstage/FileBackstage.svelte')}
+/>
 
 <style lang="postcss">
   .main-container {

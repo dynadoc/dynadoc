@@ -413,6 +413,23 @@ export const webNode = {
         invoke<string>('fs:readFile', { asResponse: false }, resolved, normalizeEncoding(encoding))
       )
     },
+    /**
+     * The file as it is on the drive now: the session's cached answer is not
+     * used, and this one is not kept for later reads. Web only: the other
+     * platforms do not cache, their readFile already does this.
+     */
+    readFileUncached: (filePath: string, encoding?: string) => {
+      const resolved = resolveSharePath(filePath)
+      if (shareCacheHas(resolved) || isShareCachePath(resolved)) {
+        return webNode.fsPromises.readFile(filePath, encoding)
+      }
+      return invoke<string>(
+        'fs:readFile',
+        { asResponse: false },
+        resolved,
+        normalizeEncoding(encoding)
+      )
+    },
     readAssetBlob: async (filePath: string) => {
       const resolved = resolveSharePath(filePath)
 

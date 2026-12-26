@@ -1,4 +1,3 @@
-import { transformFortuneToExcel } from '@corbe30/fortune-excel'
 import { get } from 'svelte/store'
 import { v4 as uuidv4 } from 'uuid'
 import { activeSheet } from '../../stores/sheetBridge.store'
@@ -15,6 +14,7 @@ import { hasFidelityLoss, type ImportFidelityReport } from '../conversion/import
 import { showImportFidelityReport } from '../conversion/importFidelityToast'
 import { importXlsxFile, withDefinedNamesRestored } from '../conversion/xlsxImport'
 import { collectKeptNames, withFreeSheetNames, withSheetId } from '../conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from './spreadsheetExportCells'
 import { applyReplaceAll, planReplaceAll } from './spreadsheetImportPlan'
 
 // const nodeApi =
@@ -129,7 +129,11 @@ function showProgressToast(title: string): () => void {
   }
 }
 
-function showExportToast(title: string, path: string, options: { onOpen?: () => void; onReveal?: () => void }) {
+function showExportToast(
+  title: string,
+  path: string,
+  options: { onOpen?: () => void; onReveal?: () => void }
+) {
   ensureToastStyles()
   const toast = document.createElement('div')
   toast.className = 'spreadsheet-export-toast'
@@ -225,10 +229,8 @@ async function createFileFromPath(filePath: string) {
     }
   })()
   const buffer = await nodeApi.fsPromises.readFile(filePath)
-  const normalizedBuffer =
-    typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
-  const byteLength =
-    (normalizedBuffer as any)?.byteLength ?? (normalizedBuffer as any)?.length ?? 0
+  const normalizedBuffer = typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
+  const byteLength = (normalizedBuffer as any)?.byteLength ?? (normalizedBuffer as any)?.length ?? 0
   if (!byteLength) {
     if (shouldDebug) {
       console.warn('[SpreadsheetImport] Empty file data', { filePath, bufferType: typeof buffer })
@@ -237,11 +239,12 @@ async function createFileFromPath(filePath: string) {
   }
   const name = nodeApi.path.basename(filePath)
   const ext = nodeApi.path.extname(name).toLowerCase()
-  const type = ext === '.csv'
-    ? 'text/csv'
-    : ext === '.xls'
-      ? 'application/vnd.ms-excel'
-      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  const type =
+    ext === '.csv'
+      ? 'text/csv'
+      : ext === '.xls'
+        ? 'application/vnd.ms-excel'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   return new File([normalizedBuffer], name, { type })
 }
 
@@ -297,10 +300,12 @@ export async function exportActiveSheetToFile(
     return
   }
 
-  const sheetRef = createSheetRef(methods, sheetsToExport, currentSheet)
+  const exportSheets = prepareSheetsForExport(sheetsToExport, options.fileType)
+  const sheetRef = createSheetRef(methods, exportSheets, currentSheet)
   const dismissProgress = showProgressToast('Exporting spreadsheet…')
   let blob: Blob
   try {
+    const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
     blob = await transformFortuneToExcel(sheetRef, options.fileType, false)
   } finally {
     dismissProgress()
@@ -324,8 +329,7 @@ export async function exportActiveSheetToFile(
     }
   }
 
-  const suggestedName = (currentSheet?.name || 'Spreadsheet')
-    .replace(/[\\/:*?"<>|]/g, '_')
+  const suggestedName = (currentSheet?.name || 'Spreadsheet').replace(/[\\/:*?"<>|]/g, '_')
   const lastDir = getLastExportDir()
   const defaultPath = lastDir
     ? nodeApi.path.join(lastDir, `${suggestedName}.${options.fileType}`)
@@ -529,13 +533,13 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   const doc = parser.parseFromString(html, 'text/html')
   const sheetNode = doc.querySelector('sheet')
   let rootPath = sheetNode?.getAttribute('src') || ''
-  
+
   if (!rootPath) {
     // If we're on desktop and it's a new document, the path might not be in HTML yet
-    const docPath = activeDocument.document.path;
-    const docName = activeDocument.document.name;
+    const docPath = activeDocument.document.path
+    const docName = activeDocument.document.name
     if (docPath) {
-       rootPath = nodeApi.path.join(nodeApi.path.dirname(docPath), docName + ".sheet");
+      rootPath = nodeApi.path.join(nodeApi.path.dirname(docPath), docName + '.sheet')
     }
   }
 
@@ -561,7 +565,8 @@ export async function waitForSheetReady(rootPath: string, timeoutMs = 12000) {
   return new Promise((resolve) => {
     let timeoutId: any
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent).detail as { rootPath?: string; methods?: any } | undefined
+      const detail = (event as CustomEvent).detail as
+        { rootPath?: string; methods?: any } | undefined
       if (detail?.rootPath !== rootPath) return
       window.removeEventListener('dynadoc-sheet-ready', handler)
       clearTimeout(timeoutId)
