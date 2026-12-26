@@ -200,6 +200,11 @@ export function writeFileEnsuringDir(
   content: string | Buffer | Uint8Array = '',
   encoding?: string
 ): void {
+  // Thrown at once, not logged later: at startup the drive may not be there
+  // yet, and the callers handle that.
+  if (!nodeApi.fsPromises?.mkdir || !nodeApi.path?.dirname || !nodeApi.fsPromises?.writeFile) {
+    throw new Error('Filesystem API not available for writeFileEnsuringDir')
+  }
   writeFileEnsuringDirAsync(filePath, content, encoding).catch((err) => {
     console.error('writeFileEnsuringDir failed:', err)
   })
