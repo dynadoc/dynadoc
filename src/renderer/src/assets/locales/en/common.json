@@ -849,6 +849,7 @@
   "Value / Source": "Value / Source",
   "Leave variable mode": "Leave variable mode",
   "Finding variables is not available here.": "Finding variables is not available here.",
+  "This variable could not be shown in the document.": "This variable could not be shown in the document.",
   "Variable Inspector": "Variable Inspector",
   "Variable Mode": "Variable Mode",
   "Variable Name": "Variable Name",

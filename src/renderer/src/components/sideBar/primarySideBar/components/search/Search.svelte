@@ -356,15 +356,18 @@ import { nodeApi } from '../../../../../utils/shims/node'
     return `${text.slice(0, max).trim()}…`
   }
 
-  /** Selects the chip of a variable result: it is a node, with no text to find. */
-  function highlightVariable(editor: Editor, match: SearchMatch): boolean {
+  /**
+   * Selects the chip of a variable result: it is a node, with no text to find.
+   * `anyChip` accepts another chip of the variable when that one is gone.
+   */
+  function highlightVariable(editor: Editor, match: SearchMatch, anyChip: boolean): boolean {
     const name = match.match.replace(/^@/, '').trim().toLowerCase()
     const positions: number[] = []
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name !== 'variable') return
       if (String(node.attrs.name).trim().toLowerCase() === name) positions.push(pos)
     })
-    const found = positions[match.occurrence ?? 0] ?? positions[0]
+    const found = positions[match.occurrence ?? 0] ?? (anyChip ? positions[0] : undefined)
     if (found === undefined) return false
 
     editor
@@ -381,6 +384,30 @@ import { nodeApi } from '../../../../../utils/shims/node'
     // Return focus to search input so Enter keeps cycling
     setTimeout(() => inputEl?.focus(), 50)
     return true
+  }
+
+  let openResultSeq = 0
+
+  /**
+   * A document that was not open gets its editor first and its content later,
+   * so this waits for the chip, unless another result or tab is chosen meanwhile.
+   */
+  async function selectVariableResult(match: SearchMatch, seq: number): Promise<void> {
+    const documentId = _$_documentEditorsList.getActiveSync()?.id
+    const deadline = Date.now() + 15_000
+    let readySince = 0
+    while (Date.now() < deadline) {
+      if (seq !== openResultSeq) return
+      if (_$_documentEditorsList.getActiveSync()?.id !== documentId) return
+      // Read again each time: a closed tab can leave its old editor in the list.
+      const editor = _$_wysiwygEditorsList.getActiveEntry()?.editor
+      if (editor && !editor.isDestroyed && editor.view.dom.isConnected) {
+        readySince ||= Date.now()
+        if (highlightVariable(editor, match, Date.now() - readySince > 1000)) return
+      }
+      await new Promise((r) => setTimeout(r, 80))
+    }
+    errorMessage = $_('This variable could not be shown in the document.')
   }
 
   function highlightMatch(editor: Editor, match: SearchMatch) {
@@ -453,8 +480,12 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
   async function openResult(filePath: string, match?: SearchMatch) {
     const activeDocPath = $activeEditorStore?.document?.path || null
+    const seq = ++openResultSeq
+    const isVariableResult = mode === 'variable'
+    if (isVariableResult) errorMessage = ''
     await EditorCommonUtils.addNewDocumentEditor(filePath, activeDocPath)
     if (!match) return
+    if (isVariableResult) return selectVariableResult(match, seq)
 
     // Poll for the active wysiwyg editor (UUID-based, max 2s)
     let editor: Editor | null = null
@@ -468,8 +499,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
       console.warn('[search] openResult: editor not ready after 2s for', filePath)
       return
     }
-    if (mode === 'variable') highlightVariable(editor, match)
-    else highlightMatch(editor, match)
+    highlightMatch(editor, match)
   }
 
   async function deleteResultFile(filePath: string) {
