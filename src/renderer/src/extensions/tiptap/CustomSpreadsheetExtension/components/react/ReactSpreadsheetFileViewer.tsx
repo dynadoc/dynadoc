@@ -26,6 +26,7 @@ import {
 } from '../../../../../services/conversion/xlsxImportFidelity'
 import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
 import { withInitialSelection } from '../../utils/initialSelection'
+import { useCellEditorCaret } from './useCellEditorCaret'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
@@ -306,6 +307,8 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   }, [filePath])
 
   useEffect(() => fitGridToHost(hostRef.current), [])
+
+  useCellEditorCaret(hostRef, !readOnly)
 
   return (
     <div
