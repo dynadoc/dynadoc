@@ -12,8 +12,7 @@ import {
   desktopCapturer,
   systemPreferences,
   session,
-  WebContentsView,
-  nativeTheme
+  WebContentsView
 } from 'electron'
 import { grantDialogResult, grantUserChosenPath, requirePath } from './ipc/filesystemPolicyHost'
 import { registerFilesystemIpc } from './ipc/filesystem'
@@ -127,7 +126,6 @@ let _meetingWindow: BrowserWindow | null = null
 const _spreadsheetManager = new SpreadsheetManager()
 let _presentationWindow: BrowserWindow | null = null
 let _presenterWindow: BrowserWindow | null = null
-let _splashWindow: BrowserWindow | null = null
 let _cachedPayload: PresentationPayload | null = null
 let _recentMenuEntries: { label: string; path: string; parentPath?: string | null }[] = []
 let _allowWindowClose = false
@@ -1141,176 +1139,6 @@ function createOverlayView() {
   setOverlayVisible(false)
 }
 
-function createSplashWindow() {
-  if (_splashWindow) return
-  const readSavedThemeMode = (): 'system' | 'light' | 'dark' => {
-    try {
-      const themeFile = path.join(app.getPath('userData'), 'storage', 'ui', 'ui__themeMode.json')
-      if (!fs.existsSync(themeFile)) return 'system'
-      const raw = fs.readFileSync(themeFile, 'utf8')
-      const parsed = JSON.parse(raw)
-      return parsed === 'dark' || parsed === 'light' || parsed === 'system' ? parsed : 'system'
-    } catch {
-      return 'system'
-    }
-  }
-  const themeMode = readSavedThemeMode()
-  const resolvedTheme =
-    themeMode === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : themeMode
-  const splashBackground = resolvedTheme === 'dark' ? '#0b0b0e' : '#edf2f8'
-  const rootVariables =
-    resolvedTheme === 'dark'
-      ? `
-            --bg: radial-gradient(700px 360px at 20% 20%, #1e1f24 0%, #111115 55%, #0b0b0e 100%);
-            --accent: rgba(0, 190, 172, 1);
-            --accent-2: rgba(0, 190, 172, 0.7);
-            --text: #e6e6f0;
-            --muted: #a0a0b3;
-            --panel: rgba(255, 255, 255, 0.04);
-            --panel-border: rgba(255, 255, 255, 0.08);
-            --bar-bg: rgba(255,255,255,0.14);
-            --status: rgba(255,255,255,0.55);
-          `
-      : `
-            --bg: radial-gradient(700px 360px at 20% 20%, #eef6ff 0%, #f8fbff 55%, #edf2f8 100%);
-            --accent: rgba(0, 190, 172, 1);
-            --accent-2: rgba(0, 190, 172, 0.7);
-            --text: #112033;
-            --muted: #5f738b;
-            --panel: rgba(255, 255, 255, 0.72);
-            --panel-border: rgba(17, 32, 51, 0.08);
-            --bar-bg: rgba(17,32,51,0.1);
-            --status: rgba(17,32,51,0.45);
-          `
-  const html = `
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-          :root {
-            ${rootVariables}
-          }
-          html, body {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            /* This window is built by the main process and loads no font
-               file, so the system face is what paints; the product face is
-               named for consistency, not because it can arrive here. */
-            font-family: -apple-system, BlinkMacSystemFont, "Archivo", "Segoe UI", sans-serif;
-            background: transparent;
-          }
-          body {
-            display: grid;
-            place-items: center;
-            background: var(--bg);
-            color: var(--text);
-          }
-          .card {
-            width: min(420px, 86vw);
-            padding: 20px 22px;
-            border-radius: 28px;
-            text-align: center;
-            display: grid;
-            gap: 16px;
-            justify-items: center;
-            background: var(--panel);
-            border: 1px solid var(--panel-border);
-            box-shadow: 0 20px 50px rgba(0,0,0,0.12);
-            backdrop-filter: blur(18px) saturate(115%);
-          }
-          .logo {
-            width: 80px;
-            height: 80px;
-            border-radius: 24px;
-            display: grid;
-            place-items: center;
-            font-weight: 700;
-            font-size: 30px;
-            background: linear-gradient(140deg, var(--accent), var(--accent-2));
-            box-shadow: 0 16px 40px rgba(0,0,0,0.35), inset 0 0 18px rgba(255,255,255,0.12);
-          }
-          .title {
-            font-size: 20px;
-            font-weight: 700;
-          }
-          .subtitle {
-            font-size: 12px;
-            color: var(--muted);
-          }
-          .bar {
-            width: 100%;
-            height: 6px;
-            border-radius: 999px;
-            background: var(--bar-bg);
-            overflow: hidden;
-          }
-          .bar::after {
-            content: "";
-            display: block;
-            height: 100%;
-            width: 40%;
-            background: linear-gradient(90deg, rgba(255,255,255,0.15), var(--accent), var(--accent-2));
-            border-radius: inherit;
-            animation: move 1.4s ease-in-out infinite;
-          }
-          .status {
-            font-size: 11px;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: var(--status);
-          }
-          @keyframes move {
-            0% { transform: translateX(-30%); }
-            50% { transform: translateX(60%); }
-            100% { transform: translateX(140%); }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="logo">d</div>
-          <div class="title">Warming up</div>
-          <div class="subtitle">Preparing your workspace and restoring sessions.</div>
-          <div class="bar"></div>
-          <div class="status">Launching</div>
-        </div>
-      </body>
-    </html>
-  `
-
-  _splashWindow = new BrowserWindow({
-    width: 520,
-    height: 320,
-    show: true,
-    frame: false,
-    resizable: false,
-    transparent: true,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    center: true,
-    backgroundColor: splashBackground,
-    webPreferences: {
-      sandbox: false,
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  })
-
-  _splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-  _splashWindow.on('closed', () => {
-    _splashWindow = null
-  })
-}
-
-function closeSplashWindow() {
-  if (!_splashWindow || _splashWindow.isDestroyed()) return
-  _splashWindow.close()
-  _splashWindow = null
-}
-
 function registerDevFileAssociationsOld() {
   if (!is.dev) return
 
@@ -1493,8 +1321,6 @@ console.log(store.get('unicorn')) */
     app?.dock?.setIcon(nativeImage.createFromPath(iconPath))
   }
 
-  createSplashWindow()
-
   // Get the primary display
   const primaryDisplay = screen.getPrimaryDisplay()
   const { width, height } = primaryDisplay.workAreaSize
@@ -1644,10 +1470,10 @@ console.log(store.get('unicorn')) */
   })
 
   _mainWindow.on('ready-to-show', () => {
+    // Fires on the first paint, which is the splash screen in index.html. There
+    // used to be a second splash window beside this one; it said the same thing
+    // and cost the launch another renderer process.
     _mainWindow.show()
-    setTimeout(() => {
-      closeSplashWindow()
-    }, 180)
   })
 
   _mainWindow.on('resize', () => {
@@ -1670,7 +1496,6 @@ console.log(store.get('unicorn')) */
       ;(_overlayView.webContents as any).destroy()
     }
     _overlayView = null
-    closeSplashWindow()
     app.quit()
   })
 

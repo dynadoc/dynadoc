@@ -19,15 +19,20 @@ fileAssociations:
     icon: build/icon
 directories:
   buildResources: build
+# Only what the app loads. This list used to hold exclusions alone, so everything
+# else in the folder was packaged: node_modules, web/, tests and any earlier
+# dist/. Electron reads the index of app.asar in every process at launch, so the
+# extra files cost start-up time and memory, not just disk space.
 files:
-  # - "out/**/*"                         # ← CRITICAL: Include electron-vite's output folder (change to "dist/**/*" if using dist)
-  # - "package.json"                     # ← CRITICAL: Always include package.json at the bundle root
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - 'out/**/*'
+  - 'resources/img/**/*'
+  - package.json
+  - LICENSE
+  - NOTICE
+  # The renderer and the main process are bundled into out/. These two packages
+  # run native files from their own folder, so they ship as they are. Keep in step
+  # with bundledMainDependencies in electron.vite.config.ts.
+  - '!node_modules/!(node-pty|font-list){,/**/*}'
 
 asar: true
 # Unpack binaries so they can be executed by the OS
