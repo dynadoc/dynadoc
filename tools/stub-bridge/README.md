@@ -136,6 +136,10 @@ channel, so the client's existing error path handles it unchanged. The channel
 name is also logged to the stub's terminal, so you can watch what the client is
 asking for.
 
+Every failed call also carries its reason in the `X-Dynadoc-Stub-Error` header,
+in base64. It is for the e2e suite: when a test reloads the page, the body of an
+answer in flight is lost and its headers are not. The real bridge does not send it.
+
 What the stub will never do is answer an empty list, a `false`, or a cheerful
 `true` in place of a feature it does not have. A stub that silently pretended to
 seal a document, or quietly returned nothing where the real bridge returns data,

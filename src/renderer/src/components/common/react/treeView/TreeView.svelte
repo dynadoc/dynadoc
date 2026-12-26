@@ -2,7 +2,6 @@
   import TreeItem from './TreeItem.svelte'
   import { onMount, untrack } from 'svelte'
   import EditorCommonUtils from '../../../../utils/common.utils.js'
-  import ContextMenuWidget from '../../contextMenu/components/ContextMenuWidget.svelte'
   import { computePosition, flip, offset, shift } from '@floating-ui/dom'
   import type { ContextMenuItem } from '../../contextMenu/utils/utils.js'
   import { openPrimarySearchPane } from '../../../../../src/stores/search.store'
@@ -11,7 +10,6 @@
     _$_wysiwygEditorsList
   } from '../../../../../src/stores/editor.store'
   import { DocumentEditorModel, DocumentModel } from '../../../../models/Document'
-  import { defineVariable } from '../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator'
   import { get } from 'svelte/store'
   import { _ } from 'svelte-i18n'
   import Utils from '../../../../utils/Utils'
@@ -1096,6 +1094,8 @@
         await showAlert('No active document editor', 'Variables')
         return
       }
+      const { defineVariable } =
+        await import('../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator')
       defineVariable(key, { type: 'text', value: val }, true, activeEditor)
       refreshTree(payload.parentPath)
       notify(`Variable "${key}" saved`)
@@ -3050,13 +3050,17 @@ Summary of the document.
     />
   </ul>
   <div class="tree-blank" data-tree-blank="1"></div>
-  <ContextMenuWidget
-    bind:__show={menuShow}
-    bind:__menuRef={menuRef}
-    __x={menuX}
-    __y={menuY}
-    __menuItems={menuItems}
-  />
+  {#if menuShow}
+    {#await import('../../contextMenu/components/ContextMenuWidget.svelte') then { default: ContextMenuWidget }}
+      <ContextMenuWidget
+        bind:__show={menuShow}
+        bind:__menuRef={menuRef}
+        __x={menuX}
+        __y={menuY}
+        __menuItems={menuItems}
+      />
+    {/await}
+  {/if}
 </div>
 
 <style>

@@ -265,7 +265,12 @@
     const updates: Record<string, { deadlineAt: string; remainingMs: number }> = {}
     await Promise.all(
       entries.map(async (entry) => {
-        const status = await DocumentModel.getEphemeralStatusForPath(entry.path)
+        // On the web, the file itself: the folder of a loose file is not a
+        // document. On the desktop, the folder: it is the document's one in the
+        // cache, while the file may be a .ddoc anywhere on the disk.
+        const status = await DocumentModel.getEphemeralStatusForPath(
+          isDesktopPlatform ? entry.path : entry.documentPath
+        )
         if (status?.deadlineAt) {
           updates[entry.id] = {
             deadlineAt: status.deadlineAt,

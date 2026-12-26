@@ -12,6 +12,12 @@
  *     says the changes are not saved; "Save over the original" then writes the
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
  *     both with the formula and the defined name back in Excel form.
+ *   - formulas started from the viewer's toolbar (dynadoc#68): after AutoSum or
+ *     the function dialog, the caret stays inside the parentheses, so a number
+ *     typed or a cell clicked goes there.
+ *
+ * And the viewer draws its sheet again when its tab comes back from behind a
+ * spreadsheet document, whose own redraw reaches the hidden viewer too (#171).
  *
  * The workbook is built here with exceljs, never a real file. The stub has no
  * upload endpoint (multipart is refused by design and /fs/upload does not
@@ -22,9 +28,16 @@
  */
 import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, uniqueToken } from './support/app'
+import { createFromDashboard, openApp, switchToTab, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, expectCellSum, waitForSheet } from './support/sheet'
+import {
+  cellInput,
+  enterCell,
+  expectCellSum,
+  selectCell,
+  sheetCanvas,
+  waitForSheet
+} from './support/sheet'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -45,13 +58,16 @@ async function fixture(): Promise<Buffer> {
 
 const sha = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
 
-/** B1 and B3 of the first sheet, and the defined names, of the file on the drive. */
-async function readBack(file: string): Promise<{ b1: unknown; b3: string; names: string[] }> {
+/** B1, B2 and B3 of the first sheet, and the defined names, of the file on the drive. */
+async function readBack(
+  file: string
+): Promise<{ b1: unknown; b2: unknown; b3: string; names: string[] }> {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(readFileSync(file))
   const sheet = workbook.worksheets[0]
   return {
     b1: sheet.getCell('B1').value,
+    b2: sheet.getCell('B2').value,
     b3: sheet.getCell('B3').formula,
     names: workbook.definedNames.model.map((n: { name: string }) => n.name)
   }
@@ -99,8 +115,8 @@ async function importAndKeepOriginal(
   await report.getByRole('button', { name: 'Close' }).click()
   await expect(report).toBeHidden()
 
-  // fortune-excel brings the cached values in as text (see #132), so the
-  // status area cannot sum them yet; the recalculated result is a number.
+  // The imported number is a number for the grid (#132).
+  await expectCellSum(page, 'B1', '100')
   await enterCell(page, 'B1', '200')
 
   const confirm = page.getByRole('dialog').filter({ hasText: 'Save over the original file?' })
@@ -132,7 +148,8 @@ test('"Save over the original" writes the file, with the formula and the name as
   await expect(paused).toBeHidden()
   await expect.poll(() => sha(onDrive), { timeout: 15_000 }).not.toBe(before)
   const saved = await readBack(onDrive)
-  expect(Number(saved.b1)).toBe(200)
+  expect(saved.b1).toBe(200)
+  expect(saved.b2, 'a cell nobody edited is still a number (#132)').toBe(0.2)
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
 })
@@ -151,4 +168,70 @@ test('"Save a copy" writes a copy next to the file and leaves the original', asy
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
   expect(sha(onDrive), 'the original file is left as it was').toBe(before)
+})
+
+test('the viewer shows its sheet again after a visit to a spreadsheet document', async ({
+  page
+}) => {
+  await importAndKeepOriginal(page)
+  await page.getByRole('button', { name: 'Home' }).first().click()
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await switchToTab(page, 0)
+  await waitForSheet(page)
+  await expectCellSum(page, 'B3', '40')
+})
+
+test.describe('formulas started from the toolbar', () => {
+  // Wide enough for AutoSum to be on the toolbar, not in its "More" menu.
+  test.use({ viewport: { width: 2400, height: 900 } })
+
+  test('AutoSum leaves the caret inside the parentheses', async ({ page }) => {
+    await importAndKeepOriginal(page)
+    const autoSum = page.getByRole('button', { name: /^Auto SUM:\s*$/ })
+
+    await selectCell(page, 'E8')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM()')
+    await page.keyboard.type('7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText('=SUM(7)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'E8', '7')
+
+    // A click on a cell puts its reference in the formula (B1 holds 200).
+    await selectCell(page, 'G12')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM()')
+    const grid = await sheetCanvas(page).boundingBox()
+    if (!grid) throw new Error('the grid has no box')
+    await page.mouse.click(grid.x + 46 + 74 + 37, grid.y + 20 + 10)
+    await expect(cellInput(page)).toHaveText('=SUM(B1)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'G12', '200')
+
+    // Under numbers, their range is filled in and the caret is after it.
+    await enterCell(page, 'D2', '3')
+    await enterCell(page, 'D3', '5')
+    await selectCell(page, 'D4')
+    await autoSum.click()
+    await expect(cellInput(page)).toHaveText('=SUM(D2:D3)')
+    await page.keyboard.type(',7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText('=SUM(D2:D3,7)')
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'D4', '15')
+  })
+
+  test('the function dialog leaves the caret after the parenthesis', async ({ page }) => {
+    await importAndKeepOriginal(page)
+    await selectCell(page, 'E8')
+    await page.getByRole('button', { name: /^Auto SUM: \S/ }).click()
+    await page.getByText('Learn more...', { exact: true }).click()
+    const dialog = page.locator('#luckysheet-search-formula')
+    await dialog.locator('#searchFormulaListInput').fill('AVERAGE')
+    await dialog.locator('.formulaList .listBox').first().click()
+    await dialog.locator('.button-primary').click()
+    await expect(cellInput(page)).toHaveText(/^=AVERAGE\w*\($/)
+    await page.keyboard.type('7', { delay: 40 })
+    await expect(cellInput(page)).toHaveText(/^=AVERAGE\w*\(7$/)
+  })
 })

@@ -45,7 +45,8 @@ import {
   _$_ribbonUserVisible
 } from '../../../../../stores/ribbon.store'
 import { _$_wysiwygEditorDynamicReferenceIndexes } from '../../../../../extensions/tiptap/CustomDynamicReferenceNodeExtension/stores/common.store'
-import { activeSheet } from '../../../../../stores/sheetBridge.store'
+import { activeSheet, sheetRegistry } from '../../../../../stores/sheetBridge.store'
+import { redoFor, undoFor } from '../../../../../stores/history.store'
 import {
   _$_activeSecondarySidebarItem,
   _$_secondarySidebarVisible
@@ -551,6 +552,17 @@ function findSheetNodeById(editor: Editor, id: string) {
       return false
     }
     return true
+  })
+  return found
+}
+
+/** The spreadsheet node the editor's selection is on, if any. */
+function findSelectedSheetNode(editor: Editor): any {
+  let found: any = null
+  const { from, to } = editor.state.selection
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (!found && node.type.name === CustomSpreadsheetExtensionProps.name) found = node
+    return !found
   })
   return found
 }
@@ -3930,6 +3942,55 @@ const EditorClipboardCommands = {
   }
 }
 
+/** Whether the editor's text is displayed: a hidden tab, or a document behind its translation, is not. */
+const isOnScreen = (editor?: Editor | null): boolean =>
+  Boolean(editor && !editor.isDestroyed && editor.view.dom.getClientRects().length)
+
+/**
+ * Undo / redo on whatever is being edited: the spreadsheet grid and the text
+ * boxes of a slide or a design, which keep their own history, else the slide or
+ * design canvas or the text, through the history the title bar's buttons use.
+ */
+function runHistoryCommand(action: 'undo' | 'redo'): boolean {
+  // The last editor that took the focus: the document's own, its translation, or a text box.
+  const marked = get(_$_wysiwygEditorsList.getActive())
+  // With a translation open, the document's own editor is hidden: an undo there
+  // would change, and save, a text nobody sees.
+  const entry = [_$_wysiwygEditorsList.getActiveEntry(), marked].find((e) => isOnScreen(e?.editor))
+  if (!entry) return false
+  // The slide, design or spreadsheet last clicked. Entering a text box clears it.
+  const nodeview = _$_wysiwygEditorsList.getActiveNodeview(entry.id)
+
+  if (marked && marked.id !== entry.id && isOnScreen(marked.editor)) {
+    if (marked.editor.isFocused || !nodeview) {
+      return marked.editor.commands[action]?.() ?? false
+    }
+  }
+
+  // The grid of the selected node, by its path. Not activeSheet: it is the
+  // last grid mounted or clicked, which may belong to another document's tab.
+  // The selection stays on a sheet when a design is clicked: the click wins.
+  const isSheetOrText = !nodeview || nodeview.type === CustomSpreadsheetExtensionProps.name
+  if (isSheetOrText && entry.editor.isActive(CustomSpreadsheetExtensionProps.name)) {
+    const src = findSelectedSheetNode(entry.editor)?.attrs?.src
+    const run = src ? sheetRegistry.getSnapshot()[src]?.methods?.[action] : undefined
+    if (!run) return false
+    run()
+    return true
+  }
+
+  const runFor = action === 'undo' ? undoFor : redoFor
+  runFor(entry.id.toString(), nodeview?.id)
+  // The button took the focus: give it back so typing can go on.
+  if (!nodeview) entry.editor.commands.focus()
+  return true
+}
+
+const EditorHistoryCommands = {
+  undo: () => runHistoryCommand('undo'),
+  redo: () => runHistoryCommand('redo')
+}
+
 const EditorNavigationCommands = {
   search: () => {
     if (getActiveSheetMethods()) return false
@@ -6359,6 +6420,7 @@ const EditorReviewCommands = {
 export const GenericFormatingEditorCommands = {
   ...EditorTableCommands,
   ...EditorClipboardCommands,
+  ...EditorHistoryCommands,
   ...EditorNavigationCommands,
   ...EditorFormattingCommands,
   ...EditorReviewCommands,
@@ -6371,6 +6433,7 @@ export const GenericFormatingEditorCommands = {
 
 export const EditorCommandGroups = {
   clipboard: EditorClipboardCommands,
+  history: EditorHistoryCommands,
   navigation: EditorNavigationCommands,
   formatting: EditorFormattingCommands,
   table: EditorTableCommands,

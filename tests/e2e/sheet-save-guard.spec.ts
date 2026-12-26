@@ -11,7 +11,11 @@
  *   - with the sheet node selected and the focus on the editor root, typing,
  *     pasting, cutting, Backspace and Delete do not remove the `<sheet>`;
  *     neither does Ctrl+A then typing;
- *   - a cell click still selects the sheet, so the sheet ribbon shows;
+ *   - a cell click still selects the sheet, so the sheet ribbon shows, also when
+ *     the first click is a right click;
+ *   - that click leaves the focus to the cell, so digits typed right after it
+ *     all reach the cell, in order (dynadoc#130), and a click on a cell while a
+ *     formula is typed still adds its reference;
  *   - in a text document, typing over a selected embedded sheet does not
  *     replace it, and Backspace still reaches the app's delete confirmation;
  *   - when the `<sheet>` is gone anyway, nothing is written: the document on
@@ -23,7 +27,14 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import { createFromDashboard, newTextDocument, openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, expectCellSum, selectCell, waitForSheet } from './support/sheet'
+import {
+  cellCenter,
+  cellInput,
+  enterCell,
+  expectCellSum,
+  selectCell,
+  waitForSheet
+} from './support/sheet'
 
 /** The content of every document's index.html on the stub's drive. */
 function savedIndexFiles(): string[] {
@@ -108,6 +119,40 @@ test.describe('in a spreadsheet document', () => {
     await selectCell(page, 'B2')
     await page.getByRole('button', { name: 'Data', exact: true }).first().click()
     await expect(page.getByText('Manage Duplicates').first()).toBeVisible()
+  })
+
+  test('a right click as the first click shows the sheet ribbon too', async ({ page }) => {
+    const { x, y } = await cellCenter(page, 'B2')
+    await page.mouse.click(x, y, { button: 'right' })
+    await expect(page.locator('.fortune-context-menu').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Data', exact: true }).first().click()
+    await expect(page.getByText('Manage Duplicates').first()).toBeVisible()
+  })
+
+  test('digits typed right after a cell click all reach the cell', async ({ page }) => {
+    // Held for as long as a finger holds the button: ProseMirror used to take
+    // the focus when it was released.
+    const cells = ['A1', 'C2', 'B4', 'E3', 'D6', 'A5', 'F2', 'C7', 'B8', 'E9']
+    for (const cell of cells) {
+      const { x, y } = await cellCenter(page, cell)
+      await page.mouse.click(x, y, { delay: 80 })
+      await page.keyboard.type('123')
+      await expect(cellInput(page), `the editor of ${cell}`).toHaveText('123')
+      await page.keyboard.press('Enter')
+    }
+    for (const cell of cells) await expectCellSum(page, cell, '123')
+  })
+
+  test('a click on a cell while a formula is typed adds its reference', async ({ page }) => {
+    await enterCell(page, 'B2', '7')
+    await selectCell(page, 'D4')
+    await page.keyboard.type('=', { delay: 40 })
+    const { x, y } = await cellCenter(page, 'B2')
+    await page.mouse.click(x, y, { delay: 80 })
+    await expect(cellInput(page)).toHaveText('=B2')
+    await page.keyboard.type('+1', { delay: 40 })
+    await page.keyboard.press('Enter')
+    await expectCellSum(page, 'D4', '8')
   })
 
   test('keys that reach the editor with the sheet selected keep the sheet', async ({ page }) => {

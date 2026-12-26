@@ -19,11 +19,13 @@
     {
       icon: 'ph-bold ph-arrow-counter-clockwise',
       label: 'Undo',
+      keepsFocus: true,
       action: () => GenericFormatingEditorCommands.undo()
     },
     {
       icon: 'ph-bold ph-arrow-clockwise',
       label: 'Redo',
+      keepsFocus: true,
       action: () => GenericFormatingEditorCommands.redo()
     },
     {
@@ -114,7 +116,13 @@
 <div class="mobile-ribbon">
   <div class="mobile-ribbon-bar">
     {#each quickActions as item (item.label)}
-      <button class="mobile-ribbon-btn" onclick={item.action} aria-label={item.label}>
+      <!-- Undo and Redo act on what has the focus: a press must not take it. -->
+      <button
+        class="mobile-ribbon-btn"
+        onmousedown={(event) => item.keepsFocus && event.preventDefault()}
+        onclick={item.action}
+        aria-label={item.label}
+      >
         <i class={item.icon}></i>
         <span>{item.label}</span>
       </button>
@@ -160,7 +168,7 @@
           {/each}
         </div>
         <div class="sheet-footer">
-          <span class="text-xs opacity-60">Active: {activeEditorName || 'Document'}</span>
+          <span class="text-xs">Active: {activeEditorName || 'Document'}</span>
         </div>
       </div>
     </div>
@@ -172,8 +180,8 @@
     position: sticky;
     bottom: 0;
     z-index: 50;
-    background: #141414;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--color-base-100);
+    border-top: 1px solid var(--color-base-300);
     padding-bottom: env(safe-area-inset-bottom);
   }
   .mobile-ribbon-bar {
@@ -183,14 +191,14 @@
     padding: 8px 10px;
   }
   .mobile-ribbon-btn {
-    @apply flex flex-col items-center gap-1 rounded-md text-[var(--color-base-content)]/70 text-[10px] py-2 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
+    @apply flex flex-col items-center gap-1 rounded-md text-[var(--color-base-content)]/80 text-[10px] py-2 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
   .mobile-ribbon-btn i {
     font-size: 18px;
   }
   .mobile-ribbon-btn.is-more {
     background: rgba(0, 190, 172, 0.2);
-    color: #9ff6ec;
+    color: var(--color-base-content);
   }
   .mobile-ribbon-sheet {
     position: fixed;
@@ -202,10 +210,10 @@
   }
   .sheet-card {
     width: 100%;
-    background: #1b1b1b;
+    background: var(--color-base-100);
     border-radius: 16px 16px 0 0;
     padding: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--color-base-300);
     max-height: 70vh;
     overflow-y: auto;
   }
@@ -216,7 +224,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.6);
+    color: color-mix(in srgb, var(--color-base-content) 80%, transparent);
     margin-bottom: 12px;
   }
   .sheet-grid {
@@ -241,12 +249,13 @@
     fill: currentColor;
   }
   .close-btn {
-    @apply text-[var(--color-base-content)]/60 hover:text-[var(--color-base-content)];
+    @apply text-[var(--color-base-content)]/80 hover:text-[var(--color-base-content)];
   }
   .sheet-footer {
     margin-top: 12px;
     display: flex;
     justify-content: flex-end;
+    color: color-mix(in srgb, var(--color-base-content) 80%, transparent);
   }
   @media (min-width: 768px) {
     .mobile-ribbon {

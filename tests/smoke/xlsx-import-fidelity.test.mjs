@@ -22,7 +22,9 @@
  * own formula engine recalculates, fortune-excel exports, restoreXlsxExport()
  * writes back what was kept aside, and exceljs and the importer reopen the
  * result. Then "replace current worksheet", which keeps one sheet under
- * another name, and the report reader.
+ * another name, and the report reader. Then the cell types: a number stays a
+ * number and text stays text, on import and on export
+ * (services/export/spreadsheetExportCells.ts).
  */
 
 import { spawnSync } from 'node:child_process'
@@ -46,7 +48,8 @@ writeFileSync(
     `export { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate'`,
     `export * from ${JSON.stringify(path.join(conversion, 'importFidelity.ts'))}`,
     `export * from ${JSON.stringify(path.join(conversion, 'xlsxImportFidelity.ts'))}`,
-    `export * from ${JSON.stringify(path.join(conversion, 'xlsxImport.ts'))}`
+    `export * from ${JSON.stringify(path.join(conversion, 'xlsxImport.ts'))}`,
+    `export * from ${JSON.stringify(path.join(repoRoot, 'src/renderer/src/services/export/spreadsheetExportCells.ts'))}`
   ].join('\n')
 )
 const build = spawnSync(
@@ -507,7 +510,12 @@ const recalculate = (tables) => {
 }
 const exportTables = async (tables) => {
   const blob = await FortuneExcel.transformFortuneToExcel(
-    { current: { getAllSheets: () => tables, getSheet: () => tables[0] } },
+    {
+      current: {
+        getAllSheets: () => M.prepareSheetsForExport(tables, 'xlsx'),
+        getSheet: () => tables[0]
+      }
+    },
     'xlsx',
     false
   )
@@ -836,6 +844,307 @@ const workbookXml = (b) => M.strFromU8(M.unzipSync(b)['xl/workbook.xml'])
         ['A (2)', "='A (3)'!A1"]
       ]),
     json(appended.map((sheet) => [sheet.name, sheet.celldata[0].v.f]))
+  )
+}
+
+// --- cell types: numbers are exported as numbers, text as text (#132) --------
+const typeName = (type) =>
+  Object.keys(ExcelJS.ValueType).find((name) => ExcelJS.ValueType[name] === type)
+const exportedCsv = async (tables) => {
+  const blob = await FortuneExcel.transformFortuneToExcel(
+    {
+      current: {
+        getAllSheets: () => M.prepareSheetsForExport(tables, 'csv'),
+        getSheet: () => tables[0]
+      }
+    },
+    'csv',
+    false
+  )
+  return (await blob.text()).split('\n')
+}
+const exportedCells = async (tables) => {
+  const book = new ExcelJS.Workbook()
+  await book.xlsx.load((await exportTables(tables)).bytes)
+  return (address) => {
+    const cell = book.worksheets[0].getCell(address)
+    return cell.type === ExcelJS.ValueType.Formula
+      ? ['Formula', cell.formula, cell.result]
+      : [typeName(cell.type), cell.value]
+  }
+}
+{
+  const general = { fa: 'General', t: 'n' }
+  const textFormat = { fa: '@', t: 's' }
+  const cases = [
+    ['a typed number', { v: '345', m: '345', ct: general }, ['Number', 345]],
+    ['a formula', { v: 690, m: '690', f: '=A1*2', ct: general }, ['Formula', 'A1*2', 690]],
+    ['a number without a type', { v: '345' }, ['Number', 345]],
+    ['a formula without a type', { v: '690', f: '=A1*2' }, ['Formula', 'A1*2', 690]],
+    ['a negative decimal without a type', { v: '-0.25' }, ['Number', -0.25]],
+    ['a variable holding 01234', { v: '01234', m: '01234', ct: textFormat }, ['String', '01234']],
+    ['345 formatted as text', { v: '345', m: '345', ct: textFormat }, ['String', '345']],
+    ['01234 without a type', { v: '01234' }, ['String', '01234']],
+    [
+      'a 20-digit identifier without a type',
+      { v: '12345678901234567890' },
+      ['String', '12345678901234567890']
+    ],
+    [
+      'a 16-digit card number without a type',
+      { v: '4111111111111111' },
+      ['String', '4111111111111111']
+    ],
+    ['15 digits without a type', { v: '123456789012345' }, ['Number', 123456789012345]],
+    ['a computed decimal without a type', { v: '0.30000000000000004' }, ['Number', 0.1 + 0.2]],
+    [
+      'a decimal longer than a number can hold',
+      { v: '0.12345678901234567890' },
+      ['String', '0.12345678901234567890']
+    ],
+    ['a boolean imported as 1', { v: '1', ct: { fa: 'General', t: 'b' } }, ['Boolean', true]],
+    ['text marked by an apostrophe', { v: '345', qp: 1 }, ['String', '345']],
+    ['text of an imported file', { v: '345', ct: { fa: 'General', t: 'g' } }, ['String', '345']],
+    [
+      '01234 typed over a number in a text-format cell',
+      { v: '01234', m: '01234', ct: { fa: '@', t: 'n' } },
+      ['String', '01234']
+    ],
+    [
+      'a phone number typed in a text-format cell',
+      { v: '+33612345678', m: '+33612345678', ct: { fa: '@', t: 'n' } },
+      ['String', '+33612345678']
+    ],
+    [
+      '1.10 typed in a text-format cell',
+      { v: '1.10', m: '1.10', ct: { fa: '@', t: 'n' } },
+      ['String', '1.10']
+    ],
+    [
+      '0.29 as Excel stores it, in a text-format cell',
+      { v: '0.28999999999999998', ct: { fa: '@', t: 'n' } },
+      ['Number', 0.29]
+    ],
+    [
+      'a number set to the Text format',
+      { v: 69000, m: '69000', ct: textFormat },
+      ['String', '69000']
+    ],
+    ['a phone number without a type', { v: '+33612345678' }, ['String', '+33612345678']],
+    ['1.10 without a type', { v: '1.10' }, ['String', '1.10']],
+    ['345 with spaces around it, without a type', { v: ' 345 ' }, ['String', ' 345 ']],
+    ['0.29 as Excel stores it, without a type', { v: '0.28999999999999998' }, ['Number', 0.29]],
+    [
+      'a word formatted as 0.00',
+      { v: 'abc', m: 'abc', ct: { fa: '0.00', t: 'n' } },
+      ['String', 'abc']
+    ]
+  ]
+  const tables = [{ id: 's', name: 'S', data: cases.map(([, cell]) => [cell]) }]
+  const before = json(tables)
+  const cellAt = await exportedCells(tables)
+  cases.forEach(([what, , want], row) => {
+    const got = cellAt(`A${row + 1}`)
+    check(`export: ${what} gives ${json(want)}`, json(got) === json(want), json(got))
+  })
+  // Formulas typed in the grid, and formulas of a document imported before the
+  // import gave cells their type.
+  const formulas = [
+    [{ v: 0, m: '0', f: '=A1-A1', ct: general }, '0'],
+    [{ v: false, m: 'FALSE', f: '=1>2', ct: { fa: 'General', t: 'b' } }, 'false'],
+    [{ v: '0', f: '=A1-A1' }, '0'],
+    [{ v: '690', f: '=A1*2' }, '690'],
+    [{ v: 'x', m: 'x', f: '="x"', ct: { fa: 'General', t: 'g' } }, 'x']
+  ]
+  const csvTables = [{ id: 's', name: 'S', data: formulas.map(([cell]) => [cell]) }]
+  const beforeCsv = json(csvTables)
+  const csv = await exportedCsv(csvTables)
+  check(
+    'csv export: a formula goes out as its result, 0 and FALSE included',
+    json(csv) === json(formulas.map(([, want]) => want)),
+    json(csv)
+  )
+  check(
+    'export: the live workbook is not changed',
+    json(tables) === before && json(csvTables) === beforeCsv
+  )
+}
+{
+  const book = new ExcelJS.Workbook()
+  const sheet = book.addWorksheet('Types')
+  sheet.getCell('A1').value = 345
+  sheet.getCell('A2').value = { formula: 'A1*2', result: 690 }
+  sheet.getCell('A3').value = 1e-7
+  sheet.getCell('A4').value = '345'
+  sheet.getCell('A5').value = '01234'
+  sheet.getCell('A6').value = true
+  sheet.getCell('A7').value = { formula: '"3"&"4"', result: '34' }
+  sheet.getCell('A8').value = 0.2
+  sheet.getCell('A8').numFmt = '0.00'
+  sheet.getCell('A9').value = true
+  sheet.getCell('A10').value = false
+  sheet.getCell('A11').value = { formula: '1>2', result: false }
+  sheet.getCell('A12').value = { formula: '1>2', result: false }
+  sheet.getCell('A13').value = { formula: '1-1', result: 0 }
+  sheet.getCell('A14').value = 345
+  for (const bold of ['A9', 'A10', 'A12', 'A14']) sheet.getCell(bold).font = { bold: true }
+  sheet.getCell('A15').value = 'inline'
+  // Text written in the cell itself, which exceljs does not do.
+  const zip = M.unzipSync(new Uint8Array(await book.xlsx.writeBuffer()))
+  zip['xl/worksheets/sheet1.xml'] = M.strToU8(
+    M.strFromU8(zip['xl/worksheets/sheet1.xml']).replace(
+      /<c r="A15"[^>]*>.*?<\/c>/,
+      '<c r="A15" t="inlineStr"><is><t>12345678901234567890</t></is></c>'
+    )
+  )
+  const typed = await M.importXlsxFile(
+    new File([M.zipSync(zip)], 'types.xlsx', { type: XLSX_TYPE }),
+    () => 'unused'
+  )
+  const number = cellOf(typed.sheets, 'Types', 'A1')
+  check(
+    'import: a General number is a number cell, so the grid can sum it',
+    json([number.v, number.m, number.ct]) === json([345, '345', { fa: 'General', t: 'n' }]),
+    json(number)
+  )
+  const bold = cellOf(typed.sheets, 'Types', 'A9')
+  check(
+    'import: a bold TRUE shows TRUE in the grid, not 1',
+    bold.v === true && bold.m === 'TRUE' && bold.bl === 1,
+    json(bold)
+  )
+  const csv = await exportedCsv(toTables(typed.sheets))
+  check(
+    'import then csv export: numbers, booleans and results are all there, 0 and FALSE included',
+    json(csv) ===
+      json([
+        ...['345', '690', '1e-7', '345', '01234', 'true', '34', '0.2', 'true', 'false'],
+        ...['false', 'false', '0', '345', '12345678901234567890']
+      ]),
+    json(csv)
+  )
+  const cellAt = await exportedCells(toTables(typed.sheets))
+  const want = {
+    A1: ['Number', 345],
+    A2: ['Formula', 'A1*2', 690],
+    A3: ['Number', 1e-7],
+    A4: ['String', '345'],
+    A5: ['String', '01234'],
+    A6: ['Boolean', true],
+    A7: ['Formula', '"3"&"4"', '34'],
+    A8: ['Number', 0.2],
+    A9: ['Boolean', true],
+    A10: ['Boolean', false],
+    A11: ['Formula', '1>2', false],
+    A12: ['Formula', '1>2', false],
+    A13: ['Formula', '1-1', 0],
+    A14: ['Number', 345],
+    A15: ['String', '12345678901234567890']
+  }
+  for (const [address, expected] of Object.entries(want)) {
+    const got = cellAt(address)
+    check(
+      `import then export: ${address} is still ${json(expected)}`,
+      json(got) === json(expected),
+      json(got)
+    )
+  }
+}
+
+// --- values in the file, none in the grid: an error, not an empty grid (#131)
+{
+  const small = new ExcelJS.Workbook()
+  small.addWorksheet('Data').getCell('A1').value = 'rent'
+  small.addWorksheet('Rich').getCell('A1').value = { richText: [{ text: 'a' }, { text: 'b' }] }
+  small.addWorksheet('Formula').getCell('A1').value = { formula: 'Data!A1' }
+  small.addWorksheet('Blank')
+  const bytes = new Uint8Array(await small.xlsx.writeBuffer())
+  const withSheets = (part, edit) => {
+    const parts = M.unzipSync(bytes)
+    for (const name of Object.keys(parts)) {
+      if (part.test(name)) parts[name] = M.strToU8(edit(M.strFromU8(parts[name])))
+    }
+    return M.zipSync(parts)
+  }
+  const prefixed = (xml) =>
+    xml.replace(/<(\/?)([A-Za-z])/g, '<$1x:$2').replace('xmlns="', 'xmlns:x="')
+  const outcome = async (content, name = 'book.xlsx') => {
+    try {
+      const { sheets } = await M.importXlsxFile(new File([content], name), () => 'id')
+      return sheets.map((sheet) => sheet.name).join()
+    } catch (error) {
+      return `error: ${error.message}`
+    }
+  }
+  const expectOutcome = async (what, expected, ...args) => {
+    const got = await outcome(...args)
+    check(what, got === expected, got)
+  }
+
+  await expectOutcome('a workbook with a blank sheet imports', 'Data,Rich,Formula,Blank', bytes)
+  await expectOutcome(
+    'worksheets with prefixed tags are refused, the blank one is not blamed',
+    'error: The cells of these sheets could not be read: Data, Rich, Formula.',
+    withSheets(/worksheets\/sheet|sharedStrings/, prefixed)
+  )
+  await expectOutcome(
+    'one unreadable sheet among readable ones is refused by name',
+    'error: The cells of these sheets could not be read: Data.',
+    withSheets(/worksheets\/sheet1\.xml$/, (xml) => xml.replace(/<(c|row) r="[^"]*"/g, '<$1'))
+  )
+  // fortune-excel gives these names as the XML writes them: "P &amp; L".
+  const one = async (name, value, edit = prefixed) => {
+    const book = new ExcelJS.Workbook()
+    book.addWorksheet(name).getCell('A1').value = value
+    const parts = M.unzipSync(new Uint8Array(await book.xlsx.writeBuffer()))
+    const part = 'xl/worksheets/sheet1.xml'
+    parts[part] = M.strToU8(edit(M.strFromU8(parts[part])))
+    return M.zipSync(parts)
+  }
+  const noAddress = (xml) => xml.replace(/<(c|row) r="[^"]*"/g, '<$1')
+  for (const name of ['P & L', "L'an", 'a<b']) {
+    const refused = `error: The cells of these sheets could not be read: ${name}.`
+    await expectOutcome(`"${name}" with prefixed tags is refused`, refused, await one(name, 1))
+    await expectOutcome(
+      `"${name}" with cells without an address is refused`,
+      refused,
+      await one(name, 1, noAddress)
+    )
+  }
+  const asIs = (xml) => xml
+  await expectOutcome('"P & L" that can be read imports', 'P &amp; L', await one('P & L', 1, asIs))
+  await expectOutcome(
+    'a sheet of formulas without a cached value is refused when unreadable',
+    'error: The cells of these sheets could not be read: F.',
+    await one('F', { formula: '1+1' })
+  )
+  await expectOutcome(
+    'a readable sheet with only a formula on another workbook imports',
+    'F',
+    await one('F', { formula: '[1]Other!A1' }, asIs)
+  )
+  await expectOutcome(
+    'a formula outside the cells (a sparkline) does not make a blank sheet unreadable',
+    'S',
+    await one('S', null, (xml) =>
+      xml.replace(
+        '</worksheet>',
+        '<extLst><ext><xm:f xmlns:xm="xm">S!A1:A3</xm:f></ext></extLst></worksheet>'
+      )
+    )
+  )
+  const blank = new ExcelJS.Workbook()
+  blank.addWorksheet('Blank')
+  await expectOutcome(
+    'a workbook with no cell at all still opens',
+    'Blank',
+    new Uint8Array(await blank.xlsx.writeBuffer())
+  )
+  await expectOutcome(
+    'an .xls of zero bytes is an error, not an empty sheet',
+    'error: The spreadsheet file is empty (0 bytes).',
+    new Uint8Array(0),
+    'book.xls'
   )
 }
 
