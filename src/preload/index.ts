@@ -201,6 +201,7 @@ const api = {
   searchFiles: (payload: {
     rootPath: string
     query: string
+    mode?: 'text' | 'variable'
     isRegex?: boolean
     caseSensitive?: boolean
     wholeWord?: boolean
