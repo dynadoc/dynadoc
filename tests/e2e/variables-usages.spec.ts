@@ -10,11 +10,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { findVariableUsages, normalizeVariableQuery } from '../../src/main/search/variableSearch'
 import { STUB_ROOT } from './support/env'
-import { test, expect } from './support/fixtures'
+import { test, expect, type Guard } from './support/fixtures'
 import {
+  createFromDashboard,
   createVariableFromMenu,
+  dashboardHeading,
   expectSavedToDisk,
   newTextDocument,
+  textEditor,
   typeKeys,
   uniqueToken,
   variableMenu
@@ -71,10 +74,24 @@ async function selectedNode(editor: Locator): Promise<unknown> {
   })
 }
 
-test('Find Variable Usages lists the chips and selects them', async ({ page, guard }) => {
+function allowOpeningResults(guard: Guard): void {
   const why = 'opening any search result, text or variable, probes the entry file as a folder.'
   guard.allowStubFailure('fs:readdir', /\/index\.html$/, /^ENOTDIR/, why)
   guard.allowStubFailure('fs:mkdirSync', /\/index\.html$/, /^EEXIST/, why)
+}
+
+/** Opens variable mode from the file tree of the active document; returns its input. */
+async function findVariableUsagesFromTree(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Show left sidebar' }).click()
+  await page.getByTitle('Explorer', { exact: true }).first().click()
+  await page.getByText('vars.json', { exact: true }).first().click({ button: 'right' })
+  await page.getByText('Variables & Includes').first().hover()
+  await page.getByText('Find Variable Usages').first().click()
+  return page.getByPlaceholder('Variable key…')
+}
+
+test('Find Variable Usages lists the chips and selects them', async ({ page, guard }) => {
+  allowOpeningResults(guard)
 
   const editor = await newTextDocument(page)
   const chips = editor.locator('span[data-variable]')
@@ -94,13 +111,7 @@ test('Find Variable Usages lists the chips and selects them', async ({ page, gua
 
   const bridge = { knowsVariables: true }
   const asked = await answerSearches(page, token, bridge)
-  await page.getByRole('button', { name: 'Show left sidebar' }).click()
-  await page.getByTitle('Explorer', { exact: true }).first().click()
-  await page.getByText('vars.json', { exact: true }).first().click({ button: 'right' })
-  await page.getByText('Variables & Includes').first().hover()
-  await page.getByText('Find Variable Usages').first().click()
-
-  const query = page.getByPlaceholder('Variable key…')
+  const query = await findVariableUsagesFromTree(page)
   const results = page.locator('.search-match-row')
   const labels = results.locator('mark')
   for (const text of ['client', '@client', '{client}', '{{client}}']) {
@@ -130,4 +141,51 @@ test('Find Variable Usages lists the chips and selects them', async ({ page, gua
   await page.getByRole('button', { name: 'Leave variable mode' }).click()
   await expect(page.getByTitle('Use Regular Expression')).toBeVisible()
   await expect.poll(() => asked.at(-1)?.mode).toBe('text')
+})
+
+test('a result in a closed document opens it and selects the chip', async ({ page, guard }) => {
+  allowOpeningResults(guard)
+  const closed = await newTextDocument(page)
+  const token = uniqueToken()
+  await typeKeys(page, `${token} pour @client`)
+  await createVariableFromMenu(page, 'ACME SARL')
+  await typeKeys(page, ' et @cli')
+  await expect(
+    variableMenu(page)
+      .getByRole('option', { name: /@?client/ })
+      .first()
+  ).toBeVisible()
+  await page.keyboard.press('Enter')
+  await typeKeys(page, ` fin${token}`)
+  await expect(closed.locator('span[data-variable]')).toHaveCount(2)
+  await expectSavedToDisk(`fin${token}`)
+  await page.locator('.ph-x').first().click()
+  await expect(dashboardHeading(page)).toBeVisible()
+
+  // The search starts from another document, which has a chip of that name too.
+  await createFromDashboard(page, 'Document')
+  const other = textEditor(page)
+  await expect(other).toBeVisible({ timeout: 60_000 })
+  await other.click()
+  await typeKeys(page, 'Autre @client')
+  await createVariableFromMenu(page, 'Autre SA')
+  await typeKeys(page, ' ici')
+  await expect(other.locator('span[data-variable]')).toHaveCount(1)
+  await answerSearches(page, token, { knowsVariables: true })
+  const query = await findVariableUsagesFromTree(page)
+  await query.fill('client')
+  const results = page.locator('.search-match-row')
+  await expect(results).toHaveCount(2)
+
+  await results.nth(1).click()
+  const reopened = page.locator('.tiptap.ProseMirror', { hasText: `fin${token}` })
+  const chips = reopened.locator('span[data-variable]')
+  await expect(chips).toHaveCount(2, { timeout: 60_000 })
+  await expect(chips.nth(1)).toHaveClass(/search-hit-active/)
+  // Still there once the document has finished loading.
+  await page.waitForTimeout(3000)
+  await expect(chips.nth(1)).toHaveClass(/search-hit-active/)
+  await expect(chips.nth(1)).toHaveClass(/ProseMirror-selectednode/)
+  await expect(chips.nth(0)).not.toHaveClass(/search-hit-active/)
+  expect(await selectedNode(reopened)).toEqual(['variable', 'client'])
 })
