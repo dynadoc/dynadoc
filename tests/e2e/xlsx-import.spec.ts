@@ -285,6 +285,8 @@ test('a file that came through as it was shows no panel, and its report is in th
 
   // The menu looks for the reports of all the sheets at once: when the answer
   // for the new sheet is there, one for the deleted sheet has been asked for too.
+  // Only its fs:existsSync calls count: the autosave reads every file of the
+  // document folder, the report left by the deleted sheet included.
   const callsBefore = guard.stubCalls.length
   const answer = page.waitForResponse((response) => {
     const body = response.request().postData() || ''
@@ -299,7 +301,11 @@ test('a file that came through as it was shows no panel, and its report is in th
   expect(
     guard.stubCalls
       .slice(callsBefore)
-      .filter((call) => call.arg.endsWith(`/assets/import-report/${reportFile}`)),
+      .filter(
+        (call) =>
+          call.channel === 'fs:existsSync' &&
+          call.arg.endsWith(`/assets/import-report/${reportFile}`)
+      ),
     'the report of the deleted sheet is not looked for'
   ).toEqual([])
   await expect(page.getByRole('button', { name: 'Document Properties' })).toBeVisible()
