@@ -246,7 +246,8 @@ test('the report of a sheet in a document is stored with it and opens again afte
 })
 
 test('a file that came through as it was shows no panel, and its report is in the File menu', async ({
-  page
+  page,
+  guard
 }) => {
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet('Data')
@@ -255,6 +256,7 @@ test('a file that came through as it was shows no panel, and its report is in th
   const name = `clean-${uniqueToken()}.xlsx`
   await insertInDocument(page, name, Buffer.from(await workbook.xlsx.writeBuffer()))
   await expect.poll(() => storedReports(name).length).toBe(1)
+  const reportFile = path.basename(storedReports(name)[0])
   await expect(reportPanel(page)).toHaveCount(0)
 
   const report = await openReportFromFileMenu(page)
@@ -263,8 +265,8 @@ test('a file that came through as it was shows no panel, and its report is in th
   await report.getByRole('button', { name: 'Close' }).click()
 
   // Deleting the sheet takes its report out of the menu, and an empty sheet
-  // inserted next does not bring it back. The app asks in two dialogs, then shows the second
-  // one again once the sheet is gone.
+  // inserted next does not bring it back. The app asks in two dialogs, then
+  // shows the second one again once the sheet is gone.
   await page.locator('.spreadsheet-node-view').hover()
   await page.getByTitle('Delete spreadsheet').click()
   await page
@@ -280,10 +282,27 @@ test('a file that came through as it was shows no panel, and its report is in th
   await page.getByText('Worksheet', { exact: true }).first().click()
   await page.getByText('Insert New Excel Worksheet').click()
   await waitForSheet(page)
+
+  // The menu looks for the reports of all the sheets at once: when the answer
+  // for the new sheet is there, one for the deleted sheet has been asked for too.
+  const callsBefore = guard.stubCalls.length
+  const answer = page.waitForResponse((response) => {
+    const body = response.request().postData() || ''
+    return (
+      body.includes('fs:existsSync') &&
+      body.includes('/assets/import-report/') &&
+      !body.includes(`/${reportFile}`)
+    )
+  })
   await page.getByTitle('File', { exact: true }).click()
+  expect(await (await answer).json(), 'the new sheet has no report').toMatchObject({ data: false })
+  expect(
+    guard.stubCalls
+      .slice(callsBefore)
+      .filter((call) => call.arg.endsWith(`/assets/import-report/${reportFile}`)),
+    'the report of the deleted sheet is not looked for'
+  ).toEqual([])
   await expect(page.getByRole('button', { name: 'Document Properties' })).toBeVisible()
-  // The entry shows up a moment after the menu when there is a report.
-  await page.waitForTimeout(2_000)
   await expect(page.getByRole('button', { name: 'Import report' })).toHaveCount(0)
 })
 
