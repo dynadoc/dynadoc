@@ -55,6 +55,46 @@ export function documentAssetRoot(input: AssetRootInput): string {
   return rootOutsideCache(cacheDir, documentPath)
 }
 
+export type SidecarLocationInput = {
+  /** The document's main file (index.html), its folder, or a loose file. */
+  documentPath: string
+  /** The app cache directory (`getCacheDir`). */
+  cacheDir: string
+  /** Desktop app: documents live in the cache directory. */
+  isDesktop: boolean
+  /** Whether `documentPath` is a directory. */
+  isDirectory: boolean
+  /** Desktop only: root of a path relative to the cache (getFileRootFromBaseDir). */
+  rootFromCache: (cacheDir: string, documentPath: string) => string
+  /** The platform's path functions. */
+  path: {
+    dirname: (value: string) => string
+    basename: (value: string, extension?: string) => string
+    extname: (value: string) => string
+  }
+}
+
+/**
+ * The folder and base name of a document's `<baseName>.config.json` and
+ * `<baseName>.info.json`.
+ *
+ * Same trap as documentAssetRoot: on the web a document is not under the cache
+ * directory, and its path relative to the cache leads to the drive root (#70).
+ * There the files sit next to the main file. A document folder keeps them
+ * inside, named after its main file (`index`) and not after the folder.
+ */
+export function documentSidecarLocation(input: SidecarLocationInput): {
+  dir: string
+  baseName: string
+} {
+  const { documentPath, cacheDir, isDesktop, isDirectory, rootFromCache, path } = input
+  const webDir = isDirectory ? documentPath : path.dirname(documentPath)
+  return {
+    dir: isDesktop ? rootFromCache(cacheDir, documentPath) : webDir,
+    baseName: isDirectory ? 'index' : path.basename(documentPath, path.extname(documentPath))
+  }
+}
+
 /**
  * True for an asset path that points at the shared, drive-root store a web
  * document got before #149: `assets/<type>/<file>`, with nothing before

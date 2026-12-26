@@ -286,6 +286,35 @@
    theme class they key off (.dark on <html>) sits outside every component,
    and Svelte prunes a scoped selector whose elements it cannot see. */
 
+/* Dans une fenêtre basse, le rail défile : ses boutons gardent leurs 44 px au
+   lieu de s'écraser. Barre masquée, elle décalerait la colonne d'icônes. */
+.dash-rail {
+  width: 68px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dash-rail > * {
+  flex-shrink: 0;
+}
+
+.dash-rail--open {
+  width: 232px;
+}
+
+/* Sous 1024 px, 232 px de rail écraseraient le contenu et feraient se
+   chevaucher les commandes de l'en-tête : déplié, il passe par-dessus et garde
+   ses 68 px dans la mise en page. */
+@media (max-width: 1023px) {
+  .dash-rail--open {
+    position: relative;
+    z-index: 20;
+    margin-right: -164px;
+    box-shadow: 0 0 24px rgba(15, 23, 42, 0.18);
+  }
+}
+
 .dash-rail-btn {
   width: 44px;
   height: 44px;
@@ -301,6 +330,21 @@
     background 140ms ease,
     color 140ms ease,
     opacity 140ms ease;
+}
+
+/* La colonne d'icônes garde ses 44 px : déplier ne déplace aucune icône. */
+.dash-rail--open .dash-rail-btn {
+  width: 208px;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+/* Un libellé long passe à la ligne : coupé, il ne servirait à rien au toucher. */
+.dash-rail-btn__label {
+  justify-self: start;
+  padding-right: 8px;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
 }
 
 .dash-rail-btn:hover {

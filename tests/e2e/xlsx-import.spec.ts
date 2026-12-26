@@ -16,6 +16,9 @@
  *     the function dialog, the caret stays inside the parentheses, so a number
  *     typed or a cell clicked goes there.
  *
+ * And the viewer draws its sheet again when its tab comes back from behind a
+ * spreadsheet document, whose own redraw reaches the hidden viewer too (#171).
+ *
  * The workbook is built here with exceljs, never a real file. The stub has no
  * upload endpoint (multipart is refused by design and /fs/upload does not
  * exist), so the test plays the bridge's part of the upload: it writes the
@@ -25,7 +28,7 @@
  */
 import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, uniqueToken } from './support/app'
+import { createFromDashboard, openApp, switchToTab, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
 import {
   cellInput,
@@ -55,13 +58,16 @@ async function fixture(): Promise<Buffer> {
 
 const sha = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
 
-/** B1 and B3 of the first sheet, and the defined names, of the file on the drive. */
-async function readBack(file: string): Promise<{ b1: unknown; b3: string; names: string[] }> {
+/** B1, B2 and B3 of the first sheet, and the defined names, of the file on the drive. */
+async function readBack(
+  file: string
+): Promise<{ b1: unknown; b2: unknown; b3: string; names: string[] }> {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(readFileSync(file))
   const sheet = workbook.worksheets[0]
   return {
     b1: sheet.getCell('B1').value,
+    b2: sheet.getCell('B2').value,
     b3: sheet.getCell('B3').formula,
     names: workbook.definedNames.model.map((n: { name: string }) => n.name)
   }
@@ -109,8 +115,8 @@ async function importAndKeepOriginal(
   await report.getByRole('button', { name: 'Close' }).click()
   await expect(report).toBeHidden()
 
-  // fortune-excel brings the cached values in as text (see #132), so the
-  // status area cannot sum them yet; the recalculated result is a number.
+  // The imported number is a number for the grid (#132).
+  await expectCellSum(page, 'B1', '100')
   await enterCell(page, 'B1', '200')
 
   const confirm = page.getByRole('dialog').filter({ hasText: 'Save over the original file?' })
@@ -142,7 +148,8 @@ test('"Save over the original" writes the file, with the formula and the name as
   await expect(paused).toBeHidden()
   await expect.poll(() => sha(onDrive), { timeout: 15_000 }).not.toBe(before)
   const saved = await readBack(onDrive)
-  expect(Number(saved.b1)).toBe(200)
+  expect(saved.b1).toBe(200)
+  expect(saved.b2, 'a cell nobody edited is still a number (#132)').toBe(0.2)
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
 })
@@ -161,6 +168,18 @@ test('"Save a copy" writes a copy next to the file and leaves the original', asy
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
   expect(sha(onDrive), 'the original file is left as it was').toBe(before)
+})
+
+test('the viewer shows its sheet again after a visit to a spreadsheet document', async ({
+  page
+}) => {
+  await importAndKeepOriginal(page)
+  await page.getByRole('button', { name: 'Home' }).first().click()
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await switchToTab(page, 0)
+  await waitForSheet(page)
+  await expectCellSum(page, 'B3', '40')
 })
 
 test.describe('formulas started from the toolbar', () => {

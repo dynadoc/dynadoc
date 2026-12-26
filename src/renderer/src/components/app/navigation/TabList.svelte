@@ -16,8 +16,6 @@
   import { _$_tabListOrder } from '../../../stores/common.store'
 
   import DocumentEditor from '../../../DocumentEditor.svelte'
-  import Ribbon from '../ribbon/Ribbon.svelte'
-  import MobileRibbon from '../ribbon/MobileRibbon.svelte'
   import { viewport } from '../../../stores/viewport.store'
   import { NavigationTab } from '../../../models/Tab'
   import { _$_ribbbonVisible, _$_ribbonAutoHidden } from '../../../stores/ribbon.store'
@@ -493,7 +491,8 @@
     if (activeTab && scrollContainer) {
       // Small delay to ensure DOM is updated
       setTimeout(() => {
-        const activeEl = scrollContainer.querySelector('.tab-active')
+        // The list may be gone by now: a narrow window replaces it.
+        const activeEl = scrollContainer?.querySelector('.tab-active')
         if (activeEl) {
           activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
         }
@@ -547,8 +546,9 @@
               <span
                 class="flex-none flex items-center justify-center"
                 style="width:16px;height:16px;color:{badge.color};line-height:1;"
-                ><i class="{badge.icon} text-[15px]"></i></span
               >
+                <i class="{badge.icon} text-[15px]"></i>
+              </span>
               <span class="truncate tracking-wider flex-grow text-left">
                 {element.displayTitle || $_('Untitled')}
                 {#if element.isDirty}
@@ -755,9 +755,9 @@
                     <span class="ml-1 text-[10px] opacity-50">— {element.suffix}</span>
                   {/if}
                   {#if Platform.isDesktopPlatform && element.isDirty}
-                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400"
-                      >{$_('Unsaved')}</span
-                    >
+                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400">
+                      {$_('Unsaved')}
+                    </span>
                   {/if}
 
                   {#if badge}
@@ -868,8 +868,8 @@
                 onclick={() => EditorCommonUtils.saveAllUnsavedDocuments()}
                 title={$_('Save All Unsaved')}
               >
-                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}</button
-              >
+                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}
+              </button>
             {/if}
             <button
               id="add-new-document-editor"
@@ -912,10 +912,14 @@
             <svelte:fragment slot="ribbon">
               <!-- {#if $_$_ribbbonVisible} -->
               {#if $viewport.isMobile}
-                <MobileRibbon />
+                {#await import('../ribbon/MobileRibbon.svelte') then { default: MobileRibbon }}
+                  <MobileRibbon />
+                {/await}
               {:else}
                 <div class="bg-base-100 animate-in fade-in duration-300">
-                  <Ribbon />
+                  {#await import('../ribbon/Ribbon.svelte') then { default: Ribbon }}
+                    <Ribbon />
+                  {/await}
                 </div>
               {/if}
               <!-- {/if} -->

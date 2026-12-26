@@ -7,7 +7,6 @@
   import { _, isLoading } from 'svelte-i18n'
 
   import DocumentEditor from './DocumentEditor.svelte'
-  import Ribbon from './components/app/ribbon/Ribbon.svelte'
   // import CodeEditor from './components/app/editor/code/CodeEditor.svelte'
   // import HomeRibbon from './components/app/ribbon/home/HomeRibbon.svelte'
   import TabList from './components/app/navigation/TabList.svelte'
@@ -27,9 +26,7 @@
   import { _$_ribbbonVisible, _$_ribbonContainerHeight } from './stores/ribbon.store'
   import HomeScreen from './components/app/home/HomeScreen.svelte'
   import DocumentNotFound from './components/common/error/DocumentNotFound.svelte'
-  import ContextMenuWidget from './components/common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from './components/common/contextMenu/utils/utils'
-  import BubbleMenuWidget from './components/app/editor/components/formatting/BubbleMenuWidget.svelte'
   import {
     _$_currentView,
     _$_homeScreenVisible,
@@ -45,7 +42,6 @@
     _$_editorTourCompleted
   } from './stores/common.store'
   import EditorCommonUtils, { goToHomeScreen, goToNewDocumentScreen } from './utils/common.utils'
-  import { fluentUIcons } from './components/common/icons/Icons'
   import NewDocumentScreen from './components/app/newDocument/NewDocumentScreen.svelte'
   import { resolveApiBaseUrl } from './lib/api/shared/baseUrl'
   import { authStore } from './stores/auth.store'
@@ -664,17 +660,21 @@
   {#if needsRegionSelection}
     <RegionSelector />
   {:else}
-    <ContextMenuWidget
-      bind:__show={
-        () => _menuItems.length > 0,
-        (show) => {
-          if (!show) _menuItems = []
-        }
-      }
-      __x={_contextMenuPositionX}
-      __y={_contextMenuPositionY}
-      __menuItems={_menuItems}
-    />
+    {#if _menuItems.length > 0}
+      {#await import('./components/common/contextMenu/components/ContextMenuWidget.svelte') then { default: ContextMenuWidget }}
+        <ContextMenuWidget
+          bind:__show={
+            () => _menuItems.length > 0,
+            (show) => {
+              if (!show) _menuItems = []
+            }
+          }
+          __x={_contextMenuPositionX}
+          __y={_contextMenuPositionY}
+          __menuItems={_menuItems}
+        />
+      {/await}
+    {/if}
     <div class="h-full min-h-0 overflow-hidden">
       <!-- {#if $_$_homeScreenVisible} -->
       {#if ($_$_documentEditorsList.length <= 0 && $_$_currentView !== 'new-doc') || $_$_currentView === 'home'}
