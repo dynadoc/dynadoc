@@ -224,7 +224,14 @@ async function createFileFromPath(filePath: string) {
       return false
     }
   })()
-  const buffer = await nodeApi.fsPromises.readFile(filePath)
+  // On the web, readFile answers text, which breaks an .xlsx, and keeps its
+  // answer in memory; readAssetBlob brings the bytes the drive has now. The
+  // desktop has no readAssetBlob: its readFile reads the bytes from the disk.
+  const asset = await nodeApi.fsPromises.readAssetBlob?.(filePath)
+  if (asset?.url) URL.revokeObjectURL(asset.url)
+  const buffer = asset?.blob
+    ? await asset.blob.arrayBuffer()
+    : await nodeApi.fsPromises.readFile(filePath)
   const normalizedBuffer =
     typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
   const byteLength =
@@ -485,7 +492,7 @@ export async function importSpreadsheetFileToActiveSheet(
         ? { keepFirstSheetAs: currentSheet.name }
         : {})
     })
-    if (result.sheets.length) setSheets(result.sheets)
+    setSheets(result.sheets)
     report = result.report
   } finally {
     dismissProgress()
@@ -553,7 +560,10 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   return documentEditors
 }
 
-export async function waitForSheetReady(rootPath: string, timeoutMs = 12000) {
+// The import starts as soon as the sheet says it is ready; the limit is only
+// there for an editor that never loads. It was 12 seconds, which a first open
+// after an update, or a slow connection, could exceed (dynadoc#131).
+export async function waitForSheetReady(rootPath: string, timeoutMs = 120_000) {
   const registry = await import('../../stores/sheetBridge.store')
   const snapshot = registry.sheetRegistry.getSnapshot?.() || {}
   if (snapshot[rootPath]) return snapshot[rootPath]
