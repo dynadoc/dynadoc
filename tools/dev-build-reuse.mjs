@@ -33,9 +33,16 @@ const stampAll = (files) => Object.fromEntries(files.map((file) => [file, stampO
 const allMatch = (stamps) =>
   Object.entries(stamps).every(([file, stamp]) => stampOf(file) === stamp)
 
+// `--mode staging`, `--mode=staging` or `-m staging`: it picks the .env files.
+function modeOf(args) {
+  const at = args.findIndex((arg) => /^(--mode|-m)(=|$)/.test(arg))
+  if (at === -1) return null
+  return args[at].includes('=') ? args[at].split('=')[1] : args[at + 1]
+}
+
 // What decides the output besides the sources: the build configuration, the
-// installed packages and the variables Vite may write into the code.
-function setupKey() {
+// installed packages, the mode and the variables Vite may write into the code.
+function setupKey(args) {
   const env = Object.entries(process.env).filter(([name]) => /VITE_|^NODE_ENV$/.test(name))
   const files = [
     'electron.vite.config.ts',
@@ -46,7 +53,7 @@ function setupKey() {
   ]
   const stamps = files.map((name) => [name, stampOf(path.join(ROOT, name))])
   return createHash('sha256')
-    .update(JSON.stringify([env.sort(), stamps]))
+    .update(JSON.stringify([env.sort(), stamps, modeOf(args)]))
     .digest('hex')
 }
 
@@ -72,7 +79,7 @@ export function reuseDevBuild(target, config) {
 
   const startedAt = Date.now()
   const stampFile = path.join(ROOT, 'out', target, STAMP)
-  const key = setupKey()
+  const key = setupKey(args)
   if (isCurrent(stampFile, key)) return undefined
 
   return {

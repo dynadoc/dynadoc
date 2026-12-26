@@ -1,4 +1,5 @@
 import Utils from '../utils/Utils'
+import { setActiveSheetDocument } from './sheetBridge.store'
 
 /**
  * Copyright (C) 2025 Dashmake Inc.
@@ -808,6 +809,11 @@ const documentEditorStore = {
     baseDocumentEditorStore.update((list) => normalizeActiveDocumentEditors(updater(list)))
   }
 }
+
+// Export, import and formatting act on the sheet of the document in front.
+documentEditorStore.subscribe((list) =>
+  setActiveSheetDocument(list.find((editor) => editor.isActive)?.document)
+)
 
 function setDocumentEditors(editors: DocumentEditorModel[]): void {
   documentEditorStore.set(editors)

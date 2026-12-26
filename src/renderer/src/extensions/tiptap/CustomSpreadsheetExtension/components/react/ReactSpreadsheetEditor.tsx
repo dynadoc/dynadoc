@@ -12,6 +12,7 @@ import { useSheetVariables } from './useSheetVariables'
 import { SHEET_SNAPSHOT_VERSION, toSheetSnapshot, withTabOrder } from '../../utils/sheetSnapshot'
 import { useCellEditorCaret } from './useCellEditorCaret'
 import { useDefinedNames } from './useDefinedNames'
+import { GRID_LANGUAGE } from '../../utils/gridLanguage'
 import { seedInitialSelection, withInitialSelection } from '../../utils/initialSelection'
 // import '../../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
@@ -46,6 +47,8 @@ export default function ReactSpreadsheetEditor({
     : (safeRoot ? nodeApi.path.basename(safeRoot, nodeApi.path.extname(safeRoot)) : 'Sheet1')
 
   const workbookRef = useRef<any>(null)
+  const parentDocRef = useRef(parentDoc)
+  parentDocRef.current = parentDoc
 
   const ydocRef = useRef<Y.Doc | null>(null)
   const yOpsRef = useRef<Y.Array<any> | null>(null)
@@ -293,7 +296,11 @@ export default function ReactSpreadsheetEditor({
         workbookRef.current?.scroll?.(options),
     };
 
-    dispatchBridgeEvent("dynadoc-sheet-ready", { rootPath, methods });
+    dispatchBridgeEvent("dynadoc-sheet-ready", {
+      rootPath,
+      methods,
+      getParentDoc: () => parentDocRef.current
+    });
     emitSheetMetadata();
 
     return () => {
@@ -402,6 +409,7 @@ export default function ReactSpreadsheetEditor({
           if (instance && !ready) setReady(true)
         }}
         data={initialData}
+        lang={GRID_LANGUAGE}
         showToolbar={false}
         showFormulaBar={true}
         hooks={sheetHooks}

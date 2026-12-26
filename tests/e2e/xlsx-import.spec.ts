@@ -495,6 +495,22 @@ test('the viewer shows its sheet again after a visit to a spreadsheet document',
   await expectCellSum(page, 'B3', '40')
 })
 
+// The sheet editor of a document brings styles that put the grid over the bar.
+test('the bar stays above the grid once a spreadsheet document was opened', async ({ page }) => {
+  const { name, onDrive, paused } = await importAndKeepOriginal(page)
+  await page.getByRole('button', { name: 'Home' }).first().click()
+  await createFromDashboard(page, 'Spreadsheet')
+  await waitForSheet(page)
+  await switchToTab(page, 0)
+  await waitForSheet(page)
+  // The click fails if something covers the button.
+  await paused.getByRole('button', { name: 'Save a copy' }).click()
+  const copy = path.join(path.dirname(onDrive), name.replace(/\.xlsx$/, ' (copy).xlsx'))
+  await expect.poll(() => existsSync(copy), { timeout: 15_000 }).toBe(true)
+  await expect(paused).toBeHidden()
+  await expectCellSum(page, 'B3', '40')
+})
+
 test.describe('formulas started from the toolbar', () => {
   // Wide enough for AutoSum to be on the toolbar, not in its "More" menu.
   test.use({ viewport: { width: 2400, height: 900 } })

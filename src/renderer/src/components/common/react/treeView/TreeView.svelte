@@ -2502,9 +2502,11 @@ Summary of the document.
       label: lastActionLabel ? `Repeat: ${lastActionLabel}` : 'Repeat Last Action',
       group: 3,
       disabled: !lastAction,
-      action: withAction('Repeat last action', async () => {
-        if (lastAction) await lastAction()
-      })
+      // Not through withAction: it would store this entry as the last action,
+      // which would then repeat itself without end.
+      action: async () => {
+        if (lastAction) await runSafe(lastAction, lastActionLabel)
+      }
     })
 
     if (effectiveCapabilities.canOpenInTerminal) {
