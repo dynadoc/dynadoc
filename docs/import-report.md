@@ -86,11 +86,14 @@ fields of `places`, which are only displayed.
 **File > Import report** shows them again. The entry is there only when the
 active document has a report, including one that lists only `converted` items.
 
-- A sheet in a document: `assets/sheet/<name>.import-report.json` in the
-  document folder, next to the sheet's data `assets/sheet/<name>.json`. It
-  holds a list of reports, oldest first: importing with "Replace all
-  worksheets" starts it over, the other modes add to it. A document with
-  several imported sheets shows all their reports in one panel.
+- A sheet in a document: the sheet `assets/sheet/<name>.json` has its reports
+  in `assets/import-report/<name>.json`. The file holds a list, oldest first:
+  importing with "Replace all worksheets" starts it over, the other modes add
+  to it. A document with several imported sheets shows all their reports in
+  one panel. Deleting a sheet leaves its file on the drive, like the sheet's
+  data, but its reports are no longer shown.
+- Reports stay out of `assets/sheet`: when a published link cannot resolve the
+  path of its sheet, it opens the first `.json` of that folder.
 - An `.xlsx` in the spreadsheet viewer: nothing is written next to the user's
   file. The report is made again each time the file is opened, so after a save
   over the original it no longer lists what that save removed.

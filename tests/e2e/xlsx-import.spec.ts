@@ -13,8 +13,9 @@
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
  *     both with the formula and the defined name back in Excel form;
  *   - File > Import report shows the report again after it was closed: in the
- *     viewer, and in a document, where it is stored next to the sheet and is
- *     still there after a reload. A file that came through as it was shows no
+ *     viewer, and in a document, where it is stored apart from the sheets
+ *     (a published link would take it for one) and is still there after a
+ *     reload, until the sheet is deleted. A file that came through as it was shows no
  *     panel, and its report is in the menu too.
  *
  * The workbook is built here with exceljs, never a real file. The stub has no
@@ -159,7 +160,7 @@ async function insertInDocument(page: Page, name: string, buffer: Buffer): Promi
 function storedReports(name: string): string[] {
   return readdirSync(STUB_ROOT, { recursive: true, encoding: 'utf8' }).filter(
     (file) =>
-      file.endsWith('.import-report.json') &&
+      path.basename(path.dirname(file)) === 'import-report' &&
       readFileSync(path.join(STUB_ROOT, file), 'utf8').includes(name)
   )
 }
@@ -174,7 +175,13 @@ test('the report of a sheet in a document is stored with it and opens again afte
   await reportPanel(page).getByRole('button', { name: 'Close' }).click()
   const files = storedReports(name)
   expect(files).toHaveLength(1)
-  expect(path.basename(path.dirname(files[0]))).toBe('sheet')
+  const sheetFolder = path.join(STUB_ROOT, path.dirname(files[0]), '..', 'sheet')
+  expect(
+    readdirSync(sheetFolder).filter((file) =>
+      readFileSync(path.join(sheetFolder, file), 'utf8').startsWith('[')
+    ),
+    'no report among the sheets'
+  ).toEqual([])
   await expectOpenDocumentPersisted()
 
   // The guard cannot read an answer that lands during a reload, and reports it:
@@ -214,6 +221,31 @@ test('a file that came through as it was shows no panel, and its report is in th
   const report = await openReportFromFileMenu(page)
   await expect(report.getByRole('heading')).toHaveText(`Imported ${name}`)
   await expect(report.getByRole('listitem')).toHaveText(['Formulas: 1 kept'])
+  await report.getByRole('button', { name: 'Close' }).click()
+
+  // Deleting the sheet takes its report out of the menu, and an empty sheet
+  // inserted next does not bring it back. The app asks in two dialogs, then shows the second
+  // one again once the sheet is gone.
+  await page.locator('.spreadsheet-node-view').hover()
+  await page.getByTitle('Delete spreadsheet').click()
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Remove this spreadsheet from the document?' })
+    .getByRole('button', { name: 'Delete' })
+    .click()
+  const warning = page.getByRole('dialog', { name: 'Delete embedded content?' })
+  await warning.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.locator('.spreadsheet-node-view')).toHaveCount(0)
+  await warning.getByRole('button', { name: 'Cancel' }).click()
+  await expect(warning).toBeHidden()
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  await page.getByText('Insert New Excel Worksheet').click()
+  await waitForSheet(page)
+  await page.getByTitle('File', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Document Properties' })).toBeVisible()
+  // The entry shows up a moment after the menu when there is a report.
+  await page.waitForTimeout(2_000)
+  await expect(page.getByRole('button', { name: 'Import report' })).toHaveCount(0)
 })
 
 test('an .xlsx computes its defined names, reports what it lost and asks before overwriting', async ({
