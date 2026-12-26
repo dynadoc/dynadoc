@@ -121,7 +121,9 @@ test('a new slide keeps its layout when the write that reserves its file is slow
   // was blank whenever it landed last.
   let reserved = 0
   await page.route('**/api/ipc/invoke', async (route) => {
-    const { channel, args } = route.request().postDataJSON() ?? {}
+    // Uploads go through the same address, as form data: only JSON calls are read.
+    const json = route.request().headers()['content-type']?.includes('application/json')
+    const { channel, args } = json ? route.request().postDataJSON() : {}
     if (channel === 'fs:writeFile' && /\/slide\d*\.json$/.test(args[0]) && args[1] === '{}') {
       reserved += 1
       await new Promise((resolve) => setTimeout(resolve, 1000))
