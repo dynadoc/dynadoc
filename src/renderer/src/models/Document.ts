@@ -83,7 +83,6 @@ import { CustomSpreadsheetExtensionProps } from '../extensions/tiptap/CustomSpre
 import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExtension/utils/common.utils'
 import { CustomAIExtensionProps } from '../extensions/tiptap/CustomAIExtension/utils/common.utils'
 import { GenericCustomExtensionProps } from '../extensions/tiptap/utils/common.utils'
-import { getThisBodyNodePosition } from '../extensions/tiptap/tiptap-extension-pagination/src/utils/nodes/body/bodyPosition'
 import Platform from '../libs/platform'
 import { authStore } from '../stores/auth.store'
 import { DriveActions } from '../utils/driveActions'
@@ -2352,8 +2351,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       let isDirectory = false
       // On the web a stat of a missing path is a failed bridge call, and a new
       // document's main file is not written yet when its content is built.
-      const mayStat =
-        isDesktop ? document.startsWith(cacheDir) : await nodeApi.fsPromises.exists(document)
+      const mayStat = isDesktop
+        ? document.startsWith(cacheDir)
+        : await nodeApi.fsPromises.exists(document)
       if (mayStat) {
         try {
           const stat = await nodeApi.fsPromises.lstat(document)
