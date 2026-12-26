@@ -24,7 +24,6 @@
 .rm-page-break .page {
   content-visibility: auto;
   contain-intrinsic-size: 0 1000px;
-  will-change: transform;
 }
 
 .custom-page-break-wrapper {

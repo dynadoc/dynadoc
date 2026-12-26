@@ -1615,7 +1615,8 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       username: _collaborationExtensionCurrentUser.name,
       color: _collaborationExtensionCurrentUser.color,
       role: _isReadOnly ? 'viewer' : 'editor',
-      share: shareContext || undefined
+      share: shareContext || undefined,
+      signedOut: Boolean(authState && !authState.initializing && !authState.authenticated)
     })
     // A recipient opening a share link cannot write to the room, and has no
     // local copy to fall back on. Making them wait for a live sync — which
@@ -3036,8 +3037,8 @@ if (yXml.length === 0) {
         </div>
         <!-- </div> -->
         <!-- </div> -->
-      </div></ZoomWrapper
-    >
+      </div>
+    </ZoomWrapper>
   </div>
 
   {#if _isSlideDeck && _editor}
@@ -3090,7 +3091,7 @@ if (yXml.length === 0) {
   }
 
   .wysiwyg-loader {
-    @apply absolute inset-0 flex items-center justify-center backdrop-blur-[8px] z-40;
+    @apply absolute inset-0 flex items-center justify-center z-40;
     background: radial-gradient(
       circle at top,
       color-mix(in srgb, var(--color-accent, --color-base-300) 8%, transparent),

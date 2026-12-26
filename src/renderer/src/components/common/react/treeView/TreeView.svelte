@@ -3085,7 +3085,6 @@ Summary of the document.
     align-items: center;
     justify-content: center;
     background: rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(2px);
   }
   .tree-sync-card {
     display: flex;

@@ -172,8 +172,7 @@
   }
 
   .command-palette-hud {
-    background: rgba(30, 30, 30, 0.85);
-    backdrop-filter: blur(40px) saturate(150%);
+    background: rgba(30, 30, 30, 0.97);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 16px;
     box-shadow:
