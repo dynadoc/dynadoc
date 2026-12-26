@@ -7,6 +7,10 @@
  * the active tab is visible, and that is the one these helpers drive.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+import * as Y from 'yjs'
+import { STUB_ROOT } from './env'
 
 // fortune-sheet's defaults: a 46 px row header, a 20 px column header, and
 // cells of 73 x 19 px plus a 1 px grid line.
@@ -66,6 +70,32 @@ export async function enterCell(page: Page, address: string, text: string): Prom
   await selectCell(page, address)
   await page.keyboard.type(text, { delay: 40 })
   await page.keyboard.press('Enter')
+}
+
+/** Every sheet data file on the stub's drive, decoded: path and snapshot JSON. */
+export function savedSheets(): Array<{ file: string; snapshot: string }> {
+  const found: Array<{ file: string; snapshot: string }> = []
+  const walk = (dir: string): void => {
+    if (!existsSync(dir)) return
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name)
+      if (statSync(full).isDirectory()) {
+        walk(full)
+      } else if (path.basename(path.dirname(full)) === 'sheet' && name.endsWith('.json')) {
+        const doc = new Y.Doc()
+        try {
+          Y.applyUpdate(doc, new Uint8Array(readFileSync(full)))
+          found.push({ file: full, snapshot: JSON.stringify(doc.getMap('snapshot').toJSON()) })
+        } catch {
+          found.push({ file: full, snapshot: '' })
+        } finally {
+          doc.destroy()
+        }
+      }
+    }
+  }
+  walk(STUB_ROOT)
+  return found
 }
 
 /** The numeric value of a cell, as the status area sums it. */

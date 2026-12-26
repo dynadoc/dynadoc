@@ -17,9 +17,8 @@
  * The KNOWN BUG allow-list entry for this write is gone, so the fixtures fail
  * any test in which the write is refused again.
  */
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import * as Y from 'yjs'
 import { test, expect } from './support/fixtures'
 import {
   createFromDashboard,
@@ -28,36 +27,10 @@ import {
   switchToTab
 } from './support/app'
 import { STUB_ROOT } from './support/env'
-import { enterCell, selectCell, sheetCanvas, waitForSheet } from './support/sheet'
+import { enterCell, savedSheets, selectCell, sheetCanvas, waitForSheet } from './support/sheet'
 
 /** The stub reads failure rules from this file on every call (tools/stub-bridge). */
 const FAILURE_FILE = `${STUB_ROOT}.failures`
-
-/** Every sheet data file on the stub's drive, decoded: path and snapshot JSON. */
-function savedSheets(): Array<{ file: string; snapshot: string }> {
-  const found: Array<{ file: string; snapshot: string }> = []
-  const walk = (dir: string): void => {
-    if (!existsSync(dir)) return
-    for (const name of readdirSync(dir)) {
-      const full = path.join(dir, name)
-      if (statSync(full).isDirectory()) {
-        walk(full)
-      } else if (path.basename(path.dirname(full)) === 'sheet' && name.endsWith('.json')) {
-        const doc = new Y.Doc()
-        try {
-          Y.applyUpdate(doc, new Uint8Array(readFileSync(full)))
-          found.push({ file: full, snapshot: JSON.stringify(doc.getMap('snapshot').toJSON()) })
-        } catch {
-          found.push({ file: full, snapshot: '' })
-        } finally {
-          doc.destroy()
-        }
-      }
-    }
-  }
-  walk(STUB_ROOT)
-  return found
-}
 
 function fileHolding(value: string): string | undefined {
   return savedSheets().find(
