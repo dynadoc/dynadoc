@@ -265,7 +265,16 @@ export default defineConfig({
         'react',
         'react-dom',
         '@fluentui/react-components',
-        'w3c-keyname'
+        'w3c-keyname',
+        // Vite's scan misses these. Found while the page is loading instead, they
+        // make it bundle every dependency again and reload a half-loaded app.
+        // Same list as web.vite.config.mts.
+        'process',
+        '@radix-ui/react-avatar',
+        'fuse.js',
+        'tiptap-table-plus',
+        '@radix-ui/react-slot',
+        'unocss-preset-daisy'
         // 3. Force-include everything from  dependencies object at cold start
         // ...allDependencies,
         /* '@fluentui/react-datepicker-compat',
