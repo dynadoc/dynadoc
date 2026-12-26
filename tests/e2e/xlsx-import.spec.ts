@@ -11,7 +11,11 @@
  *     items; "Keep the original" leaves the file on the drive unchanged and
  *     says the changes are not saved; "Save over the original" then writes the
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
- *     both with the formula and the defined name back in Excel form.
+ *     both with the formula and the defined name back in Excel form;
+ *   - File > Import report shows the report again after it was closed: in the
+ *     viewer, and in a document, where it is stored next to the sheet and is
+ *     still there after a reload. A file that came through as it was shows no
+ *     panel, and its report is in the menu too.
  *
  * The workbook is built here with exceljs, never a real file. The stub has no
  * upload endpoint (multipart is refused by design and /fs/upload does not
@@ -22,11 +26,11 @@
  */
 import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, uniqueToken } from './support/app'
+import { expectOpenDocumentPersisted, newTextDocument, openApp, uniqueToken } from './support/app'
 import { STUB_ROOT } from './support/env'
 import { enterCell, expectCellSum, waitForSheet } from './support/sheet'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
 import { strToU8, unzipSync, zipSync } from 'fflate'
@@ -116,12 +120,109 @@ async function importAndKeepOriginal(
   return { name, onDrive, before, paused }
 }
 
+const reportPanel = (page: Page): Locator => page.getByRole('status', { name: 'Import report' })
+
+async function openReportFromFileMenu(page: Page): Promise<Locator> {
+  await page.getByTitle('File', { exact: true }).click()
+  await page.getByRole('button', { name: 'Import report' }).click()
+  await expect(reportPanel(page)).toBeVisible()
+  return reportPanel(page)
+}
+
+/** Creates a text document and inserts a workbook in it, as a sheet. */
+async function insertInDocument(page: Page, name: string, buffer: Buffer): Promise<void> {
+  // The picked file stays in memory under the path the bridge would answer.
+  await page.route('**/fs/upload?**', async (route) => {
+    const remote = new URL(route.request().url()).searchParams.get('path') || ''
+    await route.fulfill({ json: { path: remote } })
+  })
+  await newTextDocument(page)
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Insert existing Excel Worksheet').click()
+  await (
+    await chooser
+  ).setFiles({
+    name,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer
+  })
+  const modal = page.getByRole('dialog', { name: 'Import Spreadsheet' })
+  await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
+  await modal.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(modal).toBeHidden()
+  await waitForSheet(page)
+}
+
+/** The stored reports files on the drive that mention `name`. */
+function storedReports(name: string): string[] {
+  return readdirSync(STUB_ROOT, { recursive: true, encoding: 'utf8' }).filter(
+    (file) =>
+      file.endsWith('.import-report.json') &&
+      readFileSync(path.join(STUB_ROOT, file), 'utf8').includes(name)
+  )
+}
+
+test('the report of a sheet in a document is stored with it and opens again after a reload', async ({
+  page,
+  guard
+}) => {
+  const name = `stored-${uniqueToken()}.xlsx`
+  await insertInDocument(page, name, await fixture())
+  await expect(reportPanel(page)).toContainText('Charts: 1 lost')
+  await reportPanel(page).getByRole('button', { name: 'Close' }).click()
+  const files = storedReports(name)
+  expect(files).toHaveLength(1)
+  expect(path.basename(path.dirname(files[0]))).toBe('sheet')
+  await expectOpenDocumentPersisted()
+
+  // The guard cannot read an answer that lands during a reload, and reports it:
+  // reload once the app has made no call for two seconds.
+  let calls = -1
+  await expect
+    .poll(
+      () => {
+        const before = calls
+        calls = guard.stubCalls.length
+        return calls === before
+      },
+      { message: 'the app is done calling the bridge', intervals: [2_000], timeout: 30_000 }
+    )
+    .toBe(true)
+  await page.reload()
+  await waitForSheet(page)
+  await expect(reportPanel(page)).toHaveCount(0)
+  const report = await openReportFromFileMenu(page)
+  await expect(report).toContainText(`Imported ${name}, with differences`)
+  await expect(report).toContainText('Defined names: 1 approximated')
+  await expect(report).toContainText('Charts: 1 lost')
+})
+
+test('a file that came through as it was shows no panel, and its report is in the File menu', async ({
+  page
+}) => {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Data')
+  sheet.getCell('A1').value = 2
+  sheet.getCell('A2').value = { formula: 'A1*2', result: 4 }
+  const name = `clean-${uniqueToken()}.xlsx`
+  await insertInDocument(page, name, Buffer.from(await workbook.xlsx.writeBuffer()))
+  await expect.poll(() => storedReports(name).length).toBe(1)
+  await expect(reportPanel(page)).toHaveCount(0)
+
+  const report = await openReportFromFileMenu(page)
+  await expect(report.getByRole('heading')).toHaveText(`Imported ${name}`)
+  await expect(report.getByRole('listitem')).toHaveText(['Formulas: 1 kept'])
+})
+
 test('an .xlsx computes its defined names, reports what it lost and asks before overwriting', async ({
   page
 }) => {
   const { paused } = await importAndKeepOriginal(page)
   await expect(paused.getByRole('button', { name: 'Save a copy' })).toBeVisible()
   await expect(paused.getByRole('button', { name: 'Save over the original' })).toBeVisible()
+  await expect(await openReportFromFileMenu(page)).toContainText('Charts: 1 lost')
 })
 
 test('"Save over the original" writes the file, with the formula and the name as Excel wrote them', async ({

@@ -8,7 +8,8 @@ the app can read any of them.
 
 Code: `src/renderer/src/services/conversion/importFidelity.ts` (types, the
 collector, the reader), `xlsxImportFidelity.ts` and `xlsxImport.ts` (the .xlsx
-producer), `importFidelityToast.ts` (the panel). Test:
+producer), `importFidelityToast.ts` (the panel), `importReportStore.ts` (where
+reports are kept). Test:
 `tests/smoke/xlsx-import-fidelity.test.mjs`.
 
 ## Shape (version 1)
@@ -80,6 +81,20 @@ know and show them by their key. `parseImportFidelityReport` checks the
 version, the statuses and the counts; it does not check `source.kind` or the
 fields of `places`, which are only displayed.
 
+## Where the reports are kept
+
+**File > Import report** shows them again. The entry is there only when the
+active document has a report, including one that lists only `converted` items.
+
+- A sheet in a document: `assets/sheet/<name>.import-report.json` in the
+  document folder, next to the sheet's data `assets/sheet/<name>.json`. It
+  holds a list of reports, oldest first: importing with "Replace all
+  worksheets" starts it over, the other modes add to it. A document with
+  several imported sheets shows all their reports in one panel.
+- An `.xlsx` in the spreadsheet viewer: nothing is written next to the user's
+  file. The report is made again each time the file is opened, so after a save
+  over the original it no longer lists what that save removed.
+
 ## What the .xlsx import keeps aside
 
 fortune-sheet has no named ranges, array formulas or workbook-level data, so
@@ -103,8 +118,9 @@ not written back, since the link to that workbook is not kept.
 
 ## Not done yet
 
-- The report is not stored with the document, so it cannot be opened again
-  after the panel is closed.
+- The places listed in the panel are text: clicking one does not select the
+  cell.
+- Duplicating a sheet from the outline does not copy its reports.
 - The formula bar shows the formula with names written out, and a formula
   typed with a name gives `#NAME?`.
 - The Word converter does not produce a report (#142).
