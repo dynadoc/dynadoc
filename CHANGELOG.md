@@ -1,5 +1,52 @@
 # Changelog
 
+## [1.6.0](https://github.com/dynadoc/dynadoc/compare/v1.5.1...v1.6.0) (2026-12-26)
+
+
+### Features
+
+* **editor:** replace in the open document, across formatting ([#199](https://github.com/dynadoc/dynadoc/issues/199)) ([dca75d2](https://github.com/dynadoc/dynadoc/commit/dca75d2b253602c16dbb37f0ce53de38b5e7e3cd)), refs [#140](https://github.com/dynadoc/dynadoc/issues/140)
+* **home:** let the icon rail expand to show its labels ([#203](https://github.com/dynadoc/dynadoc/issues/203)) ([dbf33a3](https://github.com/dynadoc/dynadoc/commit/dbf33a38e664f0494c6e342429c7853b7a8317c8)), refs [#40](https://github.com/dynadoc/dynadoc/issues/40)
+* **import:** keep the import report and open it from the file menu ([#209](https://github.com/dynadoc/dynadoc/issues/209)) ([60ac90d](https://github.com/dynadoc/dynadoc/commit/60ac90d8ab413a27cfb75ee6f235f1c18db75bc0))
+* **sheet:** show and accept the defined names of an imported .xlsx ([#200](https://github.com/dynadoc/dynadoc/issues/200)) ([e45aa87](https://github.com/dynadoc/dynadoc/commit/e45aa87bafc7d01a22c53fbaedb74b7f546d127d)), refs [#141](https://github.com/dynadoc/dynadoc/issues/141)
+* **spreadsheet:** keep formulas and names on xlsx import, and report what is lost ([#159](https://github.com/dynadoc/dynadoc/issues/159)) ([a8b73fd](https://github.com/dynadoc/dynadoc/commit/a8b73fd14b22ff8bbb8d53f11cb1d12d7c3d50ab))
+
+
+### Fixes
+
+* **deps:** close the critical cross-spawn advisory ([#193](https://github.com/dynadoc/dynadoc/issues/193)) ([8d50074](https://github.com/dynadoc/dynadoc/commit/8d500742d08b956394bc865ca51e13ac14929427))
+* **document:** list asset files by entry name on web ([#187](https://github.com/dynadoc/dynadoc/issues/187)) ([55ed984](https://github.com/dynadoc/dynadoc/commit/55ed98404c16305107e928ab6e528aed40e66b9d))
+* **e2e:** stop the guard failing on refusals whose text is lost ([#198](https://github.com/dynadoc/dynadoc/issues/198)) ([dcc4b0b](https://github.com/dynadoc/dynadoc/commit/dcc4b0b1ebbc1ad8bcb53edee85915b402199015)), refs [#167](https://github.com/dynadoc/dynadoc/issues/167)
+* **editor:** keep the tab in front when a save ends ([#197](https://github.com/dynadoc/dynadoc/issues/197)) ([72d4cad](https://github.com/dynadoc/dynadoc/commit/72d4cad84fffa5e00a66f056fe06e02a18bc8347)), refs [#171](https://github.com/dynadoc/dynadoc/issues/171)
+* **history:** undo and redo one step per keystroke ([#188](https://github.com/dynadoc/dynadoc/issues/188)) ([02864a7](https://github.com/dynadoc/dynadoc/commit/02864a78a252fd32357915621c7f8927c995606d)), refs [#147](https://github.com/dynadoc/dynadoc/issues/147)
+* **ribbon:** make undo and redo work in the narrow-window ribbon ([#194](https://github.com/dynadoc/dynadoc/issues/194)) ([4dd496d](https://github.com/dynadoc/dynadoc/commit/4dd496d8be96c143badca39bd4bc17deb32203a5)), refs [#120](https://github.com/dynadoc/dynadoc/issues/120)
+* **search:** find and select the chips of a variable ([#212](https://github.com/dynadoc/dynadoc/issues/212)) ([6eb6588](https://github.com/dynadoc/dynadoc/commit/6eb658891fe6c5004840322af495a3843784b844))
+* **search:** match accented words across files, or ignore accents ([#206](https://github.com/dynadoc/dynadoc/issues/206)) ([3cbf9cd](https://github.com/dynadoc/dynadoc/commit/3cbf9cd3be43e834ed719b1baf115f0ef073bec2))
+* **sheet:** export the numbers of an imported .xlsx as numbers ([#195](https://github.com/dynadoc/dynadoc/issues/195)) ([0df0ecf](https://github.com/dynadoc/dynadoc/commit/0df0ecf1e65d0a1316ee6e8d178ce95cf7e37fdc)), refs [#132](https://github.com/dynadoc/dynadoc/issues/132)
+* **sheet:** export the sheet in front and save copies on desktop ([#217](https://github.com/dynadoc/dynadoc/issues/217)) ([55c293a](https://github.com/dynadoc/dynadoc/commit/55c293a08d815dba6a7918fff2aa261186168c4c))
+* **sheet:** keep digits typed right after a click on a cell ([#205](https://github.com/dynadoc/dynadoc/issues/205)) ([ceb972c](https://github.com/dynadoc/dynadoc/commit/ceb972cb4cd9c209a88dd1d5010bfc45ed7b814f))
+* **sheet:** keep the whole sheet on save and reload ([#191](https://github.com/dynadoc/dynadoc/issues/191)) ([edd474f](https://github.com/dynadoc/dynadoc/commit/edd474f0148990e053a7fbde305fabb174a4b289)), refs [#164](https://github.com/dynadoc/dynadoc/issues/164)
+* **sheet:** never let typed text replace a spreadsheet document ([#162](https://github.com/dynadoc/dynadoc/issues/162)) ([f143e53](https://github.com/dynadoc/dynadoc/commit/f143e5334ef987b2450b1d54d2ed43083bac0cd3))
+* **sheet:** save the desktop excel export where the user chose ([#211](https://github.com/dynadoc/dynadoc/issues/211)) ([c55a724](https://github.com/dynadoc/dynadoc/commit/c55a724e12819c4629cc765176981914370fd87a)), refs [#210](https://github.com/dynadoc/dynadoc/issues/210)
+* **sheet:** save web sheet data as base64 and read it back as bytes ([#169](https://github.com/dynadoc/dynadoc/issues/169)) ([4eef3b1](https://github.com/dynadoc/dynadoc/commit/4eef3b1974ad9dcb9a2ac4320693b7e8f047aba7))
+* **sheet:** show an error, not an empty grid, for an unread .xlsx ([#202](https://github.com/dynadoc/dynadoc/issues/202)) ([469ce10](https://github.com/dynadoc/dynadoc/commit/469ce10aff225651a97701fc673c5d34f439abbe))
+* **sheet:** show the imported cells after an .xlsx import ([#168](https://github.com/dynadoc/dynadoc/issues/168)) ([e30de05](https://github.com/dynadoc/dynadoc/commit/e30de054e0feae7a42ebb03612117587963b85ff))
+* **sheet:** start sheets on a complete a1 selection, not a1:nan ([#189](https://github.com/dynadoc/dynadoc/issues/189)) ([36df184](https://github.com/dynadoc/dynadoc/commit/36df184974d50a24ac91f842e3a6a0113cbf44a1))
+* **sheet:** type after the value when a cell is opened for editing ([#201](https://github.com/dynadoc/dynadoc/issues/201)) ([c9c11a3](https://github.com/dynadoc/dynadoc/commit/c9c11a338e7c1eebbf9be6bcd88399ef0f51a14e))
+* **slides:** keep the content of a new slide ([#218](https://github.com/dynadoc/dynadoc/issues/218)) ([a899ceb](https://github.com/dynadoc/dynadoc/commit/a899ceb2b56dcbcee8e7addf50450301b841ad27))
+* **slides:** open one working slideshow window on the web ([#166](https://github.com/dynadoc/dynadoc/issues/166)) ([de1f9ef](https://github.com/dynadoc/dynadoc/commit/de1f9ef50f1d2db8e4c3c07c4d17bb627175a6cc))
+* **variables:** reopen saved variable chips as chips ([#190](https://github.com/dynadoc/dynadoc/issues/190)) ([3d7bdc7](https://github.com/dynadoc/dynadoc/commit/3d7bdc74c6fa1db087166795dc4e446737eb4e3e)), refs [#156](https://github.com/dynadoc/dynadoc/issues/156)
+* **web:** give each design its own file instead of one at the drive root ([#161](https://github.com/dynadoc/dynadoc/issues/161)) ([04e5362](https://github.com/dynadoc/dynadoc/commit/04e5362e353630636322897f2597281271a76e28))
+* **web:** read a document's expiry from its own folder ([#196](https://github.com/dynadoc/dynadoc/issues/196)) ([b893053](https://github.com/dynadoc/dynadoc/commit/b893053eaf8ab7662a2c6cf4c31c05027a91f2a4)), refs [#70](https://github.com/dynadoc/dynadoc/issues/70)
+* **web:** show the in-app context menu on right-click ([#192](https://github.com/dynadoc/dynadoc/issues/192)) ([d08032c](https://github.com/dynadoc/dynadoc/commit/d08032c6971df059b16dbf91e39d2472d41cb1e1))
+
+
+### Performance
+
+* **desktop:** stop the dev server bundling dependencies twice ([#204](https://github.com/dynadoc/dynadoc/issues/204)) ([698756b](https://github.com/dynadoc/dynadoc/commit/698756bb1dc16aa904e669efea6ef2715417cae3))
+* **startup:** load the editor on demand and style the first screen ([#208](https://github.com/dynadoc/dynadoc/issues/208)) ([b7937d0](https://github.com/dynadoc/dynadoc/commit/b7937d0d28be94be8e9a5eb4d7d9c7368aa089ab))
+* **startup:** reuse dev builds and ship only what the app loads ([#214](https://github.com/dynadoc/dynadoc/issues/214)) ([34cf0e0](https://github.com/dynadoc/dynadoc/commit/34cf0e0b31c6c1f76b46213546b3cdd0667474b7)), refs [#213](https://github.com/dynadoc/dynadoc/issues/213)
+
 ## [1.5.1](https://github.com/dynadoc/dynadoc/compare/v1.5.0...v1.5.1) (2026-11-28)
 
 
