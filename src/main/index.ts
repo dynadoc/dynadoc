@@ -60,6 +60,11 @@ import * as yauzl from 'yauzl'
 import * as mkdirp from 'mkdirp'
 
 import Utils from './utils/Utils'
+import {
+  canHoldVariables,
+  findVariableUsages,
+  normalizeVariableQuery
+} from './search/variableSearch'
 import { loadNodePty } from './utils/optionalNative'
 
 import { spawn, execFile, exec } from 'child_process'
@@ -3160,6 +3165,8 @@ app.whenReady().then(async () => {
   type SearchFsPayload = {
     rootPath: string
     query: string
+    /** 'variable': the query names a variable, and its chips are the matches. */
+    mode?: 'text' | 'variable'
     isRegex?: boolean
     caseSensitive?: boolean
     wholeWord?: boolean
@@ -3390,9 +3397,11 @@ app.whenReady().then(async () => {
 
   async function searchInFiles(payload: SearchFsPayload) {
     const rootPath = String(payload?.rootPath || '').trim()
-    const query = String(payload?.query || '')
+    const mode = payload?.mode === 'variable' ? 'variable' : 'text'
+    const rawQuery = String(payload?.query || '')
+    const query = mode === 'variable' ? normalizeVariableQuery(rawQuery) : rawQuery
     if (!rootPath || !query) {
-      return { ok: true, files: [], totalMatches: 0, scannedFiles: 0, truncated: false }
+      return { ok: true, mode, files: [], totalMatches: 0, scannedFiles: 0, truncated: false }
     }
     if (!fs.existsSync(rootPath)) {
       return {
@@ -3413,7 +3422,10 @@ app.whenReady().then(async () => {
 
     let findMatches: ReturnType<typeof createTextMatcher>
     try {
-      findMatches = createTextMatcher(query, payload)
+      findMatches = createTextMatcher(query, {
+        ...payload,
+        isRegex: mode === 'text' && payload.isRegex
+      })
     } catch {
       return {
         ok: false,
@@ -3437,6 +3449,7 @@ app.whenReady().then(async () => {
 
     for (const filePath of files) {
       if (!isLikelyTextFile(filePath)) continue
+      if (mode === 'variable' && !canHoldVariables(filePath)) continue
 
       let buffer: Buffer
       try {
@@ -3452,9 +3465,19 @@ app.whenReady().then(async () => {
       const rawContent = buffer.toString('utf-8')
       const lowerPath = filePath.toLowerCase()
       const isHtml = lowerPath.endsWith('.html') || lowerPath.endsWith('.sddoc')
-      const content = isHtml ? stripHtmlForSearch(rawContent) : rawContent
-      const lines = content.split(/\r?\n/)
       const items: SearchFsMatch[] = []
+      let lines: string[] = []
+
+      if (mode === 'variable') {
+        const room = Math.min(maxMatchesPerFile, maxResults - totalMatches)
+        const usages = findVariableUsages(rawContent, query, room + 1)
+        items.push(...usages.slice(0, room))
+        totalMatches += items.length
+        truncated = usages.length > room
+      } else {
+        const content = isHtml ? stripHtmlForSearch(rawContent) : rawContent
+        lines = content.split(/\r?\n/)
+      }
 
       for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
         const lineText = lines[lineIndex]
@@ -3495,6 +3518,7 @@ app.whenReady().then(async () => {
 
     return {
       ok: true,
+      mode,
       files: grouped,
       totalMatches,
       scannedFiles: files.length,
