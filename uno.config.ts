@@ -18,14 +18,9 @@
  */
 // uno.config.ts
 // https://unocss.dev/integrations/svelte-scoped#configuration
-import {
-  defineConfig,
-  presetIcons,
-  presetUno,
-  transformerDirectives,
-  transformerVariantGroup
-} from 'unocss'
-import { presetDaisy } from 'unocss-preset-daisy'
+import { defineConfig, presetUno, transformerDirectives, transformerVariantGroup } from 'unocss'
+// Loading this took a second of each dev launch while `presetDaisy` is off below.
+// import { presetDaisy } from 'unocss-preset-daisy'
 // import phIcons from '@iconify-json/ph/icons.json'
 
 // import phIconsJson from '@iconify-json/ph/icons.json'
@@ -35,15 +30,12 @@ import { presetDaisy } from 'unocss-preset-daisy'
 // console.log(Object.keys(phIcons.icons)) // verify keys like 'copy', 'text-align-justify'
 
 export default defineConfig({
-  // The dev server builds virtual:uno.css from the classes it has seen so far,
-  // and the entry asks for it before any component is transformed. The missing
-  // classes are meant to follow over HMR, which the desktop config turns off, so
-  // they never arrived and the interface stayed half styled. Reading the sources
-  // up front makes the first sheet complete. Relative to the Vite root.
-  content: {
-    filesystem: ['src/**/*.svelte', 'src/**/*.tsx']
-  },
-  // Most candidates found in those files are script, not classes, and each one
+  // Which files are read for classes is set in the Vite configs, with
+  // `unoContent` from tools/uno-class-scan.mjs. It cannot be set here: this file
+  // is also part of the app (pdfExport.service.ts), and whatever `content` it has
+  // replaces the one from the Vite configs.
+
+  // Most candidates found in the sources are script, not classes, and each one
   // is tried against every rule. Skipping what cannot be a class cuts that pass
   // from about 2.8 s to 0.7 s for the same stylesheet.
   blocklist: [

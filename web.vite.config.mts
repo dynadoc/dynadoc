@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import UnoCSS from 'unocss/vite'
+import { unoContent } from './tools/uno-class-scan.mjs'
 import path from 'path'
 import sveltePreprocess from 'svelte-preprocess'
 import { sharedAliases } from './vite.alias'
@@ -12,8 +13,7 @@ export default defineConfig({
       '@radix-ui/react-avatar',
       'fuse.js',
       'tiptap-table-plus',
-      '@radix-ui/react-slot',
-      'unocss-preset-daisy'
+      '@radix-ui/react-slot'
     ],
     exclude: ['latex.js', 'rollup', 'fsevents']
   },
@@ -30,7 +30,8 @@ export default defineConfig({
       }
     }),
     UnoCSS({
-      configFile: path.resolve(__dirname, 'uno.config.ts')
+      configFile: path.resolve(__dirname, 'uno.config.ts'),
+      content: unoContent
     })
   ],
   root: './src/renderer',

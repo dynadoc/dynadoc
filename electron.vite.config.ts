@@ -25,6 +25,9 @@ import { sharedAliases } from './vite.alias'
 //     "vite-plugin-monaco-editor": "^1.1.0"
 // import monacoEditorPlugin from 'vite-plugin-monaco-editor'
 import UnoCSS from 'unocss/vite'
+import { reuseDevBuild } from './tools/dev-build-reuse.mjs'
+import { cacheSvelteCompile } from './tools/svelte-compile-cache.mjs'
+import { unoContent } from './tools/uno-class-scan.mjs'
 import fs from 'node:fs'
 // import path from 'node:path';
 // import svg  from 'vite-plugin-svgstring';
@@ -49,9 +52,34 @@ const isRendererDevServer = !process.argv
 // 2. Extract production dependencies (ignore devDependencies to keep startup fast)
 const allDependencies = Object.keys(packageJson.dependencies || {})
 
+// Plain JavaScript packages the main process uses. A build bundles them, so the
+// packaged app starts from one file and ships without node_modules. node-pty and
+// font-list stay external: both run native files from their own folder. Those two
+// are the packages electron-builder.yml lets through; keep the lists in step.
+const bundledMainDependencies = isRendererDevServer
+  ? []
+  : [
+      '@electron-toolkit/utils',
+      'chokidar',
+      'lodash',
+      'pdf-lib',
+      'uuid',
+      'ws',
+      'yauzl',
+      'yazl',
+      'yjs'
+    ]
+
+const svelteOptions = {
+  hot: false, // disable Svelte HMR
+  compilerOptions: {
+    runes: true
+  }
+}
+
 export default defineConfig({
   // root: "src/public",
-  main: {
+  main: reuseDevBuild('main', {
     build: {
       rollupOptions: {
         input: {
@@ -79,9 +107,9 @@ export default defineConfig({
     //     external: ['monaco-editor']
     //   }
     // },
-    plugins: [externalizeDepsPlugin()]
-  },
-  preload: {
+    plugins: [externalizeDepsPlugin({ exclude: bundledMainDependencies })]
+  }),
+  preload: reuseDevBuild('preload', {
     // plugins: []
     plugins: [externalizeDepsPlugin()],
     build: {
@@ -113,7 +141,7 @@ export default defineConfig({
         }
       }
     } */
-  },
+  }),
   renderer: {
     // The web dev server uses node_modules/.vite, and Vite discards a dependency
     // cache written under another config. Sharing the folder meant every switch
@@ -181,7 +209,7 @@ export default defineConfig({
       })(),
       // The editor is several hundred modules that the dev server compiles on
       // demand, so the first document used to wait for all of them. Compile
-      // them in the background as soon as the home screen has its last
+      // them in the background a moment after the home screen asks for its last
       // stylesheet: late enough not to slow the launch, and in the dev server's
       // memory rather than the app's.
       {
@@ -192,13 +220,15 @@ export default defineConfig({
           server.middlewares.use((req, _res, next) => {
             if (!warmed && req.url?.startsWith('/src/assets/main.css')) {
               warmed = true
-              for (const file of [
-                '/src/components/app/editor/Editor.svelte',
-                '/src/components/app/ribbon/Ribbon.svelte',
-                '/src/components/titleBar/StatusBar.svelte'
-              ]) {
-                void server.warmupRequest(file)
-              }
+              setTimeout(() => {
+                for (const file of [
+                  '/src/components/app/editor/Editor.svelte',
+                  '/src/components/app/ribbon/Ribbon.svelte',
+                  '/src/components/titleBar/StatusBar.svelte'
+                ]) {
+                  void server.warmupRequest(file)
+                }
+              }, 2000)
             }
             next()
           })
@@ -247,32 +277,11 @@ export default defineConfig({
         }
       })(),
       // svelte(),
-      svelte({
-        hot: false, // disable Svelte HMR
-        compilerOptions: {
-          runes: true
-        }
-      }),
+      cacheSvelteCompile(svelte(svelteOptions), svelteOptions),
       react(),
       UnoCSS({
         configFile: path.resolve(__dirname, 'uno.config.ts'),
-        // The renderer dev server runs with `hmr: false` (above). UnoCSS
-        // serves its stylesheet from the classes it has seen so far and sends
-        // the rest later over the HMR socket, which does not exist here, so a
-        // freshly started `npm run dev` rendered the shell with most utility
-        // classes missing until a manual reload. Scanning the sources up front
-        // puts every class in the first stylesheet served. Dev server only:
-        // a build sees the whole module graph anyway, and its output stays
-        // exactly as it was.
-        ...(isRendererDevServer
-          ? {
-              content: {
-                filesystem: [
-                  `${path.resolve(__dirname, 'src/renderer/src').replace(/\\/g, '/')}/**/*.{svelte,ts,html}`
-                ]
-              }
-            }
-          : {})
+        content: unoContent
       })
       // monacoEditorPlugin.default({}),
       // svg()
@@ -313,7 +322,6 @@ export default defineConfig({
         '@tiptap/extension-underline',
         '@xterm/addon-fit',
         '@xterm/xterm',
-        'unocss-preset-daisy',
         // Missed by Vite's scan. Also listed in web.vite.config.mts.
         'process'
         // 3. Force-include everything from  dependencies object at cold start
@@ -338,7 +346,10 @@ export default defineConfig({
         'videojs-record',
         'recordrtc' */
       ],
-      exclude: ['latex.js', 'rollup', 'fsevents']
+      exclude: ['latex.js', 'rollup', 'fsevents'],
+      // Source maps of the packages, not of our code: two thirds of what the
+      // first launch had to generate and write.
+      esbuildOptions: { sourcemap: false }
       // force: true  // PERF-FIX RC3: removed — was forcing full dep rebuild on every cold start, destroying V8 bytecode cache
     },
     ssr: {

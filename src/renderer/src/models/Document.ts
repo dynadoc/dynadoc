@@ -68,7 +68,6 @@ import {
 import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
 import { assetFilePaths } from '../utils/assetFiles'
 import { NavigationTab } from './Tab'
-import { type } from 'process'
 import SecurityHelpers from '../utils/SecurityHelpers'
 import { v4 as uuidv4 } from 'uuid'
 

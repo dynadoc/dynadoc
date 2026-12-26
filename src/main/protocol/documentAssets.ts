@@ -64,7 +64,10 @@ export function registerDocumentAssetScheme(): void {
         secure: true,
         supportFetchAPI: true,
         stream: true,
-        corsEnabled: true
+        corsEnabled: true,
+        // Chromium keeps compiled JavaScript for http(s) only unless a scheme
+        // asks for it. Without this every launch compiled the bundle again.
+        codeCache: true
       }
     }
   ])
