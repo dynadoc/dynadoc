@@ -165,6 +165,38 @@ export function parseImportFidelityReport(value: unknown): ImportFidelityReport 
   }
 }
 
+/**
+ * The reports file of a sheet: assets/sheet/Budget.json keeps its reports in
+ * assets/import-report/Budget.json. They stay out of the sheet folder because
+ * a published link takes the first .json there for the sheet when it cannot
+ * resolve its path (PublishedNodeLanding.svelte).
+ */
+export function storedReportsPath(sheetFile: string): string {
+  return sheetFile.replace(/[^\\/]+([\\/])([^\\/]+?)(\.[^.\\/]+)?$/, 'import-report$1$2.json')
+}
+
+/** The reports of a stored file, oldest first; one it cannot read is skipped. */
+export function parseStoredReports(text: string): ImportFidelityReport[] {
+  const data = safeJson(text)
+  if (!Array.isArray(data)) return []
+  return data
+    .map(parseImportFidelityReport)
+    .filter((report): report is ImportFidelityReport => report !== null)
+}
+
+/**
+ * The reports to store after an import. Replacing the whole workbook leaves
+ * nothing of the earlier imports, so their reports go too. "report" is null
+ * for a CSV, which has nothing to report.
+ */
+export function reportsAfterImport(
+  stored: ImportFidelityReport[],
+  report: ImportFidelityReport | null,
+  replacesAll: boolean
+): ImportFidelityReport[] {
+  return [...(replacesAll ? [] : stored), ...(report ? [report] : [])]
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text)

@@ -12,6 +12,7 @@ import EditorHelpers from '../../utils/EditorHelpers'
 import Utils from '../../utils/Utils'
 import { hasFidelityLoss, type ImportFidelityReport } from '../conversion/importFidelity'
 import { showImportFidelityReport } from '../conversion/importFidelityToast'
+import { storeSheetReport } from '../conversion/importReportStore'
 import { importXlsxFile, withDefinedNamesRestored } from '../conversion/xlsxImport'
 import { collectKeptNames, withFreeSheetNames, withSheetId } from '../conversion/xlsxImportFidelity'
 import { prepareSheetsForExport } from './spreadsheetExportCells'
@@ -518,6 +519,7 @@ export async function importSpreadsheetFileToActiveSheet(
   } finally {
     dismissProgress()
   }
+  await storeSheetReport(entry.rootPath, report, options.mode === 'replaceAll')
   if (report && hasFidelityLoss(report)) showImportFidelityReport(report)
   return report
 }

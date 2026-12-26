@@ -18,10 +18,15 @@
  *     items; "Keep the original" leaves the file on the drive unchanged and
  *     says the changes are not saved; "Save over the original" then writes the
  *     file, and "Save a copy" writes a copy next to it and leaves the original,
- *     both with the formula and the defined name back in Excel form.
+ *     both with the formula and the defined name back in Excel form;
  *   - formulas started from the viewer's toolbar (dynadoc#68): after AutoSum or
  *     the function dialog, the caret stays inside the parentheses, so a number
- *     typed or a cell clicked goes there.
+ *     typed or a cell clicked goes there;
+ *   - File > Import report shows the report again after it was closed: in the
+ *     viewer, and in a document, where it is stored apart from the sheets
+ *     (a published link would take it for one) and is still there after a
+ *     reload, until the sheet is deleted. A file that came through as it was shows no
+ *     panel, and its report is in the menu too.
  *
  * And the viewer draws its sheet again when its tab comes back from behind a
  * spreadsheet document, whose own redraw reaches the hidden viewer too (#171).
@@ -37,6 +42,7 @@ import { test, expect } from './support/fixtures'
 import type { Locator, Page } from '@playwright/test'
 import {
   createFromDashboard,
+  expectOpenDocumentPersisted,
   newTextDocument,
   openApp,
   switchToTab,
@@ -52,7 +58,7 @@ import {
   waitForSheet
 } from './support/sheet'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
 import { strToU8, unzipSync, zipSync } from 'fflate'
@@ -145,12 +151,149 @@ async function importAndKeepOriginal(
   return { name, onDrive, before, paused }
 }
 
+const reportPanel = (page: Page): Locator => page.getByRole('status', { name: 'Import report' })
+
+async function openReportFromFileMenu(page: Page): Promise<Locator> {
+  await page.getByTitle('File', { exact: true }).click()
+  await page.getByRole('button', { name: 'Import report' }).click()
+  await expect(reportPanel(page)).toBeVisible()
+  return reportPanel(page)
+}
+
+/** The bridge's part of an upload: the import reads the file from the drive. */
+async function acceptUploads(page: Page): Promise<void> {
+  await page.route('**/fs/upload?**', async (route) => {
+    const remote = new URL(route.request().url()).searchParams.get('path') || ''
+    const bytes = route.request().postDataBuffer()
+    if (!bytes) throw new Error('the upload has no body')
+    const onDrive = path.join(STUB_ROOT, remote)
+    mkdirSync(path.dirname(onDrive), { recursive: true })
+    writeFileSync(onDrive, bytes)
+    await route.fulfill({ json: { path: remote } })
+  })
+}
+
+/** Creates a text document and inserts a workbook in it, as a sheet. */
+async function insertInDocument(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await acceptUploads(page)
+  await newTextDocument(page)
+  await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Insert existing Excel Worksheet').click()
+  await (
+    await chooser
+  ).setFiles({
+    name,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer
+  })
+  const modal = page.getByRole('dialog', { name: 'Import Spreadsheet' })
+  await modal.getByRole('button', { name: 'Replace all worksheets' }).click()
+  await modal.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(modal).toBeHidden()
+  await waitForSheet(page)
+}
+
+/** The stored reports files on the drive that mention `name`. */
+function storedReports(name: string): string[] {
+  return readdirSync(STUB_ROOT, { recursive: true, encoding: 'utf8' }).filter(
+    (file) =>
+      path.basename(path.dirname(file)) === 'import-report' &&
+      readFileSync(path.join(STUB_ROOT, file), 'utf8').includes(name)
+  )
+}
+
+test('the report of a sheet in a document is stored with it and opens again after a reload', async ({
+  page,
+  guard
+}) => {
+  const name = `stored-${uniqueToken()}.xlsx`
+  await insertInDocument(page, name, await fixture())
+  await expect(reportPanel(page)).toContainText('Charts: 1 lost')
+  await reportPanel(page).getByRole('button', { name: 'Close' }).click()
+  const files = storedReports(name)
+  expect(files).toHaveLength(1)
+  const sheetFolder = path.join(STUB_ROOT, path.dirname(files[0]), '..', 'sheet')
+  expect(
+    readdirSync(sheetFolder).filter((file) =>
+      readFileSync(path.join(sheetFolder, file), 'utf8').startsWith('[')
+    ),
+    'no report among the sheets'
+  ).toEqual([])
+  await expectOpenDocumentPersisted()
+
+  // The guard cannot read an answer that lands during a reload, and reports it:
+  // reload once the app has made no call for two seconds.
+  let calls = -1
+  await expect
+    .poll(
+      () => {
+        const before = calls
+        calls = guard.stubCalls.length
+        return calls === before
+      },
+      { message: 'the app is done calling the bridge', intervals: [2_000], timeout: 30_000 }
+    )
+    .toBe(true)
+  await page.reload()
+  await waitForSheet(page)
+  await expect(reportPanel(page)).toHaveCount(0)
+  const report = await openReportFromFileMenu(page)
+  await expect(report).toContainText(`Imported ${name}, with differences`)
+  await expect(report).toContainText('Defined names: 1 approximated')
+  await expect(report).toContainText('Charts: 1 lost')
+})
+
+test('a file that came through as it was shows no panel, and its report is in the File menu', async ({
+  page
+}) => {
+  const workbook = new ExcelJS.Workbook()
+  const sheet = workbook.addWorksheet('Data')
+  sheet.getCell('A1').value = 2
+  sheet.getCell('A2').value = { formula: 'A1*2', result: 4 }
+  const name = `clean-${uniqueToken()}.xlsx`
+  await insertInDocument(page, name, Buffer.from(await workbook.xlsx.writeBuffer()))
+  await expect.poll(() => storedReports(name).length).toBe(1)
+  await expect(reportPanel(page)).toHaveCount(0)
+
+  const report = await openReportFromFileMenu(page)
+  await expect(report.getByRole('heading')).toHaveText(`Imported ${name}`)
+  await expect(report.getByRole('listitem')).toHaveText(['Formulas: 1 kept'])
+  await report.getByRole('button', { name: 'Close' }).click()
+
+  // Deleting the sheet takes its report out of the menu, and an empty sheet
+  // inserted next does not bring it back. The app asks in two dialogs, then shows the second
+  // one again once the sheet is gone.
+  await page.locator('.spreadsheet-node-view').hover()
+  await page.getByTitle('Delete spreadsheet').click()
+  await page
+    .getByRole('dialog')
+    .filter({ hasText: 'Remove this spreadsheet from the document?' })
+    .getByRole('button', { name: 'Delete' })
+    .click()
+  const warning = page.getByRole('dialog', { name: 'Delete embedded content?' })
+  await warning.getByRole('button', { name: 'Delete' }).click()
+  await expect(page.locator('.spreadsheet-node-view')).toHaveCount(0)
+  await warning.getByRole('button', { name: 'Cancel' }).click()
+  await expect(warning).toBeHidden()
+  await page.getByText('Worksheet', { exact: true }).first().click()
+  await page.getByText('Insert New Excel Worksheet').click()
+  await waitForSheet(page)
+  await page.getByTitle('File', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Document Properties' })).toBeVisible()
+  // The entry shows up a moment after the menu when there is a report.
+  await page.waitForTimeout(2_000)
+  await expect(page.getByRole('button', { name: 'Import report' })).toHaveCount(0)
+})
+
 test('an .xlsx computes its defined names, reports what it lost and asks before overwriting', async ({
   page
 }) => {
   const { paused } = await importAndKeepOriginal(page)
   await expect(paused.getByRole('button', { name: 'Save a copy' })).toBeVisible()
   await expect(paused.getByRole('button', { name: 'Save over the original' })).toBeVisible()
+  await expect(await openReportFromFileMenu(page)).toContainText('Charts: 1 lost')
 })
 
 const formulaBar = (page: Page): Locator =>
@@ -281,16 +424,7 @@ test('undoing an added sheet keeps the names shown and saved', async ({ page }) 
 test('a sheet of a document shows and takes the defined names of an imported .xlsx', async ({
   page
 }) => {
-  // The bridge's part of the upload: the import reads the file from the drive.
-  await page.route('**/fs/upload?**', async (route) => {
-    const remote = new URL(route.request().url()).searchParams.get('path') || ''
-    const bytes = route.request().postDataBuffer()
-    if (!bytes) throw new Error('the upload has no body')
-    const onDrive = path.join(STUB_ROOT, remote)
-    mkdirSync(path.dirname(onDrive), { recursive: true })
-    writeFileSync(onDrive, bytes)
-    await route.fulfill({ json: { path: remote } })
-  })
+  await acceptUploads(page)
   await newTextDocument(page)
   await page.getByRole('button', { name: 'Insert', exact: true }).first().click()
   await page.getByText('Worksheet', { exact: true }).first().click()

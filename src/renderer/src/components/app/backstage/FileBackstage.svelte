@@ -27,7 +27,8 @@
   import { openSealOptionsModal } from '../../../stores/sealOptionsModal.store'
   import { openConfirmModal } from '../../../stores/confirmModal.store'
   import { openSettingsModal } from '../../../stores/settingsModal.store'
-  import { _$_documentEditorsList } from '../../../stores/editor.store'
+  import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../stores/editor.store'
+  import { CustomSpreadsheetExtensionProps } from '../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
   import {
     getSlideDeckApi,
     isSlideDeckInfo
@@ -53,6 +54,9 @@
     exportActiveEditorToOdp
   } from '../../../services/export/docxExport.service'
   import { promptAndExportActiveSheet } from '../../../services/export/spreadsheetExchange.service'
+  import type { ImportFidelityReport } from '../../../services/conversion/importFidelity'
+  import { showImportFidelityReport } from '../../../services/conversion/importFidelityToast'
+  import { loadImportReports } from '../../../services/conversion/importReportStore'
   import {
     isSecureLeaseAvailable,
     notifySecureLeaseRequired
@@ -164,6 +168,7 @@
   let cacheDir = $state('')
   let snapshots = $state<{ path: string; createdAt: string; size: number; modTime: string }[]>([])
   let snapshotTimer: number | null = null
+  let importReports = $state.raw<ImportFidelityReport[]>([])
 
   const activeDoc = $derived.by(() => editors.find((editor) => editor.isActive))
   const hasActiveDoc = $derived.by(() => Boolean(activeDoc))
@@ -930,6 +935,37 @@
     })
   }
 
+  /** The data files of the sheets in the active document, each once. */
+  function activeSheetFiles(): string[] {
+    const files: string[] = []
+    _$_wysiwygEditorsList.getActive2()?.state.doc.descendants((node) => {
+      if (node.type.name !== CustomSpreadsheetExtensionProps.name) return
+      const { src } = node.attrs
+      if (src && !files.includes(src)) files.push(src)
+    })
+    return files
+  }
+
+  // Looked up each time the menu opens: a sheet may have been imported or
+  // deleted since.
+  $effect(() => {
+    importReports = []
+    const doc = activeDoc?.document
+    if (!open || !doc) return
+    let cancelled = false
+    void loadImportReports(doc.path, activeSheetFiles()).then((reports) => {
+      if (!cancelled) importReports = reports
+    })
+    return () => {
+      cancelled = true
+    }
+  })
+
+  function handleImportReport(): void {
+    showImportFidelityReport(...importReports)
+    closeFileBackstage()
+  }
+
   function togglePin(file: RecentFile): void {
     if (!file?.id) return
     _$_pinnedRecentDocuments.update((list) => {
@@ -1115,6 +1151,15 @@
         {/if}
 
         <div class="px-4 mt-4 pt-4 border-t border-base-200">
+          {#if importReports.length}
+            <button
+              class="w-full flex items-center px-4 py-2 text-[12px] opacity-50 hover:opacity-100 transition-opacity"
+              onclick={handleImportReport}
+            >
+              <i class="ph-light ph-clipboard-text mr-3"></i>
+              {t('Import report')}
+            </button>
+          {/if}
           <button
             class="w-full flex items-center px-4 py-2 text-[12px] opacity-50 hover:opacity-100 transition-opacity"
             onclick={handleDocumentProperties}
