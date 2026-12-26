@@ -204,19 +204,23 @@ function ensureUniqueSheetIds(sheets: any[], existingIds: Set<string>) {
   })
 }
 
-async function createFileFromPath(filePath: string) {
+async function createFileFromPath(filePath: string): Promise<File> {
+  // The drive first: the file may have changed there since it was picked, by an
+  // edit in the spreadsheet viewer for one (dynadoc#131). The picked file, still
+  // in memory, only serves when the drive cannot give it.
+  try {
+    return await readFileFromDrive(filePath)
+  } catch (error) {
+    const isTemporary = filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
+    const picked = getUploadedFile(filePath) || (isTemporary ? getLastUploadedFile() : null)
+    if (!picked) throw error
+    console.warn('[SpreadsheetImport] drive read failed, using the picked file', error)
+    return picked
+  }
+}
+
+async function readFileFromDrive(filePath: string): Promise<File> {
   // An .xls stays as it is: importXlsxFile() converts it and says so in its report.
-  const cached = getUploadedFile(filePath)
-  if (cached) {
-    return cached
-  }
-  const fallback =
-    filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
-      ? getLastUploadedFile()
-      : null
-  if (fallback) {
-    return fallback
-  }
   const shouldDebug = (() => {
     try {
       return localStorage.getItem('ddoc.upload.debug') === 'true'
@@ -242,7 +246,8 @@ async function createFileFromPath(filePath: string) {
     }
     throw new Error('Empty file data')
   }
-  const name = nodeApi.path.basename(filePath)
+  // An upload may be stored under another name: the picked file has the user's.
+  const name = getUploadedFile(filePath)?.name || nodeApi.path.basename(filePath)
   const ext = nodeApi.path.extname(name).toLowerCase()
   const type = ext === '.csv'
     ? 'text/csv'
