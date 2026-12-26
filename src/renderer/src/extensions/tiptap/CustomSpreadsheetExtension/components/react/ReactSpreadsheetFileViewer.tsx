@@ -4,6 +4,7 @@ import '@fortune-sheet/react/dist/index.css'
 import '../../libs/fortune-sheet/direction.css'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
+import Platform from '../../../../../libs/platform'
 import EditorHelpers from '../../../../../utils/EditorHelpers'
 import { nodeApi } from '../../../../../utils/shims/node'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
@@ -16,6 +17,7 @@ import {
 } from '../../../../../services/conversion/importFidelity'
 import { showImportFidelityReport } from '../../../../../services/conversion/importFidelityToast'
 import { fitGridToHost } from '../../utils/fitGridToHost'
+import { GRID_LANGUAGE } from '../../utils/gridLanguage'
 import { rememberViewerReport } from '../../../../../services/conversion/importReportStore'
 import {
   importXlsxFile,
@@ -31,6 +33,15 @@ import { useCellEditorCaret } from './useCellEditorCaret'
 import { useDefinedNames } from './useDefinedNames'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
+
+// Room on the right for the "Convert to Dynadoc" button, which floats there.
+// The viewer is dark in both themes, so the bars do not take the page's colour.
+const barStyle: React.CSSProperties = {
+  flex: 'none',
+  padding: '6px 160px 6px 10px',
+  fontSize: 12,
+  color: '#e2e8f0'
+}
 
 function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -140,17 +151,32 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     }
   }
 
-  const saveNow = async (closing = false) => {
+  // On the web the copy goes next to the original. The desktop app may only write
+  // files the user named, so there the user says where; null when they cancel.
+  const chooseCopyPath = async (original: string): Promise<string | null> => {
+    const suggested = await freeCopyPath(original)
+    if (!Platform.isDesktopPlatform) return suggested
+    return window.api.saveDialogFile({
+      title: 'Save a copy',
+      defaultPath: suggested,
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }]
+    })
+  }
+
+  /** Returns whether the file was written. */
+  const saveNow = async (closing = false): Promise<boolean> => {
     try {
       const workbook = sheetRef.current || lastWorkbookRef.current
-      if (!workbook) return
+      if (!workbook) return false
       let target = filePathRef.current
       let savedToCopy = false
       if (!(await mayOverwrite(closing))) {
         // Closed while the original is not to be overwritten (nobody answered
         // yet, or "Keep the original"): keep the edits in a copy.
-        if (!closing) return
-        target = await freeCopyPath(filePathRef.current)
+        if (!closing) return false
+        const copy = await chooseCopyPath(filePathRef.current)
+        if (!copy) return false
+        target = copy
         savedToCopy = true
       }
       const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
@@ -179,20 +205,26 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
           setPaused(
             `Changes are not saved to ${reportRef.current.source.name}: its defined names and array formulas could not be written back.`
           )
-          return
+          return false
         }
         bytes = restored.bytes
       }
       // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
       await EditorHelpers.writeBinaryFileEnsuringDirAsync(target, bytes)
+      setPaused(null)
       if (savedToCopy) {
         void openAlertModal({
           title: 'Changes saved to a copy',
-          message: `The spreadsheet was closed before its changes could be saved over ${nodeApi.path.basename(filePathRef.current)}. They are in ${nodeApi.path.basename(target)}, next to it; the original is left as it was.`
+          message: `The spreadsheet was closed before its changes could be saved over ${nodeApi.path.basename(filePathRef.current)}. They are in ${nodeApi.path.basename(target)}; the original is left as it was.`
         })
       }
+      return true
     } catch (err) {
       console.warn('Failed to save spreadsheet file', err)
+      const message = `Changes could not be saved to ${nodeApi.path.basename(filePathRef.current)}.`
+      if (closing) void openAlertModal({ title: 'Changes not saved', message })
+      else setPaused(message)
+      return false
     }
   }
 
@@ -204,15 +236,26 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
 
   const saveCopy = async () => {
     const original = filePathRef.current
-    const copy = await freeCopyPath(original)
+    const copy = await chooseCopyPath(original)
+    if (!copy) return
+    if (copy === original) {
+      saveOverOriginal()
+      return
+    }
+    const before = { type: fileTypeRef.current, decision: decisionRef.current }
     filePathRef.current = copy
     fileTypeRef.current = 'xlsx'
     decisionRef.current = 'overwrite'
-    setPaused(null)
+    if (!(await saveNow())) {
+      // The bar stays, and says that the copy was not saved.
+      filePathRef.current = original
+      fileTypeRef.current = before.type
+      decisionRef.current = before.decision
+      return
+    }
     setSavingTo(
       `Saving to ${nodeApi.path.basename(copy)}; ${nodeApi.path.basename(original)} is left as it was.`
     )
-    void saveNow()
   }
 
   const scheduleSave = () => {
@@ -318,7 +361,8 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     }
   }, [filePath])
 
-  useEffect(() => fitGridToHost(hostRef.current), [])
+  // The grid's own box, which gets shorter when a bar shows above it.
+  useEffect(() => fitGridToHost(gridRef.current), [loading, error])
 
   useCellEditorCaret(hostRef, !readOnly)
 
@@ -326,6 +370,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     <div
       ref={hostRef}
       className="react-spreadsheet-file-viewer"
+      style={{ display: 'flex', flexDirection: 'column' }}
       // FortuneSheet only supports LTR layout: keep it LTR under an RTL page
       dir="ltr"
       tabIndex={0}
@@ -352,13 +397,20 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         <div
           className="react-spreadsheet-file-paused"
           role="alert"
-          style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', fontSize: 12 }}
+          style={{
+            ...barStyle,
+            display: 'flex',
+            gap: 8,
+            alignItems: 'center',
+            background: '#fef3c7',
+            color: '#78350f'
+          }}
         >
           <span>{paused}</span>
-          <button type="button" onClick={saveOverOriginal}>
+          <button type="button" className="btn btn-xs" onClick={saveOverOriginal}>
             Save over the original
           </button>
-          <button type="button" onClick={() => void saveCopy()}>
+          <button type="button" className="btn btn-xs" onClick={() => void saveCopy()}>
             Save a copy
           </button>
         </div>
@@ -367,7 +419,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         <div
           className="react-spreadsheet-file-saving-to"
           role="status"
-          style={{ padding: '6px 10px', fontSize: 12 }}
+          style={barStyle}
         >
           {savingTo}
         </div>
@@ -377,11 +429,14 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
       ) : error ? (
         <div className="react-spreadsheet-file-loading">{error}</div>
       ) : (
-        // No box of its own: the grid is laid out in the viewer itself.
-        <div ref={gridRef} style={{ display: 'contents' }}>
+        // A box of its own, below the bars. app.css, which comes with the sheet
+        // editor, places every grid at the top of the nearest positioned box:
+        // without this one the grid covers the bars.
+        <div ref={gridRef} style={{ position: 'relative', flex: '1 1 0', minHeight: 0 }}>
           <Workbook
             key={key}
             ref={sheetRef}
+            lang={GRID_LANGUAGE}
             data={sheets.length ? sheets : [{ id: 'sheet-1', name: 'Sheet1', celldata: [] }]}
             allowEdit={!readOnly}
             showToolbar={!readOnly}
