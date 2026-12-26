@@ -101,6 +101,35 @@ try {
     []
   )
   check('nor is markup inside a style or a script', find(`<script>${chip('client')}</script>`), [])
+  check('no more than the limit', findVariableUsages(page, 'client', 1), [first])
+
+  // The search runs in the main process: twice the text must take about twice
+  // the time, not four times, or a large document freezes the app. The ratio,
+  // not the duration, so a slow machine does not fail it.
+  const paragraph = `<p>${'lorem ipsum '.repeat(30)}</p>`
+  const documents = {
+    'text around one chip': (count) => paragraph.repeat(count) + chip('client'),
+    'a chip per paragraph': (count) => `<p>x ${chip('client')}</p>`.repeat(count * 3),
+    'one long line of chips': (count) => `x ${chip('client')}`.repeat(count * 3)
+  }
+  for (const [what, make] of Object.entries(documents)) {
+    const time = (html) => {
+      const runs = [1, 2, 3].map(() => {
+        const start = performance.now()
+        findVariableUsages(html, 'client', 301)
+        return performance.now() - start
+      })
+      return Math.min(...runs)
+    }
+    time(make(1000))
+    const ratio = time(make(16000)) / time(make(2000))
+    check(
+      `${what}: 8 times the size, not 25 times the time (${ratio.toFixed(1)})`,
+      ratio < 25,
+      true
+    )
+  }
+
   check(
     'only HTML documents are read',
     ['a/index.html', 'a/b.HTM', 'a/index.sddoc', 'vars.json', 'notes.md'].map(canHoldVariables),

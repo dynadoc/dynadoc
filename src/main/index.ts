@@ -3470,16 +3470,18 @@ app.whenReady().then(async () => {
       const rawContent = buffer.toString('utf-8')
       const lowerPath = filePath.toLowerCase()
       const isHtml = lowerPath.endsWith('.html') || lowerPath.endsWith('.sddoc')
-      const content = isHtml ? stripHtmlForSearch(rawContent) : rawContent
-      const lines = mode === 'variable' ? [] : content.split(/\r?\n/)
       const items: SearchFsMatch[] = []
+      let lines: string[] = []
 
       if (mode === 'variable') {
-        const usages = findVariableUsages(rawContent, query)
         const room = Math.min(maxMatchesPerFile, maxResults - totalMatches)
+        const usages = findVariableUsages(rawContent, query, room + 1)
         items.push(...usages.slice(0, room))
         totalMatches += items.length
         truncated = usages.length > room
+      } else {
+        const content = isHtml ? stripHtmlForSearch(rawContent) : rawContent
+        lines = content.split(/\r?\n/)
       }
 
       for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
