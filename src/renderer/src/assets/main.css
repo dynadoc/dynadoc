@@ -286,8 +286,17 @@
    theme class they key off (.dark on <html>) sits outside every component,
    and Svelte prunes a scoped selector whose elements it cannot see. */
 
+/* Dans une fenêtre basse, le rail défile : ses boutons gardent leurs 44 px au
+   lieu de s'écraser. Barre masquée, elle décalerait la colonne d'icônes. */
 .dash-rail {
   width: 68px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dash-rail > * {
+  flex-shrink: 0;
 }
 
 .dash-rail--open {
