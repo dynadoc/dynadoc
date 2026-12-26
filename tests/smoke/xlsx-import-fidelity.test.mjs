@@ -426,10 +426,12 @@ check(
   const other = { ...clean, source: { name: 'y.xlsx', kind: 'xlsx' } }
   const names = (reports) => json(reports.map((report) => report.source.name))
   check(
-    'the reports file sits next to the data of the sheet',
+    'the reports file has the name of the sheet, outside the sheet folder',
     M.storedReportsPath('/home/a.b/assets/sheet/Sheet 1.json') ===
-      '/home/a.b/assets/sheet/Sheet 1.import-report.json' &&
-      M.storedReportsPath('C:\\a.b\\sheet\\Budget') === 'C:\\a.b\\sheet\\Budget.import-report.json'
+      '/home/a.b/assets/import-report/Sheet 1.json' &&
+      M.storedReportsPath('C:\\a.b\\sheet\\Budget.v2.json') ===
+        'C:\\a.b\\import-report\\Budget.v2.json' &&
+      M.storedReportsPath('assets/sheet/Budget') === 'assets/import-report/Budget.json'
   )
   check(
     'an import into part of the workbook adds its report, replacing it all starts over',

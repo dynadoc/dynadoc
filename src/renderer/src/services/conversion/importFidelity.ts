@@ -165,12 +165,14 @@ export function parseImportFidelityReport(value: unknown): ImportFidelityReport 
   }
 }
 
-/** Ends the name of the file that keeps the import reports of one sheet. */
-export const STORED_REPORTS_SUFFIX = '.import-report.json'
-
-/** The reports file of a sheet: next to its data file, under the same name. */
+/**
+ * The reports file of a sheet: assets/sheet/Budget.json keeps its reports in
+ * assets/import-report/Budget.json. They stay out of the sheet folder because
+ * a published link takes the first .json there for the sheet when it cannot
+ * resolve its path (PublishedNodeLanding.svelte).
+ */
 export function storedReportsPath(sheetFile: string): string {
-  return sheetFile.replace(/\.[^.\\/]+$/, '') + STORED_REPORTS_SUFFIX
+  return sheetFile.replace(/[^\\/]+([\\/])([^\\/]+?)(\.[^.\\/]+)?$/, 'import-report$1$2.json')
 }
 
 /** The reports of a stored file, oldest first; one it cannot read is skipped. */

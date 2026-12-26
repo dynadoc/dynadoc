@@ -1,7 +1,6 @@
 import { nodeApi } from '../../utils/shims/node'
 import { writeFileEnsuringDirAsync } from '../../utils/documentFileUtils'
 import {
-  STORED_REPORTS_SUFFIX,
   parseStoredReports,
   reportsAfterImport,
   storedReportsPath,
@@ -9,8 +8,8 @@ import {
 } from './importFidelity'
 
 // Where import reports are kept so File > Import report can show them again.
-// A sheet of a document keeps them in a file next to its data, inside the
-// document folder. An .xlsx open in the spreadsheet viewer is not a document:
+// A sheet of a document keeps them in a file of its own in the document folder
+// (storedReportsPath). An .xlsx open in the spreadsheet viewer is not a document:
 // its report is made again each time it opens, and only held here.
 
 const viewerReports = new Map<string, ImportFidelityReport>()
@@ -45,19 +44,23 @@ export async function storeSheetReport(
   }
 }
 
-/** The reports of a document's sheets, or of the file the viewer shows. */
-export async function loadImportReports(document: {
-  path?: string
-  cachePath?: string
-  listAssetsAsync: (type: 'SHEET') => Promise<string[]>
-}): Promise<ImportFidelityReport[]> {
-  const viewed = viewerReports.get(document.path || '')
+/**
+ * The reports of the file the viewer shows, or of the sheets of a document.
+ * `sheetFiles` are the data files of the sheets the document holds now: the
+ * reports of a sheet that was deleted stay on the drive but are not shown.
+ */
+export async function loadImportReports(
+  documentPath: string,
+  sheetFiles: string[]
+): Promise<ImportFidelityReport[]> {
+  const viewed = viewerReports.get(documentPath)
   if (viewed) return [viewed]
-  if (!document.cachePath) return []
   try {
-    const files = await document.listAssetsAsync('SHEET')
     const reports = await Promise.all(
-      files.filter((file) => file.endsWith(STORED_REPORTS_SUFFIX)).map(readReports)
+      sheetFiles.map(async (sheetFile) => {
+        const file = storedReportsPath(sheetFile)
+        return (await nodeApi.fsPromises.exists(file)) ? readReports(file) : []
+      })
     )
     return reports.flat()
   } catch (error) {

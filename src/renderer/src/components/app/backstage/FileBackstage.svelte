@@ -27,7 +27,8 @@
   import { openSealOptionsModal } from '../../../stores/sealOptionsModal.store'
   import { openConfirmModal } from '../../../stores/confirmModal.store'
   import { openSettingsModal } from '../../../stores/settingsModal.store'
-  import { _$_documentEditorsList } from '../../../stores/editor.store'
+  import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../stores/editor.store'
+  import { CustomSpreadsheetExtensionProps } from '../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
   import {
     getSlideDeckApi,
     isSlideDeckInfo
@@ -929,13 +930,25 @@
     })
   }
 
-  // Looked up each time the menu opens: an import may have happened since.
+  /** The data files of the sheets in the active document, each once. */
+  function activeSheetFiles(): string[] {
+    const files: string[] = []
+    _$_wysiwygEditorsList.getActive2()?.state.doc.descendants((node) => {
+      if (node.type.name !== CustomSpreadsheetExtensionProps.name) return
+      const { src } = node.attrs
+      if (src && !files.includes(src)) files.push(src)
+    })
+    return files
+  }
+
+  // Looked up each time the menu opens: a sheet may have been imported or
+  // deleted since.
   $effect(() => {
     importReports = []
     const doc = activeDoc?.document
     if (!open || !doc) return
     let cancelled = false
-    void loadImportReports(doc).then((reports) => {
+    void loadImportReports(doc.path, activeSheetFiles()).then((reports) => {
       if (!cancelled) importReports = reports
     })
     return () => {
