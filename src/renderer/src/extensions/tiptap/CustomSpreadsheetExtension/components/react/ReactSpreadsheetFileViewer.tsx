@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Workbook } from '@fortune-sheet/react'
 import '@fortune-sheet/react/dist/index.css'
 import '../../libs/fortune-sheet/direction.css'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 import EditorHelpers from '../../../../../utils/EditorHelpers'
 import { nodeApi } from '../../../../../utils/shims/node'
@@ -27,6 +27,7 @@ import {
 import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
 import { withInitialSelection } from '../../utils/initialSelection'
 import { useCellEditorCaret } from './useCellEditorCaret'
+import { useDefinedNames } from './useDefinedNames'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
 
@@ -54,6 +55,15 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   // The workbook API of the last edit, for the save that runs on close,
   // when the Workbook ref is already gone.
   const lastWorkbookRef = useRef<any>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
+  const beforeUpdateCell = useDefinedNames({
+    workbookRef: sheetRef,
+    containerRef: gridRef,
+    ready: !loading && !error,
+    readOnly,
+    baseNamesRef: namesRef
+  })
+  const sheetHooks = useMemo(() => ({ beforeUpdateCell }), [beforeUpdateCell])
 
   const toBuffer = (input: any) => {
     if (!input) return Buffer.from([])
@@ -365,15 +375,19 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
       ) : error ? (
         <div className="react-spreadsheet-file-loading">{error}</div>
       ) : (
-        <Workbook
-          key={key}
-          ref={sheetRef}
-          data={sheets.length ? sheets : [{ id: 'sheet-1', name: 'Sheet1', celldata: [] }]}
-          allowEdit={!readOnly}
-          showToolbar={!readOnly}
-          showFormulaBar={!readOnly}
-          onOp={() => scheduleSave()}
-        />
+        // No box of its own: the grid is laid out in the viewer itself.
+        <div ref={gridRef} style={{ display: 'contents' }}>
+          <Workbook
+            key={key}
+            ref={sheetRef}
+            data={sheets.length ? sheets : [{ id: 'sheet-1', name: 'Sheet1', celldata: [] }]}
+            allowEdit={!readOnly}
+            showToolbar={!readOnly}
+            showFormulaBar={!readOnly}
+            hooks={sheetHooks}
+            onOp={() => scheduleSave()}
+          />
+        </div>
       )}
     </div>
   )

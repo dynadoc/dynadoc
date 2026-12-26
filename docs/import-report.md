@@ -92,6 +92,10 @@ edits and the saved snapshot:
 - `xlsxWorkbook` on the first sheet's A1: every defined name of the workbook
   (print areas and names used only by validation lists or charts included).
 
+In the grid, the formula bar and the cell editor show `xlsxFormula` while the
+cell still computes it, and a formula typed or edited with a name of the
+workbook gets the same keys (`useDefinedNames.ts`).
+
 The export (`restoreXlsxExport`) writes them back, unless the formula was
 edited since. Clearing A1 with Delete removes the copy of the name list kept
 there. The spreadsheet viewer, which saves over the original file, also holds
@@ -105,6 +109,16 @@ not written back, since the link to that workbook is not kept.
 
 - The report is not stored with the document, so it cannot be opened again
   after the panel is closed.
-- The formula bar shows the formula with names written out, and a formula
-  typed with a name gives `#NAME?`.
+- Names do not follow inserted or deleted rows and columns: the name list keeps
+  the references of the file. The formulas already in the sheet follow, and are
+  then shown and exported with the names written out; a formula typed
+  afterwards uses the reference of the file.
+- Names do not follow a renamed sheet either: a name whose reference is on that
+  sheet keeps the old sheet name. A formula typed with it afterwards gives
+  `#NAME?`, and the export leaves the name out.
+- A formula copied or filled to another cell keeps its names only if no other
+  reference in it moves: `=TauxTVA*1000` does, while `=B1*TauxTVA`, whose `B1`
+  becomes `C1`, is then shown and exported with its names written out.
+- A formula that mixes a name and an `@variable` gives `#NAME?`, as does a name
+  with a relative reference.
 - The Word converter does not produce a report (#142).

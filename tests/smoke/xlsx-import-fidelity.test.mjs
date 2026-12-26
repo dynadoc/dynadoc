@@ -467,6 +467,35 @@ check(
     json(['My sheet', 'Data']),
   json(M.referencedSheets(`SUM('My sheet'!A1:A2)+Data!B1+[1]Prices!A1`))
 )
+const sheetsOfNames = ['One', 'Two', 'Data', 'Price list']
+const typed = M.cellForNamedFormula('=A1*net+LEN("Net")', names, 'Two', sheetsOfNames)
+check(
+  'a formula typed with a name computes with the name written out and keeps what was typed',
+  json(typed) ===
+    json({
+      f: '=A1*Data!$D$1+LEN("Net")',
+      xlsxFormula: '=A1*net+LEN("Net")',
+      xlsxNames: [{ name: 'Net', ref: 'Data!$D$1' }]
+    }),
+  json(typed)
+)
+check(
+  'text, a formula without a name, and a name on a sheet that is not there are left as typed',
+  ['Net', '=A1+"Net"', '=SUM(A1:A3)', '=SUM(Prices)'].every(
+    (input) => M.cellForNamedFormula(input, names, 'Two', ['One', 'Two', 'Data']) === null
+  )
+)
+check(
+  'the formula with its names is shown while the cell computes it, not once the cell changed',
+  M.namedFormulaOf(typed, 'Two') === '=A1*net+LEN("Net")' &&
+    M.namedFormulaOf({ ...typed, f: '=A2*Data!$D$1' }, 'Two') === null &&
+    M.namedFormulaOf(
+      { v: 5, xlsxFormula: typed.xlsxFormula, xlsxNames: typed.xlsxNames },
+      'Two'
+    ) === null &&
+    M.namedFormulaOf({ f: '=A1' }, 'Two') === null &&
+    M.namedFormulaOf(null, 'Two') === null
+)
 const renumbered = M.withSheetId({ id: 'a', name: 'S', calcChain: [{ r: 0, c: 0, id: 'a' }] }, 'b')
 check(
   'a new sheet id follows into the calculation chain',
