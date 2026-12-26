@@ -421,6 +421,35 @@ check(
   M.parseImportFidelityReport({ ...clean, version: 2 }) === null
 )
 
+// --- reports kept with the document -----------------------------------------
+{
+  const other = { ...clean, source: { name: 'y.xlsx', kind: 'xlsx' } }
+  const names = (reports) => json(reports.map((report) => report.source.name))
+  check(
+    'the reports file sits next to the data of the sheet',
+    M.storedReportsPath('/home/a.b/assets/sheet/Sheet 1.json') ===
+      '/home/a.b/assets/sheet/Sheet 1.import-report.json' &&
+      M.storedReportsPath('C:\\a.b\\sheet\\Budget') === 'C:\\a.b\\sheet\\Budget.import-report.json'
+  )
+  check(
+    'an import into part of the workbook adds its report, replacing it all starts over',
+    names(M.reportsAfterImport([clean], other, false)) === json(['x.xlsx', 'y.xlsx']) &&
+      names(M.reportsAfterImport([clean], other, true)) === json(['y.xlsx'])
+  )
+  check(
+    'a CSV adds no report, and drops the earlier ones when it replaces everything',
+    names(M.reportsAfterImport([clean], null, false)) === json(['x.xlsx']) &&
+      names(M.reportsAfterImport([clean], null, true)) === json([])
+  )
+  check(
+    'stored reports read back as they were; an unknown version or a broken file is skipped',
+    json(M.parseStoredReports(JSON.stringify([clean, { ...clean, version: 2 }, other]))) ===
+      json([clean, other]) &&
+      json(M.parseStoredReports('{"version":1')) === json([]) &&
+      json(M.parseStoredReports('{}')) === json([])
+  )
+}
+
 // --- defined names and sheet references, on their own -----------------------
 const names = [
   { name: 'Rate', ref: '0.2' },

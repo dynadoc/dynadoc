@@ -7,7 +7,8 @@ import {
 
 // The short report shown after an Office import that did not come through
 // as it was: one line per kind, why something was approximated or lost and
-// where, and whether the report is complete. It stays until it is closed.
+// where, and whether the report is complete. It stays until it is closed, and
+// File > Import report opens it again (importReportStore.ts).
 
 const STYLE_ID = 'dynadoc-import-fidelity-report'
 
@@ -34,6 +35,7 @@ function ensureStyles(): void {
       line-height: 1.45;
     }
     .import-fidelity-report h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+    .import-fidelity-report * + h2 { margin-top: 14px; }
     .import-fidelity-report ul { margin: 0; padding-left: 16px; }
     .import-fidelity-report .notes { color: rgba(255, 255, 255, 0.65); margin-top: 8px; }
     .import-fidelity-report button {
@@ -50,16 +52,7 @@ function ensureStyles(): void {
   document.head.appendChild(style)
 }
 
-/** Shows `report`; returns a function that removes it. */
-export function showImportFidelityReport(report: ImportFidelityReport): () => void {
-  ensureStyles()
-  document.querySelectorAll('.import-fidelity-report').forEach((old) => old.remove())
-
-  const panel = document.createElement('section')
-  panel.className = 'import-fidelity-report'
-  panel.setAttribute('role', 'status')
-  panel.setAttribute('aria-label', 'Import report')
-
+function appendReport(panel: HTMLElement, report: ImportFidelityReport): void {
   const title = document.createElement('h2')
   title.textContent = hasFidelityLoss(report)
     ? `Imported ${report.source.name}, with differences`
@@ -89,6 +82,18 @@ export function showImportFidelityReport(report: ImportFidelityReport): () => vo
     }
     panel.appendChild(details)
   }
+}
+
+/** Shows `reports` in one panel; returns a function that removes it. */
+export function showImportFidelityReport(...reports: ImportFidelityReport[]): () => void {
+  ensureStyles()
+  document.querySelectorAll('.import-fidelity-report').forEach((old) => old.remove())
+
+  const panel = document.createElement('section')
+  panel.className = 'import-fidelity-report'
+  panel.setAttribute('role', 'status')
+  panel.setAttribute('aria-label', 'Import report')
+  for (const report of reports) appendReport(panel, report)
 
   const close = document.createElement('button')
   close.type = 'button'

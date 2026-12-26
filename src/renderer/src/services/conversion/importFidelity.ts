@@ -165,6 +165,36 @@ export function parseImportFidelityReport(value: unknown): ImportFidelityReport 
   }
 }
 
+/** Ends the name of the file that keeps the import reports of one sheet. */
+export const STORED_REPORTS_SUFFIX = '.import-report.json'
+
+/** The reports file of a sheet: next to its data file, under the same name. */
+export function storedReportsPath(sheetFile: string): string {
+  return sheetFile.replace(/\.[^.\\/]+$/, '') + STORED_REPORTS_SUFFIX
+}
+
+/** The reports of a stored file, oldest first; one it cannot read is skipped. */
+export function parseStoredReports(text: string): ImportFidelityReport[] {
+  const data = safeJson(text)
+  if (!Array.isArray(data)) return []
+  return data
+    .map(parseImportFidelityReport)
+    .filter((report): report is ImportFidelityReport => report !== null)
+}
+
+/**
+ * The reports to store after an import. Replacing the whole workbook leaves
+ * nothing of the earlier imports, so their reports go too. "report" is null
+ * for a CSV, which has nothing to report.
+ */
+export function reportsAfterImport(
+  stored: ImportFidelityReport[],
+  report: ImportFidelityReport | null,
+  replacesAll: boolean
+): ImportFidelityReport[] {
+  return [...(replacesAll ? [] : stored), ...(report ? [report] : [])]
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text)
