@@ -4,6 +4,7 @@ import Utils from './Utils'
 import { defaultPaginationOptions } from '../extensions/tiptap/utils/common.utils'
 import { nodeApi } from './shims/node'
 import { pickUniqueName } from './uniqueName'
+import { queueFileWrite } from './fileWriteQueue'
 import {
   convertDocxFileToHtml,
   convertHtmlFileToDocx,
@@ -193,46 +194,20 @@ function extractPageFormatFromHtml(html: string): {
   }
 }
 
+/** Does not wait for the write; the ones of a same file still run in order. */
 export function writeFileEnsuringDir(
   filePath: string,
   content: string | Buffer | Uint8Array = '',
   encoding?: string
-) {
-  console.log('writeFileSyncwriteFileSync writeFileEnsuringDir', { filePath, content })
-
-  const safePath = normalizePathForPlatform(filePath)
+): void {
+  // Thrown at once, not logged later: at startup the drive may not be there
+  // yet, and the callers handle that.
   if (!nodeApi.fsPromises?.mkdir || !nodeApi.path?.dirname || !nodeApi.fsPromises?.writeFile) {
     throw new Error('Filesystem API not available for writeFileEnsuringDir')
   }
-
-  void (async () => {
-    try {
-      console.log('writeFileSyncwriteFileSync writeFileEnsuringDir mkdir', {
-        filePath,
-        content,
-        encoding
-      })
-      await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
-
-      if (encoding) {
-        console.log('writeFileSyncwriteFileSync writeFileEnsuringDir writeFile encoding', {
-          filePath,
-          content,
-          encoding
-        })
-        await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-      } else {
-        console.log('writeFileSyncwriteFileSync writeFileEnsuringDir writeFile else', {
-          filePath,
-          content,
-          encoding
-        })
-        await nodeApi.fsPromises.writeFile(safePath, content)
-      }
-    } catch (err) {
-      console.error('writeFileEnsuringDir failed:', err)
-    }
-  })()
+  writeFileEnsuringDirAsync(filePath, content, encoding).catch((err) => {
+    console.error('writeFileEnsuringDir failed:', err)
+  })
 }
 
 export async function writeFileEnsuringDirAsync(
@@ -244,12 +219,11 @@ export async function writeFileEnsuringDirAsync(
   if (!nodeApi.fsPromises?.mkdir || !nodeApi.path?.dirname || !nodeApi.fsPromises?.writeFile) {
     throw new Error('Filesystem API not available for writeFileEnsuringDirAsync')
   }
-  await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
-  if (encoding) {
-    await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-    return
-  }
-  await nodeApi.fsPromises.writeFile(safePath, content)
+  await queueFileWrite(safePath, async () => {
+    await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
+    if (encoding) await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+    else await nodeApi.fsPromises.writeFile(safePath, content)
+  })
 }
 
 export type UniqueNameOptions = {

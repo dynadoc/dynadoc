@@ -19,7 +19,9 @@
  *     the pointer, run the entry chosen, and close;
  *   - #149: on the web every design shared assets/design/design.json at the
  *     drive root, so a new design showed the shapes of earlier ones. Each
- *     design must start empty and keep its file in its own document folder.
+ *     design must start empty and keep its file in its own document folder;
+ *   - opening mounts the editor twice: the design of the first, off the page,
+ *     must not take the Layers panel from the one on screen.
  */
 import { test, expect } from './support/fixtures'
 import {
@@ -155,6 +157,37 @@ test('without WebGL the canvas draws, and the rectangle tool creates a layer', a
   // Drawn, not just listed: the canvas now has more ink than before.
   await expect.poll(() => inkIn(canvas, whole)).toBeGreaterThan(before)
   await expect(page.getByText(/WebGL is not available|surface could not be created/)).toHaveCount(0)
+})
+
+test('the Layers panel lists the design on screen, whichever loads last', async ({ page }) => {
+  // The editor is mounted twice, and both load the design: create its file,
+  // then look for a share next to it. The first look is held, so the design
+  // that is off the page finishes last.
+  let fileCreated = false
+  let held = 0
+  let released = 0
+  await page.route('**/api/ipc/invoke', async (route) => {
+    const json = route.request().headers()['content-type']?.includes('application/json')
+    const { channel, args } = json ? route.request().postDataJSON() : {}
+    const file = String(args?.[0] ?? '')
+    if (channel === 'fs:writeFile' && file.endsWith('/assets/design/design.json')) {
+      fileCreated = true
+    }
+    const hold =
+      fileCreated &&
+      held === 0 &&
+      channel === 'fs:existsSync' &&
+      file.endsWith('/assets/design/share.meta.json')
+    if (!hold) return route.continue()
+    held += 1
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+    await route.fulfill({ response: await route.fetch() })
+    released += 1
+  })
+  const canvas = await openDesign(page)
+  await expect.poll(() => released).toBe(1)
+  await drawRectangle(page, canvas)
+  await expect(page.locator('.adobe-layer-row')).toHaveCount(1)
 })
 
 test('right-click asks for the in-app menu, without DataCloneError', async ({ page }) => {
