@@ -169,7 +169,7 @@ export class Guard {
     page.on('response', (response) => {
       if (response.status() < 400) return
       if (isStubCall(response.url())) {
-        this.pending.push(this.checkFailedResponse(response))
+        this.pending.push(this.checkFailedResponse(withBodyLimit(response)))
       } else if (isOwnAsset(response.url(), page)) {
         // A chunk, a stylesheet or a font of the app itself that is missing.
         this.issues.push(`app asset failed: ${response.status()} ${response.url()}`)
@@ -220,6 +220,26 @@ export class Guard {
   async settle(): Promise<void> {
     await Promise.allSettled(this.pending)
   }
+}
+
+/** How long to wait for the text of a failed call. */
+const BODY_LIMIT_MS = 10_000
+
+/**
+ * The same answer, but its text is given up after a while. A reload can lose it
+ * for good: waiting for it would hang the test until its own timeout, which says
+ * nothing of the call that failed. The stub's answers do not need it, their
+ * reason is in a header; this is for the others, such as a proxy error.
+ */
+function withBodyLimit(response: Response): Response {
+  const json = (): Promise<unknown> => {
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no text')), BODY_LIMIT_MS)
+    })
+    return Promise.race([response.json(), late]).finally(() => clearTimeout(timer))
+  }
+  return Object.create(response, { json: { value: json } }) as Response
 }
 
 /** A file served by the web app itself (same origin, outside /api). */
