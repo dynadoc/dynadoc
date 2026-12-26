@@ -52,23 +52,16 @@ const isRendererDevServer = !process.argv
 // 2. Extract production dependencies (ignore devDependencies to keep startup fast)
 const allDependencies = Object.keys(packageJson.dependencies || {})
 
-// Plain JavaScript packages the main process uses. A build bundles them, so the
-// packaged app starts from one file and ships without node_modules. node-pty and
-// font-list stay external: both run native files from their own folder. Those two
-// are the packages electron-builder.yml lets through; keep the lists in step.
+// These two run native files from their own folder, so they are the only packages
+// that stay in node_modules, and the only ones electron-builder.yml lets through;
+// keep the lists in step.
+const packagedMainDependencies = ['node-pty', 'font-list']
+
+// A build bundles every other package the main process imports: the packaged app
+// starts from one file and ships without node_modules.
 const bundledMainDependencies = isRendererDevServer
   ? []
-  : [
-      '@electron-toolkit/utils',
-      'chokidar',
-      'lodash',
-      'pdf-lib',
-      'uuid',
-      'ws',
-      'yauzl',
-      'yazl',
-      'yjs'
-    ]
+  : allDependencies.filter((name) => !packagedMainDependencies.includes(name))
 
 const svelteOptions = {
   hot: false, // disable Svelte HMR
