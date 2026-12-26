@@ -122,6 +122,10 @@ export default defineConfig({
     cacheDir: path.resolve(__dirname, 'node_modules/.vite/desktop'),
     server: {
       // host: '127.0.0.1',
+      // Start on the launch modules while Electron itself is still starting.
+      warmup: {
+        clientFiles: ['./src/main.ts', './src/Main.svelte', './src/assets/main.css']
+      },
       hmr: false, // 🚫 disable vite hot module replacement for renderer
       // watch: { usePolling: true } // (optional) if you still want file change detection
       watch: {
@@ -175,6 +179,31 @@ export default defineConfig({
           }
         }
       })(),
+      // The editor is several hundred modules that the dev server compiles on
+      // demand, so the first document used to wait for all of them. Compile
+      // them in the background as soon as the home screen has its last
+      // stylesheet: late enough not to slow the launch, and in the dev server's
+      // memory rather than the app's.
+      {
+        name: 'ddoc-warm-editor',
+        apply: 'serve' as const,
+        configureServer(server) {
+          let warmed = false
+          server.middlewares.use((req, _res, next) => {
+            if (!warmed && req.url?.startsWith('/src/assets/main.css')) {
+              warmed = true
+              for (const file of [
+                '/src/components/app/editor/Editor.svelte',
+                '/src/components/app/ribbon/Ribbon.svelte',
+                '/src/components/titleBar/StatusBar.svelte'
+              ]) {
+                void server.warmupRequest(file)
+              }
+            }
+            next()
+          })
+        }
+      },
       // pdf.js's standalone viewer is vendored at src/renderer/pdfjs and reached
       // as ./pdfjs/web/viewer.html by PdfViewer.svelte. Vite copies
       // src/renderer/public verbatim, but this folder sits beside public/, not
@@ -271,15 +300,22 @@ export default defineConfig({
         'react-dom',
         '@fluentui/react-components',
         'w3c-keyname',
-        // Vite's scan misses these. Found while the page is loading instead, they
-        // make it bundle every dependency again and reload a half-loaded app.
-        // Same list as web.vite.config.mts.
-        'process',
-        '@radix-ui/react-avatar',
+        // Reached only through panels and documents opened later. Left out, Vite
+        // finds them at that point, re-bundles and invalidates the running page.
         'fuse.js',
+        'hotkeys-js',
+        'html-to-image',
+        'prosemirror-schema-basic',
         'tiptap-table-plus',
+        '@assistant-ui/react',
+        '@radix-ui/react-avatar',
         '@radix-ui/react-slot',
-        'unocss-preset-daisy'
+        '@tiptap/extension-underline',
+        '@xterm/addon-fit',
+        '@xterm/xterm',
+        'unocss-preset-daisy',
+        // Missed by Vite's scan. Also listed in web.vite.config.mts.
+        'process'
         // 3. Force-include everything from  dependencies object at cold start
         // ...allDependencies,
         /* '@fluentui/react-datepicker-compat',
