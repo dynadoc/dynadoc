@@ -217,8 +217,8 @@ export default function ReactSpreadsheetEditor({
     if (!ready || !workbookRef.current) return;
 
     const methods = {
-      undo: () => workbookRef.current?.undo?.(),
-      redo: () => workbookRef.current?.redo?.(),
+      undo: () => workbookRef.current?.handleUndo?.(),
+      redo: () => workbookRef.current?.handleRedo?.(),
       getSelection: () => workbookRef.current?.getSelection?.(),
       getSelectionCoordinates: () => workbookRef.current?.getSelectionCoordinates?.(),
       getFlattenRange: (range: any) => workbookRef.current?.getFlattenRange?.(range),

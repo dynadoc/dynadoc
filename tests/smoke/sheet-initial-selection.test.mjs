@@ -18,7 +18,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -45,24 +45,16 @@ const A1 = [{ row: [0, 0], column: [0, 0], row_focus: 0, column_focus: 0 }]
 const outDir = mkdtempSync(path.join(tmpdir(), 'sheet-initial-selection-'))
 try {
   const compiled = path.join(outDir, 'initialSelection.mjs')
-  const build = spawnSync(
-    process.execPath,
-    [
-      path.join(repoRoot, 'node_modules', 'esbuild', 'bin', 'esbuild'),
-      path.join(repoRoot, sheetDir, 'utils/initialSelection.ts'),
-      '--bundle',
-      '--format=esm',
-      '--platform=neutral',
-      `--outfile=${compiled}`
-    ],
-    { encoding: 'utf-8' }
-  )
-  if (build.status !== 0) {
-    console.error(
-      `[sheet-initial-selection] FAIL: could not compile\n${build.stdout}${build.stderr}`
-    )
-    process.exit(1)
-  }
+  // The API, not the command: node_modules/esbuild/bin/esbuild is a script or a
+  // native program depending on the platform and on --ignore-scripts.
+  buildSync({
+    entryPoints: [path.join(repoRoot, sheetDir, 'utils/initialSelection.ts')],
+    outfile: compiled,
+    bundle: true,
+    platform: 'neutral',
+    format: 'esm',
+    logLevel: 'error'
+  })
   const { withInitialSelection, seedInitialSelection } = await import(pathToFileURL(compiled).href)
 
   const fresh = { id: 'sheet-1', name: 'Sheet1', celldata: [] }

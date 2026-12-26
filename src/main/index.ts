@@ -87,6 +87,7 @@ import {
   IPC_PRESENTATION_WINDOW_FOCUS,
   PresentationPayload
 } from '../renderer/src/shared/ipc'
+import { createTextMatcher, replaceMatches } from '../renderer/src/shared/textMatch'
 // import setupWSConnection from "y-websocket/bin/utils.js"
 
 // Prevent Chromium from suspending or discarding the renderer when the window is occluded.
@@ -3162,6 +3163,7 @@ app.whenReady().then(async () => {
     isRegex?: boolean
     caseSensitive?: boolean
     wholeWord?: boolean
+    ignoreAccents?: boolean
     includePattern?: string
     excludePattern?: string
     maxResults?: number
@@ -3314,13 +3316,6 @@ app.whenReady().then(async () => {
     return false
   }
 
-  function createSearchRegExp(query: string, options: SearchFsPayload): RegExp {
-    const source = options.isRegex ? query : escapeRegex(query)
-    const wrapped = options.wholeWord ? `\\b(?:${source})\\b` : source
-    const flags = options.caseSensitive ? 'g' : 'gi'
-    return new RegExp(wrapped, flags)
-  }
-
   async function collectSearchFiles(
     rootPath: string,
     includeMatchers: RegExp[],
@@ -3416,9 +3411,9 @@ app.whenReady().then(async () => {
     const maxMatchesPerFile = Math.max(1, Number(payload.maxMatchesPerFile || 200))
     const restrictToPaths = Array.isArray(payload.restrictToPaths) ? payload.restrictToPaths : []
 
-    let matcher: RegExp
+    let findMatches: ReturnType<typeof createTextMatcher>
     try {
-      matcher = createSearchRegExp(query, payload)
+      findMatches = createTextMatcher(query, payload)
     } catch {
       return {
         ok: false,
@@ -3463,28 +3458,18 @@ app.whenReady().then(async () => {
 
       for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
         const lineText = lines[lineIndex]
-        matcher.lastIndex = 0
-        let found: RegExpExecArray | null = null
 
-        while ((found = matcher.exec(lineText)) !== null) {
-          const matched = found[0] || ''
-          const start = found.index
-          const end = start + matched.length
-
+        for (const { start, end } of findMatches(lineText)) {
           items.push({
             line: lineIndex + 1,
             column: start + 1,
-            length: Math.max(1, matched.length),
+            length: Math.max(1, end - start),
             preview: lineText.trim(),
             before: lineText.slice(0, start),
-            match: matched || lineText.slice(start, end),
+            match: lineText.slice(start, end),
             after: lineText.slice(end)
           })
           totalMatches += 1
-
-          if (matched.length === 0) {
-            matcher.lastIndex += 1
-          }
 
           if (items.length >= maxMatchesPerFile || totalMatches >= maxResults) {
             truncated = true
@@ -3535,9 +3520,9 @@ app.whenReady().then(async () => {
       }
     }
 
-    let matcher: RegExp
+    let findMatches: ReturnType<typeof createTextMatcher>
     try {
-      matcher = createSearchRegExp(query, payload)
+      findMatches = createTextMatcher(query, payload)
     } catch {
       return {
         ok: false,
@@ -3575,15 +3560,8 @@ app.whenReady().then(async () => {
       if (hasBinaryContent(buffer)) continue
 
       const content = buffer.toString('utf-8')
-      matcher.lastIndex = 0
-
-      let localCount = 0
-      const updated = content.replace(matcher, () => {
-        localCount += 1
-        return replaceText
-      })
-
-      if (localCount === 0) continue
+      const { text: updated, count } = replaceMatches(content, findMatches(content), replaceText)
+      if (count === 0) continue
 
       try {
         await fsp.writeFile(filePath, updated, 'utf-8')
@@ -3592,7 +3570,7 @@ app.whenReady().then(async () => {
       }
 
       changedFiles += 1
-      replacements += localCount
+      replacements += count
       changedPaths.push(filePath)
     }
 

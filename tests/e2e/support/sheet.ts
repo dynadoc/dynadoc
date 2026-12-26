@@ -44,18 +44,24 @@ export async function waitForSheet(page: Page): Promise<void> {
     .toBeGreaterThan(400)
 }
 
-/** Selects a cell by its A1 address ("B2"), and checks the selection. */
-export async function selectCell(page: Page, address: string): Promise<void> {
+/** The middle of a cell on the page, by its A1 address ("B2"). */
+export async function cellCenter(page: Page, address: string): Promise<{ x: number; y: number }> {
   const match = /^([A-Z])(\d+)$/.exec(address)
   if (!match) throw new Error(`unsupported cell address ${address}`)
   const column = match[1].charCodeAt(0) - 'A'.charCodeAt(0)
   const row = Number(match[2]) - 1
   const box = await sheetCanvas(page).boundingBox()
   if (!box) throw new Error('the grid has no box')
-  await page.mouse.click(
-    box.x + ROW_HEADER + CELL_WIDTH * column + CELL_WIDTH / 2,
-    box.y + COLUMN_HEADER + CELL_HEIGHT * row + CELL_HEIGHT / 2
-  )
+  return {
+    x: box.x + ROW_HEADER + CELL_WIDTH * column + CELL_WIDTH / 2,
+    y: box.y + COLUMN_HEADER + CELL_HEIGHT * row + CELL_HEIGHT / 2
+  }
+}
+
+/** Selects a cell by its A1 address ("B2"), and checks the selection. */
+export async function selectCell(page: Page, address: string): Promise<void> {
+  const { x, y } = await cellCenter(page, address)
+  await page.mouse.click(x, y)
   await expect(nameBox(page)).toHaveText(address)
 }
 

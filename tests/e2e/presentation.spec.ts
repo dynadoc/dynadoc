@@ -14,6 +14,7 @@
  *     the driver was installed, and the click opened two windows).
  *
  *   - the text typed into a slide shows in the slideshow;
+ *   - Undo and Redo of the narrow ribbon act on that text (#120);
  *   - a right-click on a slide or on a text box shows its in-app menu (#148).
  *
  * Skipped, with the reason below: the .pptx export/re-import (no download
@@ -203,6 +204,54 @@ test('a right-click on a slide and on a text box shows their menus (#148)', asyn
   await menu.getByText('Edit Text', { exact: true }).click()
   await expect(menu).toHaveCount(0)
   await expect(focusedSlideEditor(page)).toBeVisible()
+})
+
+test('the narrow ribbon undoes the text typed in a slide, not an earlier canvas step (#120)', async ({
+  page
+}) => {
+  const stage = await newDeckWithContentSlide(page)
+  const boxes = slideEditors(page)
+  const boxCount = await boxes.count()
+  await page.setViewportSize({ width: 700, height: 900 })
+  const ribbon = page.locator('.mobile-ribbon').filter({ visible: true })
+  await expect(ribbon).toBeVisible()
+
+  await dblclickSlide(page, stage, 640, 95)
+  await expect(focusedSlideEditor(page)).toBeVisible()
+  await typeKeys(page, 'Mon titre')
+  const title = boxes.locator('h1', { hasText: 'Mon titre' })
+  await expect(title).toHaveCount(1)
+
+  await ribbon.getByRole('button', { name: 'Undo' }).click()
+  await expect(title).toHaveCount(0)
+  // The slide keeps its boxes, and the box being typed in keeps the caret.
+  await expect(boxes).toHaveCount(boxCount)
+  await expect(focusedSlideEditor(page)).toBeVisible()
+  await ribbon.getByRole('button', { name: 'Redo' }).click()
+  await expect(title).toHaveCount(1)
+})
+
+test('Ctrl+Z in a slide undoes the slide, not the deck around it', async ({ page }) => {
+  // Two slides: the deck has a step of its own to undo, the added slide.
+  const stage = await newDeckWithContentSlide(page)
+  // Not every `li`: the thumbnail of this layout holds a bulleted list.
+  const slides = page.getByRole('complementary', { name: 'Slides' }).locator('ol > li')
+  const boxes = slideEditors(page)
+  await expect(boxes).not.toHaveCount(0)
+  const boxCount = await boxes.count()
+
+  // Selects the title box by its edge: a click inside would start editing.
+  await stage.scrollIntoViewIfNeeded()
+  const box = await stage.boundingBox()
+  if (!box) throw new Error('the slide has no box')
+  const scale = box.width / SLIDE_WIDTH
+  await page.mouse.click(box.x + 66 * scale, box.y + 95 * scale)
+  await page.keyboard.press('Delete')
+  await expect(boxes).toHaveCount(boxCount - 1)
+
+  await page.keyboard.press('Control+z')
+  await expect(boxes).toHaveCount(boxCount)
+  await expect(slides).toHaveCount(2)
 })
 
 test('export to .pptx and import it back', async () => {
