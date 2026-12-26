@@ -70,9 +70,9 @@ async function sha256(bytes: Uint8Array): Promise<string | undefined> {
  * Converts `file` (.xlsx, .xls or .csv) to fortune-sheet sheets, with the
  * import report. Throws when neither converter can read the file: a
  * fallback that drops formulas would be worse than an error. Throws too when
- * the result has no sheet, or an empty one the file has values for: shown as
- * an empty grid, it would look like an empty file, and the next save would
- * write it over the data (dynadoc#131).
+ * the result has no sheet, or an empty one the file has cells for: shown as an
+ * empty grid, it would look like an empty file. Saving that over the original
+ * asks first, but nothing would say its cells were not read (dynadoc#131).
  */
 export async function importXlsxFile(
   file: File,

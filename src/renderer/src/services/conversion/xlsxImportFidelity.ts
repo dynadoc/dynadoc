@@ -49,7 +49,7 @@ export type FortuneCellValue = {
   v?: unknown
   m?: string
   f?: string
-  ct?: { fa?: string; t?: string; s?: unknown[] }
+  ct?: { fa?: string; t?: string }
   ps?: {
     left: number | null
     top: number | null
@@ -91,7 +91,7 @@ export type XlsxFinding = {
 
 export type XlsxPackageScan = {
   sheetNames: string[]
-  /** The sheets with at least one cell that holds a value. */
+  /** The sheets with at least one cell that holds a value or a formula. */
   filledSheets: string[]
   definedNames: XlsxDefinedName[]
   comments: number
@@ -131,6 +131,7 @@ const decodeXml = (text: string): string =>
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
     .replace(/&amp;/g, '&')
 
 const encodeXml = (text: string): string =>
@@ -410,7 +411,10 @@ export function scanXlsxPackage(bytes: Uint8Array): XlsxPackageScan {
       lost('hiddenSheets', 'a hidden sheet is saved visible', 1, { sheet })
     const xml = text(targets[attr(sheetElement, 'r:id') || ''] || '')
     if (!xml) continue
-    if (/<(?:\w+:)?(?:v(?:\s[^>]*)?>[^<]|is[\s>])/.test(xml)) scan.filledSheets.push(sheet)
+    // Only between the sheetData tags: extensions have formulas of their own.
+    const cellsXml = /<((?:\w+:)?)sheetData[\s>][\s\S]*?<\/\1sheetData>/.exec(xml)?.[0] || ''
+    if (/<(?:\w+:)?(?:[vf](?:\s[^>]*[^/>])?>\s*[^<\s]|is[\s>])/.test(cellsXml))
+      scan.filledSheets.push(sheet)
     if (/<(?:\w+:)?sheetProtection[\s/>]/.test(xml))
       lost('protection', 'sheet and workbook protection is not kept', 1, { sheet })
     for (const block of xml.match(/<conditionalFormatting\b[\s\S]*?<\/conditionalFormatting>/g) ||
@@ -751,18 +755,22 @@ export function sheetsFromWorkbook(
 }
 
 /**
- * The sheets that have values in the file and came out of the conversion with
+ * The sheets that have cells in the file and came out of the conversion with
  * none: valid files can do that (every tag prefixed, "<x:row>", or cells
  * without their address), and no converter reports it. An empty sheet of the
- * file is not one of them.
+ * file is not one of them. fortune-excel leaves a sheet's name as the XML has
+ * it ("P &amp; L"), exceljs decodes it: both are looked up.
  */
 export function sheetsLeftEmpty(sheets: FortuneSheetLike[], scan: XlsxPackageScan): string[] {
-  const holdsValue = (entry: FortuneCellEntry): boolean =>
-    entry.v != null && (entry.v.v != null || Boolean(entry.v.f) || Boolean(entry.v.ct?.s?.length))
+  // A note, or the workbook's names on A1, is put there by the import itself.
+  const isCell = (entry: FortuneCellEntry): boolean =>
+    Object.entries(entry.v || {}).some(
+      ([key, value]) => value !== undefined && key !== 'ps' && key !== XLSX_WORKBOOK_KEY
+    )
   return sheets
-    .filter((sheet) => scan.filledSheets.includes(sheet.name))
-    .filter((sheet) => !(sheet.celldata || []).some(holdsValue))
-    .map((sheet) => sheet.name)
+    .filter((sheet) => !(sheet.celldata || []).some(isCell))
+    .map((sheet) => [sheet.name, decodeXml(sheet.name)])
+    .flatMap((names) => names.find((name) => scan.filledSheets.includes(name)) ?? [])
 }
 
 /**
