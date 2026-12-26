@@ -23,6 +23,7 @@ import {
   collectKeptNames,
   type XlsxDefinedName
 } from '../../../../../services/conversion/xlsxImportFidelity'
+import { prepareSheetsForExport } from '../../../../../services/export/spreadsheetExportCells'
 import { withInitialSelection } from '../../utils/initialSelection'
 // const fs = nodeApi.fs
 // const path = nodeApi.path
@@ -143,14 +144,20 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         savedToCopy = true
       }
       const { transformFortuneToExcel } = await import('@corbe30/fortune-excel')
-      const ref = { current: workbook }
+      const fileType = savedToCopy ? 'xlsx' : fileTypeRef.current
+      const ref = {
+        current: {
+          ...workbook,
+          getAllSheets: () => prepareSheetsForExport(workbook.getAllSheets?.() || [], fileType)
+        }
+      }
       const blob = await transformFortuneToExcel(
         ref,
-        (savedToCopy ? 'xlsx' : fileTypeRef.current) as Parameters<typeof transformFortuneToExcel>[1],
+        fileType as Parameters<typeof transformFortuneToExcel>[1],
         false
       )
       let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer())
-      if (savedToCopy || fileTypeRef.current === 'xlsx') {
+      if (fileType === 'xlsx') {
         const restored = await withDefinedNamesRestored(
           bytes,
           workbook.getAllSheets?.() || [],

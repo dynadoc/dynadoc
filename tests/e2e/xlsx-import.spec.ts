@@ -45,13 +45,16 @@ async function fixture(): Promise<Buffer> {
 
 const sha = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
 
-/** B1 and B3 of the first sheet, and the defined names, of the file on the drive. */
-async function readBack(file: string): Promise<{ b1: unknown; b3: string; names: string[] }> {
+/** B1, B2 and B3 of the first sheet, and the defined names, of the file on the drive. */
+async function readBack(
+  file: string
+): Promise<{ b1: unknown; b2: unknown; b3: string; names: string[] }> {
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(readFileSync(file))
   const sheet = workbook.worksheets[0]
   return {
     b1: sheet.getCell('B1').value,
+    b2: sheet.getCell('B2').value,
     b3: sheet.getCell('B3').formula,
     names: workbook.definedNames.model.map((n: { name: string }) => n.name)
   }
@@ -99,8 +102,8 @@ async function importAndKeepOriginal(
   await report.getByRole('button', { name: 'Close' }).click()
   await expect(report).toBeHidden()
 
-  // fortune-excel brings the cached values in as text (see #132), so the
-  // status area cannot sum them yet; the recalculated result is a number.
+  // The imported number is a number for the grid (#132).
+  await expectCellSum(page, 'B1', '100')
   await enterCell(page, 'B1', '200')
 
   const confirm = page.getByRole('dialog').filter({ hasText: 'Save over the original file?' })
@@ -132,7 +135,8 @@ test('"Save over the original" writes the file, with the formula and the name as
   await expect(paused).toBeHidden()
   await expect.poll(() => sha(onDrive), { timeout: 15_000 }).not.toBe(before)
   const saved = await readBack(onDrive)
-  expect(Number(saved.b1)).toBe(200)
+  expect(saved.b1).toBe(200)
+  expect(saved.b2, 'a cell nobody edited is still a number (#132)').toBe(0.2)
   expect(saved.b3).toBe('B1*TauxTVA')
   expect(saved.names).toContain('TauxTVA')
 })
