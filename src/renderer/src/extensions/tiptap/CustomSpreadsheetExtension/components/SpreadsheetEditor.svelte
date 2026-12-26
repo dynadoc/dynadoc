@@ -434,6 +434,15 @@
     }
   }
 
+  // Makes this document's editor the active one, which the ribbon follows. The
+  // editor does it itself when it gets the focus, but a click in the grid leaves
+  // the focus to the cell (see the plugin in CustomSpreadsheetExtension).
+  function activateEditor(): void {
+    if (!editor.isEditable) return
+    const entry = _$_wysiwygEditorsList.getList().find((item) => item?.editor === editor)
+    if (entry) _$_wysiwygEditorsList.setActive(entry.id)
+  }
+
   const openEditorModal = async () => {
     // A full-bleed worksheet document is edited inline, so the double-click
     // editor modal is redundant. It stays available only for spreadsheets
@@ -574,6 +583,7 @@
       class="spreadsheet-node-view {selected ? 'is-selected' : ''}"
       bind:this={_nodeViewRoot}
       onmousedown={handleClick}
+      onclick={activateEditor}
       ondblclick={openEditorModal}
     >
       {#if !_fillContainer}
