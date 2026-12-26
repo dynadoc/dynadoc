@@ -1051,6 +1051,103 @@ const exportedCells = async (tables) => {
   }
 }
 
+// --- values in the file, none in the grid: an error, not an empty grid (#131)
+{
+  const small = new ExcelJS.Workbook()
+  small.addWorksheet('Data').getCell('A1').value = 'rent'
+  small.addWorksheet('Rich').getCell('A1').value = { richText: [{ text: 'a' }, { text: 'b' }] }
+  small.addWorksheet('Formula').getCell('A1').value = { formula: 'Data!A1' }
+  small.addWorksheet('Blank')
+  const bytes = new Uint8Array(await small.xlsx.writeBuffer())
+  const withSheets = (part, edit) => {
+    const parts = M.unzipSync(bytes)
+    for (const name of Object.keys(parts)) {
+      if (part.test(name)) parts[name] = M.strToU8(edit(M.strFromU8(parts[name])))
+    }
+    return M.zipSync(parts)
+  }
+  const prefixed = (xml) =>
+    xml.replace(/<(\/?)([A-Za-z])/g, '<$1x:$2').replace('xmlns="', 'xmlns:x="')
+  const outcome = async (content, name = 'book.xlsx') => {
+    try {
+      const { sheets } = await M.importXlsxFile(new File([content], name), () => 'id')
+      return sheets.map((sheet) => sheet.name).join()
+    } catch (error) {
+      return `error: ${error.message}`
+    }
+  }
+  const expectOutcome = async (what, expected, ...args) => {
+    const got = await outcome(...args)
+    check(what, got === expected, got)
+  }
+
+  await expectOutcome('a workbook with a blank sheet imports', 'Data,Rich,Formula,Blank', bytes)
+  await expectOutcome(
+    'worksheets with prefixed tags are refused, the blank one is not blamed',
+    'error: The cells of these sheets could not be read: Data, Rich, Formula.',
+    withSheets(/worksheets\/sheet|sharedStrings/, prefixed)
+  )
+  await expectOutcome(
+    'one unreadable sheet among readable ones is refused by name',
+    'error: The cells of these sheets could not be read: Data.',
+    withSheets(/worksheets\/sheet1\.xml$/, (xml) => xml.replace(/<(c|row) r="[^"]*"/g, '<$1'))
+  )
+  // fortune-excel gives these names as the XML writes them: "P &amp; L".
+  const one = async (name, value, edit = prefixed) => {
+    const book = new ExcelJS.Workbook()
+    book.addWorksheet(name).getCell('A1').value = value
+    const parts = M.unzipSync(new Uint8Array(await book.xlsx.writeBuffer()))
+    const part = 'xl/worksheets/sheet1.xml'
+    parts[part] = M.strToU8(edit(M.strFromU8(parts[part])))
+    return M.zipSync(parts)
+  }
+  const noAddress = (xml) => xml.replace(/<(c|row) r="[^"]*"/g, '<$1')
+  for (const name of ['P & L', "L'an", 'a<b']) {
+    const refused = `error: The cells of these sheets could not be read: ${name}.`
+    await expectOutcome(`"${name}" with prefixed tags is refused`, refused, await one(name, 1))
+    await expectOutcome(
+      `"${name}" with cells without an address is refused`,
+      refused,
+      await one(name, 1, noAddress)
+    )
+  }
+  const asIs = (xml) => xml
+  await expectOutcome('"P & L" that can be read imports', 'P &amp; L', await one('P & L', 1, asIs))
+  await expectOutcome(
+    'a sheet of formulas without a cached value is refused when unreadable',
+    'error: The cells of these sheets could not be read: F.',
+    await one('F', { formula: '1+1' })
+  )
+  await expectOutcome(
+    'a readable sheet with only a formula on another workbook imports',
+    'F',
+    await one('F', { formula: '[1]Other!A1' }, asIs)
+  )
+  await expectOutcome(
+    'a formula outside the cells (a sparkline) does not make a blank sheet unreadable',
+    'S',
+    await one('S', null, (xml) =>
+      xml.replace(
+        '</worksheet>',
+        '<extLst><ext><xm:f xmlns:xm="xm">S!A1:A3</xm:f></ext></extLst></worksheet>'
+      )
+    )
+  )
+  const blank = new ExcelJS.Workbook()
+  blank.addWorksheet('Blank')
+  await expectOutcome(
+    'a workbook with no cell at all still opens',
+    'Blank',
+    new Uint8Array(await blank.xlsx.writeBuffer())
+  )
+  await expectOutcome(
+    'an .xls of zero bytes is an error, not an empty sheet',
+    'error: The spreadsheet file is empty (0 bytes).',
+    new Uint8Array(0),
+    'book.xls'
+  )
+}
+
 rmSync(outDir, { recursive: true, force: true })
 let failed = 0
 for (const [what, passed, detail] of results) {

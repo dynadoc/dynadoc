@@ -208,19 +208,23 @@ function ensureUniqueSheetIds(sheets: any[], existingIds: Set<string>) {
   })
 }
 
-async function createFileFromPath(filePath: string) {
+async function createFileFromPath(filePath: string): Promise<File> {
+  // The drive first: the file may have changed there since it was picked, by an
+  // edit in the spreadsheet viewer for one (dynadoc#131). The picked file, still
+  // in memory, only serves when the drive cannot give it.
+  try {
+    return await readFileFromDrive(filePath)
+  } catch (error) {
+    const isTemporary = filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
+    const picked = getUploadedFile(filePath) || (isTemporary ? getLastUploadedFile() : null)
+    if (!picked) throw error
+    console.warn('[SpreadsheetImport] drive read failed, using the picked file', error)
+    return picked
+  }
+}
+
+async function readFileFromDrive(filePath: string): Promise<File> {
   // An .xls stays as it is: importXlsxFile() converts it and says so in its report.
-  const cached = getUploadedFile(filePath)
-  if (cached) {
-    return cached
-  }
-  const fallback =
-    filePath?.includes('/.tmp/uploads/') || filePath?.includes('public-temp/')
-      ? getLastUploadedFile()
-      : null
-  if (fallback) {
-    return fallback
-  }
   const shouldDebug = (() => {
     try {
       return localStorage.getItem('ddoc.upload.debug') === 'true'
@@ -228,7 +232,14 @@ async function createFileFromPath(filePath: string) {
       return false
     }
   })()
-  const buffer = await nodeApi.fsPromises.readFile(filePath)
+  // On the web, readFile answers text, which breaks an .xlsx, and keeps its
+  // answer in memory; readAssetBlob brings the bytes the drive has now. The
+  // desktop has no readAssetBlob: its readFile reads the bytes from the disk.
+  const asset = await nodeApi.fsPromises.readAssetBlob?.(filePath)
+  if (asset?.url) URL.revokeObjectURL(asset.url)
+  const buffer = asset?.blob
+    ? await asset.blob.arrayBuffer()
+    : await nodeApi.fsPromises.readFile(filePath)
   const normalizedBuffer = typeof buffer === 'string' ? new TextEncoder().encode(buffer) : buffer
   const byteLength = (normalizedBuffer as any)?.byteLength ?? (normalizedBuffer as any)?.length ?? 0
   if (!byteLength) {
@@ -237,7 +248,8 @@ async function createFileFromPath(filePath: string) {
     }
     throw new Error('Empty file data')
   }
-  const name = nodeApi.path.basename(filePath)
+  // An upload may be stored under another name: the picked file has the user's.
+  const name = getUploadedFile(filePath)?.name || nodeApi.path.basename(filePath)
   const ext = nodeApi.path.extname(name).toLowerCase()
   const type =
     ext === '.csv'
@@ -489,7 +501,7 @@ export async function importSpreadsheetFileToActiveSheet(
         ? { keepFirstSheetAs: currentSheet.name }
         : {})
     })
-    if (result.sheets.length) setSheets(result.sheets)
+    setSheets(result.sheets)
     report = result.report
   } finally {
     dismissProgress()
@@ -557,7 +569,10 @@ export async function importSpreadsheetFileIntoNewDocument(filePath: string) {
   return documentEditors
 }
 
-export async function waitForSheetReady(rootPath: string, timeoutMs = 12000) {
+// The import starts as soon as the sheet says it is ready; the limit is only
+// there for an editor that never loads. It was 12 seconds, which a first open
+// after an update, or a slow connection, could exceed (dynadoc#131).
+export async function waitForSheetReady(rootPath: string, timeoutMs = 120_000) {
   const registry = await import('../../stores/sheetBridge.store')
   const snapshot = registry.sheetRegistry.getSnapshot?.() || {}
   if (snapshot[rootPath]) return snapshot[rootPath]

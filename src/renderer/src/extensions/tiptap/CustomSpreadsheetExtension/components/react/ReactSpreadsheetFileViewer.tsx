@@ -78,11 +78,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   }
 
   const applySheets = (nextSheets: any[]) => {
-    const cloned = JSON.parse(JSON.stringify(nextSheets || []))
-    if (!cloned.length) {
-      cloned.push({ id: 'sheet-1', name: 'Sheet1', celldata: [] })
-    }
-    setSheets(withInitialSelection(cloned))
+    setSheets(withInitialSelection(JSON.parse(JSON.stringify(nextSheets))))
   }
 
   const ensureWorkbookKey = () => setKey((k) => k + 1)
@@ -293,7 +289,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
           showImportFidelityReport(result.report)
         }
 
-        if (!cancelled) applySheets(imported || [])
+        if (!cancelled) applySheets(imported)
       } catch (err) {
         console.error('[SpreadsheetViewer] Load failed', err)
         if (!cancelled) setError('Failed to parse the Excel file.')
