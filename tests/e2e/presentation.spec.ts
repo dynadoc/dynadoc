@@ -30,7 +30,7 @@ import {
 } from './support/app'
 import { STUB_ROOT } from './support/env'
 import type { Locator, Page } from '@playwright/test'
-import { readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 // Slides are laid out at 1280 x 720 and drawn scaled into their stage.
@@ -63,7 +63,8 @@ async function newDeckWithContentSlide(page: Page): Promise<Locator> {
   await createFromDashboard(page, 'Presentation')
   const stages = page.locator('.konvajs-content')
   await expect(stages.first()).toBeVisible({ timeout: 60_000 })
-  const slides = page.getByRole('complementary', { name: 'Slides' }).locator('li')
+  // Not every `li`: the thumbnail of "Title and content" holds a bulleted list.
+  const slides = page.getByRole('complementary', { name: 'Slides' }).locator('ol > li')
   await expect(slides).toHaveCount(1)
 
   await page.getByTitle('New slide').click()
@@ -111,6 +112,34 @@ test('a new deck keeps one file per slide in its own folder (#149)', async ({ pa
     expect(file).toMatch(/^home\/[^/]+\/[^/]+\/assets\/slide\/[^/]+\.json$/)
   }
   expect(new Set(created().map((file) => file.split('/').slice(0, 3).join('/'))).size).toBe(1)
+})
+
+test('a new slide keeps its layout when the write that reserves its file is slow', async ({
+  page
+}) => {
+  // Creating a slide writes its file twice: a placeholder that takes the name,
+  // then the layout. The placeholder used not to be waited for, and the slide
+  // was lost whenever it landed last.
+  const reserved: string[] = []
+  await page.route('**/api/ipc/invoke', async (route) => {
+    // Uploads go through the same address, as form data: only JSON calls are read.
+    const json = route.request().headers()['content-type']?.includes('application/json')
+    const { channel, args } = json ? route.request().postDataJSON() : {}
+    if (channel !== 'fs:writeFile' || args[1] !== '{}' || !/\/slide\d*\.json$/.test(args[0])) {
+      return route.continue()
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    const response = await route.fetch()
+    reserved.push(args[0])
+    await route.fulfill({ response })
+  })
+  await newDeckWithContentSlide(page)
+  await expect.poll(() => reserved.length).toBe(1)
+  // The file, not the screen: the slide could be drawn before it was emptied.
+  const file = path.join(STUB_ROOT, reserved[0])
+  expect(JSON.parse(readFileSync(file, 'utf-8')).snapshot).toBeTruthy()
+  // The title and the body of "Title and content".
+  await expect(slideEditors(page)).toHaveCount(2)
 })
 
 test('the slideshow opens one window, shows the slides and ends on Escape (#150)', async ({
