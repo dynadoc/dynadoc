@@ -28,6 +28,8 @@ import { recordDocumentExport } from './exportTracking.service'
 import { nodeApi } from '../../utils/shims/node'
 import Platform from '../../libs/platform'
 import { showExportToast } from './export.common.utils'
+import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
+import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/utils/variableDisplay.utils'
 
 const $_ = get(_)
 
@@ -99,7 +101,7 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   return generateHTML(json, editorExtensions)
 }
 
-function sanitizeHtmlForOffice(html: string): string {
+function sanitizeHtmlForOffice(html: string, editorId: string): string {
   if (!html) return ''
 
   const parser = new DOMParser()
@@ -120,6 +122,12 @@ function sanitizeHtmlForOffice(html: string): string {
   blacklist.forEach((tag) => {
     const elements = doc.querySelectorAll(tag)
     elements.forEach((el) => el.remove())
+  })
+
+  // A chip is saved as its `{name}`: the exported file shows its value.
+  const nameAttribute = CustomVarExtensionProps.tagAttributeDataVariable
+  doc.querySelectorAll(`[${nameAttribute}]`).forEach((chip) => {
+    chip.textContent = staticVariableText(chip.getAttribute(nameAttribute) || '', editorId)
   })
 
   return doc.body.innerHTML
@@ -323,7 +331,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       return null
     }
 
-    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly))
+    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly), context.activeEntry.id)
     const docTitle = options.suggestedName || context.activeDocument?.document?.name || 'export'
 
     let outputPath = options.outputPath
