@@ -4,6 +4,7 @@
   import { startAuth, withTimeout } from '../../../../../stores/auth.store'
   import { openAlertModal } from '../../../../../stores/alertModal.store'
   import { DriveActions } from '../../../../../utils/driveActions'
+  import { openVariableSuggestions } from '../../../../../extensions/tiptap/CustomVarExtension/suggestions/suggestions.store'
 
   interface Props {
     accountOrg: string
@@ -99,6 +100,24 @@
       idx += 1
     }
     return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[idx]}`
+  }
+
+  // Files are read from the active drive only.
+  function folderMenuItems({ item }: { item: DriveNode }): Array<{
+    icon: string
+    label: string
+    group: number
+    action: () => void
+  }> {
+    if (!item.isFolder || !isActive) return []
+    return [
+      {
+        icon: 'ph-bold ph-brackets-curly',
+        label: $_('Suggest variables'),
+        group: 1,
+        action: () => openVariableSuggestions(item.path)
+      }
+    ]
   }
 
   async function loadDriveRoot() {
@@ -491,6 +510,7 @@
               __requestCreateFolderKey={createFolderRequestKey}
               __requestCreateFolderParentPath={rootPath}
               __readDirHandler={readDriveDir}
+              __contextMenuItems={folderMenuItems}
               __accountOrg={accountOrg}
               __capabilities={{
                 canCreate: true,

@@ -148,6 +148,7 @@
   import { _$_settingsModal } from './stores/settingsModal.store'
   import { _$_latexProjectModal } from './stores/latexProjectModal.store'
   import { _$_folderStructureModal } from './stores/folderStructureModal.store'
+  import { _$_variableSuggestions } from './extensions/tiptap/CustomVarExtension/suggestions/suggestions.store'
   import { _$_spreadsheetEditorModal } from './stores/spreadsheetEditorModal.store'
   import { _$_chartInspectorModal } from './stores/chartInspectorModal.store'
   import { _$_fileBackstageOpen } from './stores/fileBackstage.store'
@@ -1363,6 +1364,11 @@
 <LazyComponent
   __when={$_$_folderStructureModal.open}
   __load={() => import('./components/common/modal/FolderStructureModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_variableSuggestions.open}
+  __load={() =>
+    import('./extensions/tiptap/CustomVarExtension/suggestions/VariableSuggestionsModal.svelte')}
 />
 
 <SpreadsheetExportModal />
