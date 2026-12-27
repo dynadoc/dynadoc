@@ -1770,5 +1770,15 @@
   "Fewer options": "Moins d’options",
   "New variable…": "Nouvelle variable…",
   "Please enter a variable name.": "Saisissez un nom de variable.",
-  "Update and insert": "Mettre à jour et insérer"
+  "Update and insert": "Mettre à jour et insérer",
+  "Add a language": "Ajouter une langue",
+  "Add a language…": "Ajouter une langue…",
+  "Default value": "Valeur par défaut",
+  "Document language": "Langue du document",
+  "Formulas and spreadsheet cells always use the default value.": "Les formules et les cellules de tableur utilisent toujours la valeur par défaut.",
+  "Languages of this document": "Langues de ce document",
+  "Not set (default values)": "Non définie (valeurs par défaut)",
+  "Remove the value in {language}": "Supprimer la valeur en {language}",
+  "Value in {language}": "Valeur en {language}",
+  "Values per language": "Valeurs par langue"
 }

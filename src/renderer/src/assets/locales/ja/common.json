@@ -1770,5 +1770,15 @@
   "Fewer options": "オプションを減らす",
   "New variable…": "新しい変数…",
   "Please enter a variable name.": "変数名を入力してください。",
-  "Update and insert": "更新して挿入"
+  "Update and insert": "更新して挿入",
+  "Add a language": "言語を追加",
+  "Add a language…": "言語を追加…",
+  "Default value": "既定値",
+  "Document language": "文書の言語",
+  "Formulas and spreadsheet cells always use the default value.": "数式とスプレッドシートのセルでは常に既定値が使われます。",
+  "Languages of this document": "この文書の言語",
+  "Not set (default values)": "未設定（既定値）",
+  "Remove the value in {language}": "{language}の値を削除",
+  "Value in {language}": "{language}の値",
+  "Values per language": "言語ごとの値"
 }

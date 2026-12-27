@@ -20,7 +20,9 @@
     listSpreadsheetPointers,
     type Variable,
     VariableManipulatorUtils,
-    isVariableSyncInProgress
+    isVariableSyncInProgress,
+    listDocumentLanguages,
+    setDocumentLanguage
   } from '../stores/variableManipulator'
   import { get } from 'svelte/store'
   import TiptapModalEditor from './TiptapModalEditor.svelte'
@@ -32,6 +34,9 @@
   import EditorCommonUtils from '../../../../utils/common.utils'
   import { runAI } from '../../CustomAIExtension/utils/utils'
   import { getVariableDisplayValue } from '../utils/variableDisplay.utils'
+  import { isTranslatableType } from '../utils/variableLanguage.utils'
+  import LanguageSelect from './LanguageSelect.svelte'
+  import VariableTranslationsEditor from './VariableTranslationsEditor.svelte'
   import DetachedPanel from '../../components/common/DetachedPanel.svelte'
   import { openConfirmModal } from '../../../../stores/confirmModal.store'
   import { openAlertModal } from '../../../../stores/alertModal.store'
@@ -74,6 +79,11 @@
 
   const activeDocumentEditorStore = _$_documentEditorsList.getActive()
   let _activeDocumentEditor: DocumentEditorModel = $state(null)
+  // From the store: _activeDocumentEditor only follows a change of document.
+  let _documentLanguage = $derived($activeDocumentEditorStore?.document?.config?.language || '')
+  let _documentLanguages = $derived(
+    $activeDocumentEditorStore ? listDocumentLanguages($activeDocumentEditorStore) : []
+  )
 
   const getDisplayName = (v: Variable) => {
     const base = v?.rawValue?.name || v?.name || ''
@@ -1259,6 +1269,18 @@
             </button>
           </div>
         </div>
+        <div class="mt-2 flex items-center gap-2 text-[10px]">
+          <span class="shrink-0 uppercase tracking-widest text-base-content/35 font-bold"
+            >{$_('Document language')}</span
+          >
+          <LanguageSelect
+            value={_documentLanguage}
+            offered={_documentLanguages}
+            label={$_('Document language')}
+            emptyLabel={$_('Not set (default values)')}
+            onSelect={(tag) => setDocumentLanguage(_activeDocumentEditor, tag)}
+          />
+        </div>
       </div>
 
       <div class="p-3 bg-base-300/55 border-b border-base-content/10 flex flex-col gap-2">
@@ -2140,6 +2162,19 @@
               {#if _expandedAdvancedVarId === v.name}
                 <tr class="bg-[#2c2c2c]">
                   <td colspan="5" class="px-3 py-3 border-t border-[#1f1f1f]">
+                    {#if isTranslatableType(v.rawValue?.type)}
+                      <!-- Kept in view: the table is wider than the panel. -->
+                      <div class="sticky left-2 mb-3 w-60">
+                        <VariableTranslationsEditor
+                          translations={v.rawValue?.translations}
+                          defaultValue={String(v.rawValue?.value ?? '')}
+                          isRichText={v.rawValue?.type ===
+                            VariableManipulatorUtils.VAR_TYPE.richtext}
+                          offered={_documentLanguages}
+                          onChange={(translations) => handleUpdateMeta(v, { translations })}
+                        />
+                      </div>
+                    {/if}
                     <div class="grid grid-cols-2 gap-3 text-[10px]">
                       <div class="flex flex-col gap-1">
                         <span class="text-[9px] uppercase font-bold text-[#888]"
