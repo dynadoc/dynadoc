@@ -243,6 +243,33 @@ check(
   [normalizeTranslations({ fr: 'Acme SA', en: '', de: null }), normalizeTranslations({ fr: '' })],
   [{ fr: 'Acme SA' }, undefined]
 )
+const richText = (fr) =>
+  inLanguage({ type: 'richtext', value: '<p>Hello</p>', translations: { fr } }, 'fr')
+check(
+  'a rich text value without content gives the default',
+  [
+    '',
+    '<p></p>',
+    '<p><br></p><p>&nbsp;</p>',
+    '<ul><li><p></p></li></ul>',
+    '<h1><strong> </strong></h1>'
+  ].map(richText),
+  Array(5).fill('<p>Hello</p>')
+)
+check(
+  'a rich text value with content is kept as written',
+  ['<p>Bonjour</p>', '<hr>', '<p><img src="a.png"></p>'].map(richText),
+  ['<p>Bonjour</p>', '<hr>', '<p><img src="a.png"></p>']
+)
+check(
+  'a rich text value without content is not stored',
+  [
+    normalizeTranslations({ fr: '<p></p>', en: '<p>Hi</p>' }, 'richtext'),
+    normalizeTranslations({ fr: '<p></p>' }, 'richtext'),
+    normalizeTranslations({ fr: '<p></p>' }, 'text')
+  ],
+  [{ en: '<p>Hi</p>' }, undefined, { fr: '<p></p>' }]
+)
 check(
   'a translation file gives its locale, any other file none',
   [

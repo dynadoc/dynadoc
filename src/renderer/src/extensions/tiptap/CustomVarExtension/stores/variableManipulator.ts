@@ -839,7 +839,7 @@ const normalizeVariableValue = (
       prompt: data.prompt,
       format: data.format,
       autoUpdate: data.autoUpdate,
-      translations: normalizeTranslations(data.translations ?? existing?.translations),
+      translations: normalizeTranslations(data.translations ?? existing?.translations, data.type),
       source: data.source ?? existing?.source,
       generatedAt: data.generatedAt ?? existing?.generatedAt,
       sheetSource: data.sheetSource ?? existing?.sheetSource

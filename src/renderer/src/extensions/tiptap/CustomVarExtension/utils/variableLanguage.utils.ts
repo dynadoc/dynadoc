@@ -13,13 +13,31 @@ export function isTranslatableType(type: unknown): boolean {
   return TRANSLATABLE_TYPES.includes(String(type ?? ''))
 }
 
+// What the rich text editor leaves around no text (`<p></p>`). Any other tag,
+// a picture or a rule, is content of its own.
+const TEXT_TAGS =
+  /<\/?(?:p|br|h[1-6]|strong|b|em|i|u|s|span|a|ul|ol|li|blockquote|pre|code)(?:\s[^>]*)?\/?>/gi
+
+function isEmptyValue(value: string, type: unknown): boolean {
+  if (type !== 'richtext') return value === ''
+  return (
+    value
+      .replace(TEXT_TAGS, '')
+      .replace(/&nbsp;/g, '')
+      .trim() === ''
+  )
+}
+
 /** Only the languages that hold a value; undefined when none does. */
-export function normalizeTranslations(translations: unknown): VariableTranslations | undefined {
+export function normalizeTranslations(
+  translations: unknown,
+  type?: unknown
+): VariableTranslations | undefined {
   if (!translations || typeof translations !== 'object' || Array.isArray(translations)) {
     return undefined
   }
   const entries = Object.entries(translations).filter(
-    ([tag, value]) => tag.trim() && typeof value === 'string' && value !== ''
+    ([tag, value]) => tag.trim() && typeof value === 'string' && !isEmptyValue(value, type)
   )
   return entries.length ? Object.fromEntries(entries) : undefined
 }
@@ -36,7 +54,7 @@ export function findTranslation(
   lang: string | null | undefined
 ): { tag: string; value: string } | null {
   if (!raw || !lang || !isTranslatableType(raw.type)) return null
-  const translations = normalizeTranslations(raw.translations)
+  const translations = normalizeTranslations(raw.translations, raw.type)
   if (!translations) return null
   const parts = lang.trim().toLowerCase().split('-')
   while (parts.length) {
