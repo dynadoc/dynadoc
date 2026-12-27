@@ -1,7 +1,9 @@
 import type { Locator } from '@playwright/test'
 
 /** Contrast of each element's text against the backgrounds painted under it. */
-export async function contrasts(elements: Locator): Promise<Array<{ text: string; ratio: number }>> {
+export async function contrasts(
+  elements: Locator
+): Promise<Array<{ text: string; ratio: number }>> {
   return elements.evaluateAll((nodes) => {
     const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
     /** Paints the CSS colours over each other and reads the result. */
