@@ -2652,6 +2652,16 @@ html[data-viewport='sm'] body {
     background: transparent !important;
   }
 
+  /* A translation prints like its document: its text alone, on the full width.
+     The width set by the split pane is inline, and the text has the colour of
+     the theme, which is light on a dark one. */
+  .translation-text-pane {
+    width: 100% !important;
+  }
+  .translation-text-pane .ProseMirror {
+    color: #000 !important;
+  }
+
   /* ── 5. Colour fidelity: preserve all backgrounds and colours ── */
   * {
     -webkit-print-color-adjust: exact !important;

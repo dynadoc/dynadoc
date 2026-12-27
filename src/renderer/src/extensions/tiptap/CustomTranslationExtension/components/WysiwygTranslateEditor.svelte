@@ -819,8 +819,8 @@
   const pendingCount = $derived(Math.max(0, totalCount - translatedCount))
 </script>
 
-<div class="flex flex-col h-full bg-base-100 text-#f5f5f5 font-sans overflow-hidden">
-  <header class="h-10 px-5 flex items-center justify-between bg-#252525 border-b border-white/8">
+<div class="flex flex-col h-full bg-base-100 text-base-content font-sans overflow-hidden">
+  <header class="app-component-no-print h-10 px-5 flex items-center justify-between bg-#252525 border-b border-white/8">
     <div class="flex items-center gap-3 text-[11px] tracking-[0.05em] uppercase text-#999">
       <div
         class="w-1.5 h-1.5 rounded-full shadow-[0_0_8px] transition-all duration-500"
