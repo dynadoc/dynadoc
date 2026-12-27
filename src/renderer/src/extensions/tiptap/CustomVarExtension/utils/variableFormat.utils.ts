@@ -2,7 +2,7 @@
 // document). Only `ssf` and the pure sheet helpers are imported, so
 // tests/smoke/variable-format.test.mjs can bundle this file on its own.
 import SSF from 'ssf'
-import { toPlainNumber } from './sheetVariables.utils'
+import { plainTextValue, toPlainNumber } from './sheetVariables.utils'
 
 // `.5` and `1.` are decimals too, as Number() read them; `01.` still is not.
 const HALF_DECIMAL = /^[+-]?(?:\.\d+|(?:0|[1-9]\d*)\.)$/
@@ -114,6 +114,18 @@ export function formatVariableValue(
   now: () => Date = () => new Date()
 ): unknown {
   return formatValue(value, format, { autoUpdate, now })
+}
+
+/**
+ * What a text variable shows, in its chip as in an exported file: plain text as
+ * typed, since the formula engine's `value` of '01234' is 1234, else that
+ * value; then its format.
+ */
+export function formatTextVariable(
+  raw: { type?: unknown; value?: unknown; format?: string | number } | null | undefined,
+  value: unknown
+): unknown {
+  return formatVariableValue(plainTextValue(raw) ?? value, raw?.format ?? '')
 }
 
 /**

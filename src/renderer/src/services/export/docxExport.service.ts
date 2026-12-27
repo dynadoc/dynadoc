@@ -127,7 +127,10 @@ function sanitizeHtmlForOffice(html: string, editorId: string): string {
   // A chip is saved as its `{name}`: the exported file shows its value.
   const nameAttribute = CustomVarExtensionProps.tagAttributeDataVariable
   doc.querySelectorAll(`[${nameAttribute}]`).forEach((chip) => {
-    chip.textContent = staticVariableText(chip.getAttribute(nameAttribute) || '', editorId)
+    const text = staticVariableText(chip.getAttribute(nameAttribute) || '', editorId)
+    chip.replaceChildren(
+      ...text.split('\n').flatMap((line, i) => (i ? [doc.createElement('br'), line] : [line]))
+    )
   })
 
   return doc.body.innerHTML

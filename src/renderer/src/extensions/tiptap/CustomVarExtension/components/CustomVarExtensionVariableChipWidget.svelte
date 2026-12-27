@@ -28,7 +28,8 @@
   import ContextMenu from '../../../../components/common/contextMenu/ContextMenu.svelte'
   import CustomVarExtensionEditWidget from './CustomVarExtensionEditWidget.svelte'
   import { formatSpreadsheetRefName } from '../utils/utils'
-  import { displayVariableValue, plainTextValue } from '../utils/sheetVariables.utils'
+  import { displayVariableValue } from '../utils/sheetVariables.utils'
+  import { formatTextVariable } from '../utils/variableFormat.utils'
   import { variableInLanguage } from '../utils/variableLanguage.utils'
 
   let {
@@ -114,11 +115,7 @@
     {#if type === 'object'}
       {#if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.text}
         <!-- {(value as VariableValue).value} -->
-        <!-- Plain text as typed: the engine's value of '01234' is 1234. -->
-        {VariableManipulatorUtils.formatValue(
-          plainTextValue(shown.rawValue) ?? shown.value,
-          (rawValue as VariableValue).format
-        )}
+        {formatTextVariable(shown.rawValue, shown.value)}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.datetime}
         {VariableManipulatorUtils.formatDateTimeValue(
           (value as VariableValue).value,

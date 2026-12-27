@@ -62,7 +62,8 @@
     if (typeof value === 'number' || typeof value === 'boolean') return String(value)
     if (typeof value === 'object') {
       if ('rawValue' in value || 'value' in value) {
-        return getVariableDisplayValue(value as any, { plainText: true })
+        // A line break would end the statement of the diagram.
+        return getVariableDisplayValue(value as any, { plainText: true }).replace(/\n/g, ' ')
       }
       try {
         return JSON.stringify(value)

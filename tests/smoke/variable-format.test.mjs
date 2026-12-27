@@ -60,9 +60,11 @@ if (build.status !== 0) {
   process.exit(1)
 }
 
-const { formatVariableValue: format, formatDateTimeVariableValue: formatDateTime } = await import(
-  `file://${compiled}`
-)
+const {
+  formatVariableValue: format,
+  formatDateTimeVariableValue: formatDateTime,
+  formatTextVariable
+} = await import(`file://${compiled}`)
 
 // --- leading zeros and other codes keep what was typed -------------------
 check('a zip code keeps its zero', format('01234', 'General'), '01234')
@@ -77,6 +79,14 @@ check(
   [format('.5', '0.00'), format('-.25', '0.00'), format('1.', '0.00'), format('0.', '0.0')],
   ['0.50', '-0.25', '1.00', '0.0']
 )
+// --- a text variable: the engine's value (second) is not what was typed ----
+const text = (value, engineValue, code = 'General') =>
+  formatTextVariable({ type: 'text', value, format: code }, engineValue)
+check('a typed code keeps its zero, whatever the engine reads', text('01234', 1234), '01234')
+check('a typed zero is a value', text('0', 0), '0')
+check('a typed amount takes its format', text('1234.5', 1234.5, '#,##0.00'), '1,234.50')
+check('a formula shows its result', text('=1200+34.5', 1234.5, '#,##0.00'), '1,234.50')
+check('a formula with no result shows nothing', text('=A1', null), null)
 check('a code keeps its zero under a number format', format('007', '0.00'), '007')
 
 // --- plain decimals are numbers -----------------------------------------
