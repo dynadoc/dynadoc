@@ -28,6 +28,8 @@ import { recordDocumentExport } from './exportTracking.service'
 import { nodeApi } from '../../utils/shims/node'
 import Platform from '../../libs/platform'
 import { showExportToast } from './export.common.utils'
+import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
+import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/utils/variableDisplay.utils'
 
 const $_ = get(_)
 
@@ -56,7 +58,7 @@ const LAST_DIR_KEY = 'ui:lastOfficeExportDir'
 const TOAST_STYLE_ID = 'dynadoc-office-export-toast'
 
 function getActiveEditorContext(): ActiveEditorContext | null {
-  const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
+  const activeEntry = _$_wysiwygEditorsList.getDisplayedEntry()
   const activeDocument = _$_documentEditorsList.getActiveSync?.()
   if (!activeEntry || !activeDocument) return null
   return { activeEntry, activeDocument }
@@ -99,7 +101,7 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   return generateHTML(json, editorExtensions)
 }
 
-function sanitizeHtmlForOffice(html: string): string {
+function sanitizeHtmlForOffice(html: string, editorId: string): string {
   if (!html) return ''
 
   const parser = new DOMParser()
@@ -120,6 +122,15 @@ function sanitizeHtmlForOffice(html: string): string {
   blacklist.forEach((tag) => {
     const elements = doc.querySelectorAll(tag)
     elements.forEach((el) => el.remove())
+  })
+
+  // A chip is saved as its `{name}`: the exported file shows its value.
+  const nameAttribute = CustomVarExtensionProps.tagAttributeDataVariable
+  doc.querySelectorAll(`[${nameAttribute}]`).forEach((chip) => {
+    const text = staticVariableText(chip.getAttribute(nameAttribute) || '', editorId)
+    chip.replaceChildren(
+      ...text.split('\n').flatMap((line, i) => (i ? [doc.createElement('br'), line] : [line]))
+    )
   })
 
   return doc.body.innerHTML
@@ -323,7 +334,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       return null
     }
 
-    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly))
+    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly), context.activeEntry.id)
     const docTitle = options.suggestedName || context.activeDocument?.document?.name || 'export'
 
     let outputPath = options.outputPath

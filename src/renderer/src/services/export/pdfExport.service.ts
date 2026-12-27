@@ -847,7 +847,7 @@ function serializeEditorDom(
         if (selector) {
           // Process nodes backwards using Array.from to prevent live DOM collection updates from breaking the index
           Array.from(clone.querySelectorAll<HTMLElement>(selector)).forEach((nodeItem) => {
-            ext.config.toStaticHTML(nodeItem)
+            ext.config.toStaticHTML(nodeItem, ext.options)
           })
         }
       }

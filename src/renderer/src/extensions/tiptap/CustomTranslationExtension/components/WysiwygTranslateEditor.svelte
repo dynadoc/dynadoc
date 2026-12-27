@@ -819,11 +819,13 @@
   const pendingCount = $derived(Math.max(0, totalCount - translatedCount))
 </script>
 
-<div class="flex flex-col h-full bg-base-100 text-#f5f5f5 font-sans overflow-hidden">
+<div class="flex flex-col h-full bg-base-100 text-base-content font-sans overflow-hidden">
   <header
-    class="h-10 px-5 flex items-center justify-between bg-#252525 border-b border-[var(--line)]"
+    class="app-component-no-print h-10 px-5 flex items-center justify-between bg-base-200 border-b border-[var(--line)]"
   >
-    <div class="flex items-center gap-3 text-[11px] tracking-[0.05em] uppercase text-#999">
+    <div
+      class="flex items-center gap-3 text-[11px] tracking-[0.05em] uppercase text-[var(--muted)]"
+    >
       <div
         class="w-1.5 h-1.5 rounded-full shadow-[0_0_8px] transition-all duration-500"
         class:bg-green-400={!isSaving}
@@ -844,7 +846,7 @@
       </span>
       {#if pendingCount > 0}
         <span class="text-[var(--muted)]">•</span>
-        <span class="text-amber-300/80">{pendingCount} {$_('remaining')}</span>
+        <span class="text-amber-500">{pendingCount} {$_('remaining')}</span>
       {/if}
     </div>
 
@@ -860,7 +862,7 @@
   {#if popupVisible}
     <div
       class="fixed z-1000 pointer-events-none p-4 w-80 rounded-xl border border-[var(--line)]
-             bg-[rgba(45,45,45,0.97)] shadow-2xl transition-transform duration-200"
+             bg-[var(--panel)] shadow-2xl transition-transform duration-200"
       style="left: {popupPos.x}px; top: {popupPos.y}px; transform: translate(20px, 20px);"
     >
       <div class="flex justify-between items-center mb-2">

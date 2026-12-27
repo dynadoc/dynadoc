@@ -10,6 +10,7 @@
     deleteVariable,
     VariableManipulatorUtils,
     getVariableId,
+    listDocumentLanguages,
     onVariableChange
   } from '../stores/variableManipulator'
   import {
@@ -18,6 +19,8 @@
     isNameTaken
   } from '../utils/variableForm.utils'
   import { getVariableDisplayValue } from '../utils/variableDisplay.utils'
+  import { isTranslatableType } from '../utils/variableLanguage.utils'
+  import VariableTranslationsEditor from './VariableTranslationsEditor.svelte'
   import VariableCodexInput from './VariableCodexInput.svelte'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { nodeApi } from '../../../../utils/shims/node'
@@ -42,6 +45,7 @@
     __variable?.rawValue?.format || VariableManipulatorUtils.EXCEL_FORMATS.GENERAL
   )
   let draftAutoUpdate = $state(Boolean(__variable?.rawValue?.autoUpdate))
+  let draftTranslations = $state(__variable?.rawValue?.translations || {})
   let nameError = $state('')
   let showAdvanced = $state(false)
   let draftAliases = $state((__variable?.rawValue?.aliases || []).join(', '))
@@ -106,6 +110,7 @@
     draftValue = source?.rawValue?.value ?? source?.value ?? ''
     draftFormat = __variable?.rawValue?.format || VariableManipulatorUtils.EXCEL_FORMATS.GENERAL
     draftAutoUpdate = Boolean(__variable?.rawValue?.autoUpdate)
+    draftTranslations = source?.rawValue?.translations || {}
     draftAliases = (source?.rawValue?.aliases || []).join(', ')
     draftDescription = source?.rawValue?.description || ''
     draftVisibility = source?.rawValue?.visibility || 'package'
@@ -142,6 +147,7 @@
     return {
       ...basePayload,
       name: normalizeVariableName(draftName),
+      translations: draftTranslations,
       aliases: parseListInput(draftAliases),
       description: draftDescription?.trim() || undefined,
       visibility: draftVisibility || undefined,
@@ -407,6 +413,16 @@
           {/each}
         </select>
       </div>
+    {/if}
+
+    {#if isTranslatableType(draftType)}
+      <VariableTranslationsEditor
+        translations={draftTranslations}
+        defaultValue={String(draftValue ?? '')}
+        isRichText={draftType === VariableManipulatorUtils.VAR_TYPE.richtext}
+        offered={activeDoc ? listDocumentLanguages(activeDoc) : []}
+        onChange={(translations) => (draftTranslations = translations)}
+      />
     {/if}
 
     <button

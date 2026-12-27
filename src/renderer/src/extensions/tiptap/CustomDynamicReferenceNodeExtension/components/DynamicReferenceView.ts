@@ -8,8 +8,8 @@ import { _$_wysiwygEditorDynamicReferenceAllNodesIndex } from "../stores/common.
 import { _$_wysiwygEditorsList } from "../../../../stores/editor.store";
 import { DOMSerializer } from "prosemirror-model";
 import { CustomVarExtensionProps } from "../../CustomVarExtension/utils/common.utils";
-import { getVariable, onVariableChange } from "../../CustomVarExtension/stores/variableManipulator";
-import { getVariableDisplayValue } from "../../CustomVarExtension/utils/variableDisplay.utils";
+import { onVariableChange } from "../../CustomVarExtension/stores/variableManipulator";
+import { displayVariableIn } from "../../CustomVarExtension/utils/variableDisplay.utils";
 import FileRenderer from "../../../fileRenderers/FileRenderer.svelte";
 import { CustomFileExtensionProps } from "../../CustomFileFolderExtension/utils/common.utils";
 // export const DYNAMIC_REFERENCE_RENDERING_NODE_COMPONENT_MAP: Record<string, any> = {
@@ -404,10 +404,7 @@ export class DynamicReferenceView {
             const varId = String(id || '').trim();
             if (!varId) return full;
             tokens.add(varId);
-            const raw = getVariable(varId, editorId || '', false);
-            const value = getVariable(varId, editorId || '', true);
-            const display =
-                getVariableDisplayValue({ value, rawValue: raw }, { plainText: false }) || varId;
+            const display = displayVariableIn(varId, editorId || '', { plainText: false }) || varId;
             return `<span class="variable-reference" data-var-id="${varId}">${display}</span>`;
         });
         return { html: replacedHtml, tokens };
@@ -422,10 +419,7 @@ export class DynamicReferenceView {
             (_full, id) => {
                 const varId = String(id || '').trim();
                 if (!varId) return _full;
-                const raw = getVariable(varId, editorId || '', false);
-                const value = getVariable(varId, editorId || '', true);
-                const display =
-                    getVariableDisplayValue({ value, rawValue: raw }, { plainText: false }) || varId;
+                const display = displayVariableIn(varId, editorId || '', { plainText: false }) || varId;
                 return `<span class="variable-reference" data-var-id="${varId}">${display}</span>`;
             }
         );
@@ -452,10 +446,7 @@ export class DynamicReferenceView {
             let src: string | undefined = undefined;
             if (foundNode.type.name === CustomVarExtensionProps.name) {
                 const varId = this.uuid;
-                const raw = getVariable(varId, entry?.id, false);
-                const value = getVariable(varId, entry?.id, true);
-                const display =
-                    getVariableDisplayValue({ value, rawValue: raw }, { plainText: true }) || varId;
+                const display = displayVariableIn(varId, entry?.id, { plainText: true }) || varId;
                 plainText = display;
                 html = `<span class="variable-reference" data-var-id="${varId}">${display}</span>`;
             } else if (foundNode.type.name === CustomFileExtensionProps.name) {
@@ -587,10 +578,7 @@ export class DynamicReferenceView {
                     this.attachVariableListener(this.uuid);
                     if (!html) {
                         const varId = this.uuid;
-                        const raw = getVariable(varId, fallbackEditorId, false);
-                        const value = getVariable(varId, fallbackEditorId, true);
-                        const display =
-                            getVariableDisplayValue({ value, rawValue: raw }, { plainText: false }) || varId;
+                        const display = displayVariableIn(varId, fallbackEditorId, { plainText: false }) || varId;
                         html = `<span class="variable-reference" data-var-id="${varId}">${display}</span>`;
                     }
                 } else {
