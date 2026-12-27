@@ -224,6 +224,8 @@ const api = {
     excludePattern?: string
     restrictToPaths?: string[]
   }) => ipcRenderer.invoke('search:replace-in-files', payload),
+  readPackedDocument: (filePath: string): Promise<{ html: string; vars: string }> =>
+    ipcRenderer.invoke('search:read-packed-document', filePath),
   searchFileNames: (payload: {
     rootPath: string
     query: string

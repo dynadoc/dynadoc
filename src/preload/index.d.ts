@@ -64,6 +64,8 @@ declare global {
         excludePattern?: string
         restrictToPaths?: string[]
       }) => Promise<any>
+      /** Desktop only: the text and variables of a .xddoc, without unpacking it. */
+      readPackedDocument?: (filePath: string) => Promise<{ html: string; vars: string }>
       searchFileNames: (payload: {
         rootPath: string
         query: string
