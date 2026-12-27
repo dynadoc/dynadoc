@@ -955,22 +955,22 @@
   }
 
   .adobe-header {
-    @apply h-14 border-b border-white/5 bg-[#121212] flex items-center px-4 gap-6 flex-shrink-0;
+    @apply h-14 border-b border-[var(--line)] bg-base-200 flex items-center px-4 gap-6 flex-shrink-0;
   }
 
   /* 🟢 LAYOUT CORE: Fill available height */
 
   .search-pill {
-    @apply flex-1 max-w-md bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/10 h-9 rounded-full 
-           flex items-center px-4 gap-3 focus-within:border-primary/50 transition-all;
+    @apply flex-1 max-w-md bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] h-9 rounded-full 
+           flex items-center px-4 gap-3 focus-within:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] transition-all;
   }
 
   .search-pill input {
-    @apply bg-transparent border-none outline-none text-[13px] w-full placeholder:text-[var(--color-base-content)]/20;
+    @apply bg-transparent border-none outline-none text-[13px] w-full placeholder:text-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)];
   }
 
   .keyboard-hint {
-    @apply text-[9px] font-black opacity-20 border border-white/20 px-1 rounded;
+    @apply text-[9px] font-black opacity-20 border border-[var(--line)] px-1 rounded;
   }
 
   .header-metrics {
@@ -982,7 +982,7 @@
   }
 
   .metric .label {
-    @apply text-[8px] font-black uppercase text-[var(--color-base-content)]/20 tracking-widest;
+    @apply text-[8px] font-black uppercase text-[var(--muted)] tracking-widest;
   }
   .metric .value {
     @apply text-[12px] font-mono font-bold leading-tight;
@@ -990,11 +990,11 @@
 
   /* 🟢 SCROLLABLE AREA */
   /* .viewport-content {
-    @apply flex-1 overflow-hidden bg-[#0d0d0d];
+    @apply flex-1 overflow-hidden bg-base-200;
   }
 
   .translation-row {
-    @apply grid grid-cols-2 border-b border-white/5 hover:bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)] transition-colors;
+    @apply grid grid-cols-2 border-b border-[var(--line)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)] transition-colors;
     min-height: 240px;
   } */
 
@@ -1002,7 +1002,7 @@
     @apply p-6 flex flex-col gap-4;
   }
   .source-pane {
-    @apply border-r border-white/5 bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)];
+    @apply border-r border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)];
   }
   .target-pane {
     @apply cursor-text transition-all hover:bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)];
@@ -1013,11 +1013,11 @@
     @apply flex items-center justify-between h-6 mb-2;
   }
   .node-id {
-    @apply text-[10px] font-mono text-[var(--color-base-content)]/20 tracking-tighter;
+    @apply text-[10px] font-mono text-[var(--muted)] tracking-tighter;
   }
 
   .prose-content {
-    @apply text-[14px] leading-relaxed text-[var(--color-base-content)]/80 antialiased;
+    @apply text-[14px] leading-relaxed text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] antialiased;
   }
 
   /* Adobe Buttons */
@@ -1025,7 +1025,7 @@
     @apply flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-bold transition-all;
   }
   .action-btn.primary {
-    @apply bg-[#0265D2] hover:bg-[#0373f3] text-[var(--color-base-content)];
+    @apply bg-[var(--accent)] hover:brightness-110 text-[var(--color-base-content)];
   }
 
   .adobe-btn {
@@ -1044,11 +1044,11 @@
   }
 
   .viewport-content {
-    @apply flex-1 overflow-hidden bg-[#0d0d0d];
+    @apply flex-1 overflow-hidden bg-base-200;
   }
 
   .translation-row {
-    @apply grid grid-cols-2 border-b border-white/5 hover:bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)] transition-colors;
+    @apply grid grid-cols-2 border-b border-[var(--line)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)] transition-colors;
     min-height: 200px;
     contain: paint; /* Massive performance boost for virtual lists */
   }
@@ -1057,7 +1057,7 @@
     @apply p-6 flex flex-col gap-4;
   }
   .source-pane {
-    @apply border-r border-white/5 bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)];
+    @apply border-r border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_1%,transparent)];
   }
   .target-pane {
     @apply cursor-text transition-all hover:bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)];
@@ -1084,15 +1084,15 @@
 
   /* Status Badges */
   .status-badge {
-    @apply text-[9px] px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]/40 border border-white/10 font-bold transition-colors;
+    @apply text-[9px] px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] border border-[var(--line)] font-bold transition-colors;
   }
   .status-badge.editing {
-    @apply bg-primary/20 text-primary border-primary/40;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)];
   }
 
   /* Teleported Editor Style */
   .editor-portal {
-    @apply min-h-[150px] bg-[var(--color-base-100)] rounded border border-primary shadow-[0_0_15px_rgba(2,101,210,0.1)];
+    @apply min-h-[150px] bg-[var(--color-base-100)] rounded border border-[var(--accent)] shadow-[0_0_15px_rgba(0,190,172,0.1)];
   }
 
   :global(.tiptap-editor-instance) {
@@ -1125,7 +1125,7 @@
 
   /* Ensure the selection color in the editor looks like Adobe selection (Blue) */
   :global(.tiptap-editor-instance ::selection) {
-    background: rgba(2, 101, 210, 0.4);
+    background: rgba(0, 190, 172, 0.4);
   }
 
   /* Make the placeholder original text look distinct */
@@ -1135,7 +1135,7 @@
 
   /* Source highlight when content just updated */
   .source-pane.source-updated {
-    @apply border-l-2 border-l-blue-500 bg-blue-500/[0.02];
+    @apply border-l-2 border-l-[var(--accent)] bg-primary/[0.02];
   }
 
   /* Target highlight for Outdated translations */

@@ -23,26 +23,26 @@
 
 <div
   class="search-pill group flex items-center gap-3 px-[5px] py-[1px] rounded
-            bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/10 hover:border-primary/50
+            bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] hover:border-primary/50
             transition-all duration-300 cursor-pointer w-full"
 >
   <i
-    class="ph-bold ph-magnifying-glass text-base-content/20 group-hover:text-primary transition-colors text-sm"
+    class="ph-bold ph-magnifying-glass text-[var(--muted)] group-hover:text-primary transition-colors text-sm"
   ></i>
 
   <div class="flex-1 flex items-center justify-between overflow-hidden">
-    <span class="text-[11px] font-bold text-base-content/30 truncate tracking-widest">
+    <span class="text-[11px] font-bold text-[var(--muted)] truncate tracking-widest">
       {$_('Search...')}
     </span>
 
     <div class="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
       <kbd
-        class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-black text-base-content/40"
+        class="px-1.5 py-0.5 rounded bg-black/40 border border-[var(--line)] text-[9px] font-black text-base-content/40"
       >
         ⌘
       </kbd>
       <kbd
-        class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-black text-base-content/40"
+        class="px-1.5 py-0.5 rounded bg-black/40 border border-[var(--line)] text-[9px] font-black text-base-content/40"
       >
         {$_('P')}
       </kbd>

@@ -36,14 +36,14 @@
   <!-- </div> -->
 
   <!-- <div class="flex flex-col items-center mt-auto p-y-2">
-    <div class="w-6 h-6 bg-black border-2 border-gray-200 shadow-md"></div>
-    <div class="w-6 h-6 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] border-2 border-gray-800 -mt-2 shadow-md"></div>
-    <button class="i-carbon-switcher text-gray-400 w-5 h-5 mt-2 hover:text-base-content"></button>
+    <div class="w-6 h-6 bg-black border-2 border-[var(--line)] shadow-md"></div>
+    <div class="w-6 h-6 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] border-2 border-[var(--line)] -mt-2 shadow-md"></div>
+    <button class="i-carbon-switcher text-[var(--muted)] w-5 h-5 mt-2 hover:text-base-content"></button>
   </div> -->
 
   <!-- <div class="flex flex-col h-full bg-base-200 border-r bg-base-400">
     <div class="mt-auto pb-4 flex flex-col items-center gap-4">
-      <div class="w-[35px] h-[15px] bg-[#444]"></div>
+      <div class="w-[35px] h-[15px] bg-[var(--hover)]"></div>
 
       <ColorSwitcher />
     </div>
@@ -56,7 +56,7 @@
     {#each __toolGroups as toolGroup}
       <div class="flex flex-col w-full">
         {#each toolGroup.items as tool}
-          <button class="flex items-center justify-center w-full p-y-2 hover:bg-[#444] transition-colors">
+          <button class="flex items-center justify-center w-full p-y-2 hover:bg-[var(--hover)] transition-colors">
             </button>
         {/each}
         <div class="h-[1px] w-full bg-base-100 m-y-1"></div>
@@ -65,10 +65,10 @@
   </div>
 
   <div class="mt-auto flex flex-col items-center gap-4 p-b-4">
-    <div class="w-8 h-[1px] bg-[#444]"></div>
+    <div class="w-8 h-[1px] bg-[var(--hover)]"></div>
     <ColorSwitcher />
     
-    <button class="i-theme-workflow:settings text-[#ccc] hover:text-base-content w-5 h-5"></button>
+    <button class="i-theme-workflow:settings text-[var(--inert)] hover:text-base-content w-5 h-5"></button>
   </div>
 
 </aside> -->

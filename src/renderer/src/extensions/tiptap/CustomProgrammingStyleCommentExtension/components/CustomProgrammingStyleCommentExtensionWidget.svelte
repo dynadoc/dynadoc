@@ -16,7 +16,7 @@
 
   // Adobe Type Config for categorization
   const TYPE_THEMES = {
-    todo: { color: 'text-blue-400', bg: 'bg-blue-400/10', label: 'TODO' },
+    todo: { color: 'text-blue-400', bg: 'bg-primary/10', label: 'TODO' },
     fixme: { color: 'text-error', bg: 'bg-error/10', label: 'FIXME' },
     note: { color: 'text-purple-400', bg: 'bg-purple-400/10', label: 'NOTE' }
   }
@@ -144,7 +144,7 @@
   /* :global(.programming-style-comment-caret) {
     width: 2px;
     height: 1.2em;
-    background: #3b82f6; /* Tailwind blue-500 /
+    background: var(--accent); /* Tailwind blue-500 /
     margin-left: 2px;
   } */
 

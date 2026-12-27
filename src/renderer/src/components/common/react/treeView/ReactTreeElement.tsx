@@ -771,7 +771,7 @@ function ReactTree({
         <div
           className={`
           group relative flex items-center h-7 px-2 transition-all duration-150 cursor-pointer
-          ${isFocused ? 'bg-primary/10 border-l-2 border-primary' : 'hover:bg-white/5 border-l-2 border-transparent'}
+          ${isFocused ? 'bg-primary/10 border-l-2 border-primary' : 'hover:bg-[var(--hover)] border-l-2 border-transparent'}
         `}
           style={{ paddingLeft: `${level * 12 + 8}px` }}
           onClick={() => {
@@ -783,7 +783,7 @@ function ReactTree({
           {/* INDENTATION GUIDE: Adobe 2025 Visual Breadcrumb */}
           {level > 0 && (
             <div
-              className="absolute top-0 bottom-0 border-l border-white/5"
+              className="absolute top-0 bottom-0 border-l border-[var(--line)]"
               style={{ left: `${level * 12 - 4}px` }}
             />
           )}
@@ -792,7 +792,7 @@ function ReactTree({
           {item.isFolder() && (
             <button
               onClick={toggleExpand}
-              className="p-1 mr-1 text-base-content/30 hover:text-base-content transition-colors"
+              className="p-1 mr-1 text-[var(--muted)] hover:text-base-content transition-colors"
             >
               <i
                 className={`ph-bold text-[10px] ${isExpanded ? 'ph-caret-down' : 'ph-caret-right'}`}
@@ -844,10 +844,10 @@ function ReactTree({
                 SECURE
               </div>
             )}
-            <span className="text-[9px] text-base-content/20 font-mono italic">{lastModified}</span>
+            <span className="text-[9px] text-[var(--muted)] font-mono italic">{lastModified}</span>
 
             {/* QUICK ACTIONS */}
-            <button className="text-base-content/30 hover:text-base-content">
+            <button className="text-[var(--muted)] hover:text-base-content">
               <i className="ph-bold ph-dots-three"></i>
             </button>
           </div>

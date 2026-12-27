@@ -281,7 +281,7 @@
       </div>
     </div>
 
-    <div class="px-4 py-2 border-t border-white/10 flex justify-end gap-2 bg-base-300/60">
+    <div class="px-4 py-2 border-t border-[var(--line)] flex justify-end gap-2 bg-base-300/60">
       <button class="btn btn-xs btn-primary" onclick={applyChanges}>{$_('Apply')}</button>
     </div>
   {/if}
@@ -289,6 +289,6 @@
 
 <style>
   .chart-inspector-pane {
-    @apply h-full min-h-0 bg-[var(--color-base-200)] text-[var(--color-base-content)]/80;
+    @apply h-full min-h-0 bg-[var(--color-base-200)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 </style>

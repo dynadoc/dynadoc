@@ -120,7 +120,7 @@
 
   <div class="px-2 py-3 border-t border-base-content/10 bg-base-300/55">
     <button
-      class="flex items-center justify-center w-full py-2 bg-primary hover:bg-[#0086ed] text-base-content rounded-full font-bold text-[11px] transition-colors"
+      class="flex items-center justify-center w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] rounded-full font-bold text-[11px] transition-colors"
     >
       <div class="i-theme-workflow:search-theme-stock w-4 h-4 mr-2"></div>
       {$_('Search Adobe Stock')}
@@ -134,7 +134,7 @@
       <button
         onclick={triggerSync}
         class="i-theme-workflow:cloud-upload w-4 h-4 hover:opacity-100 {isSyncing
-          ? 'animate-pulse33 text-blue-400'
+          ? 'animate-pulse33 text-[var(--accent-text)]'
           : ''}"
       ></button>
       <button class="i-theme-workflow:add w-4 h-4 hover:opacity-100"></button>

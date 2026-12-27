@@ -635,7 +635,7 @@
 
     <div class="px-2 pb-2">
       <div
-        class="relative flex items-center bg-base-100 border border-[#3e3e3e] rounded-sm px-2 h-6 focus-within:border-primary"
+        class="relative flex items-center bg-base-100 border border-[var(--line)] rounded-sm px-2 h-6 focus-within:border-primary"
       >
         <i class={'ph-bold i-icon ph-magnifying-glass text-[12px] opacity-40'}></i>
         <input
@@ -677,7 +677,7 @@
             role="button"
             tabindex="0"
             onclick={(e) => toggleSelect(row.asset.id, e)}
-            class="flex items-center px-3 py-1.5 border-b border-[#252525] transition-colors group
+            class="flex items-center px-3 py-1.5 border-b border-[var(--line)] transition-colors group
                     {selection.has(row.asset.id)
               ? 'bg-primary text-primary-content'
               : 'hover:bg-base-content/5'}"
@@ -698,7 +698,7 @@
               {:else if row.asset.type === 'web'}
                 <i class={'ph-light i-icon ph-globe text-cyan-400'}></i>
               {:else}
-                <i class={'ph-light i-icon ph-file-text text-gray-400'}></i>
+                <i class={'ph-light i-icon ph-file-text text-[var(--muted)]'}></i>
               {/if}
             </div>
 
@@ -789,7 +789,7 @@
 
 <style lang="postcss">
   .theme-icon-btn {
-    @apply p-1 hover:bg-[var(--color-base-100)]/10 rounded-sm transition-colors text-[var(--color-base-content)]/65 hover:text-[var(--color-base-content)] disabled:opacity-20;
+    @apply p-1 hover:bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] rounded-sm transition-colors text-[color-mix(in_srgb,var(--color-base-content)_65%,transparent)] hover:text-[var(--color-base-content)] disabled:opacity-20;
   }
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;

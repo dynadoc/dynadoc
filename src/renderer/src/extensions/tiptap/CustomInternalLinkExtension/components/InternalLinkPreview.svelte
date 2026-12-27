@@ -174,7 +174,7 @@
   .preview-viewport {
     flex: 1;
     background-color: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
     border-radius: 4px;
     overflow: auto;
     height: 220px;
@@ -237,7 +237,7 @@
 
   .ilp-btn-primary {
     background: hsl(220 90% 55%);
-    color: white;
+    color: var(--text);
     padding: 5px 11px;
     font-weight: 600;
     letter-spacing: 0.01em;

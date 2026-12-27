@@ -1262,7 +1262,7 @@
                                     ? 'bg-rose-500/25 text-rose-200'
                                     : badgeTone(remainingMs) === 'warning'
                                       ? 'bg-amber-500/20 text-amber-200'
-                                      : 'bg-emerald-500/20 text-emerald-200'}"
+                                      : 'bg-primary/20 text-[var(--accent-text)]'}"
                                   title={`${$_('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                                 >
                                   {remainingMs <= 0
@@ -1324,7 +1324,7 @@
                                 ? 'bg-rose-500/25 text-rose-200'
                                 : badgeTone(remainingMs) === 'warning'
                                   ? 'bg-amber-500/20 text-amber-200'
-                                  : 'bg-emerald-500/20 text-emerald-200'}"
+                                  : 'bg-primary/20 text-[var(--accent-text)]'}"
                               title={`${$_('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                             >
                               {remainingMs <= 0
@@ -1366,7 +1366,7 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-[var(--color-base-300)] rounded-full;
+    @apply bg-[var(--accent)] rounded-full;
   }
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-neutral/30;

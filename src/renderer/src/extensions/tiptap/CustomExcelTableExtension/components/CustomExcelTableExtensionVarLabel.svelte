@@ -47,7 +47,7 @@
       'bg-primary/20 border-primary/40 text-primary shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)]',
     warning: 'bg-orange-500/20 border-orange-500/40 text-orange-400',
     ghost:
-      'bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-white/10 text-base-content/40'
+      'bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-[var(--line)] text-base-content/40'
   }
 </script>
 

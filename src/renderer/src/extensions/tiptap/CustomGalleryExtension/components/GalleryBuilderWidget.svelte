@@ -135,15 +135,15 @@
 </script>
 
 <div
-  class="adobe-media-manager bg-base-200 text-[#eee] rounded-lg border border-white/10 overflow-hidden flex flex-col h-[650px] font-sans shadow-2xl"
+  class="adobe-media-manager bg-base-200 text-[var(--text)] rounded-lg border border-[var(--line)] overflow-hidden flex flex-col h-[650px] font-sans shadow-2xl"
 >
-  <header class="flex items-center justify-between p-3 bg-base-200 border-b border-white/5">
+  <header class="flex items-center justify-between p-3 bg-base-200 border-b border-[var(--line)]">
     <div class="flex items-center gap-3">
-      <div class="p-1.5 bg-base-300 rounded-md shadow-[0_0_10px_rgba(0,190,172,0.3)]">
+      <div class="p-1.5 bg-primary rounded-md shadow-[0_0_10px_rgba(0,190,172,0.3)]">
         <i class="ph-light ph-film-slate text-[#141414] text-xs"></i>
       </div>
       <div>
-        <h1 class="text-[10px] font-black uppercase tracking-[0.2em] text-base-300">
+        <h1 class="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--accent-text)]">
           {$_('Assets')}
         </h1>
         <p class="text-[11px] font-bold opacity-60 truncate max-w-[180px]">
@@ -160,16 +160,18 @@
         <input
           bind:value={searchQuery}
           placeholder={$_('Filter...')}
-          class="bg-black/40 border border-white/5 rounded-md py-1.5 pl-8 pr-2 text-[10px] focus:border-base-300/50 outline-none w-36 transition-all"
+          class="bg-black/40 border border-[var(--line)] rounded-md py-1.5 pl-8 pr-2 text-[10px] focus:border-primary/50 outline-none w-36 transition-all"
         />
       </div>
-      <div class="flex items-center gap-2 px-2 py-1.5 bg-black/20 rounded-md border border-white/5">
+      <div
+        class="flex items-center gap-2 px-2 py-1.5 bg-black/20 rounded-md border border-[var(--line)]"
+      >
         <input
           type="range"
           min="2"
           max="10"
           bind:value={gridDensity}
-          class="w-16 h-1 accent-base-300"
+          class="w-16 h-1 accent-primary"
         />
       </div>
     </div>
@@ -183,11 +185,11 @@
     >
       {#each displayItems as item (item.id)}
         <!-- <div 
-          class="group relative aspect-square bg-base-100 rounded-md border border-white/5 hover:border-base-300/50 transition-all cursor-pointer"
+          class="group relative aspect-square bg-base-100 rounded-md border border-[var(--line)] hover:border-base-300/50 transition-all cursor-pointer"
           onmouseenter={() => selectedId = item.id}
         > -->
         <div
-          class="group relative aspect-square bg-base-100 rounded-md border border-white/5 hover:border-base-300/50 transition-all cursor-pointer"
+          class="group relative aspect-square bg-base-100 rounded-md border border-[var(--line)] hover:border-primary/50 transition-all cursor-pointer"
           onmouseenter={() => (selectedId = item.id)}
         >
           <a
@@ -207,9 +209,9 @@
               <div
                 class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-t from-black/40 to-transparent"
               >
-                <i class="ph-light ph-play text-2xl text-base-300"></i>
+                <i class="ph-light ph-play text-2xl text-[var(--accent-text)]"></i>
                 <span
-                  class="absolute top-1 right-1 text-[7px] font-black bg-base-300 text-black px-1 rounded"
+                  class="absolute top-1 right-1 text-[7px] font-black bg-primary text-[var(--accent-on)] px-1 rounded"
                 >
                   {item.ext}
                 </span>
@@ -219,7 +221,7 @@
 
           {#if selectedId === item.id}
             <div
-              class="absolute inset-0 border-2 border-base-300 rounded-md pointer-events-none"
+              class="absolute inset-0 border-2 border-primary rounded-md pointer-events-none"
               in:fade={{ duration: 100 }}
             ></div>
           {/if}
@@ -230,17 +232,17 @@
     {#if selectedItem}
       <aside
         transition:slide={{ axis: 'x', duration: 250 }}
-        class="w-52 bg-base-200 border-l border-white/5 p-4 flex flex-col gap-4"
+        class="w-52 bg-base-200 border-l border-[var(--line)] p-4 flex flex-col gap-4"
       >
         <div
-          class="aspect-square bg-black/40 rounded border border-white/5 flex items-center justify-center p-2 shadow-inner"
+          class="aspect-square bg-black/40 rounded border border-[var(--line)] flex items-center justify-center p-2 shadow-inner"
         >
           <img src={selectedItem.src} alt="" class="max-w-full max-h-full object-contain" />
         </div>
 
         <div class="space-y-4">
           <section>
-            <label class="text-[8px] font-black text-[#555] uppercase block mb-1">
+            <label class="text-[8px] font-black text-[var(--muted)] uppercase block mb-1">
               {$_('Name')}
             </label>
             <p class="text-[10px] font-bold leading-tight truncate">{selectedItem.name}</p>
@@ -248,13 +250,13 @@
 
           <div class="grid grid-cols-2 gap-2">
             <section>
-              <label class="text-[8px] font-black text-[#555] uppercase block mb-1">
+              <label class="text-[8px] font-black text-[var(--muted)] uppercase block mb-1">
                 {$_('Ext')}
               </label>
-              <p class="text-[10px] font-mono text-base-300">{selectedItem.ext}</p>
+              <p class="text-[10px] font-mono text-[var(--accent-text)]">{selectedItem.ext}</p>
             </section>
             <section>
-              <label class="text-[8px] font-black text-[#555] uppercase block mb-1">
+              <label class="text-[8px] font-black text-[var(--muted)] uppercase block mb-1">
                 {$_('Size')}
               </label>
               <p class="text-[10px] font-mono">{selectedItem.size}</p>
@@ -263,7 +265,7 @@
         </div>
 
         <button
-          class="mt-auto group flex items-center justify-center gap-2 w-full py-2.5 bg-base-300 text-[#141414] text-[10px] font-black uppercase rounded hover:shadow-[0_0_15px_rgba(0,190,172,0.4)] transition-all"
+          class="mt-auto group flex items-center justify-center gap-2 w-full py-2.5 bg-primary text-[var(--accent-on)] text-[10px] font-black uppercase rounded hover:shadow-[0_0_15px_rgba(0,190,172,0.4)] transition-all"
         >
           <i class="ph-bold ph-plus"></i>
           {$_('Insert Media')}

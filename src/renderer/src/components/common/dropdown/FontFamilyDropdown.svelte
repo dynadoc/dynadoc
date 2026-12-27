@@ -383,7 +383,7 @@
               sizeOpen = false
               __onFontSizeChanged?.(__selectedSize)
             }}
-            class="w-full px-2 py-1.5 text-[11px] text-left hover:bg-primary hover:text-base-content border-b border-base-content/12 transition-colors"
+            class="w-full px-2 py-1.5 text-[11px] text-left hover:bg-primary hover:text-[var(--accent-on)] border-b border-base-content/12 transition-colors"
           >
             {size} pt
           </button>

@@ -97,9 +97,9 @@
   />
 {:else if _exists === 'checking'}
   <div
-    class="spreadsheet-file-wrapper animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+    class="spreadsheet-file-wrapper animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
   >
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else if _exists === false}
   <MissingFilePlaceholder
@@ -143,7 +143,7 @@
   }
 
   :global(.react-spreadsheet-file-loading) {
-    color: #e2e8f0;
+    color: var(--text);
     font-size: 12px;
     padding: 16px;
   }

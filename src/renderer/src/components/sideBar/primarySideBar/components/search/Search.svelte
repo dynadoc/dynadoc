@@ -711,7 +711,7 @@
 
     <button
       onclick={() => (isAdvancedOpen = !isAdvancedOpen)}
-      class="text-[9px] opacity-35 hover:opacity-70 self-start flex items-center gap-1 ml-5"
+      class="text-[10px] opacity-65 hover:opacity-100 self-start flex items-center gap-1 ml-5"
     >
       <i class="ph-light ph-sliders w-3 h-3"></i>
       {isAdvancedOpen ? $_('Hide filters') : $_('More filters')}
@@ -743,7 +743,7 @@
   </div>
 
   <!-- Summary -->
-  <div class="px-3 py-1.5 text-[10px] opacity-40 shrink-0 border-b border-base-content/10">
+  <div class="px-3 py-1.5 text-[10px] opacity-65 shrink-0 border-b border-base-content/10">
     {#if isLoading}
       {$_('Searching…')}
     {:else if searchQuery.trim() && results.length > 0}
@@ -762,12 +762,12 @@
   <!-- Results list -->
   <div class="flex-grow overflow-y-auto search-scrollbar">
     {#if searchQuery.trim() === ''}
-      <div class="flex flex-col items-center justify-center h-40 opacity-20 gap-2">
+      <div class="flex flex-col items-center justify-center h-40 opacity-55 gap-2">
         <i class="ph-light ph-magnifying-glass text-3xl"></i>
         <span class="text-xs">{$_('Enter a search query')}</span>
       </div>
     {:else if !isLoading && results.length === 0}
-      <div class="flex items-center justify-center h-40 opacity-30">
+      <div class="flex items-center justify-center h-40 opacity-55">
         <span class="text-xs italic">{$_('No results found')}</span>
       </div>
     {:else}
@@ -784,7 +784,7 @@
             ></i>
             <i class="{icon.icon} shrink-0 text-[13px]" style="color:{icon.color}"></i>
             <span class="text-[11px] font-medium truncate min-w-0">{parts.name}</span>
-            {#if parts.dir}<span class="text-[10px] opacity-30 truncate min-w-0 ml-0.5">
+            {#if parts.dir}<span class="text-[10px] opacity-60 truncate min-w-0 ml-0.5">
                 {parts.dir}
               </span>{/if}
             <div class="ml-auto flex items-center gap-1 shrink-0 pl-2">
@@ -853,13 +853,13 @@
 
 <style lang="postcss">
   .search-input-wrap {
-    @apply flex items-center bg-[color-mix(in_srgb,var(--color-base-100)_60%,transparent)] border border-[var(--color-base-content)]/10 rounded-sm px-2 py-1 text-[11px] text-[var(--color-base-content)] transition-colors;
+    @apply flex items-center bg-[color-mix(in_srgb,var(--color-base-100)_60%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rounded-sm px-2 py-1 text-[11px] text-[var(--color-base-content)] transition-colors;
     &:focus-within {
-      @apply border-primary;
+      @apply border-[var(--accent)];
     }
   }
   .search-input-bare {
-    @apply flex-1 min-w-0 bg-transparent outline-none py-0.5 text-[11px] text-[var(--color-base-content)];
+    @apply flex-1 min-w-0 border-none bg-transparent outline-none py-0.5 text-[11px] text-[var(--color-base-content)];
   }
   .search-input-bare::placeholder {
     @apply opacity-35;
@@ -867,54 +867,54 @@
 
   /* keep .search-input for replace/filter inputs that don't have flag buttons */
   .search-input {
-    @apply w-full bg-[color-mix(in_srgb,var(--color-base-100)_60%,transparent)] border border-[var(--color-base-content)]/10 rounded-sm px-2 py-1.5 text-[11px] text-[var(--color-base-content)] outline-none transition-colors;
+    @apply w-full bg-[color-mix(in_srgb,var(--color-base-100)_60%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rounded-sm px-2 py-1.5 text-[11px] text-[var(--color-base-content)] outline-none transition-colors;
   }
   .search-input:focus {
-    @apply border-primary;
+    @apply border-[var(--accent)];
   }
   .search-input::placeholder {
     @apply opacity-35;
   }
 
   .search-hdr-btn {
-    @apply p-1.5 rounded-sm text-[14px] opacity-40 hover:opacity-90 hover:bg-[var(--color-base-100)]/8 cursor-pointer transition-opacity;
+    @apply p-1.5 rounded-sm text-[14px] opacity-40 hover:opacity-90 hover:bg-[color-mix(in_srgb,var(--color-base-100)_8%,transparent)] cursor-pointer transition-opacity;
   }
 
   .search-flag-btn {
     @apply text-[9px] font-mono px-1 py-0.5 rounded-sm opacity-40 hover:opacity-80 cursor-pointer transition-opacity;
   }
   .search-flag-btn.active {
-    @apply opacity-100 text-primary;
-    background: color-mix(in srgb, var(--color-primary, #3b82f6) 20%, transparent);
-    border: 1px solid color-mix(in srgb, var(--color-primary, #3b82f6) 40%, transparent);
+    @apply opacity-100 text-[var(--accent-text)];
+    background: color-mix(in srgb, var(--color-primary, var(--accent)) 20%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-primary, var(--accent)) 40%, transparent);
   }
 
   .search-file-row {
-    @apply flex items-center gap-1.5 px-2 h-[26px] cursor-pointer border-b border-[var(--color-base-content)]/5 hover:bg-[var(--color-base-100)]/4 transition-colors;
+    @apply flex items-center gap-1.5 px-2 h-[26px] cursor-pointer border-b border-[color-mix(in_srgb,var(--color-base-content)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-100)_4%,transparent)] transition-colors;
   }
 
   .search-badge {
     @apply text-[9px] font-bold text-white px-1.5 rounded-full;
-    background: #3b82f6;
+    background: var(--accent);
     min-width: 18px;
     line-height: 16px;
     text-align: center;
   }
 
   .search-row-btn {
-    @apply p-0.5 rounded-sm text-[12px] hover:bg-[var(--color-base-100)]/10 cursor-pointer transition-opacity;
+    @apply p-0.5 rounded-sm text-[12px] hover:bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] cursor-pointer transition-opacity;
   }
 
   .search-match-row {
-    @apply flex items-center w-full h-[21px] pl-4 pr-2 cursor-pointer text-left hover:bg-[var(--color-base-100)]/4 transition-colors;
+    @apply flex items-center w-full h-[21px] pl-4 pr-2 cursor-pointer text-left hover:bg-[color-mix(in_srgb,var(--color-base-100)_4%,transparent)] transition-colors;
   }
   .search-match-row.focused {
     @apply outline-none;
-    background: color-mix(in srgb, #3b82f6 12%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .search-hl {
-    background: color-mix(in srgb, #528bff 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
     color: inherit;
     border-radius: 2px;
     padding: 0 1px;
@@ -925,7 +925,7 @@
     width: 4px;
   }
   .search-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 2px;
   }
 

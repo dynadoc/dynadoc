@@ -617,13 +617,13 @@
   function getStatusColor(status: FileStatus) {
     switch (status) {
       case 'added':
-        return 'text-emerald-300'
+        return 'text-[var(--accent-text)]'
       case 'modified':
         return 'text-amber-300'
       case 'removed':
         return 'text-rose-300'
       default:
-        return 'text-[#777]'
+        return 'text-[var(--muted)]'
     }
   }
 
@@ -1035,7 +1035,7 @@
             <i class={'ph-bold i-icon ph-arrow-clockwise text-[16px]'}></i>
           </button>
           <button
-            class="p-1 hover:bg-[#454545] rounded-sm text-primary"
+            class="p-1 hover:bg-[var(--hover)] rounded-sm text-primary"
             title={$_('Save Snapshot')}
             onclick={createSnapshot}
           >
@@ -1064,7 +1064,7 @@
             >
               <div class="flex justify-between items-start mb-1">
                 <span class="text-[11px] font-bold text-base-content">{snap.name}</span>
-                <span class="text-[9px] text-base-content/35 font-mono">
+                <span class="text-[9px] text-[var(--muted)] font-mono">
                   {snap.id.replace('snap_', 'S')}
                 </span>
               </div>
@@ -1128,7 +1128,7 @@
             {$_('Connect to sync, compare history, and manage versions securely.')}
           </div>
           <button
-            class="mt-2 px-3 py-1.5 rounded-md bg-primary text-base-content text-[10px] uppercase tracking-widest"
+            class="mt-2 px-3 py-1.5 rounded-md bg-primary text-[var(--accent-on)] text-[10px] uppercase tracking-widest"
             onclick={() => EditorCommonUtils.ensureAuthenticated()}
           >
             {$_('Sign in')}
@@ -1141,7 +1141,7 @@
           <span class="text-base-content/70">{$_('Filters:')}</span>
           {#each Object.keys(statusFilter) as status}
             <button
-              class="px-2 py-0.5 border border-[#444] rounded-sm uppercase tracking-wider text-[8px] {statusFilter[
+              class="px-2 py-0.5 border border-[var(--line)] rounded-sm uppercase tracking-wider text-[8px] {statusFilter[
                 status
               ]
                 ? 'bg-base-content/15 text-base-content'
@@ -1193,7 +1193,7 @@
                       </span>
                     </div>
                     <div
-                      class="flex justify-between items-center text-[9px] text-base-content/35 mt-1"
+                      class="flex justify-between items-center text-[9px] text-[var(--muted)] mt-1"
                     >
                       <span>{entry.category}</span>
                       <span>{formatBytes(entry.size || entry.remoteSize || 0)}</span>
@@ -1203,20 +1203,22 @@
                   {#if isExpanded(entry)}
                     <div class="px-3 pb-2 pt-1 border-t border-base-content/10 bg-base-content/4">
                       {#if historyLoading.has(entry.relativePath)}
-                        <div class="text-[9px] text-[#666]">{$_('Loading history...')}</div>
+                        <div class="text-[9px] text-[var(--muted)]">{$_('Loading history...')}</div>
                       {:else if getHistoryForEntry(entry).length === 0}
-                        <div class="text-[9px] text-[#666]">
+                        <div class="text-[9px] text-[var(--muted)]">
                           {$_('No history yet for this file.')}
                         </div>
                       {:else}
                         <div class="space-y-2">
                           <div class="border-t bg-base-400 bg-base-100">
                             <div class="flex items-center justify-between px-3 py-2">
-                              <div class="text-[10px] uppercase tracking-widest text-[#aaa]">
+                              <div
+                                class="text-[10px] uppercase tracking-widest text-[var(--inert)]"
+                              >
                                 {$_('History')}
                               </div>
                               {#if getSelectedFile()}
-                                <div class="flex gap-2 text-[#777]">
+                                <div class="flex gap-2 text-[var(--muted)]">
                                   <button
                                     class="hover:text-base-content"
                                     title={$_('Rename')}
@@ -1229,22 +1231,24 @@
                             </div>
                             <div class="max-h-[160px] overflow-y-auto custom-scrollbar px-3 pb-3">
                               {#if !getSelectedFile()}
-                                <div class="text-[10px] text-[#666]">
+                                <div class="text-[10px] text-[var(--muted)]">
                                   {$_('Select a file to see its history timeline.')}
                                 </div>
                               {:else if historyEntries.length === 0}
-                                <div class="text-[10px] text-[#666]">
+                                <div class="text-[10px] text-[var(--muted)]">
                                   {$_('No history available for this file yet.')}
                                 </div>
                               {:else}
-                                <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
+                                <div
+                                  class="relative border-l border-[var(--line)] ml-2 pl-4 space-y-4"
+                                >
                                   <!-- {#each getHistoryForSelected() as step} -->
                                   {#each getHistoryForEntry(entry) as item}
                                     {@const delta = getHistoryDelta(entry, item)}
 
                                     <div class="relative">
                                       <div
-                                        class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${item.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
+                                        class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[var(--line)] ${item.conflict ? 'bg-rose-400' : 'bg-[var(--hover)]'}`}
                                       ></div>
 
                                       <ContextMenu
@@ -1253,14 +1257,14 @@
                                         __interactive={true}
                                       >
                                         <button
-                                          class="w-full text-left text-[9px] px-2 py-1 rounded-sm hover:bg-[#2a2a2a]"
+                                          class="w-full text-left text-[9px] px-2 py-1 rounded-sm hover:bg-[var(--hover)]"
                                           onclick={() => ensureDiff(entry, item)}
                                         >
                                           <div class="flex justify-between items-center">
-                                            <span class="text-[10px] text-[#ccc]">
+                                            <span class="text-[10px] text-[var(--inert)]">
                                               {formatDate(item.timestamp)}
                                             </span>
-                                            <span class="text-[9px] text-[#555] font-mono">
+                                            <span class="text-[9px] text-[var(--muted)] font-mono">
                                               {formatBytes(item.size)}
                                             </span>
                                           </div>
@@ -1308,10 +1312,10 @@
                                               <span>{$_('Delta')}</span>
                                               <strong
                                                 class={delta.direction === 'up'
-                                                  ? 'text-emerald-300'
+                                                  ? 'text-[var(--accent-text)]'
                                                   : delta.direction === 'down'
                                                     ? 'text-rose-300'
-                                                    : 'text-[#bbb]'}
+                                                    : 'text-[var(--inert)]'}
                                               >
                                                 {delta.delta === 0
                                                   ? '—'
@@ -1438,9 +1442,11 @@
 
         <div class="border-t bg-base-400 bg-base-100">
           <div class="flex items-center justify-between px-3 py-2">
-            <div class="text-[10px] uppercase tracking-widest text-[#aaa]">{$_('History')}</div>
+            <div class="text-[10px] uppercase tracking-widest text-[var(--inert)]">
+              {$_('History')}
+            </div>
             {#if getSelectedFile()}
-              <div class="flex gap-2 text-[#777]">
+              <div class="flex gap-2 text-[var(--muted)]">
                 <button
                   class="hover:text-base-content"
                   title={$_('Rename')}
@@ -1453,24 +1459,26 @@
           </div>
           <div class="max-h-[160px] overflow-y-auto custom-scrollbar px-3 pb-3">
             {#if !getSelectedFile()}
-              <div class="text-[10px] text-[#666]">
+              <div class="text-[10px] text-[var(--muted)]">
                 {$_('Select a file to see its history timeline.')}
               </div>
             {:else if historyEntries.length === 0}
-              <div class="text-[10px] text-[#666]">
+              <div class="text-[10px] text-[var(--muted)]">
                 {$_('No history available for this file yet.')}
               </div>
             {:else}
-              <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
+              <div class="relative border-l border-[var(--line)] ml-2 pl-4 space-y-4">
                 {#each getHistoryForSelected() as step}
                   <div class="relative">
                     <div
-                      class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${step.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
+                      class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[var(--line)] ${step.conflict ? 'bg-rose-400' : 'bg-[var(--hover)]'}`}
                     ></div>
                     <div class="flex flex-col">
                       <div class="flex justify-between items-center">
-                        <span class="text-[10px] text-[#ccc]">{formatDate(step.timestamp)}</span>
-                        <span class="text-[9px] text-[#555] font-mono">
+                        <span class="text-[10px] text-[var(--inert)]">
+                          {formatDate(step.timestamp)}
+                        </span>
+                        <span class="text-[9px] text-[var(--muted)] font-mono">
                           {formatBytes(step.size)}
                         </span>
                       </div>
@@ -1488,7 +1496,7 @@
                             {$_('Use remote')}
                           </button>
                           <button
-                            class="text-[9px] text-emerald-200 hover:text-base-content"
+                            class="text-[9px] text-[var(--accent-text)] hover:text-base-content"
                             onclick={resolveConflictLocal}
                           >
                             {$_('Keep local')}
@@ -1521,19 +1529,19 @@
             <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
               {$_('File Manager')}
             </span>
-            <span class="text-[9px] text-[#888]">{getDocLabel()}</span>
+            <span class="text-[9px] text-[var(--muted)]">{getDocLabel()}</span>
           </div>
         </div>
         <div class="flex items-center gap-2">
           <button
-            class="p-1 hover:bg-[#454545] rounded-sm text-[#bbb]"
+            class="p-1 hover:bg-[var(--hover)] rounded-sm text-[var(--inert)]"
             title={$_('Refresh')}
             onclick={refreshAutosaveSnapshots}
           >
             <i class={'ph-bold i-icon ph-arrow-clockwise text-[16px]'}></i>
           </button>
           <button
-            class="p-1 hover:bg-[#454545] rounded-sm text-primary"
+            class="p-1 hover:bg-[var(--hover)] rounded-sm text-primary"
             title={$_('Create Snapshot Now')}
             onclick={handleCreateAutosaveSnapshot}
             disabled={autosaveLoading}
@@ -1543,33 +1551,35 @@
         </div>
       </div>
 
-      <div class="px-3 py-2 border-b bg-base-400 bg-[#2f2f2f] text-[9px] text-[#888] space-y-1">
+      <div
+        class="px-3 py-2 border-b bg-base-400 bg-[var(--hover)] text-[9px] text-[var(--muted)] space-y-1"
+      >
         <div class="flex items-center gap-2">
-          <span class="text-[#aaa]">{$_('Path:')}</span>
+          <span class="text-[var(--inert)]">{$_('Path:')}</span>
           <span class="truncate">{getDocDisplayPath()}</span>
           {#if isLockedByAnotherSession()}
             <span class="ml-2 text-rose-300 uppercase tracking-wide">{$_('Locked')}</span>
           {/if}
         </div>
-        <div class="flex items-center gap-3 text-[9px] text-[#666]">
+        <div class="flex items-center gap-3 text-[9px] text-[var(--muted)]">
           <span>{$_('Size:')} {formatBytes(docStats?.size || 0)}</span>
           <span>{$_('Modified:')} {formatShortDate(docStats?.modTime)}</span>
         </div>
         <div class="flex items-center gap-2">
           <button
-            class="px-2 py-1 text-[9px] border border-[#444] rounded-sm hover:bg-[#3a3a3a]"
+            class="px-2 py-1 text-[9px] border border-[var(--line)] rounded-sm hover:bg-[var(--hover)]"
             onclick={handleOpenDocument}
           >
             {$_('Open Document')}
           </button>
           <button
-            class="px-2 py-1 text-[9px] border border-[#444] rounded-sm hover:bg-[#3a3a3a]"
+            class="px-2 py-1 text-[9px] border border-[var(--line)] rounded-sm hover:bg-[var(--hover)]"
             onclick={handleOpenDocumentFolder}
           >
             {$_('Reveal in Folder')}
           </button>
           <button
-            class="px-2 py-1 text-[9px] border border-[#444] rounded-sm hover:bg-[#3a3a3a]"
+            class="px-2 py-1 text-[9px] border border-[var(--line)] rounded-sm hover:bg-[var(--hover)]"
             onclick={handleMoveOrRenameDocument}
             disabled={fileManagerBusy || isLockedByAnotherSession()}
           >
@@ -1582,34 +1592,38 @@
       </div>
 
       <div class="flex-grow overflow-y-auto custom-scrollbar p-3 bg-base-100 space-y-2">
-        <div class="text-[10px] uppercase tracking-widest text-[#888]">{$_('Version History')}</div>
+        <div class="text-[10px] uppercase tracking-widest text-[var(--muted)]">
+          {$_('Version History')}
+        </div>
         {#if autosaveLoading}
-          <div class="text-[10px] text-[#888]">{$_('Loading history...')}</div>
+          <div class="text-[10px] text-[var(--muted)]">{$_('Loading history...')}</div>
         {:else if autosaveSnapshots.length === 0}
-          <div class="p-3 text-[10px] text-[#777] border border-dashed border-[#3e3e3e] rounded-sm">
+          <div
+            class="p-3 text-[10px] text-[var(--muted)] border border-dashed border-[var(--line)] rounded-sm"
+          >
             {$_('No snapshots yet. Autosave will capture versions in the background.')}
           </div>
         {:else}
           {#each autosaveSnapshots as snap}
-            <div class="rounded-sm border border-[#303030] bg-[#242424] p-2">
+            <div class="rounded-sm border border-[var(--line)] bg-base-200 p-2">
               <div class="flex items-center justify-between">
                 <div class="flex flex-col">
                   <span class="text-[10px] text-base-content">
                     {formatShortDate(snap.createdAt)}
                   </span>
-                  <span class="text-[9px] text-[#666]">
+                  <span class="text-[9px] text-[var(--muted)]">
                     {formatBytes(snap.size)} · {formatShortDate(snap.modTime)}
                   </span>
                 </div>
                 <div class="flex items-center gap-2">
                   <button
-                    class="text-[9px] px-2 py-1 border border-[#444] rounded-sm hover:bg-[#3a3a3a]"
+                    class="text-[9px] px-2 py-1 border border-[var(--line)] rounded-sm hover:bg-[var(--hover)]"
                     onclick={() => handleCompareAutosaveSnapshot(snap.path)}
                   >
                     {$_('Compare')}
                   </button>
                   <button
-                    class="text-[9px] px-2 py-1 border border-[#444] rounded-sm hover:bg-[#3a3a3a]"
+                    class="text-[9px] px-2 py-1 border border-[var(--line)] rounded-sm hover:bg-[var(--hover)]"
                     onclick={() => handleRestoreAutosaveSnapshot(snap.path)}
                   >
                     {$_('Restore')}
@@ -1629,7 +1643,7 @@
     width: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #444;
+    background: var(--hover);
     border-radius: 2px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
@@ -1645,7 +1659,7 @@
   :global(.version-diff-panel) {
     width: 520px;
     background: rgba(26, 26, 26, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 12px;
     box-shadow:
@@ -1658,7 +1672,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 8px;
     margin-bottom: 10px;
   }
@@ -1671,15 +1685,15 @@
   }
 
   :global(.version-diff-panel .diff-card) {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 8px;
     display: flex;
     flex-direction: column;
     gap: 4px;
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   :global(.version-diff-panel .diff-card strong) {
@@ -1719,12 +1733,12 @@
   }
 
   :global(.version-diff-panel .badge.baseline) {
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.6);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--inert);
   }
 
   :global(.version-diff-panel .diff-table) {
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line);
     border-radius: 10px;
     overflow: hidden;
     background: rgba(18, 18, 18, 0.7);
@@ -1739,8 +1753,8 @@
     text-transform: uppercase;
     letter-spacing: 0.12em;
     padding: 6px 10px;
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.5);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--inert);
   }
 
   :global(.version-diff-panel .diff-table-body) {
@@ -1756,11 +1770,11 @@
       'SFMono-Regular', ui-monospace, SFMono, Menlo, Monaco, Consolas, 'Liberation Mono',
       'Courier New', monospace;
     font-size: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    border-top: 1px solid var(--line);
   }
 
   :global(.version-diff-panel .diff-row.equal) {
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
   }
 
   :global(.version-diff-panel .diff-row.add) {
@@ -1780,23 +1794,23 @@
   }
 
   :global(.version-diff-panel .diff-cell.left) {
-    border-right: 1px solid rgba(255, 255, 255, 0.04);
+    border-right: 1px solid var(--line);
   }
 
   :global(.version-diff-panel .diff-cell .line) {
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--muted);
     text-align: right;
   }
 
   :global(.version-diff-panel .diff-cell .text) {
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--text);
     white-space: pre-wrap;
     word-break: break-word;
   }
 
   :global(.version-diff-panel .diff-note) {
     font-size: 9px;
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--muted);
     line-height: 1.4;
     margin-bottom: 10px;
   }
@@ -1820,7 +1834,7 @@
   }
 
   :global(.version-diff-panel .diff-btn.ghost) {
-    background: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.8);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text);
   }
 </style>

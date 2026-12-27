@@ -202,7 +202,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-size {
@@ -217,15 +217,15 @@
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   .editor-size-input input {
     width: 64px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     background: rgba(15, 23, 42, 0.8);
-    color: white;
+    color: var(--text);
     padding: 2px 6px;
   }
 
@@ -238,7 +238,7 @@
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-lock input {
@@ -247,11 +247,11 @@
   }
 
   .editor-reset {
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 4px 8px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--text);
     background: rgba(15, 23, 42, 0.6);
   }
 

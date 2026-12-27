@@ -76,7 +76,7 @@
   }
 
   .floating-menu button.is-active {
-    background: #0077ff;
+    background: var(--accent);
     color: white;
   }
 </style>

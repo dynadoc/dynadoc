@@ -203,7 +203,7 @@
 
     <div class="px-4 pb-2">
       <input
-        class="w-full bg-base-200 border border-white/10 rounded px-2 py-1 text-[11px]"
+        class="w-full bg-base-200 border border-[var(--line)] rounded px-2 py-1 text-[11px]"
         placeholder={$_('Filter open editors...')}
         bind:value={searchQuery}
       />

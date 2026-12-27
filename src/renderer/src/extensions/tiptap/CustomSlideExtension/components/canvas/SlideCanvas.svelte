@@ -719,7 +719,7 @@
     padding: 6px 8px;
     border-radius: 10px;
     background: rgba(20, 20, 20, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     z-index: 50;
   }
@@ -729,16 +729,16 @@
     font-size: 11px;
     font-weight: 700;
     color: #fff;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .mini-btn:hover {
-    background: rgba(255, 255, 255, 0.18);
+    background: color-mix(in srgb, var(--text) 18%, transparent);
   }
   .mini-sep {
     width: 1px;
     height: 18px;
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--text) 15%, transparent);
   }
 </style>

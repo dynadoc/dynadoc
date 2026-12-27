@@ -30,14 +30,14 @@
 </script>
 
 <button
-  class="flex items-center gap-2 px-2 py-1.5 rounded-md border border-white/10 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition"
+  class="flex items-center gap-2 px-2 py-1.5 rounded-md border border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition"
   onclick={toggle}
   disabled={!_commands}
 >
   <span class="i-carbon-fit-to-height w-4 h-4"></span>
   <span class="text-[11px]">{$_('Auto Resize')}</span>
   <span
-    class="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full border border-white/10"
+    class="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full border border-[var(--line)]"
     class:bg-primary={enabled}
     class:text-base-content={enabled}
   >

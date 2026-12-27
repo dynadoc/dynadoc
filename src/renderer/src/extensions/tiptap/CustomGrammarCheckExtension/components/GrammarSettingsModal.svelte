@@ -438,19 +438,19 @@
     @apply mb-2 rounded-xl px-4 py-4 text-left transition-colors;
   }
   .sidebar-tab.selected {
-    @apply bg-[var(--color-base-100)] border border-primary text-primary;
+    @apply bg-[var(--color-base-100)] border border-[var(--accent)] text-[var(--accent-text)];
   }
   .modal-header {
     @apply items-start;
   }
   .setting-toggle input {
-    @apply h-4 w-4 rounded border-[var(--color-base-content)]/20 bg-[var(--color-base-100)];
+    @apply h-4 w-4 rounded border-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)] bg-[var(--color-base-100)];
   }
   .action-btn {
-    @apply inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-primary/90;
+    @apply inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--accent-on)] transition hover:bg-[color-mix(in_srgb,var(--accent)_90%,transparent)];
   }
   .action-btn.primary {
-    @apply bg-blue-600;
+    @apply bg-[var(--accent)];
   }
   .action-btn.secondary {
     @apply bg-[var(--color-base-200)] text-[var(--color-base-content)];
@@ -460,6 +460,6 @@
   }
   .input-field,
   .select-field {
-    @apply w-full rounded-xl border border-[var(--color-base-content)]/10 bg-[var(--color-base-100)] px-4 py-3;
+    @apply w-full rounded-xl border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] bg-[var(--color-base-100)] px-4 py-3;
   }
 </style>

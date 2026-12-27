@@ -115,7 +115,9 @@
       return 'ph-file-pdf text-rose-300'
     }
     if (['.xls', Utils.OFFICE_EXTENSIONS.excel, '.csv', '.ods'].includes(ext)) {
-      return ext === '.csv' ? 'ph-file-csv text-emerald-300' : 'ph-file-xls text-emerald-300'
+      return ext === '.csv'
+        ? 'ph-file-csv text-[var(--accent-text)]'
+        : 'ph-file-xls text-[var(--accent-text)]'
     }
     if (['.ppt', Utils.OFFICE_EXTENSIONS.powerpoint, '.odp'].includes(ext)) {
       return 'ph-file-ppt text-orange-300'
@@ -436,7 +438,7 @@
         <div
           class="w-3.5 h-3.5 border rounded-[3px] shrink-0 flex items-center justify-center text-[9px] mr-1 transition-all duration-100
             {isSelected
-            ? 'bg-primary border-primary text-white font-black'
+            ? 'bg-primary border-primary text-[var(--accent-on)] font-black'
             : 'bg-transparent border-base-content/20'}"
         >
           {#if isSelected}<i class="ph-bold ph-check text-[8px]"></i>{/if}
@@ -506,7 +508,7 @@
         <span
           class="ml-2 inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-[0.18em] px-1.5 py-0.5 rounded
           {shareRoleLabel === $_('EDIT')
-            ? 'bg-emerald-500/20 text-emerald-200'
+            ? 'bg-emerald-500/20 text-[var(--accent-text)]'
             : shareRoleLabel === $_('COMMENT')
               ? 'bg-amber-500/20 text-amber-200'
               : 'bg-sky-500/20 text-sky-200'}"
@@ -523,7 +525,7 @@
             ? 'bg-rose-500/25 text-rose-200'
             : ephemeralBadge.tone === 'warning'
               ? 'bg-amber-500/20 text-amber-200'
-              : 'bg-emerald-500/20 text-emerald-200'}"
+              : 'bg-emerald-500/20 text-[var(--accent-text)]'}"
           title={`${$_('Expires at')}: ${ephemeralBadge.deadlineLabel}${
             typeof ephemeralBadge.readsLeft === 'number'
               ? ` | ${$_('Reads left')}: ${Math.max(0, ephemeralBadge.readsLeft)}`
@@ -667,7 +669,7 @@
 
 <style>
   .adobe-tool-btn {
-    @apply h-6 px-2 rounded text-[10px] flex items-center bg-transparent text-[var(--color-base-content)]/40 
+    @apply h-6 px-2 rounded text-[10px] flex items-center bg-transparent text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
            hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:text-[var(--color-base-content)] transition-all;
   }
 </style>

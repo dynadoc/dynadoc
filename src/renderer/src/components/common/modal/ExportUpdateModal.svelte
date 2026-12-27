@@ -11,7 +11,9 @@
 
 {#if $modal.open}
   <div class="fixed inset-0 z-[10000] bg-black/60 flex items-center justify-center">
-    <div class="bg-base-200 border border-white/10 rounded-lg shadow-xl w-[420px] max-w-[90vw] p-5">
+    <div
+      class="bg-base-200 border border-[var(--line)] rounded-lg shadow-xl w-[420px] max-w-[90vw] p-5"
+    >
       <div class="text-sm font-semibold mb-2">{$_('Update exported files?')}</div>
       <div class="text-xs opacity-70 leading-relaxed mb-4">
         This document was exported before the latest save. Update {$modal.count} exported file(s)?

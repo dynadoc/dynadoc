@@ -270,7 +270,7 @@
   <div class="p-2 border-b border-base-content/10 bg-base-200">
     <div class="relative group">
       <div
-        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-base-content/30"
+        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-[var(--muted)]"
       ></div>
       <input
         type="text"
@@ -354,7 +354,7 @@
   <div
     class="p-2 border-t border-base-content/10 bg-base-300/50 flex justify-between items-center px-3"
   >
-    <span class="text-[9px] text-base-content/35 font-bold uppercase">
+    <span class="text-[9px] text-[var(--muted)] font-bold uppercase">
       {tocItems.length} Headings
     </span>
     <button class="text-[9px] text-primary hover:underline">{$_('Collapse All')}</button>

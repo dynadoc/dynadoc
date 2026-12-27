@@ -1398,7 +1398,7 @@
   --accent-text: #046377;
   --accent-soft: rgba(0, 190, 172, 0.1);
   --color-primary: var(--accent);
-  --color-primary-content: #ffffff;
+  --color-primary-content: var(--accent-on);
   --bg-primary: #00beac;
   --bg-primary-rgb: 0, 190, 172;
   --theme-text-rgb: 255, 255, 255;
@@ -2483,7 +2483,7 @@ html[data-viewport='sm'] body {
   border-radius: 9999px;
   font-size: 12px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--accent-on);
   background: var(--accent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition:
@@ -2519,12 +2519,15 @@ html[data-viewport='sm'] body {
   width: 100%;
   height: 34px;
   font-size: 12.5px;
-  color: #7a5b00;
-  background: #fff8e1;
-  border-bottom: 1px solid #f3e2a9;
+  color: var(--inert);
+  background: color-mix(in srgb, var(--brand-tile-meeting) 9%, var(--chrome));
+  border-bottom: 1px solid var(--line);
+}
+.wps-guest-banner .wps-guest-icon {
+  color: var(--brand-tile-meeting);
 }
 .wps-guest-banner .wps-guest-cta {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   background: transparent;
   border: none;

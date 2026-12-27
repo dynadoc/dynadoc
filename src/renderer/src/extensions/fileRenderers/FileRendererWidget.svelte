@@ -150,13 +150,13 @@
   />
 {:else if _exists === 'checking'}
   <div
-    class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+    class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
   >
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else if !isPreviewable}
   <!--  -->
-  <div class="text-gray-500 p-4">File not supported: {_fileExtension} - {_fileUrl}</div>
+  <div class="text-[var(--muted)] p-4">File not supported: {_fileExtension} - {_fileUrl}</div>
   <!--  -->
 {:else if isPdf}
   {#if node}
@@ -338,7 +338,7 @@
   {/if}
 {:else}
   <!--  -->
-  <div class="text-gray-500 p-4">Unsupported file type: {_fileExtension}</div>
+  <div class="text-[var(--muted)] p-4">Unsupported file type: {_fileExtension}</div>
   <!--  -->
 {/if}
 

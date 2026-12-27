@@ -482,8 +482,8 @@
     background: var(--color-base-200, #e5e7eb);
   }
   .tool.primary {
-    background: var(--brand-tile-presentation, #ea580c);
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-on);
   }
   .tool i {
     font-size: 16px;
@@ -540,10 +540,10 @@
     border-radius: 8px;
   }
   .sorter-item.drop-before {
-    box-shadow: 0 -3px 0 0 var(--brand-tile-presentation, #ea580c);
+    box-shadow: 0 -3px 0 0 var(--accent);
   }
   .sorter-item.drop-after {
-    box-shadow: 0 3px 0 0 var(--brand-tile-presentation, #ea580c);
+    box-shadow: 0 3px 0 0 var(--accent);
   }
   .number {
     width: 16px;
@@ -558,7 +558,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
   }
   .sorter-item.current .thumb {
-    border-color: var(--brand-tile-presentation, #ea580c);
+    border-color: var(--accent);
   }
   .item-actions {
     position: absolute;

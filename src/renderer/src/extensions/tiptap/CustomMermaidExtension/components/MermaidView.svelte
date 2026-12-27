@@ -260,16 +260,16 @@
 </script>
 
 <!-- <NodeViewWrapper
-  class="node-view-mermaid my-4 block w-full rounded-xl border border-white/10 bg-base-100/60 shadow-lg backdrop-blur"
+  class="node-view-mermaid my-4 block w-full rounded-xl border border-[var(--line)] bg-base-100/60 shadow-lg backdrop-blur"
 > -->
 <NodeViewWrapper class="node-view-mermaid my-4 block w-full">
   <div class="mermaid-node-view relative" data-source={isFileSource ? 'file' : 'internal'}>
     {#if selected}
       <!-- <div
-        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-black/40 px-2 py-1 shadow-md backdrop-blur"
+        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/40 px-2 py-1 shadow-md backdrop-blur"
       > -->
       <div
-        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-base-100/90 px-2 py-1 shadow-md"
+        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-base-100/90 px-2 py-1 shadow-md"
       >
         {#if !isFileSource}
           <button class="btn btn-xs btn-ghost" onclick={toggleEditMode}>
@@ -278,7 +278,7 @@
           </button>
         {/if}
         <div
-          class="rounded-md border border-white/10 bg-base-300/30 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-base-content/70"
+          class="rounded-md border border-[var(--line)] bg-base-300/30 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-base-content/70"
           title={isFileSource ? normalizedSrc || '' : $_('Stored in node attributes')}
         >
           {isFileSource ? $_('File') : $_('Internal')}
@@ -299,9 +299,9 @@
     <!-- <div class="mermaid-header flex items-start justify-between gap-3 px-4 pt-4">
       <div class="flex items-start gap-3">
         <div
-          class="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-black/30"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line)] bg-black/30"
         >
-          <i class="ph ph-git-branch text-[18px] text-base-300"></i>
+          <i class="ph ph-git-branch text-[18px] text-[var(--accent-text)]"></i>
         </div>
         <div class="min-w-0">
           <div class="truncate text-[13px] font-semibold text-base-content/90">{title}</div>
@@ -319,7 +319,7 @@
     <div class="">
       <!-- <div class="px-4 pb-4 pt-3"> -->
       {#if isEditing && !isFileSource}
-        <div class="mermaid-editor rounded-lg border border-white/10 bg-black/30">
+        <div class="mermaid-editor rounded-lg border border-[var(--line)] bg-black/30">
           <div class="mermaid-editor-header flex items-center justify-between px-3 py-2">
             <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/60">
               {$_('Mermaid Source')}
@@ -332,7 +332,7 @@
         </div>
       {:else}
         <div class="mermaid-preview">
-          <!-- <div class="mermaid-preview rounded-lg border border-white/10 bg-black/20 p-3"> -->
+          <!-- <div class="mermaid-preview rounded-lg border border-[var(--line)] bg-black/20 p-3"> -->
           {#if fileStatus === 'loading'}
             <div class="text-[12px] text-base-content/60">{$_('Loading diagram...')}</div>
           {:else if fileStatus === 'error'}

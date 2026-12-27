@@ -389,7 +389,7 @@
 <NodeViewWrapper as="div" class="adobe-locked-node group">
   <div class="adobe-hud print:hidden" contenteditable="false">
     <span class="hud-flex">
-      <i class="ph-fill ph-lock-key text-base-300 text-[10px]"></i>
+      <i class="ph-fill ph-lock-key text-[var(--accent-text)] text-[10px]"></i>
       <span class="eyebrow">{$_('READ-ONLY REFERENCE')}</span>
       <span class="v-sep"></span>
       <span class="source-path truncate">{sourcePath}</span>
@@ -428,22 +428,22 @@
 
   /* Show a subtle "L-shaped" corner bracket when hovering, typical of Adobe frame bounds */
   .adobe-locked-node:hover .lock-indicator {
-    @apply border-[var(--color-base-300)]/20 border-dashed;
+    @apply border-[color-mix(in_srgb,var(--accent)_20%,transparent)] border-dashed;
   }
 
   .adobe-hud {
-    @apply absolute -top-8 left-0 flex items-center bg-[var(--color-base-100)] border border-white/10 
+    @apply absolute -top-8 left-0 flex items-center bg-[var(--color-base-100)] border border-[var(--line)] 
            px-2 h-6 rd-[2px] opacity-0 group-hover:opacity-100 transition-opacity z-50;
   }
 
   .eyebrow {
-    @apply text-[8px] font-900 tracking-tighter text-[var(--color-base-300)] ml-1.5;
+    @apply text-[8px] font-900 tracking-tighter text-[var(--accent-text)] ml-1.5;
   }
   .v-sep {
     @apply w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-2;
   }
   .source-path {
-    @apply text-[9px] text-[var(--color-base-content)]/30 font-mono;
+    @apply text-[9px] text-[var(--muted)] font-mono;
   }
 
   @media print {

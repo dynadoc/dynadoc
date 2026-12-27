@@ -150,13 +150,13 @@
   .positioning-title {
     font-size: 10px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--text);
   }
 
   .positioning-subtitle {
     font-size: 9px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--muted);
   }
 
   .positioning-grid {
@@ -173,9 +173,9 @@
     gap: 6px;
     padding: 6px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.03);
-    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    color: var(--text);
     font-size: 10px;
     font-weight: 600;
     text-transform: uppercase;
@@ -190,14 +190,14 @@
 
   .positioning-grid button:hover,
   .positioning-row button:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.22);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border-color: var(--line);
   }
 
   .positioning-grid button.is-active {
-    background: rgba(56, 189, 248, 0.15);
-    border-color: rgba(56, 189, 248, 0.5);
-    color: rgba(255, 255, 255, 0.95);
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    color: var(--text);
   }
 
   .positioning-row {

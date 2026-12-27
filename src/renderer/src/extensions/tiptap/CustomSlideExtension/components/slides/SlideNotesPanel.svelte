@@ -178,7 +178,7 @@
 <style>
   .slide-notes-panel {
     margin-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--line);
     padding-top: 12px;
     display: flex;
     flex-direction: column;
@@ -196,14 +196,14 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.7);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border: 1px solid var(--line);
+    color: var(--text);
   }
 
   .notes-tabs button.active {
-    background: rgba(59, 130, 246, 0.2);
-    border-color: rgba(59, 130, 246, 0.6);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
     color: #fff;
   }
 
@@ -214,9 +214,9 @@
     min-height: 90px;
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--line);
     background: rgba(17, 24, 39, 0.6);
-    color: #f8fafc;
+    color: var(--text);
     resize: vertical;
   }
 
@@ -228,7 +228,7 @@
 
   .notes-hint {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .notes-save,
@@ -236,9 +236,9 @@
   .comment-actions button {
     padding: 6px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(59, 130, 246, 0.2);
-    color: #e2e8f0;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text);
     font-size: 12px;
   }
 
@@ -249,7 +249,7 @@
   }
 
   .comment-actions button.ghost {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
   }
 
   .comment-actions button.danger {
@@ -266,7 +266,7 @@
   .comment-card {
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     background: rgba(15, 23, 42, 0.7);
   }
 
@@ -280,17 +280,17 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .comment-body {
     margin-top: 6px;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--text);
   }
 
   .comment-empty {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .comment-compose {

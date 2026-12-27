@@ -501,8 +501,8 @@
 }
 
 .tiptap ul[data-type='taskList'][data-list-preset='toggle'] input[type='checkbox']:checked {
-  background: linear-gradient(120deg, #2d6cff, #6eb7ff);
-  border-color: rgba(88, 166, 255, 0.8);
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
 .tiptap ul[data-type='taskList'][data-list-preset='toggle'] input[type='checkbox']:checked::after {
@@ -527,7 +527,7 @@
   bottom: 0;
   height: 3px;
   width: 0%;
-  background: linear-gradient(90deg, #2d6cff, #6eb7ff);
+  background: var(--accent);
   border-radius: 0 0 8px 8px;
   transition: width 0.2s ease;
 }
@@ -1000,7 +1000,7 @@ page-break[orientation='landscape'] {
 
 /* Target the last finalized meeting node in the editor */
 meeting[status='finalized']:last-child {
-  border-right: 3px solid #3b82f6;
+  border-right: 3px solid var(--accent);
   padding-right: 4px;
   position: relative;
   animation: ai-cursor-blink 0.8s step-end infinite;
@@ -1012,7 +1012,7 @@ meeting[status='finalized']:last-child::after {
   position: absolute;
   top: -18px;
   right: -3px;
-  background: #3b82f6;
+  background: var(--accent);
   color: white;
   font-size: 9px;
   font-weight: bold;

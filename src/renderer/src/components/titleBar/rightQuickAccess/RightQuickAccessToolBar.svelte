@@ -68,7 +68,7 @@
   // Reusable class for layout buttons
   const btnClass =
     'relative flex items-center justify-center w-8 h-8 rd-[6px] text-base-content/70 hover:text-primary transition-all duration-200 cursor-pointer border-none bg-transparent'
-  const activeBtnClass = 'text-primary bg-base-300/10'
+  const activeBtnClass = 'text-primary bg-primary/10'
 
   let authState = $derived($authStore)
   let currentLocale = $derived($svelteLocale)
@@ -130,7 +130,7 @@
 >
   <div class="flex items-center gap-1">
     <button
-      class="px-2 py-1 rd-[4px] border border-white/10 bg-base-content/5 text-[10px] font-700 text-base-content/70 hover:(bg-base-content/10 text-base-content) transition"
+      class="px-2 py-1 rd-[4px] border border-[var(--line)] bg-base-content/5 text-[10px] font-700 text-base-content/70 hover:(bg-base-content/10 text-base-content) transition"
       type="button"
       onclick={() => EditorCommonUtils.openRepo()}
     >
@@ -155,7 +155,7 @@
     ></div>
 
     <div
-      class="flex items-center gap-1 px-1 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] rd-md border border-white/5 editor-controls"
+      class="flex items-center gap-1 px-1 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] rd-md border border-[var(--line)] editor-controls"
     >
       <button
         class="{btnClass} group code-editor-toggle"
@@ -182,18 +182,18 @@
     {#if meetingStore.isLive}
       <div
         transition:slide={{ axis: 'y' }}
-        class="pointer-events-auto flex items-center gap-2 px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rd-full backdrop-blur-sm"
+        class="pointer-events-auto flex items-center gap-2 px-2 py-1 bg-primary/10 border border-primary/20 rd-full backdrop-blur-sm"
       >
-        <div class="flex items-center gap-2 pr-2 border-r border-white/10">
-          <div class="w-1.5 h-1.5 rd-full bg-emerald-500 animate-pulse"></div>
-          <span class="font-mono text-[11px] font-700 text-emerald-500 min-w-[35px]">
+        <div class="flex items-center gap-2 pr-2 border-r border-[var(--line)]">
+          <div class="w-1.5 h-1.5 rd-full bg-primary animate-pulse"></div>
+          <span class="font-mono text-[11px] font-700 text-[var(--accent-text)] min-w-[35px]">
             {meetingStore.formattedDuration()}
           </span>
         </div>
 
         <button
           onclick={() => ($_$_activeSecondarySidebarItem = 'meeting')}
-          class="bg-transparent border-none text-emerald-500/70 hover:text-emerald-500 cursor-pointer flex p-0.5 transition-colors"
+          class="bg-transparent border-none text-[var(--accent-text)] hover:text-[var(--accent-text)] cursor-pointer flex p-0.5 transition-colors"
         >
           <i class="ph-light ph-projector-screen text-[16px]"></i>
         </button>
@@ -272,7 +272,7 @@
               <span class="quick-name">{lang.label}</span>
               <span class="quick-meta">{lang.native}</span>
               {#if currentLocale === lang.code}
-                <i class="ph-bold ph-check text-[12px] text-emerald-400"></i>
+                <i class="ph-bold ph-check text-[12px] text-[var(--accent-text)]"></i>
               {/if}
             </button>
           {/each}
@@ -329,7 +329,7 @@
               <span class="quick-name">{option.translatedLabel}</span>
               <span class="quick-meta theme-description">{option.translatedDescription}</span>
               {#if themeMode === option.mode}
-                <i class="ph-bold ph-check text-[12px] text-emerald-400"></i>
+                <i class="ph-bold ph-check text-[12px] text-[var(--accent-text)]"></i>
               {/if}
             </button>
           {/each}

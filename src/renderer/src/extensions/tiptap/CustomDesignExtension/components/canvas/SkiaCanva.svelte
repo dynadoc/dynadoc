@@ -1020,7 +1020,7 @@
       <canvas
         tabindex="0"
         bind:this={_canvasEl}
-        class="skia-canvas bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]"
+        class="skia-canvas bg-white"
         width={__canvaWidth}
         height={__canvaHeight}
       ></canvas>

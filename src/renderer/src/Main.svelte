@@ -1274,7 +1274,7 @@
       {#if _isMobileScreen && _activeEditor}
         <div
           id="status-bar-mobile"
-          class="fixed bottom-[calc(var(--mobile-bottom-bar)+76px)] right-3 z-[90] bg-base-100/90 border border-white/10 text-base-content/70 text-[10px] px-3 py-1 rounded-full shadow-lg backdrop-blur"
+          class="fixed bottom-[calc(var(--mobile-bottom-bar)+76px)] right-3 z-[90] bg-base-100/90 border border-[var(--line)] text-base-content/70 text-[10px] px-3 py-1 rounded-full shadow-lg backdrop-blur"
         >
           <span class="truncate">{_activeEditor?.document?.name || $_('Document')}</span>
         </div>
@@ -1329,7 +1329,14 @@
   </div>
 {/key}
 
-<Toaster position="bottom-start" />
+<Toaster
+  position="bottom-start"
+  toastOptions={{
+    class: 'ddoc-toast',
+    success: { iconTheme: { primary: 'var(--accent)', secondary: 'var(--accent-on)' } },
+    error: { iconTheme: { primary: '#e0483d', secondary: '#ffffff' } }
+  }}
+/>
 
 <LazyComponent
   __when={$_$_addFilesToDocumentModal.open}

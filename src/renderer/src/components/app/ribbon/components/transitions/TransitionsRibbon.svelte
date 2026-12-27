@@ -267,27 +267,31 @@
     min-width: 72px;
     padding: 6px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
     transition:
       border-color 0.2s ease,
       background 0.2s ease;
   }
 
   .editor-transition-card:hover {
-    border-color: rgba(99, 102, 241, 0.55);
-    background: rgba(99, 102, 241, 0.12);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .editor-transition-card.active {
-    border-color: rgba(99, 102, 241, 0.85);
-    background: rgba(99, 102, 241, 0.2);
+    border-color: color-mix(in srgb, var(--accent) 85%, transparent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
   }
 
   .editor-transition-preview {
     height: 18px;
     border-radius: 4px;
-    background: linear-gradient(120deg, rgba(255, 255, 255, 0.08), var(--accent));
+    background: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--text) 8%, transparent),
+      var(--accent)
+    );
     border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
   }
 
@@ -295,7 +299,7 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   .editor-timing {
@@ -303,7 +307,7 @@
     align-items: center;
     gap: 10px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-timing-row {
@@ -315,9 +319,9 @@
   .editor-timing input {
     width: 64px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     background: rgba(15, 23, 42, 0.8);
-    color: white;
+    color: var(--text);
     padding: 2px 6px;
   }
 
@@ -350,7 +354,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   :global(.editor-select .label) {

@@ -67,7 +67,7 @@
            {item.disabled
       ? 'opacity-40 cursor-not-allowed text-base-content/40'
       : showSub && item.children
-        ? 'bg-primary text-base-content'
+        ? 'bg-primary text-[var(--accent-on)]'
         : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-base-content/80'}"
     onclick={(e) => {
       if (item.disabled) return
@@ -83,7 +83,7 @@
       {#if item.icon}
         <i
           class="{item.icon} text-[16px] {item.disabled
-            ? 'text-base-content/30'
+            ? 'text-[var(--muted)]'
             : showSub && item.children
               ? 'text-base-content'
               : 'text-base-content/40 group-hover:text-primary'}"
@@ -108,7 +108,7 @@
   {#if item.children && showSub}
     <div
       bind:this={submenuEl}
-      class="submenu-container fixed z-[1002] bg-base-100 border border-white/10 rounded-lg shadow-2xl p-1.5 min-w-[200px]"
+      class="submenu-container fixed z-[1002] bg-base-100 border border-[var(--line)] rounded-lg shadow-2xl p-1.5 min-w-[200px]"
       onmouseenter={handleMouseEnter}
       onmouseleave={handleMouseLeave}
       transition:fade={{ duration: 60 }}

@@ -511,14 +511,14 @@
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     text-align: center;
   }
 
   .editor-separator {
     width: 1px;
     height: 46px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-margins {
@@ -533,7 +533,7 @@
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-margins-row label {
@@ -543,9 +543,9 @@
   .editor-margins-row input {
     width: 56px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     background: rgba(15, 23, 42, 0.8);
-    color: white;
+    color: var(--text);
     padding: 2px 6px;
   }
 
@@ -554,12 +554,12 @@
     align-items: center;
     gap: 6px;
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .editor-page-meta strong {
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--text);
   }
 
   .editor-dot {

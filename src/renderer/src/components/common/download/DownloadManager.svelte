@@ -185,22 +185,22 @@
 <style lang="postcss">
   .adobe-dm-panel {
     @apply fixed right-4 bottom-4 w-[420px] max-h-[500px] flex flex-col
-           bg-[var(--color-base-100)]/95 border border-white/10 rd-12px overflow-hidden z-[1200];
+           bg-[color-mix(in_srgb,var(--color-base-100)_95%,transparent)] border border-[var(--line)] rd-12px overflow-hidden z-[1200];
     box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
   }
 
   /* Header */
   .dm-header {
-    @apply flex items-center justify-between p-4 border-b border-white/5;
+    @apply flex items-center justify-between p-4 border-b border-[var(--line)];
   }
   .title-area {
     @apply flex items-center gap-3;
     h1 {
-      @apply text-[14px] font-700 tracking-tight text-[var(--color-base-content)]/90;
+      @apply text-[14px] font-700 tracking-tight text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
     }
   }
   .badge {
-    @apply bg-primary/20 text-primary text-[10px] px-1.5 py-0.5 rd-4px font-800;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)] text-[10px] px-1.5 py-0.5 rd-4px font-800;
   }
 
   /* Toolbar */
@@ -208,7 +208,7 @@
     @apply flex items-center gap-4 px-4 py-2 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
   }
   .text-link {
-    @apply flex items-center gap-1.5 text-[11px] font-600 text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)] transition-colors;
+    @apply flex items-center gap-1.5 text-[11px] font-600 text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[var(--color-base-content)] transition-colors;
   }
   .divider {
     @apply w-[1px] h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
@@ -221,14 +221,14 @@
 
   .job-card {
     @apply flex items-center gap-3 p-3 rd-8px transition-all border border-transparent
-           hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-white/5);
+           hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-[var(--line)]);
   }
   .job-card.failed {
     @apply bg-red-500/5;
   }
 
   .job-icon-container {
-    @apply size-10 rd-6px bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] flex items-center justify-center text-xl text-[var(--color-base-content)]/60;
+    @apply size-10 rd-6px bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] flex items-center justify-center text-xl text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .job-details {
@@ -238,10 +238,10 @@
   .job-row-top {
     @apply flex justify-between items-center mb-1.5;
     .job-name {
-      @apply text-[12px] font-600 text-[var(--color-base-content)]/80 truncate pr-2;
+      @apply text-[12px] font-600 text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] truncate pr-2;
     }
     .job-percent {
-      @apply text-[10px] font-mono text-[var(--color-base-content)]/40;
+      @apply text-[10px] font-mono text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
     }
   }
 
@@ -253,14 +253,14 @@
     @apply h-full bg-[color-mix(in_srgb,var(--color-base-white)_30%,transparent)] transition-all duration-300;
   }
   .adobe-progress-bar.running {
-    @apply bg-primary shadow-[0_0_8px_rgba(0,190,172,0.4)];
+    @apply bg-[var(--accent)] shadow-[0_0_8px_rgba(0,190,172,0.4)];
   }
   .adobe-progress-bar.done {
     @apply bg-green-500;
   }
 
   .job-meta {
-    @apply flex items-center gap-2 text-[10px] text-[var(--color-base-content)]/30 font-medium;
+    @apply flex items-center gap-2 text-[10px] text-[var(--muted)] font-medium;
   }
 
   .job-actions {
@@ -271,11 +271,11 @@
   }
 
   .action-btn {
-    @apply size-7 rd-4px flex items-center justify-center text-[var(--color-base-content)]/40 
+    @apply size-7 rd-4px flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
            hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]) transition-all;
   }
   .action-btn.primary {
-    @apply text-primary hover:bg-primary hover:text-black;
+    @apply text-[var(--accent-text)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)];
   }
 
   /* Scrollbar */
@@ -287,7 +287,7 @@
   }
 
   .empty-state {
-    @apply flex flex-col items-center justify-center py-10 text-[var(--color-base-content)]/20 gap-2;
+    @apply flex flex-col items-center justify-center py-10 text-[var(--muted)] gap-2;
     i {
       @apply text-4xl;
     }
@@ -301,7 +301,7 @@
     @apply h-[2px] w-full bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] overflow-hidden;
   }
   .progress-fill.indeterminate {
-    @apply w-1/2 h-full bg-primary;
+    @apply w-1/2 h-full bg-[var(--accent)];
     animation: indeterminate 1.5s infinite linear;
   }
 

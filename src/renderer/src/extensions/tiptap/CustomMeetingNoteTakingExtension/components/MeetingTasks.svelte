@@ -46,8 +46,7 @@
             </span>
           </div>
           <button class="opacity-0 group-hover:opacity-100 transition-opacity">
-            <i
-              class="ph-bold ph-bell-ringing text-[10px] text-base-content/20 hover:text-yellow-500"
+            <i class="ph-bold ph-bell-ringing text-[10px] text-[var(--muted)] hover:text-yellow-500"
             ></i>
           </button>
         </div>

@@ -1270,7 +1270,7 @@
 
     <div
       bind:this={menuEl}
-      class="context-menu-root fixed z-[1001] bg-base-100 backdrop-blur-2xl border border-white/10 rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-1.5 min-w-[220px] select-none"
+      class="context-menu-root fixed z-[1001] bg-base-100 backdrop-blur-2xl border border-[var(--line)] rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-1.5 min-w-[220px] select-none"
     >
       <div
         bind:this={scrollEl}
@@ -1280,11 +1280,11 @@
       >
         {#if visibleMenuItems.some((i) => i.group === 0)}
           <div
-            class="flex items-center justify-between p-1 mb-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-white/5"
+            class="flex items-center justify-between p-1 mb-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-[var(--line)]"
           >
             {#each visibleMenuItems.filter((i) => i.group === 0) as item}
               <button
-                class="flex-grow flex justify-center p-2 hover:bg-primary hover:text-base-content rounded-[4px] transition-all text-base-content/40 disabled:opacity-40 disabled:cursor-not-allowed"
+                class="flex-grow flex justify-center p-2 hover:bg-primary hover:text-[var(--accent-on)] rounded-[4px] transition-all text-base-content/40 disabled:opacity-40 disabled:cursor-not-allowed"
                 disabled={item.disabled}
                 onclick={() => {
                   if (item.disabled) return
@@ -1349,12 +1349,12 @@
     width: 6px;
   }
   .context-menu-scroll::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--text) 15%, transparent);
     border-radius: 999px;
   }
   .context-menu-scroll-arrow {
     @apply absolute left-2 right-2 z-10 flex items-center justify-center h-6 rounded-md 
-      bg-black/40 text-[var(--color-base-content)]/60 backdrop-blur-md border border-white/10 shadow-md 
+      bg-black/40 text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] backdrop-blur-md border border-[var(--line)] shadow-md 
       transition-all hover:text-[var(--color-base-content)] hover:bg-black/70;
   }
 

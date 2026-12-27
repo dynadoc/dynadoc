@@ -9,11 +9,11 @@
 
   // Preset categories data
   const presetCategories = [
-    { name: 'Portraits', color: 'bg-blue-900/30' },
+    { name: 'Portraits', color: 'bg-primary/30' },
     { name: 'Landscapes', color: 'bg-green-900/30' },
     { name: 'Photo Repair', color: 'bg-amber-900/30' },
     { name: 'Creative', color: 'bg-purple-900/30' },
-    { name: 'Black & White', color: 'bg-gray-700/30' },
+    { name: 'Black & White', color: 'bg-[var(--hover)]' },
     { name: 'Cinematic', color: 'bg-red-900/30' }
   ]
 

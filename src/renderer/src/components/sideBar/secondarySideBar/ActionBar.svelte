@@ -232,8 +232,8 @@
       {#each orderedItems as item, index (item.id)}
         <!-- <button
           class="relative w-full h-12 flex items-center justify-center transition-colors
-               hover:bg-neutral-200 dark:hover:bg-neutral-800
-               {active === item.id ? 'bg-neutral-200 dark:bg-neutral-800' : ''}"
+               hover:bg-[var(--hover)] dark:hover:bg-neutral-800
+               {active === item.id ? 'bg-[var(--hover)] dark:bg-neutral-800' : ''}"
           aria-label={item.label}
           title={item.label}
           onclick={() => clickItem(item)}
@@ -260,7 +260,7 @@
 
         <button
           class="action-btn w-[90%] flex justify-center items-center relative cursor-pointer transition-colors"
-          class:border-base-300={$_$_activeSecondarySidebarItem === item.id}
+          class:border-primary={$_$_activeSecondarySidebarItem === item.id}
           class:border-r-10={$_$_activeSecondarySidebarItem === item.id}
           title={item.label}
           draggable="true"
@@ -291,7 +291,7 @@
                         transition-colors p-2
                     "
             class:text-base-content={$_$_activeSecondarySidebarItem === item.id}
-            class:opacity-70={$_$_activeSecondarySidebarItem === item.id}
+            class:is-active={$_$_activeSecondarySidebarItem === item.id}
             class:bg-base-100={$_$_activeSecondarySidebarItem === item.id}
             class:hover:text-base-content={$_$_activeSecondarySidebarItem !== item.id}
           >
@@ -303,7 +303,7 @@
               <div
                 class="
                             absolute top-7 left-0
-                            bg-blue-600 text-base-content text-xs font-semibold
+                            bg-primary text-[var(--accent-on)] text-xs font-semibold
                             rounded-full w-4 h-4 flex items-center justify-center
                             shadow-md
                         "
@@ -320,7 +320,7 @@
     <div class="action-group-bottom flex flex-col items-center gap-1 mb-2">
       <ContextMenu>
         <button
-          class="cursor-pointer w-12 h-12 flex items-center justify-center rounded-xl hover:bg-neutral-200 dark:hover:bg-neutral-800"
+          class="cursor-pointer w-12 h-12 flex items-center justify-center rounded-xl hover:bg-[var(--hover)] dark:hover:bg-neutral-800"
           aria-label={$_('Account')}
           title={$authStore.authenticated ? 'Logout' : 'Sign in / Sign up'}
           disabled={$authStore.loading && !$authStore.initializing}
@@ -337,7 +337,7 @@
       </ContextMenu>
 
       <button
-        class="w-12 h-12 flex items-center justify-center rounded-xl hover:bg-neutral-200 dark:hover:bg-neutral-800"
+        class="w-12 h-12 flex items-center justify-center rounded-xl hover:bg-[var(--hover)] dark:hover:bg-neutral-800"
         aria-label={$_('Settings')}
         title={$_('Settings')}
         onclick={openSettings}
@@ -427,7 +427,7 @@
       border-radius: 0;
       border-left: 0;
       border-right: 0;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 1px solid var(--line);
     }
     .action-group {
       flex-direction: row;
@@ -456,5 +456,10 @@
       transform: scale(0.9);
       display: inline-block;
     }
+  }
+
+  /* The open panel's icon takes the accent, like the active ribbon tab. */
+  .is-active span {
+    color: var(--accent-text);
   }
 </style>

@@ -549,7 +549,7 @@
                 class="wysiwyg-editor px-2 scrollable-section h-full min-h-0 min-w-sm"
               > -->
                 <!-- <button
-      class="bg-blue-500 text-base-content font-bold py-2 px-4 rounded mb-2"
+      class="bg-primary text-[var(--accent-on)] font-bold py-2 px-4 rounded mb-2"
       on:click={updateManually}
     >
       Update Wysiwyg Content

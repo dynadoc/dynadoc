@@ -124,8 +124,8 @@
   }
 
   .tab-btn {
-    @apply relative h-full px-3 text-[11px] text-[var(--color-base-content)]/40 
-           hover:text-[var(--color-base-content)]/80 transition-all duration-200 cursor-pointer;
+    @apply relative h-full px-3 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
+           hover:text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] transition-all duration-200 cursor-pointer;
     letter-spacing: 0.02em;
   }
 
@@ -135,17 +135,17 @@
 
   /* The "Anchor" Indicator */
   .active-indicator {
-    @apply absolute bottom-0 left-0 right-0 h-[2px] bg-primary;
+    @apply absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--accent)];
     /* box-shadow: 0 -2px 6px rgba(var(--bg-primary-rgb)); */
-    /* box-shadow: 0 -2px 6px rgba(2, 101, 210, 0.4); */
+    /* box-shadow: 0 -2px 6px rgba(0,190,172,0.4); */
   }
 
   .header-actions {
-    @apply ml-auto flex items-center gap-2 px-2 text-[var(--color-base-content)]/20;
+    @apply ml-auto flex items-center gap-2 px-2 text-[var(--muted)];
   }
 
   .header-actions i {
-    @apply text-sm hover:text-[var(--color-base-content)]/60 cursor-pointer transition-colors;
+    @apply text-sm hover:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] cursor-pointer transition-colors;
   }
 
   .panel-content {
@@ -160,10 +160,10 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
   }
 </style>

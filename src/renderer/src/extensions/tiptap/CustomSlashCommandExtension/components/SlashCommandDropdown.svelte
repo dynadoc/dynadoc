@@ -23,15 +23,15 @@
 <div
   bind:this={container}
   class="fixed z-[1000] flex flex-col overflow-y-auto
-         rounded-xl border border-white/10 bg-base-100
-         shadow-[0_24px_48px_-12px_rgba(0,0,0,0.5)] ring-1 ring-white/5"
+         rounded-xl border border-[var(--line)] bg-base-100
+         shadow-[0_24px_48px_-12px_rgba(0,0,0,0.5)] ring-1 ring-[var(--line)]"
   style="width: 320px; max-height: 400px;"
   style:left="{position?.x ?? 0}px"
   style:top="{position?.y ?? 0}px"
   style:visibility={position?.x ? 'visible' : 'hidden'}
 >
   <div
-    class="sticky top-0 z-10 flex items-center justify-between border-b border-white/5 bg-base-100 px-4 py-2"
+    class="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--line)] bg-base-100 px-4 py-2"
   >
     <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/40">
       {$_('Slash Commands')}
@@ -70,7 +70,7 @@
             {item.title}
           </span>
           {#if item.subtitle}
-            <span class="text-[10px] text-base-content/30 truncate">{item.subtitle}</span>
+            <span class="text-[10px] text-[var(--muted)] truncate">{item.subtitle}</span>
           {/if}
         </div>
 
@@ -96,7 +96,7 @@
   </div>
 
   {#if items.length <= 0}
-    <div class="flex flex-col items-center justify-center gap-2 p-8 text-base-content/20">
+    <div class="flex flex-col items-center justify-center gap-2 p-8 text-[var(--muted)]">
       <i class="ph-light ph-command text-[24px]"></i>
       <span class="text-[10px] font-medium uppercase tracking-widest">
         {$_('No commands found')}
@@ -110,10 +110,10 @@
     width: 4px;
   }
   div::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
   div::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
   }
 </style>

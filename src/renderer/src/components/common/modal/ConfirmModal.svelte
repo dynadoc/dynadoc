@@ -64,18 +64,18 @@
         {#if $modal.extraActionText}
           <button
             onclick={handleExtraAction}
-            class="modal-button modal-button-solid text-base-content {$modal.extraActionDestructive
-              ? 'bg-amber-600 hover:bg-amber-700'
-              : 'bg-blue-600 hover:bg-blue-700'}"
+            class="modal-button modal-button-solid {$modal.extraActionDestructive
+              ? 'bg-amber-600 text-white hover:bg-amber-700'
+              : 'border border-[var(--fieldline)] bg-[var(--field)] text-base-content hover:bg-[var(--hover)]'}"
           >
             {$modal.extraActionText}
           </button>
         {/if}
         <button
           onclick={accept}
-          class="modal-button modal-button-solid text-base-content {$modal.destructive
-            ? 'bg-red-600 hover:bg-red-700'
-            : 'bg-base-300 hover:opacity-90'}"
+          class="modal-button modal-button-solid {$modal.destructive
+            ? 'bg-red-600 text-white hover:bg-red-700'
+            : 'bg-primary text-[var(--accent-on)] hover:brightness-110'}"
         >
           {$modal.confirmText || $_('Confirm')}
         </button>

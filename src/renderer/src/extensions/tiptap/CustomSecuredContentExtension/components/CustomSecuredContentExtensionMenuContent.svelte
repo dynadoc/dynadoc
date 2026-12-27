@@ -36,7 +36,7 @@
   class="w-80 bg-base-300 border border-base-100 shadow-2xl rounded-sm overflow-hidden font-sans"
 >
   <div
-    class="px-4 py-3 bg-neutral text-neutral-content flex justify-between items-center border-b border-white/5"
+    class="px-4 py-3 bg-neutral text-neutral-content flex justify-between items-center border-b border-[var(--line)]"
   >
     <div class="flex items-center gap-2">
       <i class="ph-light ph-shield-checkered text-[14px] text-primary"></i>
@@ -51,7 +51,7 @@
         </span>
       </div>
     </div>
-    <div class="badge badge-outline border-white/20 text-[9px] font-mono text-base-content/50">
+    <div class="badge badge-outline border-[var(--line)] text-[9px] font-mono text-base-content/50">
       {__policyConfigured ? 'Ready' : 'Needs setup'}
     </div>
   </div>

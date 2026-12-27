@@ -446,7 +446,7 @@
     if (!__disabled) __onClick(e)
   }}
   disabled={__disabled}
-  class:bg-blue-500={_isActive}
+  class:bg-primary={_isActive}
   class:text-base-content={_isActive}
   class:is-active={_isActive}
 

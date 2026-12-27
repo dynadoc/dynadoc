@@ -141,6 +141,6 @@
   }
   .rail-btn.active {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-on);
   }
 </style>

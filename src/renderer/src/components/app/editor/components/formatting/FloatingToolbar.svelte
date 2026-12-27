@@ -802,13 +802,13 @@
 
   /* AI – violet */
   .ft-ai i {
-    color: var(--accent-2, #7c3aed);
+    color: var(--accent-text);
   }
   .ft-ai:hover {
-    background: rgba(124, 58, 237, 0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
   }
   .ft-ai span {
-    color: var(--accent-2, #7c3aed);
+    color: var(--accent-text);
   }
 
   /* Variable – green */

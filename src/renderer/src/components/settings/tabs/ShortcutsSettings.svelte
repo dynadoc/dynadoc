@@ -42,7 +42,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 
@@ -53,8 +53,8 @@
     font-size: 11px;
     padding: 4px 8px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
-    color: #d8d8d8;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    color: var(--text);
   }
 </style>

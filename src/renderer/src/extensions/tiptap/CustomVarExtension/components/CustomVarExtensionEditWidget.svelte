@@ -256,7 +256,7 @@
         class:text-purple-300={sourceLabel === 'AI'}
         class:border-purple-500-30={sourceLabel === 'AI'}
         class:bg-emerald-500-10={sourceLabel === 'User'}
-        class:text-emerald-200={sourceLabel === 'User'}
+        class:text-[var(--accent-text)]={sourceLabel === 'User'}
         class:border-emerald-500-30={sourceLabel === 'User'}
       >
         {sourceLabel}
@@ -419,7 +419,7 @@
     {#if showAdvanced}
       <div class="grid grid-cols-1 gap-2 text-[10px]">
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Aliases')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Aliases')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -428,7 +428,9 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Description')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+            {$_('Description')}
+          </span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -437,7 +439,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Visibility')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Visibility')}</span>
           <select
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
             bind:value={draftVisibility}
@@ -449,7 +451,7 @@
           </select>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Access')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Access')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -458,7 +460,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Read')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Read')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -467,7 +469,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Write')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Write')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -491,7 +493,7 @@
 
 <style>
   .theme-edit-btn {
-    @apply flex items-center justify-center bg-[var(--color-base-100)] border border-[var(--color-base-100)] rounded-[2px] py-2 text-[11px] font-semibold hover:bg-primary/10 hover:border-primary/40 transition-all;
+    @apply flex items-center justify-center bg-[var(--color-base-100)] border border-[var(--color-base-100)] rounded-[2px] py-2 text-[11px] font-semibold hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] transition-all;
   }
 
   /* Custom thin scrollbar for textarea */

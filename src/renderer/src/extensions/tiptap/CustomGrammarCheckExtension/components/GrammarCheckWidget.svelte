@@ -221,7 +221,7 @@
       {:else if errorCount > 0}
         <i class="i-ph-warning-circle-bold text-amber-500"></i>
       {:else}
-        <i class="i-ph-check-circle-bold text-emerald-500"></i>
+        <i class="i-ph-check-circle-bold text-[var(--accent-text)]"></i>
       {/if}
     </div>
 
@@ -237,7 +237,7 @@
           {errorCount === 1 ? $_('error') : $_('errors')}
         </span>
       {:else}
-        <span class="text-[11px] font-medium text-emerald-600">
+        <span class="text-[11px] font-medium text-[var(--accent-text)]">
           {$_('No errors')}
         </span>
       {/if}
@@ -257,7 +257,7 @@
   }
 
   .grammar-status-button {
-    @apply flex items-center gap-2 px-3 py-2 text-[var(--color-base-content)]/70 cursor-pointer transition-all hover:bg-[var(--color-base-100)]/5 rounded-md;
+    @apply flex items-center gap-2 px-3 py-2 text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] cursor-pointer transition-all hover:bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] rounded-md;
   }
 
   .grammar-check-icon {
@@ -269,10 +269,10 @@
   }
 
   .grammar-check-progress-bar {
-    @apply absolute bottom-0 left-0 w-full h-0.5 bg-[var(--color-base-100)]/10 rounded-full overflow-hidden;
+    @apply absolute bottom-0 left-0 w-full h-0.5 bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] rounded-full overflow-hidden;
   }
 
   .progress-fill {
-    @apply h-full bg-gradient-to-r from-blue-500 to-cyan-500 transition-all duration-300;
+    @apply h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent)] transition-all duration-300;
   }
 </style>

@@ -186,7 +186,7 @@
   .style-preview {
     display: block;
     font-size: 10px;
-    color: #666;
+    color: var(--muted);
     margin-top: 2px;
   }
 
@@ -214,7 +214,7 @@
 
   .style-name.quote {
     font-style: italic;
-    color: #777;
+    color: var(--muted);
   }
 
   /* --- Pane Footer --- */

@@ -131,15 +131,15 @@
   bind:this={container}
   onscroll={handleScroll}
   class="fixed z-[1000] flex flex-col overflow-y-auto
-         rounded-xl border border-white/10 bg-base-100
-         shadow-[0_24px_48px_-12px_rgba(0,0,0,0.5)] ring-1 ring-white/5"
+         rounded-xl border border-[var(--line)] bg-base-100
+         shadow-[0_24px_48px_-12px_rgba(0,0,0,0.5)] ring-1 ring-[var(--line)]"
   style="width: 360px; max-height: 480px;"
   style:left="{position?.x ?? 0}px"
   style:top="{position?.y ?? 0}px"
   style:visibility={position?.x ? 'visible' : 'hidden'}
 >
   <div
-    class="sticky top-0 z-10 flex items-center justify-between border-b border-white/5 bg-base-100 px-4 py-2"
+    class="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--line)] bg-base-100 px-4 py-2"
   >
     <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/40">
       {$_('Select Reference')}
@@ -164,16 +164,16 @@
             <i
               class="ph-bold {getNodeIcon(item.html, item)} text-[12px] {i === activeIndex
                 ? 'text-primary'
-                : 'text-base-content/30'}"
+                : 'text-[var(--muted)]'}"
             ></i>
-            <span class="font-mono text-[9px] font-medium text-base-content/20">
+            <span class="font-mono text-[9px] font-medium text-[var(--muted)]">
               {item.type === CustomVarExtensionProps.name ||
               item.type === CustomFileExtensionProps.name ||
               item.type === CustomFolderExtensionProps.name
                 ? item.display
                 : item.id}
             </span>
-            <!-- <span class="font-mono text-[9px] font-medium text-base-content/20">0x{item.id.slice(0, 8)}</span> -->
+            <!-- <span class="font-mono text-[9px] font-medium text-[var(--muted)]">0x{item.id.slice(0, 8)}</span> -->
           </div>
 
           {#if i === activeIndex}
@@ -203,7 +203,7 @@
   </div>
 
   {#if items.length <= 0}
-    <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-base-content/20">
+    <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-[var(--muted)]">
       <div
         class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"
       ></div>
@@ -211,7 +211,7 @@
     </div>
   {/if}
   {#if items.length > visibleCount}
-    <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-base-content/20">
+    <div class="flex items-center justify-center gap-2 p-4 text-[10px] text-[var(--muted)]">
       <div
         class="h-1 w-1 animate-bounce rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)]"
       ></div>
@@ -226,11 +226,11 @@
     width: 4px;
   }
   div::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
   div::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
   }
 
   .line-clamp-2 {

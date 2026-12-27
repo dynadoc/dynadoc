@@ -69,7 +69,7 @@
       class="w-[min(1100px,95vw)] h-[min(720px,90vh)] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden"
     >
       <div
-        class="px-4 py-3 flex items-center justify-between border-b border-white/10 bg-base-300/80"
+        class="px-4 py-3 flex items-center justify-between border-b border-[var(--line)] bg-base-300/80"
       >
         <div class="text-[11px] uppercase tracking-widest text-base-content/60">
           {$_('Spreadsheet Editor')}
@@ -92,7 +92,7 @@
           </div>
         {/if}
       </div>
-      <div class="px-4 py-2 border-t border-white/10 flex justify-end gap-2 bg-base-300/60">
+      <div class="px-4 py-2 border-t border-[var(--line)] flex justify-end gap-2 bg-base-300/60">
         <button class="btn btn-xs btn-ghost" onclick={() => modal.cancel()}>
           {$_('Close')}
         </button>

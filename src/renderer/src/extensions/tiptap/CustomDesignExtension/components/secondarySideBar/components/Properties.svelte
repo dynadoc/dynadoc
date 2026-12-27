@@ -156,15 +156,15 @@
 
 <style lang="postcss">
   .prop-input {
-    @apply w-full bg-[var(--color-base-100)] border border-[var(--color-base-content)]/15 rounded-sm px-1 py-0.5 text-[var(--color-base-content)] outline-none focus:border-blue-500;
+    @apply w-full bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm px-1 py-0.5 text-[var(--color-base-content)] outline-none focus:border-[var(--accent)];
   }
 
   .prop-btn {
-    @apply flex items-center justify-center p-1.5 hover:bg-[var(--color-base-100)]/10 rounded-sm transition-colors text-[var(--color-base-content)] border border-transparent active:bg-[var(--color-base-100)]/15;
+    @apply flex items-center justify-center p-1.5 hover:bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] rounded-sm transition-colors text-[var(--color-base-content)] border border-transparent active:bg-[color-mix(in_srgb,var(--color-base-100)_15%,transparent)];
   }
 
   .action-btn {
-    @apply flex items-center justify-center w-full py-2 bg-[var(--color-base-100)]/10 hover:bg-[var(--color-base-100)]/15 border border-[var(--color-base-content)]/10 rounded-md text-[11px] font-medium transition-colors;
+    @apply flex items-center justify-center w-full py-2 bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-100)_15%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rounded-md text-[11px] font-medium transition-colors;
   }
 
   .custom-scrollbar::-webkit-scrollbar {

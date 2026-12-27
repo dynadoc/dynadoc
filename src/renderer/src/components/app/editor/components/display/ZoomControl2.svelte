@@ -18,12 +18,12 @@
 
 {#if true}
   <div
-    class="flex flex-col gap-3 p-3 bg-base-200 border bg-base-400 rounded-sm shadow-2xl w-56 text-[#ccc] font-sans select-none"
+    class="flex flex-col gap-3 p-3 bg-base-200 border bg-base-400 rounded-sm shadow-2xl w-56 text-[var(--inert)] font-sans select-none"
   >
     <div class="flex items-center justify-between gap-1 h-6">
       <button
         onclick={zoomOut}
-        class="w-6 h-full flex items-center justify-center hover:bg-base-200 active:bg-[#454545] rounded-sm transition-colors group"
+        class="w-6 h-full flex items-center justify-center hover:bg-base-200 active:bg-[var(--hover)] rounded-sm transition-colors group"
       >
         <div class="i-theme-workflow:remove w-3.5 h-3.5 opacity-50 group-hover:opacity-100"></div>
       </button>
@@ -36,13 +36,13 @@
             const val = parseInt(e.currentTarget.value)
             if (!isNaN(val)) zoom = Math.min(Math.max(val, min), max)
           }}
-          class="w-full h-full bg-base-100 border border-[#3e3e3e] rounded-sm text-[11px] text-center font-mono outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          class="w-full h-full bg-base-100 border border-[var(--line)] rounded-sm text-[11px] text-center font-mono outline-none focus:border-primary focus:ring-1 focus:ring-primary"
         />
       </div>
 
       <button
         onclick={zoomIn}
-        class="w-6 h-full flex items-center justify-center hover:bg-base-200 active:bg-[#454545] rounded-sm transition-colors group"
+        class="w-6 h-full flex items-center justify-center hover:bg-base-200 active:bg-[var(--hover)] rounded-sm transition-colors group"
       >
         <div class="i-theme-workflow:add w-3.5 h-3.5 opacity-50 group-hover:opacity-100"></div>
       </button>
@@ -50,7 +50,7 @@
 
     <div class="flex flex-col px-1">
       <div class="relative h-4 flex items-center">
-        <div class="absolute w-full h-[2px] bg-base-100 border-b border-[#3e3e3e]"></div>
+        <div class="absolute w-full h-[2px] bg-base-100 border-b border-[var(--line)]"></div>
 
         <input type="range" {min} {max} bind:value={zoom} class="theme-range-slider" />
       </div>
@@ -58,8 +58,8 @@
       <div class="flex justify-between mt-1 px-[2px]">
         {#each stepsArray as s}
           <div class="flex flex-col items-center gap-1">
-            <div class="w-[1px] h-1 bg-[#444]"></div>
-            <span class="text-[9px] font-bold text-[#666] uppercase tracking-tighter">
+            <div class="w-[1px] h-1 bg-[var(--hover)]"></div>
+            <span class="text-[9px] font-bold text-[var(--muted)] uppercase tracking-tighter">
               {s === 100 ? 'Fit' : s}
             </span>
           </div>
@@ -77,12 +77,12 @@
 
   /* The Thumb - Classic Adobe Square Thumb */
   .theme-range-slider::-webkit-slider-thumb {
-    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors shadow-sm;
+    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors shadow-sm;
     margin-top: -1px; /* Center alignment */
   }
 
   .theme-range-slider::-moz-range-thumb {
-    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors;
+    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors;
   }
 
   /* Remove default focuses */

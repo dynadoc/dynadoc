@@ -237,14 +237,14 @@
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     text-align: center;
   }
 
   .editor-separator {
     width: 1px;
     height: 46px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-toggle {
@@ -252,7 +252,7 @@
     align-items: center;
     gap: 12px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-toggle label {

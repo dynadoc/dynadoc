@@ -978,7 +978,7 @@
     />
 
     <!-- {#if _spreadsheetPointers.length}
-      <div class="mt-2 rounded-md border border-white/10 bg-black/20 p-2 flex flex-col gap-2">
+      <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
             {$_('Spreadsheet Reference')}
@@ -1027,9 +1027,9 @@
       </div>
     {/if} -->
 
-    <!-- <div class="flex items-center justify-center min-h-screen bg-slate-50 p-6">
+    <!-- <div class="flex items-center justify-center min-h-screen bg-[var(--hover)] p-6">
       <div
-        class="max-w-sm w-full bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] rounded-2xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-md transition-shadow duration-300"
+        class="max-w-sm w-full bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] rounded-2xl shadow-sm border border-[var(--line)] overflow-hidden hover:shadow-md transition-shadow duration-300"
       >
         <div
           class="h-32 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center"
@@ -1049,7 +1049,7 @@
         </div>
 
         {#if _newType === VariableManipulatorUtils.VAR_TYPE.text && _spreadsheetPointers.length}
-          <div class="mt-2 rounded-md border border-white/10 bg-black/20 p-2 flex flex-col gap-2">
+          <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
             <div class="flex items-center justify-between">
               <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
                 {$_('Spreadsheet Reference')}
@@ -1103,31 +1103,31 @@
         <div class="p-6">
           <div class="flex items-center justify-between mb-2">
             <span
-              class="px-2.5 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-700 rounded-full"
+              class="px-2.5 py-0.5 text-xs font-medium bg-primary text-indigo-700 rounded-full"
             >
               {$_('AI Agent')}
             </span>
-            <span class="text-xs text-slate-500">{$_('ID: #8821')}</span>
+            <span class="text-xs text-[var(--muted)]">{$_('ID: #8821')}</span>
           </div>
 
-          <h3 class="text-xl font-bold text-slate-900 mb-2">{$_('Dify Workflow Engine')}</h3>
-          <p class="text-sm text-slate-600 leading-relaxed mb-6">
+          <h3 class="text-xl font-bold text-[var(--text)] mb-2">{$_('Dify Workflow Engine')}</h3>
+          <p class="text-sm text-[var(--muted)] leading-relaxed mb-6">
             {$_('Connected to your custom Go server. Managing auth via Casdoor and orchestrating chat history.')}
           </p>
 
-          <div class="flex items-center gap-4 py-4 border-t border-slate-100">
-            <div class="flex items-center gap-1.5 text-slate-500">
+          <div class="flex items-center gap-4 py-4 border-t border-[var(--line)]">
+            <div class="flex items-center gap-1.5 text-[var(--muted)]">
               <span class="text-xs font-semibold">{$_('Uptime:')}</span>
               <span class="text-xs">99.9%</span>
             </div>
-            <div class="flex items-center gap-1.5 text-slate-500">
+            <div class="flex items-center gap-1.5 text-[var(--muted)]">
               <span class="text-xs font-semibold">{$_('Latency:')}</span>
               <span class="text-xs">42ms</span>
             </div>
           </div>
 
           <button
-            class="w-full bg-slate-900 hover:bg-slate-800 text-base-content font-semibold py-2.5 px-4 rounded-xl transition-colors duration-200"
+            class="w-full bg-base-200 hover:bg-[var(--hover)] text-base-content font-semibold py-2.5 px-4 rounded-xl transition-colors duration-200"
           >
             {$_('Launch Dashboard')}
           </button>
@@ -1136,7 +1136,7 @@
     </div> -->
 
     <!-- {#if _newType === VariableManipulatorUtils.VAR_TYPE.text && _spreadsheetPointers.length}
-      <div class="mt-2 rounded-md border border-white/10 bg-black/20 p-2 flex flex-col gap-2">
+      <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
             {$_('Spreadsheet Reference')}
@@ -1217,7 +1217,7 @@
       <div class="p-2 bg-base-200 border-b border-base-content/10">
         <div class="relative group">
           <div
-            class="absolute left-2 top-1/2 -translate-y-1/2 i-adobe-workflow:search w-3 h-3 text-base-content/30 group-focus-within:text-primary"
+            class="absolute left-2 top-1/2 -translate-y-1/2 i-adobe-workflow:search w-3 h-3 text-[var(--muted)] group-focus-within:text-primary"
           ></div>
           <input
             type="search"
@@ -1230,7 +1230,7 @@
           />
         </div>
         <div class="mt-2 flex items-center gap-2 text-[10px]">
-          <span class="uppercase tracking-widest text-base-content/35 font-bold">
+          <span class="uppercase tracking-widest text-[var(--muted)] font-bold">
             {$_('Source')}
           </span>
           <div class="flex items-center gap-1">
@@ -1319,14 +1319,14 @@
           {#if _newType === VariableManipulatorUtils.VAR_TYPE.datetime}
             <input
               type="datetime-local"
-              class="adobe-input flex-grow bg-base-100 accent-base-300"
+              class="adobe-input flex-grow bg-base-100 accent-primary"
               bind:value={uiBinding.current}
             />
             <label class="flex items-center gap-2 cursor-pointer group">
               <div class="relative flex items-center justify-center">
                 <input
                   type="checkbox"
-                  class="peer appearance-none w-4 h-4 rounded border border-white/20 bg-transparent checked:bg-base-300 checked:border-base-300 transition-all cursor-pointer"
+                  class="peer appearance-none w-4 h-4 rounded border border-[var(--line)] bg-transparent checked:bg-primary checked:border-primary transition-all cursor-pointer"
                   bind:checked={_newVariableAutoUpdate}
                 />
                 <i
@@ -1376,7 +1376,7 @@
             </button>
           {:else}
             <VariableCodexInput
-              className="adobe-input flex-grow {_newType === 'ai' ? 'border-indigo-500/50' : ''}"
+              className="adobe-input flex-grow {_newType === 'ai' ? 'border-primary/50' : ''}"
               placeholder={_newType === 'ai'
                 ? 'Describe what the AI should do...'
                 : 'Enter value or =Formula...'}
@@ -1390,7 +1390,7 @@
           {/if}
 
           <button
-            class="bg-primary hover:brightness-110 text-base-content px-4 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 shadow-lg"
+            class="bg-primary hover:brightness-110 text-[var(--accent-on)] px-4 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 shadow-lg"
             onclick={handleAdd}
           >
             {$_('Add')}
@@ -1407,7 +1407,9 @@
         {#if _showAdvancedNew}
           <div class="flex flex-col gap-2 mt-1 animate-in fade-in duration-200">
             <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Aliases')}</span>
+              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+                {$_('Aliases')}
+              </span>
               <input
                 type="text"
                 class="theme-sub-input"
@@ -1416,7 +1418,9 @@
               />
             </div>
             <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Description')}</span>
+              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+                {$_('Description')}
+              </span>
               <input
                 type="text"
                 class="theme-sub-input"
@@ -1425,7 +1429,9 @@
               />
             </div>
             <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Visibility')}</span>
+              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+                {$_('Visibility')}
+              </span>
               <select class="adobe-select !h-7 !text-[9px]" bind:value={_newVisibility}>
                 <option value="document">{$_('Document')}</option>
                 <option value="package">{$_('Package')}</option>
@@ -1435,7 +1441,9 @@
             </div>
             <div class="grid grid-cols-1 gap-2">
               <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Access')}</span>
+                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+                  {$_('Access')}
+                </span>
                 <input
                   type="text"
                   class="theme-sub-input"
@@ -1444,7 +1452,7 @@
                 />
               </div>
               <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Read')}</span>
+                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Read')}</span>
                 <input
                   type="text"
                   class="theme-sub-input"
@@ -1453,7 +1461,9 @@
                 />
               </div>
               <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Write')}</span>
+                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+                  {$_('Write')}
+                </span>
                 <input
                   type="text"
                   class="theme-sub-input"
@@ -1530,7 +1540,7 @@
             />
           {/if}
           <button
-            class="bg-primary hover:bg-primary text-base-content px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95"
+            class="bg-primary hover:bg-primary text-[var(--accent-on)] px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95"
             onclick={handleAdd}
           >
             {$_('Add')}
@@ -1541,33 +1551,33 @@
       <div class=" !hidden flex-grow overflow-auto custom-scrollbar bg-base-100">
         <!-- Header Row -->
         <div
-          class="sticky top-0 z-10 bg-base-200 shadow-sm border-b border-[#2a2a2a]
+          class="sticky top-0 z-10 bg-base-200 shadow-sm border-b border-[var(--line)]
               grid grid-cols-[1fr_80px_1fr_1fr_48px_56px]
-              text-[10px] font-bold uppercase tracking-wider text-[#959595]"
+              text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]"
         >
-          <div class="px-3 py-2 border-r border-[#2a2a2a]">{$_('Name')}</div>
-          <div class="px-3 py-2 border-r border-[#2a2a2a]">{$_('Type')}</div>
-          <div class="px-3 py-2 border-r border-[#2a2a2a]">{$_('Input/Value')}</div>
-          <div class="px-3 py-2 border-r border-[#2a2a2a]">{$_('Result')}</div>
-          <div class="px-2 py-2 text-center border-r border-[#2a2a2a]">{$_('Uses')}</div>
+          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Name')}</div>
+          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Type')}</div>
+          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Input/Value')}</div>
+          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Result')}</div>
+          <div class="px-2 py-2 text-center border-r border-[var(--line)]">{$_('Uses')}</div>
           <div class="px-2 py-2"></div>
         </div>
 
         <!-- Body -->
-        <div class="divide-y divide-[#2a2a2a]">
+        <div class="divide-y divide-[var(--line)]">
           {#each filteredVars as v}
             <!-- Main Row -->
             <div
               class="group grid grid-cols-[1fr_80px_1fr_1fr_48px_56px]
-                  items-center hover:bg-[#2a2a2a] transition-colors text-[11px]"
+                  items-center hover:bg-[var(--hover)] transition-colors text-[11px]"
             >
               <!-- Name -->
-              <div class="px-2 py-1 border-r border-[#2a2a2a]">
+              <div class="px-2 py-1 border-r border-[var(--line)]">
                 <input
                   type="text"
-                  class="bg-transparent border border-transparent hover:border-[#444]
+                  class="bg-transparent border border-transparent hover:border-[var(--line)]
                    focus:bg-base-100 focus:border-primary w-full px-1 py-0.5
-                   rounded-sm outline-none text-[#e1e1e1]"
+                   rounded-sm outline-none text-[var(--text)]"
                   class:opacity-60={isTableCellVariable(v)}
                   value={getDraftName(v)}
                   readonly={isTableCellVariable(v)}
@@ -1594,7 +1604,9 @@
               </div>
 
               <!-- Type -->
-              <div class="px-3 py-1 border-r border-[#2a2a2a] flex items-center gap-1 flex-wrap">
+              <div
+                class="px-3 py-1 border-r border-[var(--line)] flex items-center gap-1 flex-wrap"
+              >
                 {#if isAiVar(v)}
                   <span
                     class="px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase tracking-[0.2em]
@@ -1604,8 +1616,8 @@
                   </span>
                 {/if}
                 <span
-                  class="bg-[#333] px-1.5 py-0.5 rounded-sm text-[9px] font-bold
-                       text-[#888] border border-[#3e3e3e]"
+                  class="bg-[var(--hover)] px-1.5 py-0.5 rounded-sm text-[9px] font-bold
+                       text-[var(--muted)] border border-[var(--line)]"
                 >
                   {(v.rawValue.type && v.rawValue.type == VariableManipulatorUtils.VAR_TYPE.text
                     ? getType(v.value)
@@ -1614,14 +1626,14 @@
               </div>
 
               <!-- Input/Value -->
-              <div class="px-3 py-1 border-r border-[#2a2a2a]">
+              <div class="px-3 py-1 border-r border-[var(--line)]">
                 {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.file}
                   <div class="flex flex-col gap-1">
                     <button class="adobe-btn-action w-full" onclick={() => handlePickFile(v, true)}>
                       <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
                       {$_('Choose File')}
                     </button>
-                    <small class="text-[9px] text-[#666] truncate">{v.rawValue.url}</small>
+                    <small class="text-[9px] text-[var(--muted)] truncate">{v.rawValue.url}</small>
                   </div>
                 {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.folder}
                   <div class="flex flex-col gap-1">
@@ -1632,7 +1644,7 @@
                       <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
                       {$_('Choose Folder')}
                     </button>
-                    <small class="text-[9px] text-[#666] truncate">{v.rawValue.url}</small>
+                    <small class="text-[9px] text-[var(--muted)] truncate">{v.rawValue.url}</small>
                   </div>
                 {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.richtext}
                   <div class="flex flex-col gap-1">
@@ -1643,7 +1655,9 @@
                       <div class="i-adobe-workflow:text-edit w-3 h-3 mr-2"></div>
                       {$_('Edit Rich Text')}
                     </button>
-                    <small class="text-[9px] text-[#666] truncate">{v.rawValue.value}</small>
+                    <small class="text-[9px] text-[var(--muted)] truncate">
+                      {v.rawValue.value}
+                    </small>
                   </div>
                 {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.ai}
                   <input
@@ -1703,7 +1717,7 @@
                           >
                             <input
                               type="checkbox"
-                              class="accent-base-300"
+                              class="accent-primary"
                               checked={Boolean(v.rawValue?.autoUpdate)}
                               onchange={(e) =>
                                 handleUpdateMeta(v, {
@@ -1720,18 +1734,18 @@
               </div>
 
               <!-- Result -->
-              <div class="px-3 py-1 border-r border-[#2a2a2a] text-[#888] truncate">
+              <div class="px-3 py-1 border-r border-[var(--line)] text-[var(--muted)] truncate">
                 {getVariableDisplayValue(v)}
               </div>
 
               <!-- Uses -->
-              <div class="px-2 py-1 border-r border-[#2a2a2a] flex items-center justify-center">
+              <div class="px-2 py-1 border-r border-[var(--line)] flex items-center justify-center">
                 <span
                   class="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5
-                       rounded-full text-[9px] font-bold border border-white/10
+                       rounded-full text-[9px] font-bold border border-[var(--line)]
                        {getUsageCount(v)
-                    ? 'text-emerald-200 bg-emerald-500/10'
-                    : 'text-base-content/30 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+                    ? 'text-[var(--accent-text)] bg-emerald-500/10'
+                    : 'text-[var(--muted)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
                 >
                   {getUsageCount(v)}
                 </span>
@@ -1741,7 +1755,7 @@
               <div class="px-2 py-1 flex items-center justify-center gap-1">
                 <button
                   class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[#333] hover:text-base-content"
+                   hover:bg-[var(--hover)] hover:text-base-content"
                   onclick={() => handleCopyVariableName(v)}
                   title={$_('Copy variable name')}
                 >
@@ -1749,7 +1763,7 @@
                 </button>
                 <button
                   class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[#333] hover:text-base-content"
+                   hover:bg-[var(--hover)] hover:text-base-content"
                   onclick={() => handleSelectAllUsages(v)}
                   title={$_('Select all usages')}
                 >
@@ -1757,7 +1771,7 @@
                 </button>
                 <button
                   class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[#333] hover:text-base-content"
+                   hover:bg-[var(--hover)] hover:text-base-content"
                   onclick={() =>
                     (_expandedAdvancedVarId = _expandedAdvancedVarId === v.name ? null : v.name)}
                   title={$_('Advanced settings')}
@@ -1776,13 +1790,13 @@
 
             <!-- Expanded Advanced Settings Row -->
             {#if _expandedAdvancedVarId === v.name}
-              <div class="bg-[#2c2c2c] border-t border-[#1f1f1f]">
+              <div class="bg-[var(--hover)] border-t border-[var(--line)]">
                 <!-- Indent to align with columns 1–5, skip actions column -->
                 <div class="col-span-5 px-3 py-3">
                   <div class="grid grid-cols-2 gap-3 text-[10px]">
                     <!-- Aliases -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                         {$_('Aliases')}
                       </span>
                       <input
@@ -1799,7 +1813,7 @@
 
                     <!-- Description -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                         {$_('Description')}
                       </span>
                       <input
@@ -1816,7 +1830,7 @@
 
                     <!-- Visibility -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                         {$_('Visibility')}
                       </span>
                       <select
@@ -1838,7 +1852,7 @@
                     <div class="grid grid-cols-1 gap-2">
                       {#each [{ key: 'access', label: $_('Access') }, { key: 'read', label: $_('Read') }, { key: 'write', label: $_('Write') }] as perm}
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                             {perm.label}
                           </span>
                           <input
@@ -1870,7 +1884,7 @@
       <div class="flex-grow overflow-auto custom-scrollbar bg-base-100">
         <table class="w-full text-[11px] border-collapse">
           <thead
-            class="sticky top-0 bg-base-200 shadow-sm z-10 text-[#959595] uppercase tracking-wider font-bold"
+            class="sticky top-0 bg-base-200 shadow-sm z-10 text-[var(--muted)] uppercase tracking-wider font-bold"
           >
             <tr>
               <th class="px-3 py-2 text-left border-r bg-base-400">{$_('Name')}</th>
@@ -1883,14 +1897,14 @@
               <th class="px-2 py-2 text-center w-14"></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[#2a2a2a]">
+          <tbody class="divide-y divide-[var(--line)]">
             {#each filteredVars as v}
-              <tr class="hover:bg-[#2a2a2a] group transition-colors">
+              <tr class="hover:bg-[var(--hover)] group transition-colors">
                 <td class="px-2 py-1">
                   <div class="flex items-center gap-1">
                     <input
                       type="text"
-                      class="bg-transparent border border-transparent hover:border-[#444] focus:bg-base-100 focus:border-primary w-full px-1 py-0.5 rounded-sm outline-none text-[#e1e1e1]"
+                      class="bg-transparent border border-transparent hover:border-[var(--line)] focus:bg-base-100 focus:border-primary w-full px-1 py-0.5 rounded-sm outline-none text-[var(--text)]"
                       value={getDraftName(v)}
                       readonly={isTableCellVariable(v)}
                       class:opacity-60={isTableCellVariable(v)}
@@ -1923,7 +1937,7 @@
                     </span>
                   {/if}
                   <span
-                    class="bg-[#333] px-1.5 py-0.5 rounded-sm text-[9px] font-bold text-[#888] border border-[#3e3e3e]"
+                    class="bg-[var(--hover)] px-1.5 py-0.5 rounded-sm text-[9px] font-bold text-[var(--muted)] border border-[var(--line)]"
                   >
                     <!-- {v.rawValue.type ?? 'VAR'} -->
                     {(v.rawValue.type && v.rawValue.type == VariableManipulatorUtils.VAR_TYPE.text
@@ -2070,7 +2084,7 @@
                             <label class="flex items-center gap-1 text-[9px] text-base-content/50">
                               <input
                                 type="checkbox"
-                                class="accent-base-300"
+                                class="accent-primary"
                                 checked={Boolean(v.rawValue?.autoUpdate)}
                                 onchange={(e) => {
                                   const autoUpdate = (e.target as HTMLInputElement).checked
@@ -2095,16 +2109,16 @@
                     /> -->
                   {/if}
                 </td>
-                <td class="px-3 py-1 text-[#888] truncate max-w-[150px]">
+                <td class="px-3 py-1 text-[var(--muted)] truncate max-w-[150px]">
                   {getVariableDisplayValue(v)}
                 </td>
                 <td class="px-2 py-1 text-center">
                   <span
-                    class="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-full text-[9px] font-bold border border-white/10 {getUsageCount(
+                    class="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-full text-[9px] font-bold border border-[var(--line)] {getUsageCount(
                       v
                     )
-                      ? 'text-emerald-200 bg-emerald-500/10'
-                      : 'text-base-content/30 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+                      ? 'text-[var(--accent-text)] bg-emerald-500/10'
+                      : 'text-[var(--muted)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
                   >
                     {getUsageCount(v)}
                   </span>
@@ -2112,21 +2126,21 @@
                 <td class="px-2 py-1 text-center">
                   <div class="flex items-center justify-center gap-1">
                     <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[#333] hover:text-base-content rounded-sm transition-all"
+                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
                       onclick={() => handleCopyVariableName(v)}
                       title={$_('Copy variable name')}
                     >
                       <i class="ph-light ph-clipboard-text w-3 h-3"></i>
                     </button>
                     <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[#333] hover:text-base-content rounded-sm transition-all"
+                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
                       onclick={() => handleSelectAllUsages(v)}
                       title={$_('Select all usages')}
                     >
                       <i class="ph-light ph-crosshair w-3 h-3"></i>
                     </button>
                     <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[#333] hover:text-base-content rounded-sm transition-all"
+                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
                       onclick={() =>
                         (_expandedAdvancedVarId =
                           _expandedAdvancedVarId === v.name ? null : v.name)}
@@ -2144,11 +2158,11 @@
                 </td>
               </tr>
               {#if _expandedAdvancedVarId === v.name}
-                <tr class="bg-[#2c2c2c]">
-                  <td colspan="5" class="px-3 py-3 border-t border-[#1f1f1f]">
+                <tr class="bg-[var(--hover)]">
+                  <td colspan="5" class="px-3 py-3 border-t border-[var(--line)]">
                     <div class="grid grid-cols-2 gap-3 text-[10px]">
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                           {$_('Aliases')}
                         </span>
                         <input
@@ -2163,7 +2177,7 @@
                         />
                       </div>
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                           {$_('Description')}
                         </span>
                         <input
@@ -2178,7 +2192,7 @@
                         />
                       </div>
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                           {$_('Visibility')}
                         </span>
                         <select
@@ -2197,7 +2211,7 @@
                       </div>
                       <div class="grid grid-cols-1 gap-2">
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                             {$_('Access')}
                           </span>
                           <input
@@ -2215,7 +2229,7 @@
                           />
                         </div>
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                             {$_('Read')}
                           </span>
                           <input
@@ -2233,7 +2247,7 @@
                           />
                         </div>
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
                             {$_('Write')}
                           </span>
                           <input
@@ -2380,7 +2394,7 @@
                   }}
                 />
               </td>
-              <td class="uppercase text-xs text-gray-500">{v.rawValue.type ?? getType(v.value)}</td>
+              <td class="uppercase text-xs text-[var(--muted)]">{v.rawValue.type ?? getType(v.value)}</td>
               <td>
                 {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.file}
                   <button class="btn btn-xs btn-outline" onclick={() => handlePickFile(v, true)}
@@ -2421,7 +2435,7 @@
                   />
                 {/if}
               </td>
-              <td class="text-sm text-gray-700">
+              <td class="text-sm text-[var(--text)]">
                 {getVariableDisplayValue(v)}
               </td>
               <td>
@@ -2457,25 +2471,25 @@
 {/if} -->
 <style>
   :global(.variable-usage-highlight) {
-    outline: 1px solid rgba(59, 130, 246, 0.9);
-    background: rgba(59, 130, 246, 0.2);
+    outline: 1px solid color-mix(in srgb, var(--accent) 90%, transparent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
     border-radius: 2px;
   }
 
   .adobe-input {
-    @apply bg-[var(--color-base-100)] border border-[var(--color-base-content)]/15 rounded-sm px-2 py-1 text-xs outline-none focus:border-primary text-[var(--color-base-content)]/80;
+    @apply bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm px-2 py-1 text-xs outline-none focus:border-[var(--accent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 
   .adobe-select {
-    @apply bg-[var(--color-base-300)] border border-[var(--color-base-content)]/15 rounded-sm px-1 py-1 text-[11px] outline-none hover:bg-[var(--color-base-100)]/12 text-[var(--color-base-content)]/80;
+    @apply bg-[var(--color-base-300)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm px-1 py-1 text-[11px] outline-none hover:bg-[color-mix(in_srgb,var(--color-base-100)_12%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 
   .adobe-btn-action {
-    @apply flex items-center justify-center bg-[var(--color-base-300)] border border-[var(--color-base-content)]/15 rounded-sm py-1 text-[11px] font-medium hover:bg-[var(--color-base-100)]/12 text-[var(--color-base-content)]/80 transition-colors;
+    @apply flex items-center justify-center bg-[var(--color-base-300)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm py-1 text-[11px] font-medium hover:bg-[color-mix(in_srgb,var(--color-base-100)_12%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] transition-colors;
   }
 
   .adobe-table-input {
-    @apply bg-transparent w-full outline-none focus:bg-[var(--color-base-100)]/8 px-1 rounded-sm border border-transparent focus:border-primary;
+    @apply bg-transparent w-full outline-none focus:bg-[color-mix(in_srgb,var(--color-base-100)_8%,transparent)] px-1 rounded-sm border border-transparent focus:border-[var(--accent)];
   }
 
   .custom-scrollbar::-webkit-scrollbar {

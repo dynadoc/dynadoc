@@ -22,7 +22,7 @@
     class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center"
   >
     <div
-      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-white/10 shadow-2xl p-6"
+      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-[var(--line)] shadow-2xl p-6"
       role="dialog"
       aria-modal="true"
       aria-label={$_('Import Spreadsheet')}

@@ -412,9 +412,9 @@
       __path={rawPath}
     />
   {:else if needsBinaryBlob && !isDesktopPlatform && !isExternalUrl(rawPath) && !remoteBlobUrl && remoteLoading}
-    <div class="text-gray-500 p-4">{$_('Loading preview…')}</div>
+    <div class="text-[var(--muted)] p-4">{$_('Loading preview…')}</div>
   {:else if !isPreviewable}
-    <div class="text-gray-500 p-4">File not supported: {fileExtension}</div>
+    <div class="text-[var(--muted)] p-4">File not supported: {fileExtension}</div>
   {:else if isPdf}
     <PdfViewer __src={isDesktopPlatform ? rawPath : resolvedBinarySrc} />
     <!-- <PdfViewer src={fileUrl} /> -->
@@ -429,7 +429,7 @@
   {:else if isCode}
     <CodeRenderer __src={rawPath} __editable={isAssetPath} />
   {:else}
-    <div class="text-gray-500 p-4">Unsupported file type: {fileExtension}</div>
+    <div class="text-[var(--muted)] p-4">Unsupported file type: {fileExtension}</div>
   {/if}
 {/key}
 

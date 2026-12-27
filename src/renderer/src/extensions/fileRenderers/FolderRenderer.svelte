@@ -149,9 +149,9 @@
       />
     {:else if folderExists === 'checking'}
       <div
-        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
       >
-        <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+        <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
       </div>
     {:else if folderExists === false}
       <MissingFilePlaceholder
@@ -206,9 +206,9 @@
       />
     {:else if folderExists === 'checking'}
       <div
-        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
       >
-        <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+        <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
       </div>
     {:else if folderExists === false}
       <MissingFilePlaceholder

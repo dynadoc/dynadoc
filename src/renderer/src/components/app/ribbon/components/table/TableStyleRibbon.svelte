@@ -220,7 +220,7 @@
     column-gap: 16px;
     row-gap: 6px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-check {
@@ -248,16 +248,16 @@
     min-width: 48px;
     padding: 4px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
     transition:
       border-color 0.2s ease,
       background 0.2s ease;
   }
 
   .editor-style-card:hover {
-    border-color: rgba(99, 102, 241, 0.55);
-    background: rgba(99, 102, 241, 0.12);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .editor-style-grid {
@@ -280,12 +280,12 @@
   }
 
   .editor-style-more {
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 4px 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
 
   .editor-item {
@@ -298,7 +298,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   :global(.editor-select .label) {

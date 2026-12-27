@@ -194,7 +194,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-style-gallery {
@@ -214,16 +214,16 @@
     min-width: 44px;
     height: 34px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
     transition:
       border-color 0.2s ease,
       background 0.2s ease;
   }
 
   .editor-style-card:hover {
-    border-color: rgba(99, 102, 241, 0.55);
-    background: rgba(99, 102, 241, 0.12);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .editor-style-shape {
@@ -236,12 +236,12 @@
   }
 
   .editor-style-more {
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 4px 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
 
   .editor-size {
@@ -256,15 +256,15 @@
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   .editor-size-input input {
     width: 64px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     background: rgba(15, 23, 42, 0.8);
-    color: white;
+    color: var(--text);
     padding: 2px 6px;
   }
 

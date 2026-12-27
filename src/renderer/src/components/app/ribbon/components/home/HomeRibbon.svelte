@@ -72,7 +72,7 @@
   let _currentHighlightColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.highlight || '#FFFF00'}"
   ></div>
 </div>`)
@@ -80,7 +80,7 @@
   let _currentTextColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.text || '#FFFF00'}"
   ></div>
 </div>`)
@@ -88,7 +88,7 @@
   let _currentBackgroundColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.background || '#FFFF00'}"
   ></div>
 </div>`)

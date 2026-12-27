@@ -288,7 +288,7 @@
   }
 
   const TYPE_ICONS = {
-    word: { icon: 'ph-light ph-file-doc', color: 'text-blue-500' },
+    word: { icon: 'ph-light ph-file-doc', color: 'text-[var(--accent-text)]' },
     excel: { icon: 'ph-light ph-file-xls', color: 'text-green-500' },
     pdf: { icon: 'ph-light ph-file-pdf', color: 'text-red-500' },
     slide: { icon: 'ph-light ph-file-ppt', color: 'text-orange-400' },
@@ -1306,7 +1306,7 @@
                           ? 'bg-rose-500/25 text-rose-200'
                           : badgeTone(remainingMs) === 'warning'
                             ? 'bg-amber-500/20 text-amber-200'
-                            : 'bg-emerald-500/20 text-emerald-200'}"
+                            : 'bg-primary/20 text-[var(--accent-text)]'}"
                         title={`${t('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                       >
                         {remainingMs <= 0
@@ -1372,7 +1372,7 @@
                           ? 'bg-rose-500/25 text-rose-200'
                           : badgeTone(remainingMs) === 'warning'
                             ? 'bg-amber-500/20 text-amber-200'
-                            : 'bg-emerald-500/20 text-emerald-200'}"
+                            : 'bg-primary/20 text-[var(--accent-text)]'}"
                         title={`${t('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                       >
                         {remainingMs <= 0
@@ -1454,7 +1454,7 @@
     background: transparent;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply bg-[var(--color-base-300)] rounded-full;
+    @apply bg-[var(--accent)] rounded-full;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
     @apply bg-neutral/20;

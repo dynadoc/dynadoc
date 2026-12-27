@@ -2943,7 +2943,7 @@ Summary of the document.
 >
   {#if selectedPaths.size > 1}
     <div
-      class="sticky top-0 z-10 flex items-center justify-between gap-2 px-2 py-1 bg-black/35 border-b border-white/10"
+      class="sticky top-0 z-10 flex items-center justify-between gap-2 px-2 py-1 bg-black/35 border-b border-[var(--line)]"
     >
       <span class="text-[10px] text-base-content/70">
         {selectedPaths.size}
@@ -2975,7 +2975,7 @@ Summary of the document.
   {/if}
   {#if driveProgress?.active}
     <div
-      class="sticky z-10 px-2 py-1 bg-black/40 border-b border-white/10"
+      class="sticky z-10 px-2 py-1 bg-black/40 border-b border-[var(--line)]"
       style="top: {selectedPaths.size > 1 ? '28px' : '0px'}"
     >
       <div class="flex items-center justify-between text-[10px] text-base-content/70">
@@ -3074,7 +3074,7 @@ Summary of the document.
     width: 4px;
   }
   .tree-container::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .tree-blank {
     height: 16px;
@@ -3094,16 +3094,16 @@ Summary of the document.
     gap: 10px;
     padding: 10px 14px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--line);
     background: rgba(20, 20, 20, 0.95);
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--text);
     font-size: 11px;
   }
   .tree-sync-spinner {
     width: 16px;
     height: 16px;
     border-radius: 999px;
-    border: 2px solid rgba(255, 255, 255, 0.2);
+    border: 2px solid var(--line);
     border-top-color: var(--color-base-300);
     animation: treeSyncSpin 0.9s linear infinite;
   }

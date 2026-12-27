@@ -440,7 +440,7 @@ export const Chat: FC<{
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       {/* Adobe 2025 Surface: Neutral Gray high-precision container */}
-      <div className="h-full w-full bg-base-100 text-[#d1d1d1] font-sans overflow-hidden flex flex-col border-l border-white/5 shadow-2xl">
+      <div className="h-full w-full bg-base-100 text-[#d1d1d1] font-sans overflow-hidden flex flex-col border-l border-[var(--line)] shadow-2xl">
         <ThreadPrimitive.Root className="flex h-full flex-col items-stretch">
           {/* VIEWPORT: Adobe Scrollable Mesh */}
           <ThreadPrimitive.Viewport className="flex-grow overflow-y-auto px-6 py-4 custom-scrollbar bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-white/[0.02] via-transparent to-transparent">
@@ -448,7 +448,7 @@ export const Chat: FC<{
               <div className="flex flex-col items-center justify-center h-full py-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
                 <div className="relative group">
                   <div className="absolute -inset-4 bg-primary/20 blur-xl rounded-full group-hover:bg-primary/30 transition-all"></div>
-                  <div className="relative bg-base-200 border border-white/10 p-4 rounded-2xl shadow-2xl">
+                  <div className="relative bg-base-200 border border-[var(--line)] p-4 rounded-2xl shadow-2xl">
                     <i className="ph-light ph-sparkle text-primary text-4xl"></i>
                   </div>
                 </div>
@@ -473,8 +473,8 @@ export const Chat: FC<{
           </ThreadPrimitive.Viewport>
 
           {/* ADOBE FLOATING INPUT: Positioned as a "Utility Dock" */}
-          <div className="p-4 bg-base-100 border-t border-white/5">
-            <ComposerPrimitive.Root className="group relative bg-base-200 border border-white/10 rounded-lg p-3 shadow-inner transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20">
+          <div className="p-4 bg-base-100 border-t border-[var(--line)]">
+            <ComposerPrimitive.Root className="group relative bg-base-200 border border-[var(--line)] rounded-lg p-3 shadow-inner transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20">
               <ComposerPrimitive.Input
                 placeholder={t('Command the assistant...')}
                 className="w-full bg-transparent text-[13px] text-base-content outline-none border-none placeholder:text-base-content/20 min-h-[40px] resize-none"
@@ -484,7 +484,7 @@ export const Chat: FC<{
                   {attachments.map((file: any, idx: number) => (
                     <button
                       key={`${file?.path || file?.name || 'file'}-${idx}`}
-                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-white/5 text-[10px] text-base-content/60 hover:text-base-content hover:bg-white/10"
+                      className="flex items-center gap-2 px-2 py-1 rounded-md bg-base-content/5 text-[10px] text-base-content/60 hover:text-base-content hover:bg-[var(--hover)]"
                       onClick={() => {
                         if (typeof window !== 'undefined') {
                           window.dispatchEvent(
@@ -506,10 +506,10 @@ export const Chat: FC<{
                 </div>
               )}
 
-              <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--line)]">
                 <div className="flex items-center gap-1">
                   <button
-                    className="p-1.5 hover:bg-white/5 rounded-md text-base-content/30 hover:text-base-content transition-all"
+                    className="p-1.5 hover:bg-[var(--hover)] rounded-md text-[var(--muted)] hover:text-base-content transition-all"
                     onClick={() => {
                       if (typeof window !== 'undefined') {
                         window.dispatchEvent(
@@ -524,8 +524,8 @@ export const Chat: FC<{
                     <i className="ph-bold ph-paperclip text-[16px]"></i>
                   </button>
                   <button
-                    className={`flex items-center gap-2 px-2 py-1 hover:bg-white/5 rounded-md text-[9px] font-bold uppercase tracking-widest transition-all ${
-                      contextEnabled ? 'text-primary' : 'text-base-content/30 hover:text-primary'
+                    className={`flex items-center gap-2 px-2 py-1 hover:bg-[var(--hover)] rounded-md text-[9px] font-bold uppercase tracking-widest transition-all ${
+                      contextEnabled ? 'text-primary' : 'text-[var(--muted)] hover:text-primary'
                     }`}
                     onClick={() => {
                       if (typeof window !== 'undefined') {
@@ -538,7 +538,7 @@ export const Chat: FC<{
                     }}
                   >
                     <div
-                      className={`size-1.5 rounded-full ${contextEnabled ? 'bg-primary animate-pulse33' : 'bg-white/30'}`}
+                      className={`size-1.5 rounded-full ${contextEnabled ? 'bg-primary animate-pulse33' : 'bg-base-content/5'}`}
                     ></div>
                     <span>{contextEnabled ? t('Context On') : t('Full Doc Context')}</span>
                   </button>
@@ -555,7 +555,7 @@ export const Chat: FC<{
               </div>
             </ComposerPrimitive.Root>
 
-            <div className="mt-3 text-[9px] text-center text-base-content/20 font-medium uppercase tracking-[0.1em]">
+            <div className="mt-3 text-[9px] text-center text-[var(--muted)] font-medium uppercase tracking-[0.1em]">
               {t('Dashmake Inc © 2026 • dynadoc AI Engine')}
             </div>
           </div>
@@ -632,7 +632,7 @@ export const ChatDify: FC = () => {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       {/* Adobe 2025 Surface: Neutral Gray high-precision container */}
-      <div className="h-full w-full bg-base-100 text-[#d1d1d1] font-sans overflow-hidden flex flex-col border-l border-white/5 shadow-2xl">
+      <div className="h-full w-full bg-base-100 text-[#d1d1d1] font-sans overflow-hidden flex flex-col border-l border-[var(--line)] shadow-2xl">
         <ThreadPrimitive.Root className="flex h-full flex-col items-stretch">
           {/* VIEWPORT: Adobe Scrollable Mesh */}
           <ThreadPrimitive.Viewport className="flex-grow overflow-y-auto px-6 py-4 custom-scrollbar bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-white/[0.02] via-transparent to-transparent">
@@ -640,7 +640,7 @@ export const ChatDify: FC = () => {
               <div className="flex flex-col items-center justify-center h-full py-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
                 <div className="relative group">
                   <div className="absolute -inset-4 bg-primary/20 blur-xl rounded-full group-hover:bg-primary/30 transition-all"></div>
-                  <div className="relative bg-base-200 border border-white/10 p-4 rounded-2xl shadow-2xl">
+                  <div className="relative bg-base-200 border border-[var(--line)] p-4 rounded-2xl shadow-2xl">
                     <i className="ph-light ph-sparkle text-primary text-4xl"></i>
                   </div>
                 </div>
@@ -664,19 +664,19 @@ export const ChatDify: FC = () => {
           </ThreadPrimitive.Viewport>
 
           {/* ADOBE FLOATING INPUT: Positioned as a "Utility Dock" */}
-          <div className="p-4 bg-base-100 border-t border-white/5">
-            <ComposerPrimitive.Root className="group relative bg-base-200 border border-white/10 rounded-lg p-3 shadow-inner transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20">
+          <div className="p-4 bg-base-100 border-t border-[var(--line)]">
+            <ComposerPrimitive.Root className="group relative bg-base-200 border border-[var(--line)] rounded-lg p-3 shadow-inner transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/20">
               <ComposerPrimitive.Input
                 placeholder={t('Command the assistant...')}
                 className="w-full bg-transparent text-[13px] text-base-content outline-none border-none placeholder:text-base-content/20 min-h-[40px] resize-none"
               />
 
-              <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5">
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--line)]">
                 <div className="flex items-center gap-1">
-                  <button className="p-1.5 hover:bg-white/5 rounded-md text-base-content/30 hover:text-base-content transition-all">
+                  <button className="p-1.5 hover:bg-[var(--hover)] rounded-md text-[var(--muted)] hover:text-base-content transition-all">
                     <i className="ph-bold ph-paperclip text-[16px]"></i>
                   </button>
-                  <button className="flex items-center gap-2 px-2 py-1 hover:bg-white/5 rounded-md text-[9px] font-bold uppercase tracking-widest text-base-content/30 hover:text-primary transition-all">
+                  <button className="flex items-center gap-2 px-2 py-1 hover:bg-[var(--hover)] rounded-md text-[9px] font-bold uppercase tracking-widest text-[var(--muted)] hover:text-primary transition-all">
                     <div className="size-1.5 rounded-full bg-primary animate-pulse33"></div>
                     <span>{t('Full Doc Context')}</span>
                   </button>
@@ -693,7 +693,7 @@ export const ChatDify: FC = () => {
               </div>
             </ComposerPrimitive.Root>
 
-            <div className="mt-3 text-[9px] text-center text-base-content/20 font-medium uppercase tracking-[0.1em]">
+            <div className="mt-3 text-[9px] text-center text-[var(--muted)] font-medium uppercase tracking-[0.1em]">
               {t('Dashmake Inc © 2026 • Edem AI')}
             </div>
           </div>
@@ -708,7 +708,7 @@ export const ChatDify: FC = () => {
 const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root className="flex flex-col items-end w-full mb-6 animate-in slide-in-from-right-2 fade-in">
-      <div className="rounded-xl rounded-tr-none bg-base-200 border border-white/10 px-4 py-2.5 text-base-content/90 max-w-[90%] text-[13px] shadow-lg leading-relaxed">
+      <div className="rounded-xl rounded-tr-none bg-base-200 border border-[var(--line)] px-4 py-2.5 text-base-content/90 max-w-[90%] text-[13px] shadow-lg leading-relaxed">
         <MessagePrimitive.Parts />
       </div>
     </MessagePrimitive.Root>
@@ -772,13 +772,13 @@ const AssistantMessage: FC = () => {
         </span>
       </div>
 
-      <div className="rounded-xl rounded-tl-none bg-base-200 border border-white/5 px-4 py-3 text-base-content/80 max-w-[95%] text-[13px] shadow-md leading-relaxed">
+      <div className="rounded-xl rounded-tl-none bg-base-200 border border-[var(--line)] px-4 py-3 text-base-content/80 max-w-[95%] text-[13px] shadow-md leading-relaxed">
         <MessagePrimitive.Parts />
       </div>
 
       <ActionBarPrimitive.Root
         hideWhenRunning
-        className="flex items-center gap-4 mt-3 text-base-content/30 pl-1"
+        className="flex items-center gap-4 mt-3 text-[var(--muted)] pl-1"
       >
         <button
           className="hover:text-primary transition-colors"
@@ -795,9 +795,9 @@ const AssistantMessage: FC = () => {
         >
           <i className="ph-bold ph-arrow-clockwise text-[16px]" />
         </button>
-        <div className="h-3 w-px bg-white/10"></div>
+        <div className="h-3 w-px bg-base-content/5"></div>
         <button
-          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-white/5 text-[9px] font-bold uppercase tracking-widest transition-colors"
+          className="flex items-center gap-2 px-2 py-1 rounded hover:bg-[var(--hover)] text-[9px] font-bold uppercase tracking-widest transition-colors"
           onClick={handleSync}
           title={t('Sync to Document')}
         >
@@ -812,13 +812,13 @@ const AssistantMessage: FC = () => {
 const EditComposer: FC = () => {
   const t = useTranslation()
   return (
-    <ComposerPrimitive.Root className="w-full bg-[#161b26] rounded-2xl border border-blue-500/50 p-4">
+    <ComposerPrimitive.Root className="w-full bg-[#161b26] rounded-2xl border border-primary/50 p-4">
       <ComposerPrimitive.Input className="w-full bg-transparent outline-none text-base-content border-none" />
       <div className="flex justify-end gap-3 mt-4">
         <ComposerPrimitive.Cancel className="text-sm text-[#94a3b8] hover:text-base-content">
           {t('Cancel')}
         </ComposerPrimitive.Cancel>
-        <ComposerPrimitive.Send className="text-sm text-blue-400 font-bold hover:text-blue-300">
+        <ComposerPrimitive.Send className="text-sm text-[var(--accent-text)] font-bold hover:text-[var(--accent-text)]">
           {t('Save')}
         </ComposerPrimitive.Send>
       </div>

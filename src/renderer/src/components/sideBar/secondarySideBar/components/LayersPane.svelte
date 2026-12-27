@@ -262,7 +262,7 @@
   <div class="p-2 flex flex-col gap-2 bg-base-200 border-b border-base-content/10">
     <div class="relative group">
       <div
-        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-base-content/35"
+        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-[var(--muted)]"
       ></div>
       <input
         bind:value={query}

@@ -24,7 +24,7 @@
 
   <div class="flex items-center gap-3 relative z-10">
     <div class="tier-indicator">
-      <i class="ph-bold ph-crown text-[14px] text-base-300"></i>
+      <i class="ph-bold ph-crown text-[14px] text-[var(--accent-text)]"></i>
     </div>
 
     <div class="flex flex-col items-start text-left leading-none">
@@ -42,7 +42,7 @@
 
 <style lang="postcss">
   .adobe-cta-btn {
-    @apply relative overflow-hidden flex items-center border border-white/10 rd-[4px] transition-all duration-200 select-none;
+    @apply relative overflow-hidden flex items-center border border-[var(--line)] rd-[4px] transition-all duration-200 select-none;
     background: var(--theme-surface-1);
     box-shadow:
       0 4px 12px rgba(var(--theme-text-rgb), 0.12),
@@ -62,7 +62,7 @@
 
   /* Hover States */
   .adobe-cta-btn:hover {
-    @apply border-[var(--color-base-300)]/50;
+    @apply border-[color-mix(in_srgb,var(--accent)_50%,transparent)];
     background: var(--theme-surface-2);
     transform: translateY(-1px);
     box-shadow:
@@ -77,27 +77,27 @@
 
   /* Typography */
   .adobe-eyebrow {
-    @apply text-[8px] font-900 uppercase tracking-[0.2em] text-[var(--color-base-300)] mb-1;
+    @apply text-[8px] font-900 uppercase tracking-[0.2em] text-[var(--accent-text)] mb-1;
   }
 
   .adobe-subtitle {
-    @apply text-[12px] font-700 text-[var(--color-base-content)]/90 tracking-tight;
+    @apply text-[12px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] tracking-tight;
   }
 
   /* Internal Elements */
   .tier-indicator {
-    @apply size-7 rd-[3px] bg-[var(--color-base-100)]/10 flex items-center justify-center border border-white/5;
+    @apply size-7 rd-[3px] bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] flex items-center justify-center border border-[var(--line)];
   }
 
   .v-divider {
-    @apply w-px h-4 bg-[var(--color-base-100)]/10 mx-1;
+    @apply w-px h-4 bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] mx-1;
   }
 
   .action-icon {
-    @apply text-[var(--color-base-content)]/20 transition-all;
+    @apply text-[var(--muted)] transition-all;
   }
   .adobe-cta-btn:hover .action-icon {
-    @apply text-[var(--color-base-300)] translate-x-0.5;
+    @apply text-[var(--accent-text)] translate-x-0.5;
   }
 
   .adobe-bg-layer {

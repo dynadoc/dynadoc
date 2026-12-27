@@ -1,16 +1,16 @@
 <!-- 
 Usage example 
 <SplitPane direction="horizontal" __id="main-layout">
-  <div data-initial="20" data-min="10" data-max="40" class="bg-[#252526]">
+  <div data-initial="20" data-min="10" data-max="40" class="bg-base-200">
     <ActivityBar />
   </div>
 
-  <div data-initial="60" data-min="30" class="bg-[#1e1e1e]">
+  <div data-initial="60" data-min="30" class="bg-base-100">
     <SplitPane direction="vertical" __id="editor-bottom-split">
       <div data-initial="70" class="overflow-auto">
         <CodeEditor />
       </div>
-      <div data-initial="30" data-min="10" class="bg-[#181818] border-t border-white/5">
+      <div data-initial="30" data-min="10" class="bg-base-200 border-t border-[var(--line)]">
         <Terminal />
       </div>
     </SplitPane>
@@ -193,8 +193,8 @@ Usage example
       <div
         class="pointer-events-none transition-all duration-200
         {direction === 'horizontal' ? 'w-[1px] h-full' : 'h-[1px] w-full'} 
-        bg-base-300/75 group-hover:bg-base-300 {isDragging && activeIndex === i
-          ? 'bg-base-300 scale-x-150'
+        bg-base-300/75 group-hover:bg-primary {isDragging && activeIndex === i
+          ? 'bg-primary scale-x-150'
           : ''}"
       ></div>
     </div>

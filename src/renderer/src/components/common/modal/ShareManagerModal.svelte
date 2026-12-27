@@ -38,7 +38,8 @@
   let search = $state('')
   let expandedShareId = $state<string | null>(null)
   let auditLogs = $state<Record<string, any[]>>({})
-  let authAttempted = $state(false)
+  // Plain on purpose: as $state, the effect below read and wrote it and never settled.
+  let authAttempted = false
 
   const canShare = $derived($authStore?.authenticated)
   const accountOrg = $derived($modal.accountOrg || '')
@@ -58,21 +59,19 @@
   })
 
   $effect(() => {
-    if (!$modal.open) return
-    initializeAuthStore()
-    authAttempted = false
-    if (!canShare) {
-      if (authAttempted) return
-      authAttempted = true
-      ;(async () => {
-        const authed = await EditorCommonUtils.ensureAuthenticated()
-        if (authed) {
-          await loadShares()
-        }
-      })()
+    if (!$modal.open) {
+      authAttempted = false
       return
     }
-    void loadShares()
+    if (canShare) {
+      void loadShares()
+      return
+    }
+    if (authAttempted) return
+    authAttempted = true
+    initializeAuthStore()
+    // Signing in flips `canShare`, which runs this effect again and loads the list.
+    void EditorCommonUtils.ensureAuthenticated()
   })
 
   async function loadShares() {
@@ -243,7 +242,7 @@
     class="modal-shell fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
   >
     <div
-      class="modal-card w-full max-w-[760px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[760px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <div class="flex items-start justify-between gap-4 mb-4">
         <div>
@@ -259,14 +258,14 @@
 
       {#if !canShare}
         <div
-          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4 mb-4"
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4 mb-4"
         >
           <p class="text-base-content/70 text-[12px] mb-3">
             {$_('Sign in to manage shares.')}
           </p>
           <button
             onclick={handleSignIn}
-            class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/80"
+            class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
           >
             {$_('Sign In')}
           </button>
@@ -277,11 +276,11 @@
         <input
           bind:value={search}
           placeholder={$_('Search shares...')}
-          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
         />
         <button
           onclick={loadShares}
-          class="px-3 py-2 text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-md text-base-content/70 hover:text-base-content"
+          class="px-3 py-2 text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-md text-base-content/70 hover:text-base-content"
         >
           <i class="ph-bold ph-arrows-clockwise"></i>
         </button>
@@ -298,7 +297,7 @@
           <div class="text-base-content/40 text-[11px]">{$_('No active shares yet.')}</div>
         {:else}
           {#each filteredShares as share (share.shareId)}
-            <div class="bg-black/20 border border-white/5 rounded-lg p-3 flex flex-col gap-2">
+            <div class="bg-black/20 border border-[var(--line)] rounded-lg p-3 flex flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <div class="text-base-content text-[12px] font-600">{share.name}</div>
@@ -355,7 +354,10 @@
               {/if}
               <div class="text-[10px] text-base-content/60 truncate">{share.link}</div>
               <div class="flex flex-wrap items-center gap-2">
-                <button onclick={() => handleCopy(share)} class="text-[11px] text-base-300">
+                <button
+                  onclick={() => handleCopy(share)}
+                  class="text-[11px] text-[var(--accent-text)]"
+                >
                   {$_('Copy Link')}
                 </button>
                 <button onclick={() => handleOpen(share)} class="text-[11px] text-base-content/70">
@@ -388,7 +390,7 @@
               </div>
               {#if expandedShareId === share.shareId}
                 <div
-                  class="mt-2 border-t border-white/5 pt-2 space-y-1 text-[10px] text-base-content/60"
+                  class="mt-2 border-t border-[var(--line)] pt-2 space-y-1 text-[10px] text-base-content/60"
                 >
                   {#if auditLogs[share.shareId]?.length}
                     {#each auditLogs[share.shareId] as log}

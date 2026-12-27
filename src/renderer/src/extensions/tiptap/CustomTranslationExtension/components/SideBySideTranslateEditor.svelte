@@ -226,7 +226,7 @@
 </script>
 
 <!-- <div class="mt-4 flex justify-end">
-  <button class="bg-blue-500 text-base-content px-4 py-2 rounded hover:bg-blue-600" on:click={saveAll}>
+  <button class="bg-primary text-[var(--accent-on)] px-4 py-2 rounded hover:brightness-110" on:click={saveAll}>
     Save All Translations
   </button>
 </div> -->

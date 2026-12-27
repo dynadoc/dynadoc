@@ -118,7 +118,8 @@ export default defineConfig({
        and the root containers carry `font-sans` — which silently overrode
        --brand-font-sans on almost every element. */
     fontFamily: {
-      sans: 'var(--brand-font-sans)'
+      sans: 'var(--brand-font-sans)',
+      mono: 'var(--brand-font-mono)'
     },
     colors: {
       dark: {
