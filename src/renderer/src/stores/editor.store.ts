@@ -350,6 +350,20 @@ export const _$_wysiwygEditorsList = {
     // return _$_wysiwygEditorsList.getEntry(activeDoc.id || activeDoc.index.toString())
   },
 
+  /**
+   * The editor of the text on display: the open translation's, else the
+   * document's. A translation whose editor is not ready gives none, so that
+   * the source never passes for it.
+   */
+  getDisplayedEntry(): WysiwygEditorEntry | undefined {
+    const translation = _$_documentEditorsList.getActiveTranslationSync()
+    if (!translation) return _$_wysiwygEditorsList.getActiveEntry()
+    const slashed = (path: unknown): string => String(path ?? '').replace(/\\/g, '/')
+    return _$_wysiwygEditorsList
+      .getList()
+      .find(({ id, editor }) => slashed(id) === slashed(translation.path) && !editor?.isDestroyed)
+  },
+
   /** 🪄 Set active WYSIWYG editor by ID or index (propagates to document store too) */
   setActive(
     indexOrId: string | number,

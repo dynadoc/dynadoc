@@ -58,7 +58,7 @@ const LAST_DIR_KEY = 'ui:lastOfficeExportDir'
 const TOAST_STYLE_ID = 'dynadoc-office-export-toast'
 
 function getActiveEditorContext(): ActiveEditorContext | null {
-  const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
+  const activeEntry = _$_wysiwygEditorsList.getDisplayedEntry()
   const activeDocument = _$_documentEditorsList.getActiveSync?.()
   if (!activeEntry || !activeDocument) return null
   return { activeEntry, activeDocument }
