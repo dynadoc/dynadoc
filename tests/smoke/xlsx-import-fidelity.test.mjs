@@ -767,6 +767,49 @@ check(
   json(fromXls.report)
 )
 
+{
+  const book = xlsx.utils.book_new()
+  const budget = [
+    ['rent', 42],
+    ['food', 8.5]
+  ]
+  xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet(budget), 'Budget')
+  xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([['été']]), 'Notes')
+  const bytes = xlsx.write(book, { bookType: 'biff8', type: 'array' })
+  const { sheets } = await M.importXlsxFile(
+    new File([bytes], 'two.xls', { type: 'application/vnd.ms-excel' }),
+    () => 'unused'
+  )
+  const cell = (sheet, r, c) =>
+    sheet.celldata?.find((found) => found.r === r && found.c === c)?.v ?? sheet.data?.[r]?.[c]
+  const got = [
+    sheets.map((sheet) => sheet.name),
+    [cell(sheets[0], 0, 0)?.v, cell(sheets[0], 0, 1)?.v, cell(sheets[0], 1, 1)?.v],
+    cell(sheets[1], 0, 0)?.v
+  ]
+  check(
+    'an .xls keeps its sheets and values',
+    json(got) === json([['Budget', 'Notes'], ['rent', 42, 8.5], 'été']),
+    json(got)
+  )
+}
+{
+  // GHSA-4r6h-8v6p-xvw6: a comment on the cell "__proto__" wrote into
+  // Object.prototype. SheetJS reads by content, so the .xls name is enough.
+  const book = new ExcelJS.Workbook()
+  const sheet = book.addWorksheet('S')
+  sheet.getCell('A1').value = 1
+  sheet.getCell('A1').note = 'x'
+  const zip = M.unzipSync(new Uint8Array(await book.xlsx.writeBuffer()))
+  const part = Object.keys(zip).find((name) => /comments\d*\.xml$/.test(name))
+  zip[part] = M.strToU8(M.strFromU8(zip[part]).replace('ref="A1"', 'ref="__proto__"'))
+  const before = Object.getOwnPropertyNames(Object.prototype)
+  await M.xlsToXlsxFile(M.zipSync(zip), 'crafted.xls').catch(() => {})
+  const added = Object.getOwnPropertyNames(Object.prototype).filter((k) => !before.includes(k))
+  for (const key of added) delete Object.prototype[key]
+  check('a crafted .xls does not write into Object.prototype', !added.length, json(added))
+}
+
 // --- what a save would change: properties, page setup, hidden sheets, lists --
 const sheetXml = (b, n = 1) => M.strFromU8(M.unzipSync(b)[`xl/worksheets/sheet${n}.xml`])
 const workbookXml = (b) => M.strFromU8(M.unzipSync(b)['xl/workbook.xml'])
