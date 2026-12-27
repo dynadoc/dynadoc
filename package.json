@@ -1,10 +1,10 @@
 {
   "name": "dynadoc",
   "version": "1.5.1",
-  "description": "A dynamic document processor (An Electron application with Svelte and TypeScript)",
+  "description": "Open-source document editor and office suite: rich text, spreadsheets, slides, forms and design in one document",
   "main": "./out/main/index.js",
   "author": "Dashmake Inc.",
-  "homepage": "https://dashmake.com",
+  "homepage": "https://dynadoc.dashmake.com",
   "scripts": {
     "format": "prettier --plugin prettier-plugin-svelte --write .",
     "lint": "eslint \"**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts,svelte}\" --fix",
