@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { _ , locale as svelteLocale } from 'svelte-i18n'
+  import { _, locale as svelteLocale } from 'svelte-i18n'
   import { get } from 'svelte/store'
   import { _$_documentEditorsList } from '../../../stores/editor.store'
   import { _$_translationPickerModal } from '../../../stores/translationPickerModal.store'
-  import { getFlagEmoji, getTranslationLanguages } from '../../../extensions/tiptap/CustomTranslationExtension/utils/utils'
+  import {
+    getFlagEmoji,
+    getTranslationLanguages
+  } from '../../../extensions/tiptap/CustomTranslationExtension/utils/utils'
 
   const modal = _$_translationPickerModal
   const activeTranslationStore = _$_documentEditorsList.getActiveTranslation()
-  const preselectLanguageCode =
-    get(activeTranslationStore)?.language || get(svelteLocale) || 'en'
+  const preselectLanguageCode = get(activeTranslationStore)?.language || get(svelteLocale) || 'en'
 
   const PINNED_KEY = 'ddoc.translation.pinned'
   const RECENT_KEY = 'ddoc.translation.recent'
@@ -180,7 +182,9 @@
       <div class="flex items-center gap-3 mb-4">
         <div class="flex-1">
           <div class="relative">
-            <i class="ph-light ph-magnifying-glass absolute left-3 top-2.5 text-[12px] text-base-content/40"></i>
+            <i
+              class="ph-light ph-magnifying-glass absolute left-3 top-2.5 text-[12px] text-base-content/40"
+            ></i>
             <input
               class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 pl-9 pr-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
               placeholder={$_('Search language')}
@@ -211,7 +215,13 @@
                   <div class="lang-name">{lang.name}</div>
                   <div class="lang-code">{lang.code}</div>
                 </div>
-                <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
+                <button
+                  class="pin"
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    togglePin(lang.code)
+                  }}
+                >
                   <i class="ph-fill ph-push-pin"></i>
                 </button>
               </div>
@@ -234,8 +244,18 @@
                   <div class="lang-name">{lang.name}</div>
                   <div class="lang-code">{lang.code}</div>
                 </div>
-                <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
-                  <i class={pinnedCodes.includes(lang.code) ? 'ph-fill ph-push-pin' : 'ph-light ph-push-pin'}></i>
+                <button
+                  class="pin"
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    togglePin(lang.code)
+                  }}
+                >
+                  <i
+                    class={pinnedCodes.includes(lang.code)
+                      ? 'ph-fill ph-push-pin'
+                      : 'ph-light ph-push-pin'}
+                  ></i>
                 </button>
               </div>
             {/each}
@@ -256,8 +276,18 @@
                 <div class="lang-name">{lang.name}</div>
                 <div class="lang-code">{lang.code}</div>
               </div>
-              <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
-                <i class={pinnedCodes.includes(lang.code) ? 'ph-fill ph-push-pin' : 'ph-light ph-push-pin'}></i>
+              <button
+                class="pin"
+                onclick={(e) => {
+                  e.stopPropagation()
+                  togglePin(lang.code)
+                }}
+              >
+                <i
+                  class={pinnedCodes.includes(lang.code)
+                    ? 'ph-fill ph-push-pin'
+                    : 'ph-light ph-push-pin'}
+                ></i>
               </button>
             </div>
           {/each}

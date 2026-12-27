@@ -128,13 +128,21 @@ myChart.setOption({
     console.log('buildChartOptionbuildChartOption missingReason 1', { missingReason })
 
     const range = parseA1Range(rangeA1)
-        console.log('buildChartOptionbuildChartOption missingReason 12', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 12', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (!range) {
       missingReason = 'Select a range to render this chart'
       return
     }
-    console.log('buildChartOptionbuildChartOption missingReason 123', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 123', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (sourceType !== 'table' && !resolveSheetMethods()) {
       missingReason = 'Spreadsheet not loaded'

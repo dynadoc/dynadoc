@@ -68,8 +68,7 @@
           oninput={(e) => {
             survey.description = e.currentTarget.value
             actions.scheduleSave()
-          }}
-        ></textarea>
+          }}></textarea>
 
         <div class="settings-row">
           <label class="spectrum-checkbox">

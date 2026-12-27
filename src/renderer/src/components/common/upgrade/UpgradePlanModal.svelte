@@ -131,13 +131,13 @@
           <span>{$_('Deployment adjustments can be finalized with your account engineer.')}</span>
         </div>
         <div class="flex items-center gap-2">
-          <button class="adobe-ghost-btn" onclick={() => handleChoose('corporate')}
-            >{$_('REQUEST_WALKTHROUGH')}</button
-          >
+          <button class="adobe-ghost-btn" onclick={() => handleChoose('corporate')}>
+            {$_('REQUEST_WALKTHROUGH')}
+          </button>
           <div class="v-divider"></div>
-          <button class="adobe-ghost-btn" onclick={() => handleChoose('pro')}
-            >{$_('COMPARE_DETAILED_SPECS')}</button
-          >
+          <button class="adobe-ghost-btn" onclick={() => handleChoose('pro')}>
+            {$_('COMPARE_DETAILED_SPECS')}
+          </button>
         </div>
       </footer>
     </div>

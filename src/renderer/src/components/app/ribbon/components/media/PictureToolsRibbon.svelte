@@ -1,7 +1,10 @@
 <script lang="ts">
   const _ = (key: string) => key
 
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
 
   let { compact = false } = $props()
 
@@ -21,7 +24,10 @@
   let _lockAspect = $state(true)
   let _ratio = $state<number | null>(null)
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -66,7 +72,10 @@
     },
     {
       id: 'settings',
-      items: [makeItem('PictureSettingsSelect', { __class: 'editor-select' }), makeItem('PictureCompress')].filter(Boolean)
+      items: [
+        makeItem('PictureSettingsSelect', { __class: 'editor-select' }),
+        makeItem('PictureCompress')
+      ].filter(Boolean)
     }
   ]
 
@@ -142,11 +151,15 @@
               <input
                 type="checkbox"
                 bind:checked={_lockAspect}
-                on:change={() => GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
+                on:change={() =>
+                  GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
               />
               <span>{_('Lock Aspect Ratio')}</span>
             </label>
-            <button class="editor-reset" on:click={() => GenericFormatingEditorCommands.resetImageSize()}>
+            <button
+              class="editor-reset"
+              on:click={() => GenericFormatingEditorCommands.resetImageSize()}
+            >
               {_('Reset Size')}
             </button>
           </div>
@@ -241,7 +254,6 @@
     color: rgba(255, 255, 255, 0.8);
     background: rgba(15, 23, 42, 0.6);
   }
-
 
   :global(.editor-select .label) {
     text-transform: none !important;

@@ -1,8 +1,8 @@
 <script lang="ts">
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   import { _ } from 'svelte-i18n'
   import { onDestroy, onMount, tick } from 'svelte'
@@ -21,7 +21,7 @@
   import { toPng } from 'html-to-image'
   import ContextMenuWidget from '../../../../common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from '../../../../common/contextMenu/utils/utils'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   type OutlinePageType = 'slide' | 'sheet' | 'chart' | 'design' | 'text'
 
@@ -375,7 +375,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
           const activeDoc = get(_$_documentEditorsList.getActive())?.document
           const newAsset = await DocumentModel.getAssetFilePathFromDocument(assetType, activeDoc)
           if (newAsset?.filePath && nodeApi?.fs?.existsSync(attrs.src)) {
-          // if (newAsset?.filePath && window.api.node?.fs?.existsSync(attrs.src)) {
+            // if (newAsset?.filePath && window.api.node?.fs?.existsSync(attrs.src)) {
             await nodeApi.fsPromises.copyFile(attrs.src, newAsset.filePath)
             attrs.src = newAsset.filePath
           }

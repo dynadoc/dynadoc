@@ -48,9 +48,7 @@
         onclick={() => applyTheme(theme.id)}
         title={theme.label}
       >
-        <div class="theme-card-header" style={`color:${theme.swatches[0]}`}>
-          Aa
-        </div>
+        <div class="theme-card-header" style={`color:${theme.swatches[0]}`}>Aa</div>
         <div class="theme-card-body">
           <div class="theme-card-line" style={`background:${theme.swatches[1]}`}></div>
           <div class="theme-card-line" style={`background:${theme.swatches[1]}`}></div>

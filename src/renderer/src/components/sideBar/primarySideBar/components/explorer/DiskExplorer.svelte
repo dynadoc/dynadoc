@@ -31,7 +31,7 @@
   import { convertPptxToSlidesHtml } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/pptxImport'
   import { DocumentModel } from '../../../../../models/Document'
   import TreeView from '../../../../common/react/treeView/TreeView.svelte'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   type FileNode = {
     name: string
@@ -48,10 +48,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }>()
 
   const t = get(_)
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
   const convertibleExtensions = new Set(Utils.CONVERTIBLE_EXTENSIONS)
   const textLikeExtensions = new Set(Utils.CONVERTIBLE_TEXT_LIKE_EXTENSIONS)
   const htmlLikeExtensions = new Set(Utils.CONVERTIBLE_HTML_LIKE_EXTENSIONS)
@@ -118,7 +118,11 @@ import { nodeApi } from '../../../../../utils/shims/node'
     const outputBase = await ensureUniqueOutputPath(nodeApi.path.join(outputDir, baseName))
 
     const cacheRoot = await window.api.getCacheDir()
-    const scratchDir = nodeApi.path.join(cacheRoot, 'imports', `${baseName}-${Date.now().toString(36)}`)
+    const scratchDir = nodeApi.path.join(
+      cacheRoot,
+      'imports',
+      `${baseName}-${Date.now().toString(36)}`
+    )
     await nodeApi.fsPromises?.mkdir(scratchDir, { recursive: true })
 
     let htmlPath = ''

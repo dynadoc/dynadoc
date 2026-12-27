@@ -256,14 +256,7 @@
     const user = authState?.user
     if (!user) return ''
     const full = `${user.firstName || ''} ${user.lastName || ''}`.trim()
-    return (
-      user.displayName ||
-      user.name ||
-      full ||
-      user.username ||
-      user.email ||
-      ''
-    )
+    return user.displayName || user.name || full || user.username || user.email || ''
   }
 
   function currentAuthor() {
@@ -401,9 +394,9 @@
             </span>
             <div class="name-box">
               <span class="u-name">{item.author}</span>
-              <span class="u-time"
-                >{formatTimestamp(item.thread?.[0]?.createdAt || item.createdAt)}</span
-              >
+              <span class="u-time">
+                {formatTimestamp(item.thread?.[0]?.createdAt || item.createdAt)}
+              </span>
             </div>
           </div>
 

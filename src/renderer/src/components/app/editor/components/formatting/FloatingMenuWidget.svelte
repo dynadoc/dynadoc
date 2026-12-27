@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import FloatingMenu from "./FloatingMenu.svelte"
+  import FloatingMenu from './FloatingMenu.svelte'
 
   let { editor } = $props()
 </script>

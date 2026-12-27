@@ -275,9 +275,9 @@
     <div class="flex items-center justify-between mb-3">
       <div class="flex items-center gap-2">
         <div class="size-2 rd-full bg-primary shadow-[0_0_8px_var(--bg-primary)]"></div>
-        <span class="text-[9px] font-900 tracking-[0.2em] opacity-40 uppercase"
-          >{$_('Review_Engine')}</span
-        >
+        <span class="text-[9px] font-900 tracking-[0.2em] opacity-40 uppercase">
+          {$_('Review_Engine')}
+        </span>
       </div>
       <button class="adobe-toggle-btn" class:is-active={reviewEnabled} onclick={toggleTrackChanges}>
         <i class="ph-bold ph-record"></i>
@@ -345,9 +345,9 @@
               <div class="card-actions">
                 <button class="act-btn accept" onclick={() => acceptItem(item)}>ACCEPT</button>
                 <button class="act-btn reject" onclick={() => rejectItem(item)}>REJECT</button>
-                <button class="act-btn jump" onclick={() => jumpTo(item.pos)}
-                  ><i class="ph-bold ph-crosshair"></i></button
-                >
+                <button class="act-btn jump" onclick={() => jumpTo(item.pos)}>
+                  <i class="ph-bold ph-crosshair"></i>
+                </button>
               </div>
             </div>
           </div>
@@ -390,9 +390,9 @@
                 <div class="mt-2 pl-3 border-l border-white/5 flex flex-col gap-1.5">
                   {#each item.thread.slice(1) as reply}
                     <div class="text-[10px] leading-snug">
-                      <span class="font-900 opacity-40 mr-1 text-[8px] uppercase"
-                        >{reply.author}:</span
-                      >
+                      <span class="font-900 opacity-40 mr-1 text-[8px] uppercase">
+                        {reply.author}:
+                      </span>
                       <span class="opacity-80">
                         {#if reply?.html}
                           {@html sanitizeCommentHtml(reply.html)}

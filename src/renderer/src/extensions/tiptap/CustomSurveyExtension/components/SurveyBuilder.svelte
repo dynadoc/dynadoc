@@ -360,7 +360,7 @@
     // INNOVATIVE FIX: Use flat naming (survey.json, survey2.json) instead of nested folders
     const resolvedPath = await ensureNodeViewSrc(
       currentSrc,
-      'survey',  // Changed from 'index' to 'survey' for clearer naming
+      'survey', // Changed from 'index' to 'survey' for clearer naming
       DocumentModel.AssetType.SURVEY,
       null,
       undefined,
@@ -462,7 +462,7 @@
     } else {
       survey.publish = undefined
     }
-    
+
     scheduleSave()
   }
   // Package actions to pass down

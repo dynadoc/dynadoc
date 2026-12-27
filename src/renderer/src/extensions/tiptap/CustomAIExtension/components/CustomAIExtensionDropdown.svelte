@@ -48,7 +48,9 @@
   style:visibility={position?.x ? 'visible' : 'hidden'}
   transition:fade={{ duration: 100 }}
 >
-  <div class="px-3 py-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-white/5 flex items-center justify-between">
+  <div
+    class="px-3 py-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-white/5 flex items-center justify-between"
+  >
     <div class="flex items-center gap-2">
       <div class="size-2 rounded-full bg-primary animate-pulse shadow-[0_0_8px_#0265D2]"></div>
       <span class="text-[9px] font-black uppercase tracking-[0.15em] text-base-content/40">
@@ -62,7 +64,9 @@
     {#each items as item, i}
       <button
         class="w-full flex flex-col px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-150 group text-left
-               {i === activeIndex ? 'bg-primary' : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+               {i === activeIndex
+          ? 'bg-primary'
+          : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
         onmousedown={(e) => {
           e.preventDefault()
           selectItem(item)
@@ -123,9 +127,9 @@
   <div class="px-3 py-2 bg-black/40 border-t border-white/5 flex items-center justify-between">
     <div class="flex items-center gap-1.5">
       <i class="ph-light ph-keyboard text-[12px] text-base-content/20"></i>
-      <span class="text-[9px] font-bold text-base-content/40 uppercase tracking-tighter"
-        >{$_('Navigate with arrows')}</span
-      >
+      <span class="text-[9px] font-bold text-base-content/40 uppercase tracking-tighter">
+        {$_('Navigate with arrows')}
+      </span>
     </div>
     <i class="ph-bold ph-sparkle text-primary text-[11px]"></i>
   </div>

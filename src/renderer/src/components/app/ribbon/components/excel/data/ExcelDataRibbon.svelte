@@ -46,7 +46,9 @@
     {
       id: 'duplicates',
       label: _('Duplicates'),
-      items: [makeExcelItem('HighlightDuplicates'), makeExcelItem('ManageDuplicates')].filter(Boolean)
+      items: [makeExcelItem('HighlightDuplicates'), makeExcelItem('ManageDuplicates')].filter(
+        Boolean
+      )
     },
     {
       id: 'data-tools',

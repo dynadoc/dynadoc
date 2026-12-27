@@ -126,9 +126,9 @@
           {#if has__icons}
             <div class="w-6 flex flex-shrink-0 items-center justify-start">
               {#if item.__icon}
-                <span class="w-4 h-4 text-base-content/60 group-hover:text-base-content"
-                  >{@html item.__icon}</span
-                >
+                <span class="w-4 h-4 text-base-content/60 group-hover:text-base-content">
+                  {@html item.__icon}
+                </span>
               {/if}
             </div>
           {/if}

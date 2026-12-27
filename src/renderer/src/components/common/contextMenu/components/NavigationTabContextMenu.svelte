@@ -7,7 +7,10 @@
   import { _ } from 'svelte-i18n'
   import { get } from 'svelte/store'
   import EditorCommonUtils from '../../../../utils/common.utils'
-  import { isSecureLeaseAvailable, notifySecureLeaseRequired } from '../../../../stores/secureLease.store'
+  import {
+    isSecureLeaseAvailable,
+    notifySecureLeaseRequired
+  } from '../../../../stores/secureLease.store'
   import { ShareActions, type ShareTarget } from '../../../../utils/shareUtils'
   import { authStore } from '../../../../stores/auth.store'
 

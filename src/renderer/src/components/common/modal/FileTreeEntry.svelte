@@ -259,12 +259,12 @@
       }}
       onblur={onCommitInlineCreate}
     />
-    <button class="afte-inline-ok" onclick={onCommitInlineCreate}
-      ><i class="ph-bold ph-check"></i></button
-    >
-    <button class="afte-inline-cancel" onclick={onCancelInlineCreate}
-      ><i class="ph-bold ph-x"></i></button
-    >
+    <button class="afte-inline-ok" onclick={onCommitInlineCreate}>
+      <i class="ph-bold ph-check"></i>
+    </button>
+    <button class="afte-inline-cancel" onclick={onCancelInlineCreate}>
+      <i class="ph-bold ph-x"></i>
+    </button>
   </div>
 {/if}
 

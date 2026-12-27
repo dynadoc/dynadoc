@@ -168,7 +168,8 @@
 
   let _isLoading = $state(true)
   let _isLocked = $state(true) // Innovative: Interaction Lock
-  const _transport = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop ? 'webview' : 'iframe'
+  const _transport =
+    Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop ? 'webview' : 'iframe'
   const _isDesktopPlatform = _transport === 'webview'
 
   function toggleLock() {

@@ -157,9 +157,9 @@
                 {getFlagEmoji(t.language)}
               </span>
               <div class="flex flex-col">
-                <span class="text-xs font-bold text-base-content/90 uppercase tracking-tighter"
-                  >{t.language}</span
-                >
+                <span class="text-xs font-bold text-base-content/90 uppercase tracking-tighter">
+                  {t.language}
+                </span>
                 <span class="text-[9px] text-base-content/30 font-mono truncate w-40">
                   {t.path.split(/[/\\]/).pop()}
                 </span>

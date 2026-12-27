@@ -33,7 +33,7 @@
 
   // 2. Derive the current active ID from the translation path
   // If no translation is active, fallback to the active document editor's ID
-  let currentActiveId  = $derived.by(() => {
+  let currentActiveId = $derived.by(() => {
     if ($activeTranslation) return $activeTranslation.path
 
     // const activeDoc = _$_documentEditorsList.getActiveSync()
@@ -294,7 +294,9 @@
 
 <UpgradeNotice
   title={$_('Restriction Integrity')}
-  message={$_('In the free plan, restrictions can be bypassed by anyone with edit access. Upgrade to enforce tamper‑proof rules and locked, secured documents.')}
+  message={$_(
+    'In the free plan, restrictions can be bypassed by anyone with edit access. Upgrade to enforce tamper‑proof rules and locked, secured documents.'
+  )}
   highlight="corporate"
   compact={true}
 />
@@ -306,21 +308,31 @@
   <InfoPopover title={$_('What are document restrictions?')} maxWidth={420}>
     <div>
       <div class="font-700 text-base-content/85">
-        {$_('Restrictions are guardrails that keep a document within specific bounds (size, elements, complexity).')}
+        {$_(
+          'Restrictions are guardrails that keep a document within specific bounds (size, elements, complexity).'
+        )}
       </div>
       <ul>
         <li>{$_('They help enforce standards for teams and ensure performance stays smooth.')}</li>
-        <li>{$_('They also prevent accidental “scope creep” in templates and regulated documents.')}</li>
+        <li>
+          {$_('They also prevent accidental “scope creep” in templates and regulated documents.')}
+        </li>
       </ul>
       <div class="mt-2 font-700 text-base-content/85">{$_('Examples')}</div>
       <ul>
         <li>{$_('A classroom template: max 2 pages, max 3 images, max 1 table.')}</li>
         <li>{$_('A pitch deck: max 15 slides, max 10 charts, block external links.')}</li>
-        <li>{$_('A compliance doc: require at least 1 signature block and a minimum word count.')}</li>
+        <li>
+          {$_('A compliance doc: require at least 1 signature block and a minimum word count.')}
+        </li>
       </ul>
       <div class="mt-2 font-700 text-base-content/85">{$_('How to use this pane')}</div>
       <ul>
-        <li>{$_('Set max/min values, then watch the live summary to see where you are relative to the limits.')}</li>
+        <li>
+          {$_(
+            'Set max/min values, then watch the live summary to see where you are relative to the limits.'
+          )}
+        </li>
         <li>{$_('Use “Near limit” as an early warning before a document becomes invalid.')}</li>
       </ul>
     </div>
@@ -330,14 +342,15 @@
 {#if $activeDocStore}
   <div class="p-2 mb-2 bg-base-content/6 rd-lg border border-white/5 mx-2 mt-2">
     <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/5">
-      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40"
-        >{$_('Live Document Summary')}</span
-      >
+      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40">
+        {$_('Live Document Summary')}
+      </span>
       <div class="flex gap-1">
         <span
           class="px-1.5 py-0.5 rd bg-emerald-500/10 text-emerald-500 text-[8px] font-bold uppercase"
-          >{$_('Live')}</span
         >
+          {$_('Live')}
+        </span>
       </div>
       <!-- <span class="px-1.5 py-0.5 rd bg-blue-500/10 text-blue-400 text-[9px] font-mono uppercase"
         >Syncing</span
@@ -349,13 +362,17 @@
         <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
           {statsMap.words || 0}
         </span>
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">{$_('Total Words')}</span>
+        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">
+          {$_('Total Words')}
+        </span>
       </div>
       <div class="flex flex-col border-l-2 border-purple-500/30 pl-2">
         <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
           {statsMap.characters || 0}
         </span>
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">{$_('Characters')}</span>
+        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">
+          {$_('Characters')}
+        </span>
       </div>
     </div>
 
@@ -371,16 +388,20 @@
           >
             <span class="text-[10px] opacity-50 {status.color}">{@html t.icon}</span>
             <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
-            <div class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"></div>
-            <span class="text-[8px] font-bold text-base-content/40 uppercase">{t.label.split(' ')[0]}</span>
+            <div
+              class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"
+            ></div>
+            <span class="text-[8px] font-bold text-base-content/40 uppercase">
+              {t.label.split(' ')[0]}
+            </span>
           </div>
         {/each}
       </div>
     {:else}
       <div class="text-center py-1">
-        <span class="text-[8px] text-base-content/20 uppercase tracking-widest italic"
-          >{$_('No active restrictions set')}</span
-        >
+        <span class="text-[8px] text-base-content/20 uppercase tracking-widest italic">
+          {$_('No active restrictions set')}
+        </span>
       </div>
     {/if}
   </div>
@@ -433,7 +454,9 @@
             {t.label}
           </span>
 
-          <div class="flex items-center gap-2 px-1.5 py-0.5 rd bg-base-content/10 border border-white/5">
+          <div
+            class="flex items-center gap-2 px-1.5 py-0.5 rd bg-base-content/10 border border-white/5"
+          >
             <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
             <i class="ph-bold {status.icon} text-[8px] {status.color}"></i>
           </div>
@@ -442,7 +465,9 @@
         <div class="p-2 flex flex-col gap-2">
           <div class="grid grid-cols-2 gap-2">
             <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-zinc-500 uppercase font-bold">{$_('Min Requirement')}</span>
+              <span class="text-[8px] text-zinc-500 uppercase font-bold">
+                {$_('Min Requirement')}
+              </span>
               <input
                 type="number"
                 class="bg-base-content/10 border border-white/10 rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-blue-500/50 transition-all font-mono"
@@ -452,7 +477,9 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-zinc-500 uppercase font-bold">{$_('Max Threshold')}</span>
+              <span class="text-[8px] text-zinc-500 uppercase font-bold">
+                {$_('Max Threshold')}
+              </span>
               <input
                 type="number"
                 class="bg-base-content/10 border border-white/10 rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-blue-500/50 transition-all font-mono"

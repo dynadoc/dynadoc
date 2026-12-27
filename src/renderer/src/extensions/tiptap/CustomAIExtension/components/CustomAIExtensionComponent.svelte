@@ -36,9 +36,13 @@
   let responseText: string = $state('')
   let isLoading: boolean = $state(true)
   let temperature: number = $state(node?.attrs?.temperature ?? 0.7)
-  let versionCount: number = $state(Array.isArray(node?.attrs?.versions) ? node.attrs.versions.length : 1)
+  let versionCount: number = $state(
+    Array.isArray(node?.attrs?.versions) ? node.attrs.versions.length : 1
+  )
   let currentVersion: number = $state(
-    typeof node?.attrs?.currentVersion === 'number' ? node.attrs.currentVersion : Math.max(0, versionCount - 1)
+    typeof node?.attrs?.currentVersion === 'number'
+      ? node.attrs.currentVersion
+      : Math.max(0, versionCount - 1)
   )
   let controller: AbortController
   let hasStarted = false
@@ -92,7 +96,9 @@
     const content = DOMParser.fromSchema(schema).parse(element)
 
     // 3. Dispatch transaction to replace inner content with parsed nodes
-    const versions = Array.isArray(currentNode.attrs?.versions) ? [...currentNode.attrs.versions] : []
+    const versions = Array.isArray(currentNode.attrs?.versions)
+      ? [...currentNode.attrs.versions]
+      : []
     versions.push(htmlResult)
     const nextVersionIndex = versions.length - 1
     versionCount = versions.length
@@ -340,9 +346,9 @@
         <svelte:fragment slot="content">
           <CustomAIExtensionComponentContextMenu
             status={isLoading ? 'drafting' : 'idle'}
-            versionCount={versionCount}
+            {versionCount}
             currentVersion={currentVersion + 1}
-            temperature={temperature}
+            {temperature}
             on:regenerate={handleRegenerate}
             on:accept={handleAccept}
             on:showPrompt={handleShowPrompt}

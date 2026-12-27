@@ -85,9 +85,9 @@
             <h2 class="title">{$_('Choose a File to add')}</h2>
           </div>
         </div>
-        <button class="close-btn" onclick={() => modal.cancel()}
-          ><i class="ph-light ph-x"></i></button
-        >
+        <button class="close-btn" onclick={() => modal.cancel()}>
+          <i class="ph-light ph-x"></i>
+        </button>
       </header>
 
       <div class="adobe-body">

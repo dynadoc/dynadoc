@@ -255,8 +255,9 @@
               <div class="setting-card rounded-xl border border-base-content/10 bg-base-100 p-5">
                 <label class="setting-toggle flex items-center gap-3">
                   <input type="checkbox" checked={spellingEnabled} onchange={toggleSpelling} />
-                  <span class="text-sm font-medium text-base-content">{$_('Spelling checker')}</span
-                  >
+                  <span class="text-sm font-medium text-base-content">
+                    {$_('Spelling checker')}
+                  </span>
                 </label>
                 <p class="mt-2 text-sm text-base-content/60">
                   {$_('Enable automatic underlines for spelling issues.')}
@@ -375,9 +376,9 @@
                       safeSave()
                     }}
                   />
-                  <span class="text-sm font-medium text-base-content"
-                    >{$_('Auto-detect language')}</span
-                  >
+                  <span class="text-sm font-medium text-base-content">
+                    {$_('Auto-detect language')}
+                  </span>
                 </label>
                 <p class="mt-2 text-sm text-base-content/60">
                   {$_(
@@ -390,8 +391,10 @@
                 <div class="rounded-xl border border-base-content/10 bg-base-100 p-5">
                   <label
                     class="block text-sm font-medium text-base-content mb-2"
-                    for="proofing-language-select">{$_('Proofing language')}</label
+                    for="proofing-language-select"
                   >
+                    {$_('Proofing language')}
+                  </label>
                   <select
                     id="proofing-language-select"
                     class="select-field w-full rounded-xl border border-base-content/10 bg-base-200 px-4 py-3"
@@ -408,10 +411,9 @@
               <div class="rounded-xl border border-base-content/10 bg-base-100 p-5">
                 <p class="text-sm text-base-content/70">
                   {$_('Current language')}:
-                  <strong
-                    >{supportedLanguages.find((lang) => lang.code === selectedLanguage)
-                      ?.name}</strong
-                  >
+                  <strong>
+                    {supportedLanguages.find((lang) => lang.code === selectedLanguage)?.name}
+                  </strong>
                 </p>
                 <p class="mt-2 text-sm text-base-content/70">
                   {$_('The selected proofing language is used for spelling and grammar checks.')}

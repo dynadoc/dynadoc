@@ -25,8 +25,8 @@
       <label class="flex items-center gap-2 text-[11px] mb-4">
         <input type="checkbox" bind:checked={rememberChoice} />{$_(
           'Remember my choice for future exports'
-        )}</label
-      >
+        )}
+      </label>
 
       <div class="flex items-center justify-end gap-2">
         <button

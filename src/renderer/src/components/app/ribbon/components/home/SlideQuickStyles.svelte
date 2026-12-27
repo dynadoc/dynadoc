@@ -5,7 +5,6 @@
 
   // const _ = (key: string) => key
   const _ = (key: string) => get(base_)(key)
-
 </script>
 
 <div class="flex items-center gap-2">

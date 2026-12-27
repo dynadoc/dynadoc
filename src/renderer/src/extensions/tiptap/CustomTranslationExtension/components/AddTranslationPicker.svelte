@@ -249,8 +249,9 @@
         in:fade={{ duration: 100 }}
         class="flex items-center gap-2 bg-base-300/10 border border-base-300/30 px-2 py-0.5 rounded mr-1"
       >
-        <span class="text-[10px] font-black text-base-300 uppercase">{confirmedSelection.code}</span
-        >
+        <span class="text-[10px] font-black text-base-300 uppercase">
+          {confirmedSelection.code}
+        </span>
         <span class="text-[11px] text-base-content/90 font-medium">{confirmedSelection.name}</span>
         <button
           onclick={() => (confirmedSelection = null)}
@@ -314,9 +315,9 @@
 
               {#if exists}
                 <div class="flex items-center gap-1.5" in:fade>
-                  <span class="text-[8px] text-base-300 font-bold uppercase tracking-widest"
-                    >{$_('Active')}</span
-                  >
+                  <span class="text-[8px] text-base-300 font-bold uppercase tracking-widest">
+                    {$_('Active')}
+                  </span>
                   <div
                     class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--color-base-300)]"
                   ></div>
@@ -347,9 +348,9 @@
               {/if} -->
 
                 <div class="flex items-center gap-2">
-                  <span class="text-[9px] font-black text-base-content/20 uppercase w-10"
-                    >{lang.code}</span
-                  >
+                  <span class="text-[9px] font-black text-base-content/20 uppercase w-10">
+                    {lang.code}
+                  </span>
                   <span
                     class="text-[11px] {i === highlightedIndex
                       ? 'text-base-300'
@@ -360,9 +361,9 @@
                 </div>
                 {#if exists}
                   <div class="flex items-center gap-1.5">
-                    <span class="text-[8px] text-base-300/50 font-bold uppercase"
-                      >{$_('Stored')}</span
-                    >
+                    <span class="text-[8px] text-base-300/50 font-bold uppercase">
+                      {$_('Stored')}
+                    </span>
                     <div
                       class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--color-base-300)]"
                     ></div>

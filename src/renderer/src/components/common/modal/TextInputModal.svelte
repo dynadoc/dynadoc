@@ -59,7 +59,9 @@
     <div
       class="modal-card w-full max-w-[420px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
-      <h3 class="text-base-content text-lg font-600 mb-1">{$modal.title || $_('Input required')}</h3>
+      <h3 class="text-base-content text-lg font-600 mb-1">
+        {$modal.title || $_('Input required')}
+      </h3>
       {#if $modal.message}
         <p class="text-base-content/50 text-[11px] mb-4">{$modal.message}</p>
       {/if}

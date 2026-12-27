@@ -4,7 +4,7 @@
 </script>
 
 <label class="toggle {disabled ? 'disabled' : ''}">
-  <input type="checkbox" bind:checked disabled={disabled} />
+  <input type="checkbox" bind:checked {disabled} />
   <span class="track">
     <span class="thumb"></span>
   </span>
@@ -48,7 +48,9 @@
     position: absolute;
     top: 1px;
     left: 2px;
-    transition: transform 0.2s ease, background 0.2s ease;
+    transition:
+      transform 0.2s ease,
+      background 0.2s ease;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
   }
 

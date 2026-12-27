@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { tick } from 'svelte'
@@ -73,10 +71,14 @@
 <br/><br/><br/><br/><br/><br/><br/><br/>d<br/><br/><br/><br/><br/>d<br/><br/><br/><br/> -->
 
 <div class="flex flex-col h-full bg-base-200 text-base-content relative overflow-hidden">
-  <header class="p-3 bg-base-content/5 flex items-center justify-between border-b border-base-content/10 z-10">
+  <header
+    class="p-3 bg-base-content/5 flex items-center justify-between border-b border-base-content/10 z-10"
+  >
     <div class="flex items-center gap-2">
       <div
-        class="w-2 h-2 rounded-full {transcriptMode === 'live' ? 'bg-red-500' : 'bg-base-content/20'}"
+        class="w-2 h-2 rounded-full {transcriptMode === 'live'
+          ? 'bg-red-500'
+          : 'bg-base-content/20'}"
       ></div>
       <span class="text-[10px] font-bold uppercase tracking-wider text-base-content/70">
         {transcriptMode === 'live' ? 'Live Transcript' : 'Archive Search'}

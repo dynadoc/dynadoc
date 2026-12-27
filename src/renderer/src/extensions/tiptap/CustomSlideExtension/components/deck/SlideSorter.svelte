@@ -239,9 +239,9 @@
         {#if _menu === 'new'}
           <div class="menu" role="menu">
             {#each SLIDE_LAYOUTS as item (item.id)}
-              <button role="menuitem" data-layout={item.id} onclick={() => newSlide(item.id)}
-                >{$_(item.name)}</button
-              >
+              <button role="menuitem" data-layout={item.id} onclick={() => newSlide(item.id)}>
+                {$_(item.name)}
+              </button>
             {/each}
           </div>
         {/if}
@@ -348,9 +348,9 @@
         {#if _menu === 'layout'}
           <div class="menu" role="menu">
             {#each SLIDE_LAYOUTS as item (item.id)}
-              <button role="menuitem" data-layout={item.id} onclick={() => layout(item.id)}
-                >{$_(item.name)}</button
-              >
+              <button role="menuitem" data-layout={item.id} onclick={() => layout(item.id)}>
+                {$_(item.name)}
+              </button>
             {/each}
           </div>
         {/if}
@@ -413,25 +413,33 @@
             title={$_('Move up')}
             data-action="up"
             disabled={index === 0}
-            onclick={() => move(index, -1)}><i class="ph-light ph-arrow-up"></i></button
+            onclick={() => move(index, -1)}
           >
+            <i class="ph-light ph-arrow-up"></i>
+          </button>
           <button
             title={$_('Move down')}
             data-action="down"
             disabled={index === _slides.length - 1}
-            onclick={() => move(index, 1)}><i class="ph-light ph-arrow-down"></i></button
+            onclick={() => move(index, 1)}
           >
+            <i class="ph-light ph-arrow-down"></i>
+          </button>
           <button
             title={$_('Duplicate slide')}
             data-action="duplicate"
-            onclick={() => duplicate(slide.id)}><i class="ph-light ph-copy"></i></button
+            onclick={() => duplicate(slide.id)}
           >
+            <i class="ph-light ph-copy"></i>
+          </button>
           <button
             title={$_('Delete slide')}
             data-action="delete"
             disabled={_slides.length <= 1}
-            onclick={() => remove(slide.id)}><i class="ph-light ph-trash"></i></button
+            onclick={() => remove(slide.id)}
           >
+            <i class="ph-light ph-trash"></i>
+          </button>
         </div>
       </li>
     {/each}

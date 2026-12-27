@@ -52,7 +52,10 @@
         <span class="ddoc-text">
           <strong class="ddoc-title">{title}.</strong>
           <span class="ddoc-msg">{message}</span>
-          <span class="ddoc-msg underline text-base-300" onclick={() => EditorCommonUtils.openRepo()}>
+          <span
+            class="ddoc-msg underline text-base-300"
+            onclick={() => EditorCommonUtils.openRepo()}
+          >
             {t('Contribute on GitHub')}
           </span>
         </span>

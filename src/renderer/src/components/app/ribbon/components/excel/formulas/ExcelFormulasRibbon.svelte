@@ -71,11 +71,16 @@
     {
       id: 'calculation',
       label: _('Calculation'),
-      items: [makeExcelItem('CalculationOptions'), makeExcelItem('CalculateNow'), makeExcelItem('CalculateSheet')].filter(
-        Boolean
-      )
+      items: [
+        makeExcelItem('CalculationOptions'),
+        makeExcelItem('CalculateNow'),
+        makeExcelItem('CalculateSheet')
+      ].filter(Boolean)
     }
-  ].filter((group) => (group.items?.length ?? 0) + (group.primary?.length ?? 0) + (group.grid?.length ?? 0) > 0)
+  ].filter(
+    (group) =>
+      (group.items?.length ?? 0) + (group.primary?.length ?? 0) + (group.grid?.length ?? 0) > 0
+  )
 </script>
 
 <div class="editor-formulas">

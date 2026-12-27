@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   /* 
@@ -122,7 +120,9 @@
     </div>
   </div>
 
-  <div class="p-3 text-[10px] leading-relaxed text-base-content/45 italic border-t border-base-content/10">
+  <div
+    class="p-3 text-[10px] leading-relaxed text-base-content/45 italic border-t border-base-content/10"
+  >
     {$_('Select an adjustment icon to create a new adjustment layer.')}
   </div>
 </div>

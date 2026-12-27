@@ -181,7 +181,9 @@
   const isVideo = $derived(Object.values(Utils.VIDEO_EXTENSIONS).includes(_fileExtension))
   const isAudio = $derived(Object.values(Utils.AUDIO_EXTENSIONS).includes(_fileExtension))
   const isSpreadsheet = $derived(
-    _fileExtension === Utils.OFFICE_EXTENSIONS.excel || _fileExtension === '.csv' || _fileExtension === '.xls'
+    _fileExtension === Utils.OFFICE_EXTENSIONS.excel ||
+      _fileExtension === '.csv' ||
+      _fileExtension === '.xls'
   )
   const isCode = $derived(
     Object.values(Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST ?? {}).includes(_fileExtension)

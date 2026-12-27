@@ -41,7 +41,8 @@
     if (!text) return
     const user = get(authStore)?.user
     const author = user?.name || user?.displayName || user?.email || $_('Anonymous')
-    const id = (crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    const id =
+      (crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1000)}`
     const next = [
       ..._comments,
       {
@@ -125,8 +126,7 @@
       class="notes-input"
       bind:value={_notes}
       placeholder={$_('Write speaker notes for this slide...')}
-      on:blur={persistNotes}
-    ></textarea>
+      on:blur={persistNotes}></textarea>
     <div class="notes-actions">
       <span class="notes-hint">{$_('Saved to slide')}</span>
       <button class="notes-save" on:click={persistNotes}>{$_('Save')}</button>
@@ -169,8 +169,7 @@
       <textarea
         class="comment-input"
         bind:value={_newComment}
-        placeholder={$_('Write a comment...')}
-      ></textarea>
+        placeholder={$_('Write a comment...')}></textarea>
       <button class="comment-send" on:click={addComment}>{$_('Add Comment')}</button>
     </div>
   {/if}

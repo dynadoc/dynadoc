@@ -5,15 +5,9 @@
   import {
     GenericFormattingComponentMap,
     GenericFormatingEditorCommands,
-
     baseCommands,
-
     type CommandEntry,
-
     formattingCommandsFromMap
-
-
-
   } from '../../common/actions/formatting'
   import { _$_documentEditorsList } from '../../../stores/editor.store'
   import EditorCommonUtils from '../../../utils/common.utils'
@@ -22,10 +16,10 @@
   import { get } from 'svelte/store'
   import { nodeApi } from '../../../utils/shims/node'
   import { startHomeTour, startEditorTour } from '../../../lib/tourManager'
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
   type PaletteItemKind = 'section' | 'command' | 'file' | 'recent'
 
   type FileResult = {
@@ -45,7 +39,6 @@
     isSelectable: boolean
     action?: () => void | Promise<void>
   }
-
 
   const MAX_FILE_RESULTS = 80
   const MAX_COMMAND_RESULTS = 70
@@ -216,9 +209,6 @@
     return files.slice(0, 12)
   }
 
-  
-
-
   function commandQuery() {
     const value = searchQuery.trim()
     return value.startsWith('>') ? value.slice(1).trim() : value
@@ -352,7 +342,10 @@
       })
     }
 
-    if (EditorCommonUtils.isLikelyFileInput(rawQuery) && !EditorCommonUtils.isLikelyShareLink(rawQuery)) {
+    if (
+      EditorCommonUtils.isLikelyFileInput(rawQuery) &&
+      !EditorCommonUtils.isLikelyShareLink(rawQuery)
+    ) {
       const isLocalPath = EditorCommonUtils.isLikelyLocalPath(rawQuery)
       items.push(sectionItem('open-path', isLocalPath ? 'Open Local Path' : 'Open Path'))
       items.push({
@@ -621,13 +614,17 @@
             onclick={() => executeItem(item)}
           >
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-[24px] flex justify-center text-base-content/40 group-[.active]:text-primary">
+              <div
+                class="w-[24px] flex justify-center text-base-content/40 group-[.active]:text-primary"
+              >
                 <i class={item.icon || 'ph-bold ph-command'}></i>
               </div>
               <div class="flex flex-col truncate">
-                <span class="text-[12px] font-500 text-base-content/90 group-[.active]:text-base-content"
-                  >{item.title}</span
+                <span
+                  class="text-[12px] font-500 text-base-content/90 group-[.active]:text-base-content"
                 >
+                  {item.title}
+                </span>
                 {#if item.subtitle}
                   <span class="text-[10px] text-base-content/30 truncate">{item.subtitle}</span>
                 {/if}
@@ -649,13 +646,15 @@
 
   <div class="palette-footer">
     <div class="flex items-center gap-4">
-      <span class="flex items-center gap-1.5"
-        ><kbd class="text-base-300">↑↓</kbd> {$_('Navigate')}</span
-      >
+      <span class="flex items-center gap-1.5">
+        <kbd class="text-base-300">↑↓</kbd>
+        {$_('Navigate')}
+      </span>
       <div class="size-3px rd-full bg-base-content/10"></div>
-      <span class="flex items-center gap-1.5"
-        ><kbd class="text-base-300">↵</kbd> {$_('Execute')}</span
-      >
+      <span class="flex items-center gap-1.5">
+        <kbd class="text-base-300">↵</kbd>
+        {$_('Execute')}
+      </span>
     </div>
   </div>
 </div>

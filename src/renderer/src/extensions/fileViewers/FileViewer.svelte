@@ -1,4 +1,3 @@
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
@@ -18,11 +17,10 @@
   import { shareCacheHas, shareCacheReadFile } from '../../utils/shareCache'
   import { toAssetUrl, toAssetUrlWithVersion, toLocalPath } from '../../utils/assetUrl'
 
-
-// const nodeApi =
-//   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-// const fs = nodeApi?.fs
-// const path = nodeApi?.path
+  // const nodeApi =
+  //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  // const fs = nodeApi?.fs
+  // const path = nodeApi?.path
 
   // let fs = fs
   // let fs = nodeApi.fs
@@ -68,7 +66,9 @@
   const isExternalUrl = (value: string) => /^(blob:|data:|https?:)/i.test(value || '')
   const normalizeRemotePath = (value: string) => {
     if (!value) return value
-    let normalized = String(value).replace(/^file:\/\//i, '').replace(/\\/g, '/')
+    let normalized = String(value)
+      .replace(/^file:\/\//i, '')
+      .replace(/\\/g, '/')
     normalized = normalized.replace(/^\/+/, '')
     if (normalized === 'drive') return ''
     if (normalized.startsWith('drive/')) {
@@ -222,7 +222,9 @@
   const isVideo = $derived(Object.values(Utils.VIDEO_EXTENSIONS).includes(fileExtension))
   const isAudio = $derived(Object.values(Utils.AUDIO_EXTENSIONS).includes(fileExtension))
   const isSpreadsheet = $derived(
-    fileExtension === Utils.OFFICE_EXTENSIONS.excel || fileExtension === '.csv' || fileExtension === '.xls'
+    fileExtension === Utils.OFFICE_EXTENSIONS.excel ||
+      fileExtension === '.csv' ||
+      fileExtension === '.xls'
   )
   const isCode = $derived(
     Object.values(Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST ?? {}).includes(fileExtension)
@@ -399,9 +401,16 @@
 
 {#key `${__src}:${reloadToken}`}
   {#if !__src}
-    <MissingFilePlaceholder __title={$_('No file selected')} __subtitle={$_('Choose a file to preview.')} />
+    <MissingFilePlaceholder
+      __title={$_('No file selected')}
+      __subtitle={$_('Choose a file to preview.')}
+    />
   {:else if !fileExists}
-    <MissingFilePlaceholder __title={$_('File missing')} __subtitle={$_('The file could not be found.')} __path={rawPath} />
+    <MissingFilePlaceholder
+      __title={$_('File missing')}
+      __subtitle={$_('The file could not be found.')}
+      __path={rawPath}
+    />
   {:else if needsBinaryBlob && !isDesktopPlatform && !isExternalUrl(rawPath) && !remoteBlobUrl && remoteLoading}
     <div class="text-gray-500 p-4">{$_('Loading preview…')}</div>
   {:else if !isPreviewable}

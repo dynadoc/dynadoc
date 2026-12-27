@@ -337,8 +337,10 @@
           <button
             class="tf-btn"
             class:active={timeFilter === val}
-            onclick={() => (timeFilter = val as any)}>{lbl}</button
+            onclick={() => (timeFilter = val as any)}
           >
+            {lbl}
+          </button>
         {/each}
       </div>
       <!-- Export -->
@@ -492,8 +494,10 @@
                     font-size:{Math.max(10, 18 - i * 0.4)}px;
                     opacity:{Math.max(0.35, 1 - i * 0.04)};
                     color:{PALETTE[i % PALETTE.length]}
-                  ">{resp.length > 40 ? resp.slice(0, 38) + '…' : resp}</span
+                  "
                 >
+                  {resp.length > 40 ? resp.slice(0, 38) + '…' : resp}
+                </span>
               {/each}
             </div>
             <div class="resp-count-note">{stat.latestResponses.length} text responses</div>

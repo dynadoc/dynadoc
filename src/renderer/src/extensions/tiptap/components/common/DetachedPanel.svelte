@@ -3,7 +3,7 @@
 
   // Svelte 5 syntax for snippets
   let { title, children } = $props()
-  
+
   let modalRef: HTMLDialogElement = $state()
   let isExpanded = $state(false) // Tracking state for teleportation logic
 
@@ -38,9 +38,7 @@
     <div
       class="modal-box w-11/12 max-w-6xl h-[85vh] p-0 overflow-hidden flex flex-col bg-base-200 border border-[#444] shadow-2xl rounded-md"
     >
-      <div
-        class="flex items-center justify-between px-4 py-2 bg-base-200 border-b bg-base-400"
-      >
+      <div class="flex items-center justify-between px-4 py-2 bg-base-200 border-b bg-base-400">
         <div class="flex items-center gap-2">
           <i class="ph-light ph-table text-primary text-lg"></i>
           <h3 class="text-[11px] font-bold uppercase tracking-widest text-[#e1e1e1]">

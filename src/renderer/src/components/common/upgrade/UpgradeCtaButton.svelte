@@ -1,20 +1,18 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import { openUpgradePlanModal, type UpgradePlanTier } from '../../../stores/upgradePlanModal.store'
+  import {
+    openUpgradePlanModal,
+    type UpgradePlanTier
+  } from '../../../stores/upgradePlanModal.store'
 
   interface Props {
-    label?: string;
-    subtitle?: string;
-    highlight?: UpgradePlanTier;
-    size?: 'sm' | 'md' | 'lg';
+    label?: string
+    subtitle?: string
+    highlight?: UpgradePlanTier
+    size?: 'sm' | 'md' | 'lg'
   }
 
-  let { 
-    label = 'Upgrade', 
-    subtitle = 'Unlock Pro Tier', 
-    highlight = 'pro', 
-    size = 'md' 
-  } = $props();
+  let { label = 'Upgrade', subtitle = 'Unlock Pro Tier', highlight = 'pro', size = 'md' } = $props()
 
   function handleClick() {
     openUpgradePlanModal({ source: 'cta', highlight })
@@ -23,7 +21,7 @@
 
 <button class="adobe-cta-btn {size}" onclick={handleClick}>
   <div class="adobe-bg-layer"></div>
-  
+
   <div class="flex items-center gap-3 relative z-10">
     <div class="tier-indicator">
       <i class="ph-bold ph-crown text-[14px] text-base-300"></i>
@@ -52,9 +50,15 @@
   }
 
   /* Size Variants */
-  .adobe-cta-btn.sm { @apply px-0.2 py-0.5; }
-  .adobe-cta-btn.md { @apply px-0.3 py-0.2; }
-  .adobe-cta-btn.lg { @apply px-0.5 py-0.3; }
+  .adobe-cta-btn.sm {
+    @apply px-0.2 py-0.5;
+  }
+  .adobe-cta-btn.md {
+    @apply px-0.3 py-0.2;
+  }
+  .adobe-cta-btn.lg {
+    @apply px-0.5 py-0.3;
+  }
 
   /* Hover States */
   .adobe-cta-btn:hover {
@@ -98,7 +102,7 @@
 
   .adobe-bg-layer {
     @apply absolute inset-0 opacity-0 transition-opacity duration-300;
-    background: linear-gradient(135deg, rgba(0,190,172,0.08) 0%, transparent 100%);
+    background: linear-gradient(135deg, rgba(0, 190, 172, 0.08) 0%, transparent 100%);
   }
   .adobe-cta-btn:hover .adobe-bg-layer {
     @apply opacity-100;

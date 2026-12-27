@@ -1,22 +1,25 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import { openUpgradePlanModal, type UpgradePlanTier } from '../../../stores/upgradePlanModal.store'
+  import {
+    openUpgradePlanModal,
+    type UpgradePlanTier
+  } from '../../../stores/upgradePlanModal.store'
 
   interface Props {
-    title: string;
-    message: string;
-    highlight?: UpgradePlanTier;
-    compact?: boolean;
-    featureKey?: string; // Innovative idea: show which specific tech is locked
+    title: string
+    message: string
+    highlight?: UpgradePlanTier
+    compact?: boolean
+    featureKey?: string // Innovative idea: show which specific tech is locked
   }
 
-  let { 
-    title, 
-    message, 
-    highlight = 'pro', 
+  let {
+    title,
+    message,
+    highlight = 'pro',
     compact = false,
-    featureKey = "ADVANCED_RENDER_ENGINE" 
-  } = $props();
+    featureKey = 'ADVANCED_RENDER_ENGINE'
+  } = $props()
 
   function handleUpgrade() {
     openUpgradePlanModal({ source: title, highlight })
@@ -46,10 +49,14 @@
   <div class="flex items-center gap-3 z-10">
     {#if !compact}
       <div class="hidden lg:flex flex-col items-end gap-1 mr-2">
-        <span class="text-[8px] font-900 text-base-content/20 uppercase tracking-widest">{$_('Tier Status')}</span>
+        <span class="text-[8px] font-900 text-base-content/20 uppercase tracking-widest">
+          {$_('Tier Status')}
+        </span>
         <div class="flex gap-1">
           <div class="h-1 w-4 bg-base-300 rd-full"></div>
-          <div class="h-1 w-4 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full animate-pulse"></div>
+          <div
+            class="h-1 w-4 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full animate-pulse"
+          ></div>
         </div>
       </div>
     {/if}

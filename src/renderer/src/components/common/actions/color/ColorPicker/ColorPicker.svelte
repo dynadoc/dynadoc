@@ -143,8 +143,9 @@
         </div>
         <span
           class="text-[11px] font-bold text-base-content/80 group-hover:text-primary transition-colors"
-          >{$_('Default Color')}</span
         >
+          {$_('Default Color')}
+        </span>
       </div>
       <i
         class="ph-bold ph-arrow-counter-clockwise text-base-content/20 group-hover:text-base-content text-[12px]"
@@ -154,8 +155,9 @@
     <div>
       <span
         class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em] block mb-3"
-        >{$_('System Palette')}</span
       >
+        {$_('System Palette')}
+      </span>
       <div class="grid grid-cols-5 gap-2">
         {#each swatches as color}
           <button
@@ -185,15 +187,16 @@
     <div class="pickr-wrapper pt-2 border-t border-white/5">
       <span
         class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em] block mb-3"
-        >{$_('Custom Mixer')}</span
       >
+        {$_('Custom Mixer')}
+      </span>
       <div bind:this={pickrContainer} class="theme-pickr"></div>
     </div>
 
     <div class="flex items-center justify-between">
-      <span class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em]"
-        >{$_('Recent')}</span
-      >
+      <span class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em]">
+        {$_('Recent')}
+      </span>
       <div class="flex gap-1.5">
         {#each recentColors as color}
           <button
@@ -213,8 +216,9 @@
      </div> -->
     <button
       class="text-[10px] font-black uppercase text-primary hover:text-base-content transition-colors"
-      >{$_('Apply')}</button
     >
+      {$_('Apply')}
+    </button>
   </div>
 </div>
 

@@ -14,12 +14,13 @@
     ($_$_documentEditorsList ?? []).filter((entry) => entry?.document?.isUnsavedDocument?.())
   )
 
-  const openIds = $derived.by(() =>
-    new Set(
-      ($_$_documentEditorsList ?? []).map(
-        (entry) => entry?.uuid || entry?.id || entry?.document?.uuid
+  const openIds = $derived.by(
+    () =>
+      new Set(
+        ($_$_documentEditorsList ?? []).map(
+          (entry) => entry?.uuid || entry?.id || entry?.document?.uuid
+        )
       )
-    )
   )
 
   const recoveryCandidates = $derived.by(() =>
@@ -74,11 +75,20 @@
 </script>
 
 {#if isOpen}
-  <div class="modal-shell fixed inset-0 z-[1185] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" role="dialog" aria-modal="true" aria-label={$_('Session recovery')}>
-    <div class="modal-card w-full max-w-[560px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+  <div
+    class="modal-shell fixed inset-0 z-[1185] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+    role="dialog"
+    aria-modal="true"
+    aria-label={$_('Session recovery')}
+  >
+    <div
+      class="modal-card w-full max-w-[560px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+    >
       <h3 class="text-base-content text-lg font-600 mb-2">{$_('Recover unsaved work')}</h3>
       <p class="text-base-content/60 text-[12px] mb-5 whitespace-pre-wrap">
-        {$_('We found unsaved documents from your last session. Save them now or keep working and save later.')}
+        {$_(
+          'We found unsaved documents from your last session. Save them now or keep working and save later.'
+        )}
       </p>
 
       <div class="max-h-[240px] overflow-auto border border-white/5 rounded-lg mb-5">
@@ -88,7 +98,9 @@
           </div>
         {:else}
           {#each recoveryCandidates as editor (editor.uuid || editor.id)}
-            <div class="flex items-center justify-between px-3 py-2 border-b border-white/5 last:border-b-0">
+            <div
+              class="flex items-center justify-between px-3 py-2 border-b border-white/5 last:border-b-0"
+            >
               <div class="text-[12px] text-base-content/80 truncate">
                 {editor.document?.name || $_('Untitled')}
               </div>

@@ -87,8 +87,9 @@
         ></i>
         <span
           class="text-[10px] font-bold text-base-content/60 group-hover:text-base-content transition-colors"
-          >{$_('Include Header')}</span
         >
+          {$_('Include Header')}
+        </span>
       </div>
       <input type="checkbox" bind:checked={__withHeader} class="checkbox-custom" />
     </label>

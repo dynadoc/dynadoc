@@ -12,8 +12,8 @@
   import { CustomGalleryExtensionProps } from '../../../../extensions/tiptap/CustomGalleryExtension/utils/common.utils'
   import { CustomSpreadsheetExtensionProps } from '../../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
   import { CustomWebviewExtensionProps } from '../../../../extensions/tiptap/CustomWebviewExtension/utils/utils'
-import { nodeApi } from '../../../../utils/shims/node'
-import { toLocalPath } from '../../../../utils/assetUrl'
+  import { nodeApi } from '../../../../utils/shims/node'
+  import { toLocalPath } from '../../../../utils/assetUrl'
 
   // --- Props & State (Svelte 5) ---
   let { files = $bindable([]) } = $props()
@@ -24,7 +24,15 @@ import { toLocalPath } from '../../../../utils/assetUrl'
   let groupByType = $state(true)
   let showUnused = $state(false)
   let typeFilter = $state<
-    'all' | 'image' | 'video' | 'audio' | Utils.FILE_TYPES.pdf | 'folder' | 'spreadsheet' | 'web' | 'file'
+    | 'all'
+    | 'image'
+    | 'video'
+    | 'audio'
+    | Utils.FILE_TYPES.pdf
+    | 'folder'
+    | 'spreadsheet'
+    | 'web'
+    | 'file'
   >('all')
 
   type AssetEntry = {
@@ -41,11 +49,11 @@ import { toLocalPath } from '../../../../utils/assetUrl'
     section?: string
   }
 
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
-//   const nodeApi.path = window.api.node?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
+  //   const nodeApi.path = window.api.node?.path
 
   let documentAssets = $state<AssetEntry[]>([])
   let unusedAssets = $state<AssetEntry[]>([])
@@ -585,14 +593,14 @@ import { toLocalPath } from '../../../../utils/assetUrl'
     <div class="flex items-center justify-between px-3 py-2">
       <div class="flex items-center gap-2">
         <i class={'ph-bold i-icon ph-folder-open text-primary text-[14px]'}></i>
-        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content"
-          >{$_('Document Assets')}</span
-        >
+        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
+          {$_('Document Assets')}
+        </span>
       </div>
       <div class="flex gap-1">
-        <button class="theme-icon-btn" title={$_('Upload File')}
-          ><i class={'ph-bold i-icon ph-plus'}></i></button
-        >
+        <button class="theme-icon-btn" title={$_('Upload File')}>
+          <i class={'ph-bold i-icon ph-plus'}></i>
+        </button>
         <button
           class="theme-icon-btn {showMissingOnly ? 'text-yellow-400' : ''}"
           onclick={() => (showMissingOnly = !showMissingOnly)}
@@ -670,7 +678,9 @@ import { toLocalPath } from '../../../../utils/assetUrl'
             tabindex="0"
             onclick={(e) => toggleSelect(row.asset.id, e)}
             class="flex items-center px-3 py-1.5 border-b border-[#252525] transition-colors group
-                    {selection.has(row.asset.id) ? 'bg-primary text-primary-content' : 'hover:bg-base-content/5'}"
+                    {selection.has(row.asset.id)
+              ? 'bg-primary text-primary-content'
+              : 'hover:bg-base-content/5'}"
           >
             <div class="w-8">
               {#if row.asset.type === Utils.FILE_TYPES.pdf}
@@ -694,9 +704,9 @@ import { toLocalPath } from '../../../../utils/assetUrl'
 
             <div class="flex-grow flex flex-col overflow-hidden">
               <span class="text-[11px] truncate">{row.asset.name}</span>
-              <span class="text-[9px] opacity-50"
-                >{row.asset.size}{row.asset.section ? ` · ${row.asset.section}` : ''}</span
-              >
+              <span class="text-[9px] opacity-50">
+                {row.asset.size}{row.asset.section ? ` · ${row.asset.section}` : ''}
+              </span>
             </div>
 
             <div class="w-16 text-[9px] text-base-content/50">
@@ -705,7 +715,9 @@ import { toLocalPath } from '../../../../utils/assetUrl'
 
             <div class="w-16 flex items-center">
               {#if row.asset.status === 'missing'}
-                <i class={'ph-bold i-icon ph-warning-circle text-yellow-500'} title={$_('Missing Link')}
+                <i
+                  class={'ph-bold i-icon ph-warning-circle text-yellow-500'}
+                  title={$_('Missing Link')}
                 ></i>
               {:else if row.asset.status === 'linked'}
                 <i class={'ph-bold i-icon ph-link text-green-500'} title={$_('Linked File')}></i>

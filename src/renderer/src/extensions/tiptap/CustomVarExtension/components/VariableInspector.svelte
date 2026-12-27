@@ -404,12 +404,16 @@
   const refresh = debounce(_refreshNow, 80, { leading: false, trailing: true })
 
   // When vars.json changes externally (watcher / other window), re-sync from disk then refresh UI.
-  const refreshFromDisk = debounce(async () => {
-    if (!_activeDocumentEditor) return
-    if (isVariableSyncInProgress(_activeDocumentEditor)) return
-    await loadAndDefineVariables(_activeDocumentEditor, true)
-    _refreshNow()
-  }, 180, { leading: false, trailing: true })
+  const refreshFromDisk = debounce(
+    async () => {
+      if (!_activeDocumentEditor) return
+      if (isVariableSyncInProgress(_activeDocumentEditor)) return
+      await loadAndDefineVariables(_activeDocumentEditor, true)
+      _refreshNow()
+    },
+    180,
+    { leading: false, trailing: true }
+  )
 
   async function watchVarFileChange(): Promise<void> {
     // if (hasYjsVarStore()) return
@@ -1189,9 +1193,9 @@
       <div
         class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
       >
-        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90"
-          >{$_('Variable Inspector')}</span
-        >
+        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">
+          {$_('Variable Inspector')}
+        </span>
         <div class="flex gap-1">
           <button
             class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
@@ -1226,9 +1230,9 @@
           />
         </div>
         <div class="mt-2 flex items-center gap-2 text-[10px]">
-          <span class="uppercase tracking-widest text-base-content/35 font-bold"
-            >{$_('Source')}</span
-          >
+          <span class="uppercase tracking-widest text-base-content/35 font-bold">
+            {$_('Source')}
+          </span>
           <div class="flex items-center gap-1">
             <button
               class="px-2 py-0.5 rounded-sm border text-[9px] uppercase tracking-[0.2em] transition-colors"
@@ -1685,9 +1689,9 @@
                             handleUpdateMeta(v, { format: (e.target as HTMLSelectElement).value })}
                         >
                           {#each Object.entries(VariableManipulatorUtils.FORMAT_LABELS) as [key, label]}
-                            <option value={VariableManipulatorUtils.EXCEL_FORMATS[key]}
-                              >{label}</option
-                            >
+                            <option value={VariableManipulatorUtils.EXCEL_FORMATS[key]}>
+                              {label}
+                            </option>
                           {/each}
                         </select>
 
@@ -1778,8 +1782,9 @@
                   <div class="grid grid-cols-2 gap-3 text-[10px]">
                     <!-- Aliases -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Aliases')}</span
-                      >
+                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                        {$_('Aliases')}
+                      </span>
                       <input
                         type="text"
                         class="theme-sub-input"
@@ -1794,9 +1799,9 @@
 
                     <!-- Description -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]"
-                        >{$_('Description')}</span
-                      >
+                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                        {$_('Description')}
+                      </span>
                       <input
                         type="text"
                         class="theme-sub-input"
@@ -1811,9 +1816,9 @@
 
                     <!-- Visibility -->
                     <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[#888]"
-                        >{$_('Visibility')}</span
-                      >
+                      <span class="text-[9px] uppercase font-bold text-[#888]">
+                        {$_('Visibility')}
+                      </span>
                       <select
                         class="adobe-select !h-7 !text-[9px]"
                         value={v.rawValue?.visibility || 'package'}
@@ -1833,9 +1838,9 @@
                     <div class="grid grid-cols-1 gap-2">
                       {#each [{ key: 'access', label: $_('Access') }, { key: 'read', label: $_('Read') }, { key: 'write', label: $_('Write') }] as perm}
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]"
-                            >{perm.label}</span
-                          >
+                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                            {perm.label}
+                          </span>
                           <input
                             type="text"
                             class="theme-sub-input"
@@ -1913,8 +1918,9 @@
                   {#if isAiVar(v)}
                     <span
                       class="ml-1 px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase tracking-[0.2em] bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                      >{$_('AI')}</span
                     >
+                      {$_('AI')}
+                    </span>
                   {/if}
                   <span
                     class="bg-[#333] px-1.5 py-0.5 rounded-sm text-[9px] font-bold text-[#888] border border-[#3e3e3e]"
@@ -2142,9 +2148,9 @@
                   <td colspan="5" class="px-3 py-3 border-t border-[#1f1f1f]">
                     <div class="grid grid-cols-2 gap-3 text-[10px]">
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]"
-                          >{$_('Aliases')}</span
-                        >
+                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                          {$_('Aliases')}
+                        </span>
                         <input
                           type="text"
                           class="theme-sub-input"
@@ -2157,9 +2163,9 @@
                         />
                       </div>
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]"
-                          >{$_('Description')}</span
-                        >
+                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                          {$_('Description')}
+                        </span>
                         <input
                           type="text"
                           class="theme-sub-input"
@@ -2172,9 +2178,9 @@
                         />
                       </div>
                       <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[#888]"
-                          >{$_('Visibility')}</span
-                        >
+                        <span class="text-[9px] uppercase font-bold text-[#888]">
+                          {$_('Visibility')}
+                        </span>
                         <select
                           class="adobe-select !h-7 !text-[9px]"
                           value={v.rawValue?.visibility || 'package'}
@@ -2191,9 +2197,9 @@
                       </div>
                       <div class="grid grid-cols-1 gap-2">
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]"
-                            >{$_('Access')}</span
-                          >
+                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                            {$_('Access')}
+                          </span>
                           <input
                             type="text"
                             class="theme-sub-input"
@@ -2209,9 +2215,9 @@
                           />
                         </div>
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]"
-                            >{$_('Read')}</span
-                          >
+                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                            {$_('Read')}
+                          </span>
                           <input
                             type="text"
                             class="theme-sub-input"
@@ -2227,9 +2233,9 @@
                           />
                         </div>
                         <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[#888]"
-                            >{$_('Write')}</span
-                          >
+                          <span class="text-[9px] uppercase font-bold text-[#888]">
+                            {$_('Write')}
+                          </span>
                           <input
                             type="text"
                             class="theme-sub-input"

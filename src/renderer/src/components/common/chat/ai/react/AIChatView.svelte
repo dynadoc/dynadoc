@@ -1395,8 +1395,9 @@
             </div>
             <div class="flex items-center justify-between">
               <span class="text-[11px] text-base-content/60">{$_('Selected')}</span>
-              <span class="text-[11px] text-base-content">{datasetIdOverride || $_('Default')}</span
-              >
+              <span class="text-[11px] text-base-content">
+                {datasetIdOverride || $_('Default')}
+              </span>
             </div>
             <button
               class="w-full px-2 py-1 rounded-md text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"

@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
@@ -135,7 +133,9 @@
 <aside
   class="adobe-layers-panel flex flex-col h-full bg-base-200 text-base-content select-none font-sans overflow-hidden"
 >
-  <div class="px-2 py-1.5 border-b border-base-content/10 bg-base-300/55 flex items-center justify-between">
+  <div
+    class="px-2 py-1.5 border-b border-base-content/10 bg-base-300/55 flex items-center justify-between"
+  >
     <div class="flex items-center gap-2 flex-1">
       <i class="ph-bold ph-magnifying-glass text-[10px] text-base-content/30"></i>
       <input
@@ -237,8 +237,12 @@
           </span>
           {#if layer.selected}
             <div transition:slide class="flex items-center gap-2 mt-0.5">
-              <span class="text-[8px] font-black text-primary uppercase">{$_('Active Element')}</span>
-              <span class="text-[8px] font-mono text-base-content/20 truncate">Z-INDEX: {layer.z}</span>
+              <span class="text-[8px] font-black text-primary uppercase">
+                {$_('Active Element')}
+              </span>
+              <span class="text-[8px] font-mono text-base-content/20 truncate">
+                Z-INDEX: {layer.z}
+              </span>
             </div>
           {/if}
         </div>
@@ -250,25 +254,29 @@
     {/each}
   </div>
 
-  <div class="h-10 bg-base-300/55 border-t border-base-content/10 flex items-center justify-around px-2">
+  <div
+    class="h-10 bg-base-300/55 border-t border-base-content/10 flex items-center justify-around px-2"
+  >
     <button class="footer-icon-btn" title={$_('AI Layer Assist')}>
       <i class="ph-light ph-sparkle text-primary"></i>
     </button>
     <div class="w-px h-4 bg-base-content/10"></div>
     <button class="footer-icon-btn" title={$_('Add Layer Effect')}>{$_('fx')}</button>
-    <button class="footer-icon-btn" title={$_('Add Mask')}
-      ><i class="ph-bold ph-circle-half-tilt"></i></button
-    >
-    <button class="footer-icon-btn" title={$_('New Group')}
-      ><i class="ph-bold ph-folder-simple-plus"></i></button
-    >
+    <button class="footer-icon-btn" title={$_('Add Mask')}>
+      <i class="ph-bold ph-circle-half-tilt"></i>
+    </button>
+    <button class="footer-icon-btn" title={$_('New Group')}>
+      <i class="ph-bold ph-folder-simple-plus"></i>
+    </button>
     <button class="footer-icon-btn" title={$_('New Layer')}><i class="ph-bold ph-plus"></i></button>
     <button
       class="footer-icon-btn text-red-500/50 hover:text-red-500"
       onclick={() => {
         _canvasCommands.deleteSelected()
-      }}><i class="ph-bold ph-trash"></i></button
+      }}
     >
+      <i class="ph-bold ph-trash"></i>
+    </button>
   </div>
 </aside>
 

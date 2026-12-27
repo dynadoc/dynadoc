@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { createEventDispatcher, onMount } from 'svelte'
@@ -38,7 +36,7 @@
 
   const isDateFormat = (format: string) => /[ymdhHs]/.test(format)
   const isCurrencyFormat = (format: string): boolean =>
-  /\$|€|£|¥|₹|₩|₽|₺|฿|₫|Rp|C\$|A\$|CHF|\bAccounting\b|_\("\$"\)/.test(format);
+    /\$|€|£|¥|₹|₩|₽|₺|฿|₫|Rp|C\$|A\$|CHF|\bAccounting\b|_\("\$"\)/.test(format)
 
   const addLocaleTag = (format: string, code: string) => {
     if (!format || !code) return format
@@ -277,17 +275,19 @@
   <div class="adobe-modal-backdrop" onclick={() => (showModal = false)}>
     <div class="adobe-modal" onclick={(e) => e.stopPropagation()}>
       <header class="adobe-modal-header">
-        <span class="text-[11px] font-800 uppercase tracking-[0.2em] text-base-content/50"
-          >{$_('Format Cells')}</span
-        >
-        <button class="close-x" onclick={() => (showModal = false)}
-          ><i class="ph-light ph-x"></i></button
-        >
+        <span class="text-[11px] font-800 uppercase tracking-[0.2em] text-base-content/50">
+          {$_('Format Cells')}
+        </span>
+        <button class="close-x" onclick={() => (showModal = false)}>
+          <i class="ph-light ph-x"></i>
+        </button>
       </header>
 
       <div class="adobe-modal-content">
         <aside class="category-sidebar">
-          <div class="text-[9px] font-900 text-base-content/20 uppercase mb-2 px-2">{$_('Category')}</div>
+          <div class="text-[9px] font-900 text-base-content/20 uppercase mb-2 px-2">
+            {$_('Category')}
+          </div>
           <nav class="category-nav">
             {#each VariableManipulatorUtils.FORMAT_CATEGORIES as cat}
               <button
@@ -318,7 +318,9 @@
                     <option value={locale.code}>{locale.label}</option>
                   {/each}
                 </select>
-                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-base-content/60">
+                <label
+                  class="flex items-center gap-2 cursor-pointer text-[11px] text-base-content/60"
+                >
                   <input type="checkbox" bind:checked={applyLocaleTag} class="adobe-checkbox" />
                   {$_('Apply locale tag to currency/accounting formats only')}
                 </label>
@@ -386,7 +388,9 @@
                   placeholder={$_('e.g. 0.0000;[Red](0.0000)')}
                   class="adobe-text-input"
                 />
-                <div class="custom-preview">{customFormat ? previewFor(customFormat, sampleValue) : 'Preview'}</div>
+                <div class="custom-preview">
+                  {customFormat ? previewFor(customFormat, sampleValue) : 'Preview'}
+                </div>
                 <button
                   class="adobe-btn-ghost w-full text-left"
                   onclick={() => {

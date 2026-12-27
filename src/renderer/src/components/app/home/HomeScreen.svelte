@@ -997,9 +997,9 @@
               {#each drives as drive}
                 <div>
                   <div class="flex items-center gap-2 mb-2">
-                    <span class="text-sm font-semibold flex-1 min-w-0 truncate"
-                      >{$_(drive.labelKey)}</span
-                    >
+                    <span class="text-sm font-semibold flex-1 min-w-0 truncate">
+                      {$_(drive.labelKey)}
+                    </span>
                     <span class="text-xs text-base-content/60 shrink-0">{drive.count}</span>
                   </div>
                   <div class="dash-bar">
@@ -1041,9 +1041,9 @@
                       ></i>
                       <span class="min-w-0 flex-1 text-left">
                         <span class="block text-sm font-semibold truncate">{card.name}</span>
-                        <span class="block text-xs text-base-content/60 truncate mt-0.5"
-                          >{card.where}</span
-                        >
+                        <span class="block text-xs text-base-content/60 truncate mt-0.5">
+                          {card.where}
+                        </span>
                       </span>
                     </span>
                     <span class="flex items-center flex-wrap gap-2 mt-3">
@@ -1274,9 +1274,9 @@
                           </div>
                         </td>
                         <td class="text-xs opacity-60">{$_(file.locationLabelKey)}</td>
-                        <td class="text-xs opacity-60"
-                          >{formatDate(file.updatedAt || file.openedAt)}</td
-                        >
+                        <td class="text-xs opacity-60">
+                          {formatDate(file.updatedAt || file.openedAt)}
+                        </td>
                         <td class="text-right">
                           <button class="btn btn-ghost btn-xs" on:click={() => togglePin(file)}>
                             <i

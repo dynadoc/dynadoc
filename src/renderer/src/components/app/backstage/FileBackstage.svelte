@@ -1181,14 +1181,14 @@
             <p class="text-[11px] opacity-60 mt-2">
               {activeDoc?.document?.path || t('Unsaved document')}
               {#if isUnsaved}
-                <span class="ml-2 text-warning font-semibold uppercase tracking-wide"
-                  >{t('Unsaved')}</span
-                >
+                <span class="ml-2 text-warning font-semibold uppercase tracking-wide">
+                  {t('Unsaved')}
+                </span>
               {/if}
               {#if isLocked}
-                <span class="ml-2 text-error font-semibold uppercase tracking-wide"
-                  >{t('Locked')}</span
-                >
+                <span class="ml-2 text-error font-semibold uppercase tracking-wide">
+                  {t('Locked')}
+                </span>
               {/if}
             </p>
           </div>
@@ -1227,9 +1227,9 @@
         </header>
 
         <div class="px-8 py-4 border-b border-base-200 flex flex-wrap gap-2 items-center">
-          <span class="text-[11px] uppercase tracking-widest font-bold opacity-50"
-            >{t('Quick Create')}</span
-          >
+          <span class="text-[11px] uppercase tracking-widest font-bold opacity-50">
+            {t('Quick Create')}
+          </span>
           <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('text')}>
             <i class="ph-light ph-file-text mr-1"></i>
             {t('Text')}
@@ -1290,9 +1290,9 @@
                       ]?.color || 'text-base-content/40'} text-2xl"
                     ></i>
                     {#if file.isActive}
-                      <span class="text-[9px] uppercase tracking-widest text-primary font-bold"
-                        >{t('Active')}</span
-                      >
+                      <span class="text-[9px] uppercase tracking-widest text-primary font-bold">
+                        {t('Active')}
+                      </span>
                     {/if}
                   </div>
                   <div class="mt-3 text-[12px] font-semibold truncate flex items-center gap-2">
@@ -1394,9 +1394,9 @@
                     {file.date}
                   </span>
                   {#if file.isActive}
-                    <span class="text-[10px] uppercase tracking-widest text-primary font-bold"
-                      >{t('Active')}</span
-                    >
+                    <span class="text-[10px] uppercase tracking-widest text-primary font-bold">
+                      {t('Active')}
+                    </span>
                   {/if}
                   <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button

@@ -71,7 +71,9 @@
       title={$_('Default Foreground and Background Colors (D)')}
     >
       <div class="flex flex-col gap-[1px] border border-[#ccc] p-[1px] bg-base-200">
-        <div class="w-[20px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]"></div>
+        <div
+          class="w-[20px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]"
+        ></div>
         <div class="w-[20px] h-2 bg-black"></div>
       </div>
     </button>

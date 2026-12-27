@@ -127,15 +127,15 @@
       </div>
 
       <div class="flex flex-wrap gap-1.5 mb-4">
-        <span class="trust-chip"
-          ><i class="ph-fill ph-lock-key"></i>{$_('End-to-end encrypted')}</span
-        >
-        <span class="trust-chip"
-          ><i class="ph-fill ph-eye-slash"></i>{$_('Never shared or sold')}</span
-        >
-        <span class="trust-chip"
-          ><i class="ph-fill ph-certificate"></i>{$_('Independently audited')}</span
-        >
+        <span class="trust-chip">
+          <i class="ph-fill ph-lock-key"></i>{$_('End-to-end encrypted')}
+        </span>
+        <span class="trust-chip">
+          <i class="ph-fill ph-eye-slash"></i>{$_('Never shared or sold')}
+        </span>
+        <span class="trust-chip">
+          <i class="ph-fill ph-certificate"></i>{$_('Independently audited')}
+        </span>
       </div>
 
       <p class="text-[13px] leading-relaxed mb-5 opacity-75">

@@ -210,8 +210,8 @@
   </div>
 
   <!-- {#if selected} -->
-    <!-- SPECTRUM FLOATING TOOLBAR -->
-    <!-- <aside class="spectrum-rail">
+  <!-- SPECTRUM FLOATING TOOLBAR -->
+  <!-- <aside class="spectrum-rail">
       <div class="rail-inner">
         <button
           class="rail-btn"

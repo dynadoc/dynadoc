@@ -1,15 +1,16 @@
 <script lang="ts">
-
   import { _ } from 'svelte-i18n'
   import type { ToolGroup } from '../../utils/utils'
   import ColorSwitcher from './verticalToolBar/ColorSwitcher.svelte'
-  let { __flex = 'col', __toolGroups = [] }: { __flex?: 'col' | 'row', __toolGroups?: ToolGroup[] } = $props()
-
+  let {
+    __flex = 'col',
+    __toolGroups = []
+  }: { __flex?: 'col' | 'row'; __toolGroups?: ToolGroup[] } = $props()
 </script>
 
 <!-- <aside class="flex flex-{__flex} items-center p-y-2 flex-shrink-0"> -->
-  <!-- <aside class="flex flex-{__flex} items-stretch p-y-2 flex-shrink-0  h-screen"> -->
-  <aside class="flex flex-{__flex} items-center p-y-2 flex-shrink-0 gap-2">
+<!-- <aside class="flex flex-{__flex} items-stretch p-y-2 flex-shrink-0  h-screen"> -->
+<aside class="flex flex-{__flex} items-center p-y-2 flex-shrink-0 gap-2">
   <!-- <div class="flex-grow overflow-y-auto"> -->
 
   {#each __toolGroups as toolGroup}
@@ -32,7 +33,7 @@
       </button>
     {/each}
   {/each}
-    <!-- </div> -->
+  <!-- </div> -->
 
   <!-- <div class="flex flex-col items-center mt-auto p-y-2">
     <div class="w-6 h-6 bg-black border-2 border-gray-200 shadow-md"></div>

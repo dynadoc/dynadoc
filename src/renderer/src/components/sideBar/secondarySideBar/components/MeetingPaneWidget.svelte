@@ -249,8 +249,10 @@
                     <span>{$_('ID')}: <strong>{generatedRoomId}</strong></span>
                     <button
                       onclick={() => joinMeeting(generatedRoomId)}
-                      class="text-base-300 font-bold hover:underline">{$_('Join Now')}</button
+                      class="text-base-300 font-bold hover:underline"
                     >
+                      {$_('Join Now')}
+                    </button>
                   </div>
                 {/if}
               </div>
@@ -338,8 +340,10 @@
                     <span>{$_('ID')}: <strong>{generatedRoomId}</strong></span>
                     <button
                       onclick={() => joinMeeting(generatedRoomId)}
-                      class="text-base-300 font-bold hover:underline">{$_('Join Now')}</button
+                      class="text-base-300 font-bold hover:underline"
                     >
+                      {$_('Join Now')}
+                    </button>
                   </div>
                 {/if}
               </div>
@@ -388,9 +392,10 @@
 
                 {#if meeting.active}
                   <div class="flex flex-col items-end gap-1">
-                    <span class="text-[8px] font-900 text-[#2D9D78] bg-[#2D9D78]/10 px-1 rounded"
-                      >{$_('HEALTH')} {meeting.health}%</span
-                    >
+                    <span class="text-[8px] font-900 text-[#2D9D78] bg-[#2D9D78]/10 px-1 rounded">
+                      {$_('HEALTH')}
+                      {meeting.health}%
+                    </span>
                   </div>
                 {/if}
               </div>
@@ -494,9 +499,9 @@
         </h3>
         <p class="text-base-content/50 text-xs leading-relaxed">
           {$_('Would you like to associate this document with')}
-          <span class="text-base-300 font-600"
-            >{$_('Room: {room}', { values: { room: currentRoomId } })}</span
-          >?
+          <span class="text-base-300 font-600">
+            {$_('Room: {room}', { values: { room: currentRoomId } })}
+          </span>?
         </p>
       </div>
 

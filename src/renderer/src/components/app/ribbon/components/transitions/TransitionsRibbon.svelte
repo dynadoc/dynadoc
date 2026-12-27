@@ -3,7 +3,10 @@
   import { onDestroy, onMount } from 'svelte'
   import { NodeSelection } from 'prosemirror-state'
 
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import { CustomSlideExtensionProps } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/common.utils'
 
@@ -45,7 +48,10 @@
     const editor = active?.editor
     if (!editor) return null
     const { selection } = editor.state
-    if (selection instanceof NodeSelection && selection.node.type.name === CustomSlideExtensionProps.name) {
+    if (
+      selection instanceof NodeSelection &&
+      selection.node.type.name === CustomSlideExtensionProps.name
+    ) {
       return selection.node.attrs
     }
     // const { $from } = selection
@@ -89,7 +95,10 @@
     GenericFormatingEditorCommands.setSlideAdvanceAfter(Math.max(0, value))
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -107,7 +116,9 @@
     },
     {
       id: 'effect-select',
-      items: [makeItem('TransitionEffectOptionsSelect', { __class: 'editor-select' })].filter(Boolean)
+      items: [makeItem('TransitionEffectOptionsSelect', { __class: 'editor-select' })].filter(
+        Boolean
+      )
     },
     {
       id: 'timing',
@@ -205,11 +216,11 @@
             </div>
           </div>
         {:else}
-        {#each section.items as item}
-          <div class="editor-item">
-            <svelte:component this={item.component} {...item.props} {compact} />
-          </div>
-        {/each}
+          {#each section.items as item}
+            <div class="editor-item">
+              <svelte:component this={item.component} {...item.props} {compact} />
+            </div>
+          {/each}
         {/if}
       </div>
       {#if idx < sections.length - 1}
@@ -258,7 +269,9 @@
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-transition-card:hover {

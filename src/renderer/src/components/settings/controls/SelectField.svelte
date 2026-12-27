@@ -4,7 +4,7 @@
 </script>
 
 <div class="select-wrapper">
-  <select bind:value disabled={disabled}>
+  <select bind:value {disabled}>
     {#each options as option}
       <option value={option}>{option}</option>
     {/each}

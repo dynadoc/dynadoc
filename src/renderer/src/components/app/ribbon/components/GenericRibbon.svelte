@@ -67,9 +67,9 @@
       class="flex items-center gap-1.5 bg-black/20 border border-white/5 px-2 py-0.5 rounded-full hover:border-primary/50 transition-all cursor-text"
     >
       <i class="ph-light ph-sparkle text-primary text-[10px]"></i>
-      <span class="text-[9px] font-black uppercase tracking-tighter text-base-content/30"
-        >{$_('Ask AI Command...')}</span
-      >
+      <span class="text-[9px] font-black uppercase tracking-tighter text-base-content/30">
+        {$_('Ask AI Command...')}
+      </span>
       <span class="text-[8px] opacity-10 font-mono">{$_('⌘K')}</span>
     </div>
   </div>

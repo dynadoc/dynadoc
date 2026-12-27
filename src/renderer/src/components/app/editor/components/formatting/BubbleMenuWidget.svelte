@@ -367,9 +367,9 @@
         class="bg-base-300/10 border border-base-300/20 rd-[4px] px-2 py-1 flex flex-col items-center min-w-10"
       >
         <span class="text-[8px] font-800 text-base-300 leading-none">{selectionChars}</span>
-        <span class="text-[7px] font-900 text-base-300/60 uppercase tracking-tighter mt-0.5"
-          >{$_('CH')}</span
-        >
+        <span class="text-[7px] font-900 text-base-300/60 uppercase tracking-tighter mt-0.5">
+          {$_('CH')}
+        </span>
       </div>
     {/if}
   </div>
@@ -394,9 +394,9 @@
     <div
       class="flex items-center gap-1 bg-[var(--color-base-300)]/10 border border-[var(--color-base-300)]/30 rd-[4px] p-0.5"
     >
-      <span class="text-[8px] font-900 uppercase tracking-widest text-base-300 px-1.5"
-        >{$_('Table')}</span
-      >
+      <span class="text-[8px] font-900 uppercase tracking-widest text-base-300 px-1.5">
+        {$_('Table')}
+      </span>
       {#each tableTools as tool (tool.id)}
         <svelte:component this={tool.component} {...tool.props} />
       {/each}

@@ -152,7 +152,11 @@
     if (!name) return ''
     const resolved = getVariable(name, activeDoc?.document || activeDoc)
     if (resolved === null || resolved === undefined) return ''
-    if (typeof resolved === 'string' || typeof resolved === 'number' || typeof resolved === 'boolean') {
+    if (
+      typeof resolved === 'string' ||
+      typeof resolved === 'number' ||
+      typeof resolved === 'boolean'
+    ) {
       return String(resolved)
     }
     if (typeof resolved === 'object') {
@@ -351,9 +355,9 @@ ${text}
     <div class="flex items-center justify-between px-3 pt-3 pb-2">
       <div class="flex items-center gap-2">
         <i class="ph-light ph-translate text-[var(--color-base-300)] text-[16px]"></i>
-        <span class="text-[10px] font-800 uppercase tracking-[0.15em] text-base-content/50"
-          >{$_('Language Hub')}</span
-        >
+        <span class="text-[10px] font-800 uppercase tracking-[0.15em] text-base-content/50">
+          {$_('Language Hub')}
+        </span>
       </div>
       <button
         class="settings-btn"
@@ -424,8 +428,7 @@ ${text}
               bind:value={sourceText}
               placeholder={$_('Selection or manual input...')}
               oninput={() => (manualEdit = true)}
-              class="adobe-textarea h-32"
-            ></textarea>
+              class="adobe-textarea h-32"></textarea>
             {#if sourceText}
               <button onclick={() => (sourceText = '')} class="clear-btn">
                 <i class="ph-light ph-x-circle text-[14px]"></i>
@@ -468,7 +471,9 @@ ${text}
           >
             {targetText || 'Translation results will appear here...'}
           </div>
-          <div class="flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] text-base-content/40">
+          <div
+            class="flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] text-base-content/40"
+          >
             <span>{$_('Insert')}</span>
             <button
               class="mode-pill {insertMode === 'replace' ? 'active' : ''}"

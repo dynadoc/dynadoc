@@ -21,7 +21,9 @@
     >
       <div class="flex items-start justify-between gap-4 p-6 border-b border-white/5">
         <div>
-          <h3 class="text-base-content text-lg font-700">{$modal.name || $_('Folder Structure')}</h3>
+          <h3 class="text-base-content text-lg font-700">
+            {$modal.name || $_('Folder Structure')}
+          </h3>
           <p class="text-base-content/50 text-[11px]">
             {$modal.path}
           </p>

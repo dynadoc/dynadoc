@@ -85,24 +85,29 @@
 
   const saveSettings = () => {
     try {
-      localStorage.setItem('grammar-checker-settings', JSON.stringify({
-        spellingEnabled,
-        grammarEnabled,
-        grammarRules,
-        customDictionary,
-        ignoredWords,
-        autoDetectLanguage,
-        selectedLanguage
-      }))
-      // Dispatch event to update extension
-      window.dispatchEvent(new CustomEvent('dynadoc:grammar-settings-updated', {
-        detail: {
+      localStorage.setItem(
+        'grammar-checker-settings',
+        JSON.stringify({
           spellingEnabled,
           grammarEnabled,
           grammarRules,
+          customDictionary,
+          ignoredWords,
+          autoDetectLanguage,
           selectedLanguage
-        }
-      }))
+        })
+      )
+      // Dispatch event to update extension
+      window.dispatchEvent(
+        new CustomEvent('dynadoc:grammar-settings-updated', {
+          detail: {
+            spellingEnabled,
+            grammarEnabled,
+            grammarRules,
+            selectedLanguage
+          }
+        })
+      )
     } catch (e) {
       console.warn('Failed to save grammar settings:', e)
     }
@@ -133,7 +138,7 @@
   }
 
   const removeFromDictionary = (word: string) => {
-    customDictionary = customDictionary.filter(w => w !== word)
+    customDictionary = customDictionary.filter((w) => w !== word)
     saveSettings()
   }
 
@@ -145,7 +150,7 @@
   }
 
   const unignoreWord = (word: string) => {
-    ignoredWords = ignoredWords.filter(w => w !== word)
+    ignoredWords = ignoredWords.filter((w) => w !== word)
     saveSettings()
   }
 
@@ -223,11 +228,13 @@
     <div class="grammar-check-info">
       {#if isRunning}
         <span class="text-[11px] font-medium text-base-content/60">
-          {$_('Grammar Check')} {progress}%
+          {$_('Grammar Check')}
+          {progress}%
         </span>
       {:else if errorCount > 0}
         <span class="text-[11px] font-medium text-amber-600">
-          {errorCount} {errorCount === 1 ? $_('error') : $_('errors')}
+          {errorCount}
+          {errorCount === 1 ? $_('error') : $_('errors')}
         </span>
       {:else}
         <span class="text-[11px] font-medium text-emerald-600">
@@ -269,4 +276,3 @@
     @apply h-full bg-gradient-to-r from-blue-500 to-cyan-500 transition-all duration-300;
   }
 </style>
-

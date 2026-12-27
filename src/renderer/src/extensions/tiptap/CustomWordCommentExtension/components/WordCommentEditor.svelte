@@ -18,11 +18,12 @@
     value = '',
     placeholder = 'Write a comment…',
     autofocus = false,
-    onSave, onCancel
+    onSave,
+    onCancel
   } = $props<{
     value?: string
     placeholder?: string
-    autofocus?: boolean,
+    autofocus?: boolean
     onSave?: (payload: SavePayload) => void
     onCancel?: () => void
   }>()

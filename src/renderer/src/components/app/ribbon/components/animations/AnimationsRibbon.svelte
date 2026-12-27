@@ -1,6 +1,9 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
 
   let { compact = false } = $props()
 
@@ -47,7 +50,10 @@
     GenericFormatingEditorCommands.setAnimationDelay(Math.max(0, value))
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -98,7 +104,11 @@
     <div class="editor-section editor-effect-gallery">
       <div class="editor-effect-strip">
         {#each effects as effect}
-          <button class="editor-effect-card" on:click={() => applyEffect(effect.id)} title={effect.label}>
+          <button
+            class="editor-effect-card"
+            on:click={() => applyEffect(effect.id)}
+            title={effect.label}
+          >
             <span class="editor-effect-icon">{effect.label[0]}</span>
             <span class="editor-effect-label">{effect.label}</span>
           </button>
@@ -121,7 +131,13 @@
             </div>
             <div class="editor-timing-row">
               <label>{$_('Duration')}:</label>
-              <input type="number" step="0.01" min="0" bind:value={_duration} on:change={applyDuration} />
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                bind:value={_duration}
+                on:change={applyDuration}
+              />
             </div>
             <div class="editor-timing-row">
               <label>{$_('Delay')}:</label>
@@ -183,7 +199,9 @@
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-effect-card:hover {

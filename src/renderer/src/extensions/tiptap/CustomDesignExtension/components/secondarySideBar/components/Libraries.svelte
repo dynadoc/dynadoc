@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   /* 
@@ -69,9 +67,9 @@
     {#each assetGroups as group}
       <div class="mb-6">
         <div class="flex items-center justify-between mb-2 px-1">
-          <span class="text-[10px] uppercase font-bold tracking-widest opacity-60"
-            >{group.name}</span
-          >
+          <span class="text-[10px] uppercase font-bold tracking-widest opacity-60">
+            {group.name}
+          </span>
           <div
             class="i-theme-workflow:more w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer"
           ></div>
@@ -129,7 +127,9 @@
     </button>
   </div>
 
-  <div class="p-2 border-t border-base-content/10 flex justify-between items-center px-4 bg-base-200">
+  <div
+    class="p-2 border-t border-base-content/10 flex justify-between items-center px-4 bg-base-200"
+  >
     <div class="flex gap-4 opacity-60">
       <button
         onclick={triggerSync}

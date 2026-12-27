@@ -45,12 +45,14 @@
   function withAccount(payload: Record<string, any> = {}) {
     return accountOrg ? { ...payload, accountOrg } : payload
   }
-  const filteredShares  = $derived.by(() => {
+  const filteredShares = $derived.by(() => {
     if (!search) return shares
     const q = search.toLowerCase()
     return shares.filter((share) =>
       [share.name, share.docUuid, share.path, share.link].some((val) =>
-        String(val || '').toLowerCase().includes(q)
+        String(val || '')
+          .toLowerCase()
+          .includes(q)
       )
     )
   })
@@ -237,7 +239,9 @@
 </script>
 
 {#if $modal.open}
-  <div class="modal-shell fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+  <div
+    class="modal-shell fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+  >
     <div
       class="modal-card w-full max-w-[760px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
@@ -254,7 +258,9 @@
       </div>
 
       {#if !canShare}
-        <div class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4 mb-4">
+        <div
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4 mb-4"
+        >
           <p class="text-base-content/70 text-[12px] mb-3">
             {$_('Sign in to manage shares.')}
           </p>
@@ -305,11 +311,15 @@
               {#if share.analytics}
                 <div class="grid grid-cols-4 gap-2 text-[10px] text-base-content/50">
                   <div>
-                    <div class="text-base-content/70 font-600">{share.analytics.totalViews || 0}</div>
+                    <div class="text-base-content/70 font-600">
+                      {share.analytics.totalViews || 0}
+                    </div>
                     <div>{$_('Total views')}</div>
                   </div>
                   <div>
-                    <div class="text-base-content/70 font-600">{share.analytics.last7Days || 0}</div>
+                    <div class="text-base-content/70 font-600">
+                      {share.analytics.last7Days || 0}
+                    </div>
                     <div>{$_('Last 7 days')}</div>
                   </div>
                   <div>
@@ -323,12 +333,14 @@
                   <div>
                     <div class="text-base-content/70 font-600 truncate">
                       {share.analytics.lastEditor?.userName ||
-                      share.analytics.lastEditor?.userId ||
-                      $_('—')}
+                        share.analytics.lastEditor?.userId ||
+                        $_('—')}
                     </div>
                     <div>
                       {share.analytics.lastEdit?.OccurredAt
-                        ? $_('Last editor') + ' · ' + formatTime(share.analytics.lastEdit.OccurredAt)
+                        ? $_('Last editor') +
+                          ' · ' +
+                          formatTime(share.analytics.lastEdit.OccurredAt)
                         : $_('Last editor')}
                     </div>
                   </div>
@@ -336,7 +348,9 @@
               {/if}
               {#if share.editLocked}
                 <div class="text-[10px] text-amber-300">
-                  {$_('Edit locked')}{share.editLockUntil ? ` · ${formatTime(share.editLockUntil)}` : ''}
+                  {$_('Edit locked')}{share.editLockUntil
+                    ? ` · ${formatTime(share.editLockUntil)}`
+                    : ''}
                 </div>
               {/if}
               <div class="text-[10px] text-base-content/60 truncate">{share.link}</div>
@@ -347,16 +361,25 @@
                 <button onclick={() => handleOpen(share)} class="text-[11px] text-base-content/70">
                   {$_('Open')}
                 </button>
-                <button onclick={() => handleRotate(share)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => handleRotate(share)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {$_('Rotate Link')}
                 </button>
-                <button onclick={() => handleEditLock(share)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => handleEditLock(share)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {share.editLocked ? $_('Unlock Edit') : $_('Lock Edit')}
                 </button>
                 <button onclick={() => handleEdit(share)} class="text-[11px] text-base-content/70">
                   {$_('Edit')}
                 </button>
-                <button onclick={() => toggleAudit(share.shareId)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => toggleAudit(share.shareId)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {expandedShareId === share.shareId ? $_('Hide Activity') : $_('View Activity')}
                 </button>
                 <button onclick={() => handleRevoke(share)} class="text-[11px] text-red-300">
@@ -364,12 +387,16 @@
                 </button>
               </div>
               {#if expandedShareId === share.shareId}
-                <div class="mt-2 border-t border-white/5 pt-2 space-y-1 text-[10px] text-base-content/60">
+                <div
+                  class="mt-2 border-t border-white/5 pt-2 space-y-1 text-[10px] text-base-content/60"
+                >
                   {#if auditLogs[share.shareId]?.length}
                     {#each auditLogs[share.shareId] as log}
                       <div class="flex items-center justify-between gap-2">
                         <span class="text-base-content/70 uppercase">{log.Action}</span>
-                        <span class="truncate">{log.ActorType}{log.ActorID ? `:${log.ActorID}` : ''}</span>
+                        <span class="truncate">
+                          {log.ActorType}{log.ActorID ? `:${log.ActorID}` : ''}
+                        </span>
                         <span>{formatTime(log.OccurredAt)}</span>
                       </div>
                     {/each}

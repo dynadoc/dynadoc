@@ -1,5 +1,5 @@
 <script lang="ts">
-import { nodeApi } from '../../../../utils/shims/node'
+  import { nodeApi } from '../../../../utils/shims/node'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
@@ -36,7 +36,7 @@ import { nodeApi } from '../../../../utils/shims/node'
   let maxPageHeight = $state(node?.attrs?.maxPageHeight || null)
   let maxPageWidth = $state(node?.attrs?.maxPageWidth || null)
   let wysiwygEditorIdToUpdate = $state(node?.attrs?.wysiwygEditorIdToUpdate || null)
-// const  fs = nodeApi.fs
+  // const  fs = nodeApi.fs
   const pdfAvailable = $derived.by(() => {
     if (!lastPdfPath) return false
     if (!nodeApi.fs?.existsSync) return true

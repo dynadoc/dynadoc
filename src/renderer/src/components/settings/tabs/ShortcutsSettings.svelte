@@ -6,13 +6,19 @@
 
 <section>
   <h3>{$_('Keyboard')}</h3>
-  <SettingRow title={$_('Command palette')} description={$_('Shortcut for opening the command palette.')}>
+  <SettingRow
+    title={$_('Command palette')}
+    description={$_('Shortcut for opening the command palette.')}
+  >
     <span class="chip">{$_('⌘K')}</span>
   </SettingRow>
   <SettingRow title={$_('Quick search')} description={$_('Shortcut for global search.')}>
     <span class="chip">{$_('⌘F')}</span>
   </SettingRow>
-  <SettingRow title={$_('Toggle focus mode')} description={$_('Shortcut for distraction-free view.')}>
+  <SettingRow
+    title={$_('Toggle focus mode')}
+    description={$_('Shortcut for distraction-free view.')}
+  >
     <span class="chip">{$_('⇧⌘F')}</span>
   </SettingRow>
 </section>
@@ -41,7 +47,9 @@
   }
 
   .chip {
-    font-family: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-family:
+      'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+      'Courier New', monospace;
     font-size: 11px;
     padding: 4px 8px;
     border-radius: 8px;

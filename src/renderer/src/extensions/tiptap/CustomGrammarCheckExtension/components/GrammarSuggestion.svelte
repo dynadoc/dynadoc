@@ -212,9 +212,9 @@
     <div class="p-4 flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-2">
-          <span class="text-[9px] font-black text-primary uppercase tracking-widest"
-            >{$_('Diagnostic')}</span
-          >
+          <span class="text-[9px] font-black text-primary uppercase tracking-widest">
+            {$_('Diagnostic')}
+          </span>
           <div class="h-px flex-1 bg-primary/20"></div>
         </div>
         <p
@@ -226,12 +226,12 @@
 
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[9px] font-black text-base-content/20 uppercase tracking-widest"
-            >{$_('Neural Fixes')}</span
-          >
-          <span class="text-[8px] font-mono text-base-content/10 italic"
-            >{$_('High Confidence')}</span
-          >
+          <span class="text-[9px] font-black text-base-content/20 uppercase tracking-widest">
+            {$_('Neural Fixes')}
+          </span>
+          <span class="text-[8px] font-mono text-base-content/10 italic">
+            {$_('High Confidence')}
+          </span>
         </div>
 
         <div class="flex flex-col gap-1.5">

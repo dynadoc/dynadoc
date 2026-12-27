@@ -1,7 +1,10 @@
 <script lang="ts">
   import { get } from 'svelte/store'
   import { _ as base_ } from 'svelte-i18n'
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
   import { _$_activeDocKind } from '../../../../../stores/docKind.store'
   import { SLIDE_THEMES } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/slideDesign'
 
@@ -65,7 +68,10 @@
     GenericFormatingEditorCommands.setDocumentTheme(id)
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -185,7 +191,9 @@
     border-radius: 6px;
     padding: 6px 8px;
     min-width: 72px;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-theme-card:hover {

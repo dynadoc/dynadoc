@@ -4,8 +4,15 @@
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group } from '../utils/utils'
 
-  import { GenericFormattingComponentMap, GenericFormatingEditorCommands } from '../../../../common/actions/formatting'
-  import { _$_ribbonContext, _$_ribbonAutoHidden, _$_ribbonUserVisible } from '../../../../../stores/ribbon.store'
+  import {
+    GenericFormattingComponentMap,
+    GenericFormatingEditorCommands
+  } from '../../../../common/actions/formatting'
+  import {
+    _$_ribbonContext,
+    _$_ribbonAutoHidden,
+    _$_ribbonUserVisible
+  } from '../../../../../stores/ribbon.store'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import type { PaginationPlusOptions } from '../../../../../extensions/tiptap/utils/common.utils'
   import { createExcelItemSafe, createTableItem } from '../excel/utils/excelRibbonUtils'
@@ -37,7 +44,10 @@
     items: RibbonItem[]
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -69,9 +79,7 @@
   }
 
   const applyMargins = () => {
-   
-
-          // return
+    // return
     const top = inchToPx(marginTop)
     const bottom = inchToPx(marginBottom)
     const left = inchToPx(marginLeft)
@@ -265,9 +273,11 @@
     {
       id: 'sheet-themes',
       title: 'Themes',
-      items: [createExcelItemSafe('Themes'), createExcelItemSafe('Colors'), createExcelItemSafe('Fonts')].filter(
-        Boolean
-      )
+      items: [
+        createExcelItemSafe('Themes'),
+        createExcelItemSafe('Colors'),
+        createExcelItemSafe('Fonts')
+      ].filter(Boolean)
     },
     {
       id: 'sheet-scale',
@@ -376,7 +386,7 @@
               <svelte:component this={PositioningRibbonGroup} />
             </div>
           </div>
-          <div class="editor-group-label">{ $_('Position')}</div>
+          <div class="editor-group-label">{$_('Position')}</div>
         </div>
         <div class="editor-separator"></div>
       {/if}
@@ -387,7 +397,7 @@
             {#if group.id === 'page-setup'}
               <div class="editor-margins">
                 <div class="editor-margins-row">
-                  <label>{ $_('Top')}</label>
+                  <label>{$_('Top')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -398,7 +408,7 @@
                     on:change={applyMargins}
                   />
                   <span>in</span>
-                  <label>{ $_('Bottom')}</label>
+                  <label>{$_('Bottom')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -411,7 +421,7 @@
                   <span>in</span>
                 </div>
                 <div class="editor-margins-row">
-                  <label>{ $_('Left')}</label>
+                  <label>{$_('Left')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -422,7 +432,7 @@
                     on:change={applyMargins}
                   />
                   <span>in</span>
-                  <label>{ $_('Right')}</label>
+                  <label>{$_('Right')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -436,10 +446,10 @@
                 </div>
                 {#if paginationOptions}
                   <div class="editor-page-meta">
-                    <span>{ $_('Size')}:</span>
+                    <span>{$_('Size')}:</span>
                     <strong>{formatPageSize(paginationOptions)}</strong>
                     <span class="editor-dot">•</span>
-                    <span>{ $_('Orientation')}:</span>
+                    <span>{$_('Orientation')}:</span>
                     <strong>{getOrientationLabel(paginationOptions)}</strong>
                   </div>
                 {/if}

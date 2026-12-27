@@ -17,11 +17,11 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fsPromises = nodeApi?.fsPromises
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fsPromises = nodeApi?.fsPromises
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
@@ -32,7 +32,7 @@
   import { generateJSON, generateHTML } from '@tiptap/core'
   import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
   import { v4 as uuidv4 } from 'uuid'
-import { nodeApi } from '../../../../utils/shims/node'
+  import { nodeApi } from '../../../../utils/shims/node'
 
   let { __originalPath, __translatedPath, __wysiwygEditorId } = $props()
   // --- Runes for State ---

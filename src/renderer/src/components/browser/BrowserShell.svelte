@@ -184,10 +184,7 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
     const nextTab = createLocalTab()
     selectedTabId = nextTab.id
     address = nextTab.url
-    localTabs = [
-      ...localTabs.map((tab) => ({ ...tab, isActive: false })),
-      nextTab
-    ]
+    localTabs = [...localTabs.map((tab) => ({ ...tab, isActive: false })), nextTab]
   }
 
   function handleCloseTab(id: string) {
@@ -323,10 +320,8 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
   })
 </script>
 
-
 <div class="h-full flex flex-col bg-base-200 text-[#e1e1e1] font-sans select-none overflow-hidden">
   <div class="flex items-center h-9 bg-[#1e1e1e] border-b border-black/20 px-1 gap-px">
-    
     {#each tabs as tab}
       <div class="pro-tab {tab.isActive ? 'active' : ''}" onclick={() => handleActivate(tab.id)}>
         <div class="flex items-center gap-2 min-w-0">
@@ -367,11 +362,10 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
       >
         <i class="ph-bold ph-arrow-right"></i>
       </button>
-      <div class="w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-0.5"></div>
-      <button
-        class="adobe-nav-btn"
-        onclick={handleReload}
-      >
+      <div
+        class="w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-0.5"
+      ></div>
+      <button class="adobe-nav-btn" onclick={handleReload}>
         <i class="ph-bold ph-arrows-clockwise"></i>
       </button>
     </div>
@@ -399,9 +393,9 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
                 <i class="ph-bold ph-globe text-base-content/30"></i>
                 <span class="truncate font-600">{item.title || $_('Untitled')}</span>
               </div>
-              <span class="text-[9px] text-base-content/20 truncate uppercase tracking-widest pl-6"
-                >{item.url}</span
-              >
+              <span class="text-[9px] text-base-content/20 truncate uppercase tracking-widest pl-6">
+                {item.url}
+              </span>
             </button>
           {/each}
         </div>
@@ -412,7 +406,10 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
       <button class="adobe-tool-btn" onclick={handleNewTab}>
         <i class="ph-bold ph-plus text-base-300"></i>
       </button>
-      <button class="adobe-tool-btn" title={isDesktopPlatform ? $_('Process isolated browser') : $_('Sandboxed web browser')}>
+      <button
+        class="adobe-tool-btn"
+        title={isDesktopPlatform ? $_('Process isolated browser') : $_('Sandboxed web browser')}
+      >
         <i class="ph-bold {isDesktopPlatform ? 'ph-app-window' : 'ph-globe-hemisphere-west'}"></i>
       </button>
     </div>
@@ -431,7 +428,9 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
             <div class="text-[11px] font-800 uppercase tracking-widest text-base-content/40">
               {$_('Request Access')}
             </div>
-            <div class="text-[12px] font-600">{$_('Allow {permission}?', { values: { permission: permissionPrompt.permission } })}</div>
+            <div class="text-[12px] font-600">
+              {$_('Allow {permission}?', { values: { permission: permissionPrompt.permission } })}
+            </div>
           </div>
         </div>
         <div class="flex gap-2 mt-4 justify-end">
@@ -440,15 +439,19 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
             onclick={() => {
               browserActions.respondPermission(permissionPrompt.requestId, false)
               permissionStore.set(null)
-            }}>{$_('Deny')}</button
+            }}
           >
+            {$_('Deny')}
+          </button>
           <button
             class="adobe-btn-primary"
             onclick={() => {
               browserActions.respondPermission(permissionPrompt.requestId, true)
               permissionStore.set(null)
-            }}>{$_('Accept')}</button
+            }}
           >
+            {$_('Accept')}
+          </button>
         </div>
       </div>
     {/if}
@@ -458,9 +461,10 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
     <div
       class="flex items-center gap-4 text-[9px] font-800 uppercase tracking-[0.15em] text-base-content/30"
     >
-      <span class="flex items-center gap-1"
-        ><i class="ph-bold ph-activity text-emerald-400"></i> {isDesktopPlatform ? $_('Render Engine 2026') : $_('Sandboxed Browser Bridge')}</span
-      >
+      <span class="flex items-center gap-1">
+        <i class="ph-bold ph-activity text-emerald-400"></i>
+        {isDesktopPlatform ? $_('Render Engine 2026') : $_('Sandboxed Browser Bridge')}
+      </span>
       <span>{$_('{count} Workspace(s)', { values: { count: tabs.length } })}</span>
     </div>
 
@@ -468,8 +472,12 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
       <div class="flex items-center gap-3">
         {#each downloads as dl}
           <div class="flex items-center gap-2 h-4 px-2 bg-black/30 rd-[2px] border border-white/5">
-            <span class="text-[9px] font-700 text-base-content/50 truncate max-w-[60px]">{dl.filename}</span>
-            <div class="w-12 h-1 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full overflow-hidden">
+            <span class="text-[9px] font-700 text-base-content/50 truncate max-w-[60px]">
+              {dl.filename}
+            </span>
+            <div
+              class="w-12 h-1 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full overflow-hidden"
+            >
               <div
                 class="h-full bg-base-300"
                 style="width: {(dl.receivedBytes / dl.totalBytes) * 100}%"

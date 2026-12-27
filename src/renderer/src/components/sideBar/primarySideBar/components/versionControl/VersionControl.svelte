@@ -18,7 +18,7 @@
   } from '../../../../../services/save/savePipeline.service'
   import EditorHelpers from '../../../../../utils/EditorHelpers'
   import EditorCommonUtils from '../../../../../utils/common.utils'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   type RemoteEntry = {
     path: string
@@ -74,10 +74,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   const activeEditorStore = _$_documentEditorsList.getActive()
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
   const t = get(_)
 
   let isLoading = $state(false)
@@ -480,8 +480,12 @@ import { nodeApi } from '../../../../../utils/shims/node'
         )
         return
       }
-      const leftText = (await nodeApi.fsPromises?.exists(shadowPath)) ? await nodeApi.fsPromises?.readFile(shadowPath, 'utf-8') : ''
-      const rightText = (await nodeApi.fsPromises?.exists(localPath)) ? await nodeApi.fsPromises?.readFile(localPath, 'utf-8') : ''
+      const leftText = (await nodeApi.fsPromises?.exists(shadowPath))
+        ? await nodeApi.fsPromises?.readFile(shadowPath, 'utf-8')
+        : ''
+      const rightText = (await nodeApi.fsPromises?.exists(localPath))
+        ? await nodeApi.fsPromises?.readFile(localPath, 'utf-8')
+        : ''
 
       if (!leftText && !rightText) {
         diffCache = new Map(
@@ -1016,9 +1020,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
         <div class="flex items-center gap-2">
           <i class={'ph-bold i-icon ph-layers text-primary text-[14px]'}></i>
           <div class="flex flex-col">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-base-content"
-              >{$_('Versions')}</span
-            >
+            <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
+              {$_('Versions')}
+            </span>
             <span class="text-[9px] text-base-content/45">{getDocLabel()}</span>
           </div>
         </div>
@@ -1042,7 +1046,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
       <div class="flex-grow overflow-y-auto custom-scrollbar p-2 space-y-1 bg-base-100">
         {#if snapshots.length === 0}
-          <div class="p-3 text-[10px] text-base-content/45 border border-dashed border-base-content/15 rounded-sm">
+          <div
+            class="p-3 text-[10px] text-base-content/45 border border-dashed border-base-content/15 rounded-sm"
+          >
             {$_(
               'No local snapshots yet. Capture a document-level snapshot to track assets, styles, and data changes together.'
             )}
@@ -1058,8 +1064,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
             >
               <div class="flex justify-between items-start mb-1">
                 <span class="text-[11px] font-bold text-base-content">{snap.name}</span>
-                <span class="text-[9px] text-base-content/35 font-mono">{snap.id.replace('snap_', 'S')}</span
-                >
+                <span class="text-[9px] text-base-content/35 font-mono">
+                  {snap.id.replace('snap_', 'S')}
+                </span>
               </div>
               <div class="flex justify-between items-center opacity-60">
                 <div class="flex items-center gap-1.5">
@@ -1076,7 +1083,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
       {#if selectedSnapshotId}
         {@const diff = getSnapshotDiff(getSelectedSnapshot())}
         {#if diff}
-          <div class="px-3 py-2 bg-base-300/55 border-t border-base-content/10 text-[9px] text-base-content/50">
+          <div
+            class="px-3 py-2 bg-base-300/55 border-t border-base-content/10 text-[9px] text-base-content/50"
+          >
             {$_('Snapshot delta: {added} added, {modified} modified, {removed} removed', {
               values: { added: diff.added, modified: diff.modified, removed: diff.removed }
             })}
@@ -1091,9 +1100,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
       >
         <div class="flex items-center gap-2">
           <i class={'ph-bold i-icon ph-git-commit text-primary text-[14px]'}></i>
-          <span class="text-[10px] font-bold uppercase tracking-widest text-base-content"
-            >{$_('Document Changes')}</span
-          >
+          <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
+            {$_('Document Changes')}
+          </span>
         </div>
         <div class="flex gap-2 text-base-content/45">
           <button
@@ -1108,9 +1117,13 @@ import { nodeApi } from '../../../../../utils/shims/node'
       </div>
 
       {#if !$authState?.authenticated}
-        <div class="flex-1 flex flex-col items-center justify-center text-center px-6 py-6 gap-3 bg-base-content/5">
+        <div
+          class="flex-1 flex flex-col items-center justify-center text-center px-6 py-6 gap-3 bg-base-content/5"
+        >
           <i class="ph-duotone ph-lock text-[28px] text-primary"></i>
-          <div class="text-[12px] text-base-content/90 font-semibold">{$_('Sign in to view document changes')}</div>
+          <div class="text-[12px] text-base-content/90 font-semibold">
+            {$_('Sign in to view document changes')}
+          </div>
           <div class="text-[10px] text-base-content/45">
             {$_('Connect to sync, compare history, and manage versions securely.')}
           </div>
@@ -1171,13 +1184,17 @@ import { nodeApi } from '../../../../../utils/shims/node'
                         <i
                           class={`ph-bold i-icon text-[11px] ${isExpanded(entry) ? 'ph-caret-down' : 'ph-caret-right'}`}
                         ></i>
-                        <span class="text-[10px] text-base-content/90 truncate">{entry.relativePath}</span>
+                        <span class="text-[10px] text-base-content/90 truncate">
+                          {entry.relativePath}
+                        </span>
                       </div>
-                      <span class={`text-[9px] ${getStatusColor(entry.status)}`}
-                        >{getStatusLabel(entry.status)}</span
-                      >
+                      <span class={`text-[9px] ${getStatusColor(entry.status)}`}>
+                        {getStatusLabel(entry.status)}
+                      </span>
                     </div>
-                    <div class="flex justify-between items-center text-[9px] text-base-content/35 mt-1">
+                    <div
+                      class="flex justify-between items-center text-[9px] text-base-content/35 mt-1"
+                    >
                       <span>{entry.category}</span>
                       <span>{formatBytes(entry.size || entry.remoteSize || 0)}</span>
                     </div>
@@ -1211,289 +1228,299 @@ import { nodeApi } from '../../../../../utils/shims/node'
                               {/if}
                             </div>
                             <div class="max-h-[160px] overflow-y-auto custom-scrollbar px-3 pb-3">
-                            {#if !getSelectedFile()}
-                              <div class="text-[10px] text-[#666]">
-                                {$_('Select a file to see its history timeline.')}
-                              </div>
-                            {:else if historyEntries.length === 0}
-                              <div class="text-[10px] text-[#666]">
-                                {$_('No history available for this file yet.')}
-                              </div>
-                            {:else}
-                              <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
-                                <!-- {#each getHistoryForSelected() as step} -->
-                                {#each getHistoryForEntry(entry) as item}
-                                  {@const delta = getHistoryDelta(entry, item)}
+                              {#if !getSelectedFile()}
+                                <div class="text-[10px] text-[#666]">
+                                  {$_('Select a file to see its history timeline.')}
+                                </div>
+                              {:else if historyEntries.length === 0}
+                                <div class="text-[10px] text-[#666]">
+                                  {$_('No history available for this file yet.')}
+                                </div>
+                              {:else}
+                                <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
+                                  <!-- {#each getHistoryForSelected() as step} -->
+                                  {#each getHistoryForEntry(entry) as item}
+                                    {@const delta = getHistoryDelta(entry, item)}
 
-                                  <div class="relative">
-                                    <div
-                                      class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${item.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
-                                    ></div>
+                                    <div class="relative">
+                                      <div
+                                        class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${item.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
+                                      ></div>
 
-                                    <ContextMenu
-                                      __placement="right-start"
-                                      __offset={[16, 0]}
-                                      __interactive={true}
-                                    >
-                                      <button
-                                        class="w-full text-left text-[9px] px-2 py-1 rounded-sm hover:bg-[#2a2a2a]"
-                                        onclick={() => ensureDiff(entry, item)}
+                                      <ContextMenu
+                                        __placement="right-start"
+                                        __offset={[16, 0]}
+                                        __interactive={true}
                                       >
-                                        <div class="flex justify-between items-center">
-                                          <span class="text-[10px] text-[#ccc]"
-                                            >{formatDate(item.timestamp)}</span
-                                          >
-                                          <span class="text-[9px] text-[#555] font-mono"
-                                            >{formatBytes(item.size)}</span
-                                          >
-                                        </div>
-                                        <div class="flex items-center gap-2 mt-1">
-                                          {#if item.conflict}
-                                            <span
-                                              class="text-[8px] px-1 bg-rose-400/20 text-rose-300 rounded-[2px] border border-rose-400/40"
-                                              >{$_('Conflict')}</span
-                                            >
+                                        <button
+                                          class="w-full text-left text-[9px] px-2 py-1 rounded-sm hover:bg-[#2a2a2a]"
+                                          onclick={() => ensureDiff(entry, item)}
+                                        >
+                                          <div class="flex justify-between items-center">
+                                            <span class="text-[10px] text-[#ccc]">
+                                              {formatDate(item.timestamp)}
+                                            </span>
+                                            <span class="text-[9px] text-[#555] font-mono">
+                                              {formatBytes(item.size)}
+                                            </span>
+                                          </div>
+                                          <div class="flex items-center gap-2 mt-1">
+                                            {#if item.conflict}
+                                              <span
+                                                class="text-[8px] px-1 bg-rose-400/20 text-rose-300 rounded-[2px] border border-rose-400/40"
+                                              >
+                                                {$_('Conflict')}
+                                              </span>
+                                            {/if}
+                                            <span class="text-[8px] text-primary font-mono">
+                                              {item.checksum?.slice(0, 8)}
+                                            </span>
+                                          </div>
+                                        </button>
+
+                                        <div slot="content" class="version-diff-panel">
+                                          <div class="diff-header">
+                                            <div>
+                                              <div class="text-[11px] font-bold text-base-content">
+                                                {entry.name}
+                                              </div>
+                                              <div class="text-[9px] text-base-content/50">
+                                                {entry.relativePath}
+                                              </div>
+                                            </div>
+                                            <div class="text-[9px] text-base-content/40">
+                                              {formatDate(item.timestamp)}
+                                            </div>
+                                          </div>
+                                          {@const diffKey = `${entry.relativePath}:${item.timestamp}`}
+                                          {@const diffState = diffCache.get(diffKey)}
+
+                                          <div class="diff-meta">
+                                            <div class="diff-card">
+                                              <span>{$_('Current size')}</span>
+                                              <strong>{formatBytes(entry.size || 0)}</strong>
+                                            </div>
+                                            <div class="diff-card">
+                                              <span>{$_('Snapshot size')}</span>
+                                              <strong>{formatBytes(item.size || 0)}</strong>
+                                            </div>
+                                            <div class="diff-card">
+                                              <span>{$_('Delta')}</span>
+                                              <strong
+                                                class={delta.direction === 'up'
+                                                  ? 'text-emerald-300'
+                                                  : delta.direction === 'down'
+                                                    ? 'text-rose-300'
+                                                    : 'text-[#bbb]'}
+                                              >
+                                                {delta.delta === 0
+                                                  ? '—'
+                                                  : `${delta.delta > 0 ? '+' : ''}${formatBytes(Math.abs(delta.delta))}`}
+                                              </strong>
+                                            </div>
+                                          </div>
+
+                                          {#if diffState?.loading}
+                                            <div class="diff-note">
+                                              {$_('Building diff preview…')}
+                                            </div>
+                                          {:else if diffState?.error}
+                                            <div class="diff-note text-rose-300">
+                                              {diffState.error}
+                                            </div>
+                                          {:else if diffState?.rows?.length > 0}
+                                            <div class="diff-badges">
+                                              <span class="badge add">
+                                                +{diffState.stats?.added || 0}
+                                              </span>
+                                              <span class="badge remove">
+                                                -{diffState.stats?.removed || 0}
+                                              </span>
+                                              <span class="badge change">
+                                                ~{diffState.stats?.changed || 0}
+                                              </span>
+                                              <span class="badge baseline">
+                                                {diffState.baselineLabel}
+                                              </span>
+                                            </div>
+                                            <div class="diff-note">
+                                              {$_(
+                                                'Baseline uses the last synced snapshot stored locally.'
+                                              )}
+                                            </div>
+
+                                            <div class="diff-table">
+                                              <div class="diff-table-header">
+                                                <span>{$_('Baseline')}</span>
+                                                <span>{$_('Current')}</span>
+                                              </div>
+                                              <div class="diff-table-body">
+                                                {#each diffState.rows as row}
+                                                  <div class={`diff-row ${row.type}`}>
+                                                    <div class="diff-cell left">
+                                                      <span class="line">{row.leftLine || ''}</span>
+                                                      <span class="text">
+                                                        {#if row.left}
+                                                          {@html escapeHtml(row.left)}
+                                                        {/if}
+                                                      </span>
+                                                    </div>
+                                                    <div class="diff-cell right">
+                                                      <span class="line">
+                                                        {row.rightLine || ''}
+                                                      </span>
+                                                      <span class="text">
+                                                        {#if row.right}
+                                                          {@html escapeHtml(row.right)}
+                                                        {/if}
+                                                      </span>
+                                                    </div>
+                                                  </div>
+                                                {/each}
+                                              </div>
+                                            </div>
+                                          {:else if diffState?.truncated}
+                                            <div class="diff-note">
+                                              {$_('Diff preview truncated for large files.')}
+                                            </div>
+                                          {:else}
+                                            <div class="diff-note">
+                                              {$_(
+                                                'Diff not available yet. Click again to refresh.'
+                                              )}
+                                            </div>
                                           {/if}
-                                          <span class="text-[8px] text-primary font-mono">
-                                            {item.checksum?.slice(0, 8)}
-                                          </span>
-                                        </div>
-                                      </button>
-
-                                      <div slot="content" class="version-diff-panel">
-                                        <div class="diff-header">
-                                          <div>
-                                            <div class="text-[11px] font-bold text-base-content">
-                                              {entry.name}
-                                            </div>
-                                            <div class="text-[9px] text-base-content/50">
-                                              {entry.relativePath}
-                                            </div>
-                                          </div>
-                                          <div class="text-[9px] text-base-content/40">
-                                            {formatDate(item.timestamp)}
-                                          </div>
-                                        </div>
-                                        {@const diffKey = `${entry.relativePath}:${item.timestamp}`}
-                                        {@const diffState = diffCache.get(diffKey)}
-
-                                        <div class="diff-meta">
-                                          <div class="diff-card">
-                                            <span>{$_('Current size')}</span>
-                                            <strong>{formatBytes(entry.size || 0)}</strong>
-                                          </div>
-                                          <div class="diff-card">
-                                            <span>{$_('Snapshot size')}</span>
-                                            <strong>{formatBytes(item.size || 0)}</strong>
-                                          </div>
-                                          <div class="diff-card">
-                                            <span>{$_('Delta')}</span>
-                                            <strong
-                                              class={delta.direction === 'up'
-                                                ? 'text-emerald-300'
-                                                : delta.direction === 'down'
-                                                  ? 'text-rose-300'
-                                                  : 'text-[#bbb]'}
-                                            >
-                                              {delta.delta === 0
-                                                ? '—'
-                                                : `${delta.delta > 0 ? '+' : ''}${formatBytes(Math.abs(delta.delta))}`}
-                                            </strong>
-                                          </div>
-                                        </div>
-
-                                        {#if diffState?.loading}
-                                          <div class="diff-note">
-                                            {$_('Building diff preview…')}
-                                          </div>
-                                        {:else if diffState?.error}
-                                          <div class="diff-note text-rose-300">
-                                            {diffState.error}
-                                          </div>
-                                        {:else if diffState?.rows?.length > 0}
-                                          <div class="diff-badges">
-                                            <span class="badge add"
-                                              >+{diffState.stats?.added || 0}</span
-                                            >
-                                            <span class="badge remove"
-                                              >-{diffState.stats?.removed || 0}</span
-                                            >
-                                            <span class="badge change"
-                                              >~{diffState.stats?.changed || 0}</span
-                                            >
-                                            <span class="badge baseline"
-                                              >{diffState.baselineLabel}</span
-                                            >
-                                          </div>
-                                          <div class="diff-note">
-                                            {$_(
-                                              'Baseline uses the last synced snapshot stored locally.'
-                                            )}
-                                          </div>
-
-                                          <div class="diff-table">
-                                            <div class="diff-table-header">
-                                              <span>{$_('Baseline')}</span>
-                                              <span>{$_('Current')}</span>
-                                            </div>
-                                            <div class="diff-table-body">
-                                              {#each diffState.rows as row}
-                                                <div class={`diff-row ${row.type}`}>
-                                                  <div class="diff-cell left">
-                                                    <span class="line">{row.leftLine || ''}</span>
-                                                    <span class="text">
-                                                      {#if row.left}
-                                                        {@html escapeHtml(row.left)}
-                                                      {/if}
-                                                    </span>
-                                                  </div>
-                                                  <div class="diff-cell right">
-                                                    <span class="line">{row.rightLine || ''}</span>
-                                                    <span class="text">
-                                                      {#if row.right}
-                                                        {@html escapeHtml(row.right)}
-                                                      {/if}
-                                                    </span>
-                                                  </div>
-                                                </div>
-                                              {/each}
-                                            </div>
-                                          </div>
-                                        {:else if diffState?.truncated}
-                                          <div class="diff-note">
-                                            {$_('Diff preview truncated for large files.')}
-                                          </div>
-                                        {:else}
-                                          <div class="diff-note">
-                                            {$_('Diff not available yet. Click again to refresh.')}
-                                          </div>
-                                        {/if}
-                                        <div class="diff-actions">
-                                          {#if item.conflict}
+                                          <div class="diff-actions">
+                                            {#if item.conflict}
+                                              <button
+                                                class="diff-btn ghost"
+                                                onclick={() => resolveConflictRemote(item)}
+                                              >
+                                                {$_('Use remote')}
+                                              </button>
+                                              <button
+                                                class="diff-btn ghost"
+                                                onclick={resolveConflictLocal}
+                                              >
+                                                {$_('Keep local')}
+                                              </button>
+                                            {/if}
                                             <button
-                                              class="diff-btn ghost"
-                                              onclick={() => resolveConflictRemote(item)}
+                                              class="diff-btn"
+                                              onclick={() => mergeSelectedSnapshot(item)}
                                             >
-                                              {$_('Use remote')}
+                                              {$_('Merge snapshot')}
                                             </button>
                                             <button
                                               class="diff-btn ghost"
-                                              onclick={resolveConflictLocal}
+                                              onclick={() => handleRollback(entry, item)}
                                             >
-                                              {$_('Keep local')}
+                                              {$_('Apply now')}
                                             </button>
-                                          {/if}
-                                          <button
-                                            class="diff-btn"
-                                            onclick={() => mergeSelectedSnapshot(item)}
-                                          >
-                                            {$_('Merge snapshot')}
-                                          </button>
-                                          <button
-                                            class="diff-btn ghost"
-                                            onclick={() => handleRollback(entry, item)}
-                                          >
-                                            {$_('Apply now')}
-                                          </button>
+                                          </div>
                                         </div>
-                                      </div>
-                                    </ContextMenu>
-                                  </div>
-                                {/each}
-                              </div>
-                            {/if}
+                                      </ContextMenu>
+                                    </div>
+                                  {/each}
+                                </div>
+                              {/if}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    {/if}
-                  </div>
-                {/if}
-              </div>
-            {/each}
-          </div>
-        {/if}
-      </div>
-
-      <div class="border-t bg-base-400 bg-base-100">
-        <div class="flex items-center justify-between px-3 py-2">
-          <div class="text-[10px] uppercase tracking-widest text-[#aaa]">{$_('History')}</div>
-          {#if getSelectedFile()}
-            <div class="flex gap-2 text-[#777]">
-              <button class="hover:text-base-content" title={$_('Rename')} onclick={renameSelected}>
-                <i class={'ph-bold i-icon ph-pencil-simple text-[12px]'}></i>
-              </button>
-            </div>
-          {/if}
-        </div>
-        <div class="max-h-[160px] overflow-y-auto custom-scrollbar px-3 pb-3">
-          {#if !getSelectedFile()}
-            <div class="text-[10px] text-[#666]">
-              {$_('Select a file to see its history timeline.')}
-            </div>
-          {:else if historyEntries.length === 0}
-            <div class="text-[10px] text-[#666]">
-              {$_('No history available for this file yet.')}
-            </div>
-          {:else}
-            <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
-              {#each getHistoryForSelected() as step}
-                <div class="relative">
-                  <div
-                    class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${step.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
-                  ></div>
-                  <div class="flex flex-col">
-                    <div class="flex justify-between items-center">
-                      <span class="text-[10px] text-[#ccc]">{formatDate(step.timestamp)}</span>
-                      <span class="text-[9px] text-[#555] font-mono">{formatBytes(step.size)}</span>
-                    </div>
-                    <div class="flex items-center gap-2 mt-1">
-                      {#if step.conflict}
-                        <span
-                          class="text-[8px] px-1 bg-rose-400/20 text-rose-300 rounded-[2px] border border-rose-400/40"
-                          >{$_('Conflict')}</span
-                        >
-                        <button
-                          class="text-[9px] text-rose-200 hover:text-base-content"
-                          onclick={() => resolveConflictRemote(step)}
-                        >
-                          {$_('Use remote')}
-                        </button>
-                        <button
-                          class="text-[9px] text-emerald-200 hover:text-base-content"
-                          onclick={resolveConflictLocal}
-                        >
-                          {$_('Keep local')}
-                        </button>
-                      {/if}
-                      {#if !step.conflict}
-                        <button
-                          class="text-[9px] text-primary hover:text-base-content"
-                          onclick={() => mergeSelectedSnapshot(step)}
-                        >
-                          {$_('Merge snapshot')}
-                        </button>
                       {/if}
                     </div>
-                  </div>
+                  {/if}
                 </div>
               {/each}
             </div>
           {/if}
         </div>
-      </div>
+
+        <div class="border-t bg-base-400 bg-base-100">
+          <div class="flex items-center justify-between px-3 py-2">
+            <div class="text-[10px] uppercase tracking-widest text-[#aaa]">{$_('History')}</div>
+            {#if getSelectedFile()}
+              <div class="flex gap-2 text-[#777]">
+                <button
+                  class="hover:text-base-content"
+                  title={$_('Rename')}
+                  onclick={renameSelected}
+                >
+                  <i class={'ph-bold i-icon ph-pencil-simple text-[12px]'}></i>
+                </button>
+              </div>
+            {/if}
+          </div>
+          <div class="max-h-[160px] overflow-y-auto custom-scrollbar px-3 pb-3">
+            {#if !getSelectedFile()}
+              <div class="text-[10px] text-[#666]">
+                {$_('Select a file to see its history timeline.')}
+              </div>
+            {:else if historyEntries.length === 0}
+              <div class="text-[10px] text-[#666]">
+                {$_('No history available for this file yet.')}
+              </div>
+            {:else}
+              <div class="relative border-l border-[#333] ml-2 pl-4 space-y-4">
+                {#each getHistoryForSelected() as step}
+                  <div class="relative">
+                    <div
+                      class={`absolute -left-[21.5px] top-1 w-2.5 h-2.5 rounded-full border-2 border-[#1e1e1e] ${step.conflict ? 'bg-rose-400' : 'bg-[#555]'}`}
+                    ></div>
+                    <div class="flex flex-col">
+                      <div class="flex justify-between items-center">
+                        <span class="text-[10px] text-[#ccc]">{formatDate(step.timestamp)}</span>
+                        <span class="text-[9px] text-[#555] font-mono">
+                          {formatBytes(step.size)}
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-2 mt-1">
+                        {#if step.conflict}
+                          <span
+                            class="text-[8px] px-1 bg-rose-400/20 text-rose-300 rounded-[2px] border border-rose-400/40"
+                          >
+                            {$_('Conflict')}
+                          </span>
+                          <button
+                            class="text-[9px] text-rose-200 hover:text-base-content"
+                            onclick={() => resolveConflictRemote(step)}
+                          >
+                            {$_('Use remote')}
+                          </button>
+                          <button
+                            class="text-[9px] text-emerald-200 hover:text-base-content"
+                            onclick={resolveConflictLocal}
+                          >
+                            {$_('Keep local')}
+                          </button>
+                        {/if}
+                        {#if !step.conflict}
+                          <button
+                            class="text-[9px] text-primary hover:text-base-content"
+                            onclick={() => mergeSelectedSnapshot(step)}
+                          >
+                            {$_('Merge snapshot')}
+                          </button>
+                        {/if}
+                      </div>
+                    </div>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        </div>
       {/if}
     </section>
   {:else}
     <section class="flex flex-col h-full bg-base-200">
-      <div
-        class="flex items-center justify-between px-3 py-2 bg-base-200 border-b bg-base-400"
-      >
+      <div class="flex items-center justify-between px-3 py-2 bg-base-200 border-b bg-base-400">
         <div class="flex items-center gap-2">
           <i class={'ph-bold i-icon ph-folder text-primary text-[14px]'}></i>
           <div class="flex flex-col">
-            <span class="text-[10px] font-bold uppercase tracking-widest text-base-content"
-              >{$_('File Manager')}</span
-            >
+            <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
+              {$_('File Manager')}
+            </span>
             <span class="text-[9px] text-[#888]">{getDocLabel()}</span>
           </div>
         </div>
@@ -1516,9 +1543,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
         </div>
       </div>
 
-      <div
-        class="px-3 py-2 border-b bg-base-400 bg-[#2f2f2f] text-[9px] text-[#888] space-y-1"
-      >
+      <div class="px-3 py-2 border-b bg-base-400 bg-[#2f2f2f] text-[9px] text-[#888] space-y-1">
         <div class="flex items-center gap-2">
           <span class="text-[#aaa]">{$_('Path:')}</span>
           <span class="truncate">{getDocDisplayPath()}</span>
@@ -1569,7 +1594,9 @@ import { nodeApi } from '../../../../../utils/shims/node'
             <div class="rounded-sm border border-[#303030] bg-[#242424] p-2">
               <div class="flex items-center justify-between">
                 <div class="flex flex-col">
-                  <span class="text-[10px] text-base-content">{formatShortDate(snap.createdAt)}</span>
+                  <span class="text-[10px] text-base-content">
+                    {formatShortDate(snap.createdAt)}
+                  </span>
                   <span class="text-[9px] text-[#666]">
                     {formatBytes(snap.size)} · {formatShortDate(snap.modTime)}
                   </span>

@@ -65,8 +65,7 @@
     excludeExt?: string[]
     displayHiddenFiles?: boolean
     readDirHandler?:
-      | ((dirPath: string, options?: Record<string, any>) => Promise<FileNode[]>)
-      | null
+      ((dirPath: string, options?: Record<string, any>) => Promise<FileNode[]>) | null
     allowDragDrop?: boolean
     dragOverPath?: string | null
     dropPlacement?: 'before' | 'after'
@@ -477,9 +476,9 @@
           <div
             class="absolute left-0 top-full mt-0.5 z-20 px-1.5 py-0.5 rounded bg-rose-900 border border-rose-500 shadow-xl"
           >
-            <span class="text-[9px] text-rose-100 whitespace-nowrap"
-              >{$_('Name already exists')}</span
-            >
+            <span class="text-[9px] text-rose-100 whitespace-nowrap">
+              {$_('Name already exists')}
+            </span>
           </div>
         {/if}
       {:else}
@@ -596,9 +595,9 @@
               <div
                 class="absolute left-0 top-full mt-0.5 z-20 px-1.5 py-0.5 rounded bg-rose-900 border border-rose-500 shadow-xl"
               >
-                <span class="text-[9px] text-rose-100 whitespace-nowrap"
-                  >{$_('Name already exists')}</span
-                >
+                <span class="text-[9px] text-rose-100 whitespace-nowrap">
+                  {$_('Name already exists')}
+                </span>
               </div>
             {/if}
           </div>

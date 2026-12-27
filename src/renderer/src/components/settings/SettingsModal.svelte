@@ -18,18 +18,38 @@
 
   const tabs: { id: SettingsTabId; labelKey: string; icon: string; hintKey: string }[] = [
     { id: 'general', labelKey: 'General', icon: 'ph-gear', hintKey: 'Core workspace defaults' },
-    { id: 'appearance', labelKey: 'Appearance', icon: 'ph-paint-brush', hintKey: 'Themes and visuals' },
+    {
+      id: 'appearance',
+      labelKey: 'Appearance',
+      icon: 'ph-paint-brush',
+      hintKey: 'Themes and visuals'
+    },
     { id: 'page', labelKey: 'Page', icon: 'ph-files', hintKey: 'Page setup and pagination' },
     { id: 'layout', labelKey: 'Layout', icon: 'ph-columns', hintKey: 'Canvas and guides' },
     { id: 'proofing', labelKey: 'Proofing', icon: 'ph-spell-check', hintKey: 'Writing assistance' },
     { id: 'save', labelKey: 'Save', icon: 'ph-floppy-disk', hintKey: 'Auto save and backups' },
-    { id: 'collaboration', labelKey: 'Collaboration', icon: 'ph-users-three', hintKey: 'Live co-authoring' },
-    { id: 'accessibility', labelKey: 'Accessibility', icon: 'ph-universal-access', hintKey: 'Visibility and motion' },
+    {
+      id: 'collaboration',
+      labelKey: 'Collaboration',
+      icon: 'ph-users-three',
+      hintKey: 'Live co-authoring'
+    },
+    {
+      id: 'accessibility',
+      labelKey: 'Accessibility',
+      icon: 'ph-universal-access',
+      hintKey: 'Visibility and motion'
+    },
     { id: 'privacy', labelKey: 'Privacy', icon: 'ph-shield-check', hintKey: 'Security and data' },
     { id: 'updates', labelKey: 'Updates', icon: 'ph-arrow-circle-up', hintKey: 'Release channels' },
     { id: 'shortcuts', labelKey: 'Shortcuts', icon: 'ph-command', hintKey: 'Keyboard bindings' },
     { id: 'advanced', labelKey: 'Advanced', icon: 'ph-sliders', hintKey: 'Performance and labs' },
-    { id: 'sovereignty', labelKey: 'Sovereignty', icon: 'ph-globe-hemisphere-west', hintKey: 'Data locality and migration' }
+    {
+      id: 'sovereignty',
+      labelKey: 'Sovereignty',
+      icon: 'ph-globe-hemisphere-west',
+      hintKey: 'Data locality and migration'
+    }
   ]
 
   const tabComponents: Record<SettingsTabId, typeof GeneralSettings> = {

@@ -29,14 +29,7 @@
 
   type StyleTab = 'styles' | 'paragraph' | 'lists'
   type StylePresetId =
-    | 'normal'
-    | 'noSpacing'
-    | 'title'
-    | 'subtitle'
-    | 'heading1'
-    | 'heading2'
-    | 'heading3'
-    | 'quote'
+    'normal' | 'noSpacing' | 'title' | 'subtitle' | 'heading1' | 'heading2' | 'heading3' | 'quote'
 
   type StylePreset = {
     id: StylePresetId
@@ -428,11 +421,11 @@
             <div class="section border-t pt-4">
               <div class="adobe-grid-2">
                 <button on:click={() => run(() => GenericFormatingEditorCommands.indent())}>
-                  <i class="ph-bold ph-text-indent"></i>{$_('INDENT')}</button
-                >
+                  <i class="ph-bold ph-text-indent"></i>{$_('INDENT')}
+                </button>
                 <button on:click={() => run(() => GenericFormatingEditorCommands.outdent())}>
-                  <i class="ph-bold ph-text-outdent"></i>{$_('OUTDENT')}</button
-                >
+                  <i class="ph-bold ph-text-outdent"></i>{$_('OUTDENT')}
+                </button>
               </div>
             </div>
           {/if}
@@ -445,26 +438,26 @@
                   on:click={() => run(() => GenericFormatingEditorCommands.bulletList())}
                   class:is-active={activeEditor?.isActive('bulletList')}
                 >
-                  <i class="ph-bold ph-list-bullets"></i>{$_('BULLETS')}</button
-                >
+                  <i class="ph-bold ph-list-bullets"></i>{$_('BULLETS')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.orderedList())}
                   class:is-active={activeEditor?.isActive('orderedList')}
                 >
-                  <i class="ph-bold ph-list-numbers"></i>{$_('NUMBERED')}</button
-                >
+                  <i class="ph-bold ph-list-numbers"></i>{$_('NUMBERED')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.taskList())}
                   class:is-active={activeEditor?.isActive('taskList')}
                 >
-                  <i class="ph-bold ph-list-checks"></i>{$_('CHECKLIST')}</button
-                >
+                  <i class="ph-bold ph-list-checks"></i>{$_('CHECKLIST')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.blockquote())}
                   class:is-active={activeEditor?.isActive('blockquote')}
                 >
-                  <i class="ph-bold ph-quotes"></i>{$_('BLOCKQUOTE')}</button
-                >
+                  <i class="ph-bold ph-quotes"></i>{$_('BLOCKQUOTE')}
+                </button>
               </div>
             </div>
 
@@ -472,13 +465,14 @@
               <div class="section highlight-box">
                 <span class="section-label text-base-300">{$_('TABLE_CONTEXT_ACTIVE')}</span>
                 <div class="adobe-grid-2 mt-2">
-                  <button on:click={() => run(() => GenericFormatingEditorCommands.addRowAfter())}
-                    ><i class="ph-bold ph-rows"></i>{$_('+ROW')}</button
-                  >
+                  <button on:click={() => run(() => GenericFormatingEditorCommands.addRowAfter())}>
+                    <i class="ph-bold ph-rows"></i>{$_('+ROW')}
+                  </button>
                   <button
                     on:click={() => run(() => GenericFormatingEditorCommands.addColumnAfter())}
-                    ><i class="ph-bold ph-columns"></i>{$_('+COL')}</button
                   >
+                    <i class="ph-bold ph-columns"></i>{$_('+COL')}
+                  </button>
                 </div>
               </div>
             {/if}

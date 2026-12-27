@@ -1,7 +1,10 @@
 <script lang="ts">
   const _ = (key: string) => key
 
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
 
   let { compact = false } = $props()
 
@@ -16,7 +19,10 @@
     items: RibbonItem[]
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -37,7 +43,7 @@
     { id: 'mono', label: _('Mono'), fill: '#0f172a', stroke: '#e2e8f0', effect: 'none' }
   ]
 
-  const applyShapeStyle = (style: typeof shapeStyles[number]) => {
+  const applyShapeStyle = (style: (typeof shapeStyles)[number]) => {
     GenericFormatingEditorCommands.setShapeFill(style.fill)
     GenericFormatingEditorCommands.setShapeOutline(style.stroke)
     GenericFormatingEditorCommands.setShapeEffects(style.effect)
@@ -210,7 +216,9 @@
     border-radius: 6px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-style-card:hover {
