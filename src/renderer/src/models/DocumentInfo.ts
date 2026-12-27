@@ -141,6 +141,7 @@ export class DocumentConfiguration {
   security?: DocumentSecurityConfiguration | null
   exports?: DocumentExportRecord[] | null
   form?: DocumentFormConfiguration | null
+  language?: string | null // BCP 47 tag of the main file's text
 
   // zoomLevel: number
   // activeRibbon?: keyof typeof RibbonType | null
@@ -152,6 +153,7 @@ export class DocumentConfiguration {
     security?: DocumentSecurityConfiguration | null
     exports?: DocumentExportRecord[] | null
     form?: DocumentFormConfiguration | null
+    language?: string | null
   }) {
     this.pagination = params.pagination
     this.restrictionRules = params.restrictionRules ?? null
@@ -159,6 +161,7 @@ export class DocumentConfiguration {
     this.security = params.security ?? null
     this.exports = params.exports ?? null
     this.form = params.form ?? null
+    this.language = params.language ?? null
   }
 
   /**
@@ -180,7 +183,8 @@ export class DocumentConfiguration {
       reviewSettings: this.reviewSettings,
       security: this.security,
       exports: this.exports ?? [],
-      form: this.form ?? null
+      form: this.form ?? null,
+      language: this.language ?? null
     }
   }
 
@@ -220,7 +224,8 @@ export class DocumentConfiguration {
       reviewSettings: json.reviewSettings ?? null,
       security: json.security ?? null,
       exports: Array.isArray(json.exports) ? json.exports : [],
-      form: json.form ?? null
+      form: json.form ?? null,
+      language: typeof json.language === 'string' ? json.language : null
     })
   }
 }
