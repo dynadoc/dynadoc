@@ -2161,7 +2161,7 @@
               </tr>
               {#if _expandedAdvancedVarId === v.name}
                 <tr class="bg-[#2c2c2c]">
-                  <td colspan="5" class="px-3 py-3 border-t border-[#1f1f1f]">
+                  <td colspan="6" class="px-3 py-3 border-t border-[#1f1f1f]">
                     {#if isTranslatableType(v.rawValue?.type)}
                       <!-- Kept in view: the table is wider than the panel. -->
                       <div class="sticky left-2 mb-3 w-60">
