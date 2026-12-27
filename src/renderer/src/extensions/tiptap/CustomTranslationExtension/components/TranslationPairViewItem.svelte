@@ -21,12 +21,12 @@
   //   const fs = nodeApi?.fs
   //   const path = nodeApi?.path
   // --- Runes (Svelte 5) ---
-  //   interface Props {
-  //     __items: TranslationUnit[]
-  //     __filePath: string
-  //     __translatedFilePath: string
-  //   }
-  //   let { __items = $bindable([]), __filePath, __translatedFilePath }: Props = $props()
+  interface Props {
+    __items: TranslationUnit[]
+    __filePath: string
+    __translatedFilePath: string
+  }
+  let { __items = $bindable([]), __filePath, __translatedFilePath }: Props = $props()
 
   let _editorId = `pair-${__translatedFilePath}`
   let staleNodeIds = $state(new Set<string>())

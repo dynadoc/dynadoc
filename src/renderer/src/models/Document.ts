@@ -1022,7 +1022,15 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       return null
     }
 
-    const isDir = (await nodeApi.fsPromises.lstat(filePath)).isDirectory()
+    // The web bridge answers a plain object: a flag, not Node's method.
+    const stat = (await nodeApi.fsPromises.lstat(filePath)) as {
+      isDirectory?: boolean | (() => boolean)
+      isDir?: boolean
+    } | null
+    const isDir =
+      typeof stat?.isDirectory === 'function'
+        ? stat.isDirectory()
+        : Boolean(stat?.isDirectory || stat?.isDir)
     const fileDir = isDir ? filePath : nodeApi.path.dirname(filePath)
     const baseName = isDir
       ? 'document'
