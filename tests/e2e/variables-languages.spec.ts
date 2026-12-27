@@ -64,7 +64,7 @@ async function answerConverter(page: Page): Promise<void> {
   })
 }
 
-/** The text sent to the converter by the export buttons of the title bar. */
+/** The text sent to the converter by the export buttons, with its line breaks. */
 async function exported(page: Page, format: 'Word' | 'ODT'): Promise<string> {
   const word = page.locator('button:has(i.ph-file-doc)').first()
   const conversions = (): Promise<string[]> =>
@@ -74,10 +74,52 @@ async function exported(page: Page, format: 'Word' | 'ODT'): Promise<string> {
   await expect.poll(async () => (await conversions()).length).toBe(before + 1)
   await page.getByRole('button', { name: 'OK', exact: true }).click()
   const html = (await conversions())[before]
-  return page.evaluate(
-    (source) => new DOMParser().parseFromString(source, 'text/html').body.textContent ?? '',
-    html
-  )
+  return page.evaluate((source) => {
+    const { body } = new DOMParser().parseFromString(source, 'text/html')
+    body.querySelectorAll('br').forEach((br) => br.replaceWith('\n'))
+    return body.textContent ?? ''
+  }, html)
+}
+
+/** Replaces the text of the rich text editor on display; Enter between lines. */
+async function writeRichText(page: Page, ...lines: string[]): Promise<void> {
+  const box = page.locator('.modal-box').filter({ visible: true })
+  await box.locator('.ProseMirror').click()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Backspace')
+  for (const [i, line] of lines.entries()) {
+    if (i) await page.keyboard.press('Enter')
+    await page.keyboard.type(line)
+  }
+  await box.getByRole('button', { name: 'Save' }).click()
+}
+
+/** Creates a rich text variable in the open inspector. */
+async function createRichText(page: Page, name: string, ...lines: string[]): Promise<void> {
+  const pane = inspector(page)
+  await pane
+    .getByPlaceholder(/^Variable Name/)
+    .filter({ visible: true })
+    .fill(name)
+  await pane
+    .locator('select:has(option[value="richtext"])')
+    .filter({ visible: true })
+    .first()
+    .selectOption('richtext')
+  await pane.getByRole('button', { name: 'Compose Rich Text...' }).filter({ visible: true }).click()
+  await writeRichText(page, ...lines)
+  await pane.getByRole('button', { name: 'Add', exact: true }).filter({ visible: true }).click()
+}
+
+/** Types `@name` at the caret and picks the variable of that name. */
+async function insertVariable(page: Page, name: string): Promise<void> {
+  await typeKeys(page, ` @${name}`)
+  await expect(
+    variableMenu(page)
+      .getByRole('option', { name: new RegExp(`@?${name}`) })
+      .first()
+  ).toBeVisible()
+  await page.keyboard.press('Enter')
 }
 
 /** Opens the settings of a variable; its values must be in view without scrolling. */
@@ -171,39 +213,12 @@ test('a chip shows the value of the language of its text', async ({ page }) => {
 
 test('a rich text value emptied in a language gives the default again', async ({ page }) => {
   const editor = await newTextDocument(page)
-  const write = async (text: string): Promise<void> => {
-    const box = page.locator('.modal-box').filter({ visible: true })
-    await box.locator('.ProseMirror').click()
-    await page.keyboard.press('Control+A')
-    await page.keyboard.press('Backspace')
-    await page.keyboard.type(text)
-    await box.getByRole('button', { name: 'Save' }).click()
-  }
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
   await page.getByRole('button', { name: 'Variables Manager' }).click()
-  const pane = inspector(page)
-  await pane.getByLabel('Document language').selectOption('fr')
-  await pane
-    .getByPlaceholder(/^Variable Name/)
-    .filter({ visible: true })
-    .fill('salut')
-  await pane
-    .locator('select:has(option[value="richtext"])')
-    .filter({ visible: true })
-    .first()
-    .selectOption('richtext')
-  await pane.getByRole('button', { name: 'Compose Rich Text...' }).filter({ visible: true }).click()
-  await write('Hello')
-  await pane.getByRole('button', { name: 'Add', exact: true }).filter({ visible: true }).click()
-
+  await inspector(page).getByLabel('Document language').selectOption('fr')
+  await createRichText(page, 'salut', 'Hello')
   await editor.click()
-  await typeKeys(page, 'x @salut')
-  await expect(
-    variableMenu(page)
-      .getByRole('option', { name: /@?salut/ })
-      .first()
-  ).toBeVisible()
-  await page.keyboard.press('Enter')
+  await insertVariable(page, 'salut')
   const chip = editor.locator('span[data-variable="salut"]')
   await expect(chip).toHaveText('Hello')
 
@@ -211,9 +226,60 @@ test('a rich text value emptied in a language gives the default again', async ({
   await values(page).getByLabel('Add a language').selectOption('fr')
   const french = values(page).getByRole('button', { name: 'Value in français', exact: true })
   await french.click()
-  await write('Bonjour')
+  await writeRichText(page, 'Bonjour')
   await expect(chip).toHaveText('Bonjour')
   await french.click()
-  await write('')
+  await writeRichText(page, '')
   await expect(chip).toHaveText('Hello')
+})
+
+test('an export writes the text that the chips show', async ({ page }) => {
+  await answerConverter(page)
+  const editor = await newTextDocument(page)
+  const chip = (name: string): Locator => editor.locator(`span[data-variable="${name}"]`)
+  await typeKeys(page, '@codepostal')
+  await createVariableFromMenu(page, '01234')
+  await typeKeys(page, ' @zero')
+  await createVariableFromMenu(page, '0')
+  await typeKeys(page, ' @montant')
+  await createVariableFromMenu(page, '1234.5')
+
+  await page.getByRole('button', { name: 'Show right sidebar' }).click()
+  await page.getByRole('button', { name: 'Variables Manager' }).click()
+  await inspector(page).getByPlaceholder('Filter variables...').fill('montant')
+  await inspector(page)
+    .locator('tbody select:has(option[value="#,##0.00"])')
+    .filter({ visible: true })
+    .first()
+    .selectOption('#,##0.00')
+  await expect(chip('codepostal')).toHaveText('01234')
+  await expect(chip('zero')).toHaveText('0')
+  await expect(chip('montant')).toHaveText('1,234.50')
+
+  await createRichText(page, 'adresse', 'Acme SA', 'Rue du Lac 1', '1000 Lausanne')
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await insertVariable(page, 'adresse')
+  await expect(chip('adresse').locator('p')).toHaveText([
+    'Acme SA',
+    'Rue du Lac 1',
+    '1000 Lausanne'
+  ])
+
+  for (const format of ['Word', 'ODT'] as const) {
+    const text = await exported(page, format)
+    expect(text).toMatch(/01234\s+0\s+1,234\.50/)
+    expect(text).toContain('Acme SA\nRue du Lac 1\n1000 Lausanne')
+    expect(text).not.toContain('#REF!')
+  }
+
+  // Only a variable that does not exist is an error.
+  await inspector(page).getByPlaceholder('Filter variables...').fill('')
+  await editor.evaluate((element) => {
+    type Insert = (content: unknown) => void
+    const { commands } = (element as HTMLElement & { editor: { commands: Record<string, Insert> } })
+      .editor
+    commands.insertContent({ type: 'variable', attrs: { name: 'absente' } })
+  })
+  expect((await exported(page, 'Word')).match(/#REF!/g)).toHaveLength(1)
 })
