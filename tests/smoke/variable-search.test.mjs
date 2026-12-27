@@ -199,6 +199,22 @@ try {
     brief(suggest(['<p>chez Jean Paul Martin hier</p>', '<p>avec Jean Paul Martin demain</p>'])),
     [['Jean Paul Martin', 2, 2]]
   )
+  const signed = '<p>Signé par ACME SARL</p>'
+  check(
+    'a repeated line gives way to the typed value it holds',
+    brief(suggest([signed, signed, '<p>Autre page</p>'])),
+    [['ACME SARL', 2, 2]]
+  )
+  check(
+    'but is listed too when that value is also found elsewhere',
+    brief(
+      suggest([`${signed}<p>Contrat avec ACME SARL</p>`, `${signed}<p>Facture pour ACME SARL</p>`])
+    ),
+    [
+      ['ACME SARL', 4, 2],
+      ['Signé par ACME SARL', 2, 2]
+    ]
+  )
   check(
     'a phrase of common words is not a value',
     suggest(['<p>Il est dans le cas de ce qui</p>', '<p>Or dans le cas de ce que</p>']),
