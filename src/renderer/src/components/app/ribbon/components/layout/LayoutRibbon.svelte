@@ -544,7 +544,7 @@
     width: 56px;
     border-radius: 6px;
     border: 1px solid var(--line);
-    background: rgba(15, 23, 42, 0.8);
+    background: var(--field);
     color: var(--text);
     padding: 2px 6px;
   }

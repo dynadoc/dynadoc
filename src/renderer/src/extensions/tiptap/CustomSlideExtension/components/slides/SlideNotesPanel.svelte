@@ -204,7 +204,7 @@
   .notes-tabs button.active {
     background: color-mix(in srgb, var(--accent) 20%, transparent);
     border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-    color: #fff;
+    color: var(--text);
   }
 
   .notes-input,
@@ -215,7 +215,7 @@
     padding: 10px 12px;
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: rgba(17, 24, 39, 0.6);
+    background: var(--field);
     color: var(--text);
     resize: vertical;
   }
@@ -267,7 +267,7 @@
     padding: 10px 12px;
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: rgba(15, 23, 42, 0.7);
+    background: var(--panel);
   }
 
   .comment-card[data-resolved='true'] {

@@ -1658,7 +1658,7 @@
 
   :global(.version-diff-panel) {
     width: 520px;
-    background: rgba(26, 26, 26, 0.95);
+    background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 14px;
     padding: 12px;
@@ -1698,7 +1698,7 @@
 
   :global(.version-diff-panel .diff-card strong) {
     font-size: 12px;
-    color: #fff;
+    color: var(--text);
   }
 
   :global(.version-diff-panel .diff-badges) {
@@ -1719,17 +1719,17 @@
 
   :global(.version-diff-panel .badge.add) {
     background: rgba(52, 211, 153, 0.12);
-    color: #6ee7b7;
+    color: color-mix(in srgb, #059669 50%, var(--text));
   }
 
   :global(.version-diff-panel .badge.remove) {
     background: rgba(248, 113, 113, 0.15);
-    color: #fca5a5;
+    color: color-mix(in srgb, #dc2626 50%, var(--text));
   }
 
   :global(.version-diff-panel .badge.change) {
     background: rgba(251, 191, 36, 0.15);
-    color: #fcd34d;
+    color: color-mix(in srgb, #b45309 50%, var(--text));
   }
 
   :global(.version-diff-panel .badge.baseline) {
@@ -1741,7 +1741,7 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     overflow: hidden;
-    background: rgba(18, 18, 18, 0.7);
+    background: var(--field);
     margin-bottom: 10px;
   }
 

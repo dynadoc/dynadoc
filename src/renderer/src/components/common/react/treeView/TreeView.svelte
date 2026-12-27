@@ -3095,7 +3095,7 @@ Summary of the document.
     padding: 10px 14px;
     border-radius: 10px;
     border: 1px solid var(--line);
-    background: rgba(20, 20, 20, 0.95);
+    background: var(--panel);
     color: var(--text);
     font-size: 11px;
   }

@@ -383,7 +383,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 14px;
-    background: linear-gradient(180deg, rgba(22, 22, 22, 0.98), rgba(18, 18, 18, 0.92));
+    background: var(--panel);
     border-bottom: 1px solid var(--line);
   }
 
@@ -403,7 +403,7 @@
     font-weight: 800;
     text-transform: uppercase;
     background: rgba(0, 190, 172, 0.16);
-    color: #66f0e0;
+    color: var(--accent-text);
     border: 1px solid rgba(0, 190, 172, 0.35);
     padding: 2px 6px;
     border-radius: 10px;
