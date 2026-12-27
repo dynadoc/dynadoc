@@ -1,6 +1,7 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import TreeView from '../../../../common/react/treeView/TreeView.svelte'
+  import Platform from '../../../../../libs/platform'
   import { startAuth, withTimeout } from '../../../../../stores/auth.store'
   import { openAlertModal } from '../../../../../stores/alertModal.store'
   import { DriveActions } from '../../../../../utils/driveActions'
@@ -102,14 +103,17 @@
     return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[idx]}`
   }
 
-  // Files are read from the active drive only.
+  const isDesktop = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
+
+  // A scan reads files through `fs:*`: the active drive on the web, but the
+  // local disk on desktop, where this drive is remote and out of its reach.
   function folderMenuItems({ item }: { item: DriveNode }): Array<{
     icon: string
     label: string
     group: number
     action: () => void
   }> {
-    if (!item.isFolder || !isActive) return []
+    if (isDesktop || !item.isFolder || !isActive) return []
     return [
       {
         icon: 'ph-bold ph-brackets-curly',
