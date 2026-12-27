@@ -6,6 +6,10 @@
  * the "General" format: the stored value is right and the spreadsheet already
  * shows 01234, so a chip showing 1234 is a wrong value that looks fine. The
  * rule is the sheet's (toPlainNumber): only a plain decimal is a number.
+ *
+ * variableLanguage.utils.ts picks the value to show in a language: a missing
+ * translation must read as the default value, never as another language, and
+ * a variable without translations must come out untouched (dynadoc#145).
  */
 
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
@@ -153,10 +157,107 @@ check(
   '2030-01-02'
 )
 
+// --- values per language -----------------------------------------------------
+const languageModule = path.join(outDir, 'variableLanguage.utils.mjs')
+const languageBuild = spawnSync(
+  esbuild,
+  [
+    path.join(
+      repoRoot,
+      'src/renderer/src/extensions/tiptap/CustomVarExtension/utils/variableLanguage.utils.ts'
+    ),
+    '--platform=node',
+    '--format=esm',
+    '--log-level=warning',
+    `--outfile=${languageModule}`
+  ],
+  { encoding: 'utf-8' }
+)
+if (languageBuild.status !== 0) {
+  console.error(`[variable-format] FAIL: could not compile\n${languageBuild.stderr}`)
+  rmSync(outDir, { recursive: true, force: true })
+  process.exit(1)
+}
+const {
+  findTranslation,
+  normalizeTranslations,
+  parseTranslationPath,
+  resolveVariableValueForLanguage: inLanguage,
+  variableInLanguage
+} = await import(`file://${languageModule}`)
+
+const client = {
+  type: 'text',
+  value: 'Acme Ltd.',
+  translations: { fr: 'Acme SA', 'fr-CH': 'Acme Suisse SA' }
+}
+check(
+  'the exact tag, then its base, then the default',
+  ['fr-CH', 'fr-CA', 'fr', 'en', 'de-AT'].map((lang) => inLanguage(client, lang)),
+  ['Acme Suisse SA', 'Acme SA', 'Acme SA', 'Acme Ltd.', 'Acme Ltd.']
+)
+check('the case of a tag does not matter', inLanguage(client, 'FR-ch'), 'Acme Suisse SA')
+check(
+  'a base tag does not borrow a regional value',
+  inLanguage({ ...client, translations: { 'fr-CH': 'Acme Suisse SA' } }, 'fr'),
+  'Acme Ltd.'
+)
+check(
+  'no language gives the default',
+  ['', null, undefined].map((lang) => inLanguage(client, lang)),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.']
+)
+check(
+  'no translations, or an empty one, gives the default',
+  [undefined, {}, { fr: '' }].map((translations) => inLanguage({ ...client, translations }, 'fr')),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.']
+)
+check(
+  'types other than text and rich text ignore translations',
+  ['ai', 'file', 'datetime', 'richtext'].map((type) => inLanguage({ ...client, type }, 'fr')),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.', 'Acme SA']
+)
+check('the tag the value was found under', findTranslation(client, 'fr-CA')?.tag, 'fr')
+
+const variable = { value: 'Acme Ltd.', rawValue: { ...client, format: 'General' } }
+const inFrench = variableInLanguage(variable, 'fr')
+check(
+  'a translated variable keeps its other fields',
+  [inFrench.value, inFrench.rawValue.value, inFrench.rawValue.format],
+  ['Acme SA', 'Acme SA', 'General']
+)
+check('the stored variable is not changed', variable.rawValue.value, 'Acme Ltd.')
+check(
+  'without a translation it is the same object',
+  variableInLanguage(variable, 'en') === variable,
+  true
+)
+
+check(
+  'translations survive a save and reload',
+  normalizeTranslations(JSON.parse(JSON.stringify(normalizeTranslations(client.translations)))),
+  client.translations
+)
+check(
+  'only languages with a value are stored',
+  [normalizeTranslations({ fr: 'Acme SA', en: '', de: null }), normalizeTranslations({ fr: '' })],
+  [{ fr: 'Acme SA' }, undefined]
+)
+check(
+  'a translation file gives its locale, any other file none',
+  [
+    'home/doc/index.fr-FR.json',
+    'C:\\docs\\note.fr.json',
+    'home/doc/index.html',
+    'a/index.json'
+  ].map(parseTranslationPath),
+  [{ base: 'home/doc/index', locale: 'fr-FR' }, { base: 'C:/docs/note', locale: 'fr' }, null, null]
+)
+
 rmSync(outDir, { recursive: true, force: true })
 
 if (failures > 0) {
   console.error(`\n[variable-format] FAILED — ${failures} check(s) did not hold.`)
   process.exit(1)
 }
-console.log('\n[variable-format] OK — variable values keep their leading zeros')
+console.log('\n[variable-format] OK — variable values keep their zeros and their language')

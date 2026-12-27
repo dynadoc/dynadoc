@@ -1,4 +1,9 @@
-import { VariableManipulatorUtils } from '../stores/variableManipulator'
+import {
+  getEditorLanguage,
+  getVariable,
+  VariableManipulatorUtils
+} from '../stores/variableManipulator'
+import { findTranslation, variableInLanguage } from './variableLanguage.utils'
 
 type VariableLike = {
   value?: any
@@ -26,9 +31,11 @@ function stripHtml(value: string): string {
 
 export function getVariableDisplayValue(
   variable: VariableLike | null | undefined,
-  options?: { plainText?: boolean }
+  // `language`: the variable's value in that language, when it has one.
+  options?: { plainText?: boolean; language?: string }
 ): string {
   if (!variable) return ''
+  variable = variableInLanguage(variable, options?.language)
   const raw = variable.rawValue || {}
   const type = raw.type ?? inferVariableType(variable.value)
 
@@ -64,4 +71,28 @@ export function getVariableDisplayValue(
 
   const output = String(value ?? '')
   return options?.plainText ? stripHtml(output) : output
+}
+
+/** A variable's text in an editor, in the language that editor's text is in. */
+export function displayVariableIn(
+  nameOrId: string,
+  editorId: string,
+  options?: { plainText?: boolean }
+): string {
+  return getVariableDisplayValue(
+    { value: getVariable(nameOrId, editorId), rawValue: getVariable(nameOrId, editorId, false) },
+    { ...options, language: getEditorLanguage(editorId) }
+  )
+}
+
+/** What replaces a chip in an exported or printed document. */
+export function staticVariableText(nameOrId: string, editorId: string | null): string {
+  const raw = getVariable(nameOrId, editorId, false) as
+    | { type?: string; value?: unknown; translations?: unknown }
+    | undefined
+  const isPlainText = raw?.type === VariableManipulatorUtils.VAR_TYPE.text
+  if (raw && (!isPlainText || findTranslation(raw, getEditorLanguage(editorId)))) {
+    return displayVariableIn(nameOrId, editorId, { plainText: true })
+  }
+  return String(getVariable(nameOrId, editorId) || '#REF!')
 }

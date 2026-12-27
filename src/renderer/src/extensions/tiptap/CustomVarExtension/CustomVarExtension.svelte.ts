@@ -20,7 +20,8 @@ import {
   VariableManipulatorUtils,
   loadAndDefineVariablesOfAllOpenDocumentEditors,
   getVariableType,
-  getVariableId
+  getVariableId,
+  getEditorLanguage
 } from './stores/variableManipulator'
 import CustomVarExtensionVariableChipWidget from './components/CustomVarExtensionVariableChipWidget.svelte'
 import { plainTextValue } from './utils/sheetVariables.utils'
@@ -37,6 +38,7 @@ import {
   variableParseRules
 } from './utils/variableMarkup.utils'
 import { buildVarDropdownItems } from './utils/variableDropdown.utils'
+import { staticVariableText } from './utils/variableDisplay.utils'
 import {
   anchorRectFromCoords,
   menuPlacement,
@@ -244,17 +246,18 @@ export const CustomVarExtension = Node.create({
   // ── CUSTOM EXPORT HOOK ──────────────────────────────────────────────────
   // This is a custom property outside of Tiptap's native core keys,
   // accessible via the editor's extension manager.
-  toStaticHTML(element: HTMLElement) {
+  toStaticHTML(element: HTMLElement, options?: { editorId?: string | null }) {
     const varName = element.getAttribute(CustomVarExtensionProps.tagAttributeDataVariable) || ''
 
-    // Fetch the current evaluation value safely out of your data registry
-    const varValue = getVariable(varName, null) || '#REF!'
+    // The value in the language of the document being exported: a translation's
+    // editor is not the active document's.
+    const varValue = staticVariableText(varName, options?.editorId ?? null)
 
     const staticSpan = document.createElement('span')
     staticSpan.className = 'ddoc-print-variable-value'
     // staticSpan.style.fontWeight = '600';
     // staticSpan.style.color = '#111827';
-    staticSpan.textContent = String(varValue)
+    staticSpan.textContent = varValue
 
     element.replaceWith(staticSpan)
   },
@@ -274,6 +277,7 @@ export const CustomVarExtension = Node.create({
         rawValue: {},
         value: '',
         type: '',
+        language: '',
         __maxPageHeight: 0,
         __maxPageWidth: 0
       })
@@ -319,6 +323,7 @@ export const CustomVarExtension = Node.create({
           name: nextName,
           value: val,
           rawValue: getVariable(nextName, this.options.editorId, false) ?? val,
+          language: getEditorLanguage(this.options.editorId),
           type: isInvalid
             ? Utils.getVariableType(null)
             : getVariableType(nextName, this.options.editorId),
@@ -356,6 +361,7 @@ export const CustomVarExtension = Node.create({
               name: nextName,
               value: nextValue,
               rawValue: nextRaw,
+              language: getEditorLanguage(this.options.editorId),
               type: nextType,
               __maxPageHeight: this.options.maxPageHeight,
               __maxPageWidth: this.options.maxPageWidth
@@ -901,7 +907,11 @@ export const CustomVarExtension = Node.create({
       pluginKey: suggestionPluginKey, // unique plugin key
 
       items: ({ query }) => {
-        return buildVarDropdownItems(listVariables([], this.options.editorId), query)
+        return buildVarDropdownItems(
+          listVariables([], this.options.editorId),
+          query,
+          getEditorLanguage(this.options.editorId)
+        )
       },
       /* shouldShow: ({ query, transaction }) => {
                 if (!query || query.length === 0) return false

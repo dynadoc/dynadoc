@@ -29,8 +29,19 @@
   import CustomVarExtensionEditWidget from './CustomVarExtensionEditWidget.svelte'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { displayVariableValue, plainTextValue } from '../utils/sheetVariables.utils'
+  import { variableInLanguage } from '../utils/variableLanguage.utils'
 
-  let { rawValue, value, type, name, __maxPageHeight = 0, __maxPageWidth = 0 } = $props()
+  let {
+    rawValue,
+    value,
+    type,
+    name,
+    language = '',
+    __maxPageHeight = 0,
+    __maxPageWidth = 0
+  } = $props()
+  // What the chip shows; the edit form below gets the variable as stored.
+  const shown = $derived(variableInLanguage({ value, rawValue }, language))
   // useNodeViewWrapper?: boolean
   // isMirror?: boolean
 
@@ -105,7 +116,7 @@
         <!-- {(value as VariableValue).value} -->
         <!-- Plain text as typed: the engine's value of '01234' is 1234. -->
         {VariableManipulatorUtils.formatValue(
-          plainTextValue(rawValue) ?? value,
+          plainTextValue(shown.rawValue) ?? shown.value,
           (rawValue as VariableValue).format
         )}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.datetime}
@@ -115,7 +126,7 @@
           (rawValue as VariableValue).autoUpdate
         )}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.richtext}
-        {@html (rawValue as VariableValue).value}
+        {@html (shown.rawValue as VariableValue).value}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.file}
         <!-- Render file type -->
         <FileRenderer __src={(rawValue as VariableValue).url} {__maxPageWidth} {__maxPageHeight}
