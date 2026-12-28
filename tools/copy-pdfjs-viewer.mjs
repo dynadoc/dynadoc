@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/explicit-function-return-type --
+   plain JavaScript, read by Vite as it is: there is nowhere to write a type. */
 import fs from 'node:fs'
 import path from 'node:path'
 

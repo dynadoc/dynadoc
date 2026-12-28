@@ -148,7 +148,7 @@ async function readBytes(resolved: string): Promise<Buffer> {
 }
 
 /** What `fs:writeFile` takes: text, or bytes in base64. */
-function asWritable(data: any, encoding?: string): [any, string | undefined] {
+function asWritable(data: unknown, encoding?: string): [unknown, string | undefined] {
   if (data instanceof ArrayBuffer) return [Buffer.from(data).toString('base64'), 'base64']
   if (!ArrayBuffer.isView(data)) return [data, normalizeEncoding(encoding)]
   const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength)
@@ -448,7 +448,7 @@ export const webNode = {
         return Promise.resolve('')
       }
       // As with Node: bytes unless a text encoding is asked for.
-      if (!encoding && !isGuestMode()) return readBytes(resolved) as any
+      if (!encoding && !isGuestMode()) return readBytes(resolved) as unknown as Promise<string>
       return cachedRead(cacheKey('fs:readFile', [resolved, encoding]), () =>
         invoke<string>('fs:readFile', { asResponse: false }, resolved, normalizeEncoding(encoding))
       )
@@ -618,7 +618,7 @@ export const webNode = {
         throw new Error(`ENOENT: no such file or directory, rm '${filePath}'`)
       }
       if (!options?.recursive) {
-        const entry = await invoke<any>('fs:statSync', { asResponse: false }, target)
+        const entry = await invoke<object | null>('fs:statSync', { asResponse: false }, target)
         if (asStats(entry)?.isDirectory())
           throw new Error(`EISDIR: is a directory, rm '${filePath}'`)
       }

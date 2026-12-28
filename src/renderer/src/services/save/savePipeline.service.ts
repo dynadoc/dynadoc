@@ -102,7 +102,10 @@ const readSnapshotIndex = async (snapshotRoot: string): Promise<SnapshotEntry[]>
   }
 }
 
-const writeSnapshotIndex = async (snapshotRoot: string, entries: SnapshotEntry[]) => {
+const writeSnapshotIndex = async (
+  snapshotRoot: string,
+  entries: SnapshotEntry[]
+): Promise<void> => {
   if (!nodeApi.fsPromises || !nodeApi.path) return
   const indexPath = nodeApi.path.join(snapshotRoot, 'index.json')
   await nodeApi.fsPromises.mkdir(snapshotRoot, { recursive: true })
@@ -304,7 +307,7 @@ const trimSnapshots = async (entries: SnapshotEntry[]): Promise<SnapshotEntry[]>
 }
 
 /** Leftovers of interrupted runs: unprotected copies of the document's files. */
-const removeSnapshotTempFolders = async (snapshotRoot: string) => {
+const removeSnapshotTempFolders = async (snapshotRoot: string): Promise<void> => {
   for (const entry of await nodeApi.fsPromises.readdir(snapshotRoot)) {
     const name = typeof entry === 'string' ? entry : entry?.name
     if (!name?.startsWith('tmp-')) continue
@@ -314,7 +317,7 @@ const removeSnapshotTempFolders = async (snapshotRoot: string) => {
   }
 }
 
-const copyFolderFiles = async (from: string, to: string) => {
+const copyFolderFiles = async (from: string, to: string): Promise<void> => {
   const { changedFiles } = await scanSnapshotFiles(from)
   for (const file of changedFiles) {
     const dest = nodeApi.path.join(to, file.relPath)
@@ -594,7 +597,7 @@ export function reopenIfReplaced(documentEditor: DocumentEditorModel): Promise<b
 }
 
 /** The tabs of the last session are rebuilt without looking at their files. */
-export async function reopenReplacedDocuments() {
+export async function reopenReplacedDocuments(): Promise<void> {
   const view = get(_$_currentView)
   const active = _$_documentEditorsList.getActiveSync?.()
   let reopened = false
