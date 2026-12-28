@@ -16,16 +16,17 @@
 # Default.
 * @dynadoc/maintainers
 
-# Tooling, CI and governance — deliberately narrower.
-/.github/                 @KevinAkpe
-/electron-builder.yml     @KevinAkpe
-/electron.vite.config.ts  @KevinAkpe
-/package.json             @KevinAkpe
-/package-lock.json        @KevinAkpe
-/tsconfig*.json           @KevinAkpe
-/eslint.config.*          @KevinAkpe
-/.husky/                  @KevinAkpe
+# Tooling, CI and governance — deliberately narrower. One approval from any of
+# the owners listed on a line is enough; authors cannot approve their own PR.
+/.github/                 @KevinAkpe @heltonyawovi @dashmakestartup
+/electron-builder.yml     @KevinAkpe @heltonyawovi @dashmakestartup
+/electron.vite.config.ts  @KevinAkpe @heltonyawovi @dashmakestartup
+/package.json             @KevinAkpe @heltonyawovi @dashmakestartup
+/package-lock.json        @KevinAkpe @heltonyawovi @dashmakestartup
+/tsconfig*.json           @KevinAkpe @heltonyawovi @dashmakestartup
+/eslint.config.*          @KevinAkpe @heltonyawovi @dashmakestartup
+/.husky/                  @KevinAkpe @heltonyawovi @dashmakestartup
 
 # Security-sensitive: main process, preload surface, native bridge.
-/src/main/      @KevinAkpe
-/src/preload/   @KevinAkpe
+/src/main/      @KevinAkpe @heltonyawovi @dashmakestartup
+/src/preload/   @KevinAkpe @heltonyawovi @dashmakestartup
