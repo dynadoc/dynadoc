@@ -62,7 +62,9 @@ async function settledDesignFile(file: string): Promise<string> {
     .poll(
       () => {
         const content = readDriveFile(file)
-        const settled = content === previous && JSON.parse(content).updates.length > 0
+        // Empty: the stub is in the middle of writing it.
+        const settled =
+          content !== '' && content === previous && JSON.parse(content).updates.length > 0
         previous = content
         return settled
       },
