@@ -10,12 +10,12 @@ name: E2E web
 #     built from a commit that failed it (see that file);
 #   - by hand (workflow_dispatch), with inputs to hunt flaky tests or to make
 #     screenshot baselines.
-#   - on a pull request only when it changes the suite or this workflow.
+#   - on every pull request and in the merge queue: `e2e-web` is a required
+#     check of main, so nothing is merged before the suite is green. No path
+#     filter here: a required check that does not run blocks the merge.
 #   - every night, the slide and drawing specs only, five times each: a test
 #     that passes only on retry fails that run, so a flaky test shows before
 #     it blocks the web image.
-# Not on other pull requests: the suite takes several minutes and is not a
-# required check.
 #
 # Pushes that web-image.yml already tests are left out below with
 # `paths-ignore`, which skips this run only when *every* changed file is one of
@@ -34,13 +34,8 @@ on:
       - 'package-lock.json'
       - 'src/**'
       - '.github/workflows/web-image.yml'
-  # Only when the suite or this workflow itself changes, so a change to the
-  # tests is proven on its pull request before it can gate main. Other pull
-  # requests do not run it.
   pull_request:
-    paths:
-      - 'tests/e2e/**'
-      - '.github/workflows/e2e.yml'
+  merge_group:
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:

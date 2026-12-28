@@ -144,8 +144,9 @@ Review the images before committing them.
 
 `.github/workflows/e2e.yml`, job `e2e-web`:
 
-- runs on every push to `main` and by hand; not on pull requests (too heavy,
-  and not a required check);
+- runs on every pull request, in the merge queue, on every push to `main` and
+  by hand. It is a required check of `main`: a pull request is merged only
+  once it is green;
 - is also the first job of `web-image.yml`, whose image build `needs:` it:
   no image is built from a commit that fails the suite. `e2e.yml` skips the
   pushes that `web-image.yml` already tests (`paths-ignore`), so keep the two
