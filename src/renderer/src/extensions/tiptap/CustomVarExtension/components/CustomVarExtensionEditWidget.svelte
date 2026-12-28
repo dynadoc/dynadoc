@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
@@ -12,6 +10,7 @@
     deleteVariable,
     VariableManipulatorUtils,
     getVariableId,
+    listDocumentLanguages,
     onVariableChange
   } from '../stores/variableManipulator'
   import {
@@ -20,6 +19,8 @@
     isNameTaken
   } from '../utils/variableForm.utils'
   import { getVariableDisplayValue } from '../utils/variableDisplay.utils'
+  import { isTranslatableType } from '../utils/variableLanguage.utils'
+  import VariableTranslationsEditor from './VariableTranslationsEditor.svelte'
   import VariableCodexInput from './VariableCodexInput.svelte'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { nodeApi } from '../../../../utils/shims/node'
@@ -40,8 +41,11 @@
     __variable?.rawValue?.type || __variable?.type || VariableManipulatorUtils.VAR_TYPE.text
   )
   let draftValue = $state(__variable?.rawValue?.value ?? __variable?.value ?? '')
-  let draftFormat = $state(__variable?.rawValue?.format || VariableManipulatorUtils.EXCEL_FORMATS.GENERAL)
+  let draftFormat = $state(
+    __variable?.rawValue?.format || VariableManipulatorUtils.EXCEL_FORMATS.GENERAL
+  )
   let draftAutoUpdate = $state(Boolean(__variable?.rawValue?.autoUpdate))
+  let draftTranslations = $state(__variable?.rawValue?.translations || {})
   let nameError = $state('')
   let showAdvanced = $state(false)
   let draftAliases = $state((__variable?.rawValue?.aliases || []).join(', '))
@@ -51,9 +55,13 @@
   let draftRead = $state((__variable?.rawValue?.permissions?.read || []).join(', '))
   let draftWrite = $state((__variable?.rawValue?.permissions?.write || []).join(', '))
   let resolvedVar = $state<any>(__variable)
-  let previewValue = $derived(getVariableDisplayValue(resolvedVar || __variable, { plainText: true }))
+  let previewValue = $derived(
+    getVariableDisplayValue(resolvedVar || __variable, { plainText: true })
+  )
   let sourceLabel = $derived(
-    (resolvedVar?.rawValue?.source || __variable?.rawValue?.source || 'user') === 'ai' ? 'AI' : 'User'
+    (resolvedVar?.rawValue?.source || __variable?.rawValue?.source || 'user') === 'ai'
+      ? 'AI'
+      : 'User'
   )
 
   const parseListInput = (value: string) =>
@@ -75,7 +83,7 @@
     richtext: { icon: 'ph-light ph-article', color: 'text-green-400', label: 'Rich Text' },
     datetime: { icon: 'ph-light ph-calendar', color: 'text-emerald-400', label: 'Datetime' },
     spreadsheet: { icon: 'ph-light ph-table', color: 'text-cyan-400', label: 'Spreadsheet' }
-  };
+  }
 
   const activeDocStore = _$_documentEditorsList.getActive()
   let activeDoc = $derived($activeDocStore)
@@ -102,6 +110,7 @@
     draftValue = source?.rawValue?.value ?? source?.value ?? ''
     draftFormat = __variable?.rawValue?.format || VariableManipulatorUtils.EXCEL_FORMATS.GENERAL
     draftAutoUpdate = Boolean(__variable?.rawValue?.autoUpdate)
+    draftTranslations = source?.rawValue?.translations || {}
     draftAliases = (source?.rawValue?.aliases || []).join(', ')
     draftDescription = source?.rawValue?.description || ''
     draftVisibility = source?.rawValue?.visibility || 'package'
@@ -138,6 +147,7 @@
     return {
       ...basePayload,
       name: normalizeVariableName(draftName),
+      translations: draftTranslations,
       aliases: parseListInput(draftAliases),
       description: draftDescription?.trim() || undefined,
       visibility: draftVisibility || undefined,
@@ -210,7 +220,10 @@
         ? await window.api.openDialogFile?.()
         : await window.api.openDialogDirectory?.()
     if (!result) return
-    draftType = kind === 'file' ? VariableManipulatorUtils.VAR_TYPE.file : VariableManipulatorUtils.VAR_TYPE.folder
+    draftType =
+      kind === 'file'
+        ? VariableManipulatorUtils.VAR_TYPE.file
+        : VariableManipulatorUtils.VAR_TYPE.folder
     draftValue = result
   }
 
@@ -232,12 +245,15 @@
   }
 </script>
 
-<div class="w-[280px] bg-base-300 text-base-content font-sans text-[12px] flex flex-col shadow-xl rounded-sm border border-base-100 overflow-hidden">
-  
+<div
+  class="w-[280px] bg-base-300 text-base-content font-sans text-[12px] flex flex-col shadow-xl rounded-sm border border-base-100 overflow-hidden"
+>
   <div class="px-3 py-2 bg-base-200 border-b border-base-100 flex justify-between items-center">
     <div class="flex items-center gap-2">
       <i class="{TYPE_CONFIG[draftType]?.icon} {TYPE_CONFIG[draftType]?.color} text-[16px]"></i>
-      <span class="font-bold uppercase tracking-widest text-[10px] opacity-50">Edit {TYPE_CONFIG[draftType]?.label}</span>
+      <span class="font-bold uppercase tracking-widest text-[10px] opacity-50">
+        Edit {TYPE_CONFIG[draftType]?.label}
+      </span>
     </div>
     <div class="flex items-center gap-2">
       <span
@@ -246,25 +262,27 @@
         class:text-purple-300={sourceLabel === 'AI'}
         class:border-purple-500-30={sourceLabel === 'AI'}
         class:bg-emerald-500-10={sourceLabel === 'User'}
-        class:text-emerald-200={sourceLabel === 'User'}
+        class:text-[var(--accent-text)]={sourceLabel === 'User'}
         class:border-emerald-500-30={sourceLabel === 'User'}
       >
         {sourceLabel}
       </span>
-    <button 
-      onclick={handleDelete}
-      class="hover:text-error transition-colors p-1"
-      title={$_('Delete Variable')}
-    >
-      <i class="ph-light ph-trash text-[14px]"></i>
-    </button>
+      <button
+        onclick={handleDelete}
+        class="hover:text-error transition-colors p-1"
+        title={$_('Delete Variable')}
+      >
+        <i class="ph-light ph-trash text-[14px]"></i>
+      </button>
     </div>
   </div>
 
   <div class="p-3 space-y-4">
     {#if __allowNameEdit}
       <div class="space-y-1.5">
-        <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter" for="var-name">{$_('Variable Name')}</label>
+        <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter" for="var-name">
+          {$_('Variable Name')}
+        </label>
         <div class="relative">
           <i class="ph-light ph-tag absolute left-2 top-1/2 -translate-y-1/2 opacity-30"></i>
           {#if isSpreadsheetVar}
@@ -292,14 +310,13 @@
     {/if}
 
     <div class="space-y-1.5">
-      <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter" for="var-value">{$_('Value / Source')}</label>
-      
+      <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter" for="var-value">
+        {$_('Value / Source')}
+      </label>
+
       {#if draftType === 'file'}
-        <button 
-          class="theme-edit-btn w-full"
-          onclick={() => handlePick('file')}
-        >
-          <i class="ph-light ph-folder-open mr-2"></i> 
+        <button class="theme-edit-btn w-full" onclick={() => handlePick('file')}>
+          <i class="ph-light ph-folder-open mr-2"></i>
           {draftValue ? 'Change File' : 'Select File'}
         </button>
         {#if draftValue}
@@ -307,12 +324,8 @@
         {:else if previewValue}
           <div class="text-[10px] opacity-50 truncate mt-1 italic">{previewValue}</div>
         {/if}
-
       {:else if draftType === 'folder'}
-        <button
-          class="theme-edit-btn w-full"
-          onclick={() => handlePick('folder')}
-        >
+        <button class="theme-edit-btn w-full" onclick={() => handlePick('folder')}>
           <i class="ph-light ph-folder-plus mr-2"></i>
           {draftValue ? 'Change Folder' : 'Select Folder'}
         </button>
@@ -321,18 +334,15 @@
         {:else if previewValue}
           <div class="text-[10px] opacity-50 truncate mt-1 italic">{previewValue}</div>
         {/if}
-
       {:else if isSpreadsheetVar}
-        <button 
-          class="theme-edit-btn w-full"
-          onclick={handlePickSpreadsheet}
-          disabled
-        >
+        <button class="theme-edit-btn w-full" onclick={handlePickSpreadsheet} disabled>
           <i class="ph-light ph-table mr-2"></i>
           {draftValue ? 'Spreadsheet Source' : 'Spreadsheet Source'}
         </button>
         {#if draftValue}
-          <div class="text-[10px] opacity-50 truncate mt-1 italic">{getSourceLabel(draftValue)}</div>
+          <div class="text-[10px] opacity-50 truncate mt-1 italic">
+            {getSourceLabel(draftValue)}
+          </div>
         {:else if previewValue}
           <div class="text-[10px] opacity-50 truncate mt-1 italic">{previewValue}</div>
         {/if}
@@ -341,15 +351,11 @@
             {getSpreadsheetDisplayName(draftName)}
           </div>
         {/if}
-
       {:else if draftType === 'richtext'}
-        <button 
-          class="theme-edit-btn w-full"
-          onclick={() => __handleEditRichText?.(__variable)}
-        >
-          <i class="ph-light ph-pencil-line mr-2"></i> {$_('Edit Content')}
+        <button class="theme-edit-btn w-full" onclick={() => __handleEditRichText?.(__variable)}>
+          <i class="ph-light ph-pencil-line mr-2"></i>
+          {$_('Edit Content')}
         </button>
-
       {:else if draftType === 'ai'}
         <textarea
           id="var-value"
@@ -357,7 +363,6 @@
           placeholder={$_('Enter AI instructions...')}
           class="w-full bg-base-100 border border-base-100 rounded-[2px] p-2 h-20 outline-none focus:ring-1 focus:ring-primary/50 text-[11px] resize-none"
         ></textarea>
-
       {:else if draftType === 'datetime'}
         <div class="flex flex-col gap-2">
           <input
@@ -385,7 +390,6 @@
             </label>
           </div>
         </div>
-      
       {:else}
         <VariableCodexInput
           className="w-full bg-base-100 border border-base-100 rounded-[2px] py-1.5 px-2 outline-none focus:ring-1 focus:ring-primary/50 text-[11px]"
@@ -397,7 +401,9 @@
     </div>
     {#if draftType === 'text'}
       <div class="space-y-1">
-        <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter">{$_('Format')}</label>
+        <label class="text-[10px] font-bold opacity-40 uppercase tracking-tighter">
+          {$_('Format')}
+        </label>
         <select
           class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
           bind:value={draftFormat}
@@ -407,6 +413,16 @@
           {/each}
         </select>
       </div>
+    {/if}
+
+    {#if isTranslatableType(draftType)}
+      <VariableTranslationsEditor
+        translations={draftTranslations}
+        defaultValue={String(draftValue ?? '')}
+        isRichText={draftType === VariableManipulatorUtils.VAR_TYPE.richtext}
+        offered={activeDoc ? listDocumentLanguages(activeDoc) : []}
+        onChange={(translations) => (draftTranslations = translations)}
+      />
     {/if}
 
     <button
@@ -419,7 +435,7 @@
     {#if showAdvanced}
       <div class="grid grid-cols-1 gap-2 text-[10px]">
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Aliases')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Aliases')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -428,7 +444,9 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Description')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
+            {$_('Description')}
+          </span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -437,7 +455,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Visibility')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Visibility')}</span>
           <select
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
             bind:value={draftVisibility}
@@ -449,7 +467,7 @@
           </select>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Access')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Access')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -458,7 +476,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Read')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Read')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -467,7 +485,7 @@
           />
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-[9px] uppercase font-bold text-[#888]">{$_('Write')}</span>
+          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Write')}</span>
           <input
             type="text"
             class="w-full bg-base-100 border border-base-100 rounded-[2px] py-1 px-2 text-[10px]"
@@ -491,10 +509,14 @@
 
 <style>
   .theme-edit-btn {
-    @apply flex items-center justify-center bg-[var(--color-base-100)] border border-[var(--color-base-100)] rounded-[2px] py-2 text-[11px] font-semibold hover:bg-primary/10 hover:border-primary/40 transition-all;
+    @apply flex items-center justify-center bg-[var(--color-base-100)] border border-[var(--color-base-100)] rounded-[2px] py-2 text-[11px] font-semibold hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] transition-all;
   }
 
   /* Custom thin scrollbar for textarea */
-  textarea::-webkit-scrollbar { width: 3px; }
-  textarea::-webkit-scrollbar-thumb { @apply bg-[var(--color-base-300)]; }
+  textarea::-webkit-scrollbar {
+    width: 3px;
+  }
+  textarea::-webkit-scrollbar-thumb {
+    @apply bg-[var(--color-base-300)];
+  }
 </style>

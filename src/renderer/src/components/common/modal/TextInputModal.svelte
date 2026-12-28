@@ -57,9 +57,11 @@
     aria-label={$modal.title || $_('Input')}
   >
     <div
-      class="modal-card w-full max-w-[420px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[420px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
-      <h3 class="text-base-content text-lg font-600 mb-1">{$modal.title || $_('Input required')}</h3>
+      <h3 class="text-base-content text-lg font-600 mb-1">
+        {$modal.title || $_('Input required')}
+      </h3>
       {#if $modal.message}
         <p class="text-base-content/50 text-[11px] mb-4">{$modal.message}</p>
       {/if}
@@ -69,13 +71,13 @@
           bind:value
           rows={$modal.rows || 4}
           placeholder={$modal.placeholder || ''}
-          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-base-300 mb-4 resize-y"
+          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-primary mb-4 resize-y"
         ></textarea>
       {:else}
         <input
           bind:value
           placeholder={$modal.placeholder || ''}
-          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-base-300 mb-4"
+          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-primary mb-4"
         />
       {/if}
 
@@ -88,7 +90,7 @@
         </button>
         <button
           onclick={submit}
-          class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/10"
+          class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
         >
           {$modal.confirmText || $_('Confirm')}
         </button>

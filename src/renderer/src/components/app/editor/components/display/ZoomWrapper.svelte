@@ -151,7 +151,7 @@ ucao ceremonie, geometre, video demo dynadoc
         <i class="ph-bold ph-minus"></i>
       </button>
 
-      <div class="relative w-20 h-0.5 bg-[#333]">
+      <div class="relative w-20 h-0.5 bg-[var(--hover)]">
         <div
           class="absolute h-full bg-base-variant"
           style="width: {(zoom / MAX_ZOOM) * 100}%"
@@ -209,7 +209,9 @@ ucao ceremonie, geometre, video demo dynadoc
        Consider removing it or reducing duration for wheel events specifically.
     */
     transition: transform 0.1s ease-out;
-    will-change: transform;
+    /* No `will-change` here: it kept the whole document, not just the visible
+       part, in a graphics layer of its own for as long as it was open. The
+       transition gets its layer from the browser while it runs. */
   }
 
   .zoom-controls-container.hidden {
@@ -223,12 +225,12 @@ ucao ceremonie, geometre, video demo dynadoc
 
   /* The Thumb - Classic Adobe Square Thumb */
   .theme-range-slider::-webkit-slider-thumb {
-    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors shadow-sm;
+    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors shadow-sm;
     margin-top: -1px; /* Center alignment */
   }
 
   .theme-range-slider::-moz-range-thumb {
-    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors;
+    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors;
   }
 
   /* Remove default focuses */

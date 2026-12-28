@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   /* 
@@ -106,14 +104,14 @@
               <button
                 onclick={() => selectPattern(item.src)}
                 class="relative w-10 h-10 border border-base-content/10 hover:border-base-content/50 hover:scale-105 transition-all rounded-sm shadow-sm bg-repeat group"
-                class:border-blue-500={activePatternSrc === item.src}
+                class:border-primary={activePatternSrc === item.src}
                 class:ring-1={activePatternSrc === item.src}
-                class:ring-blue-500={activePatternSrc === item.src}
+                class:ring-primary={activePatternSrc === item.src}
                 style:background-image="url({item.src})"
                 title={item.name}
               >
                 {#if activePatternSrc === item.src}
-                  <div class="absolute bottom-0 right-0 bg-blue-500 text-base-content p-[1px]">
+                  <div class="absolute bottom-0 right-0 bg-primary text-[var(--accent-on)] p-[1px]">
                     <div class="i-theme-workflow:check w-2 h-2"></div>
                   </div>
                 {/if}

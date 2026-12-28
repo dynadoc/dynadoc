@@ -1,31 +1,31 @@
 <script lang="ts">
-  import { _ } from 'svelte-i18n';
-  import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom';
-  import type { ContextMenuItem } from '../utils/utils';
-  import { fade } from 'svelte/transition';
+  import { _ } from 'svelte-i18n'
+  import { computePosition, flip, shift, offset, autoUpdate } from '@floating-ui/dom'
+  import type { ContextMenuItem } from '../utils/utils'
+  import { fade } from 'svelte/transition'
 
-  let { item, onSelection } = $props<{ 
-    item: ContextMenuItem; 
-    onSelection: () => void 
-  }>();
+  let { item, onSelection } = $props<{
+    item: ContextMenuItem
+    onSelection: () => void
+  }>()
 
-  let rowEl = $state<HTMLElement | null>(null);
-  let submenuEl = $state<HTMLElement | null>(null);
-  let showSub = $state(false);
-  let closeTimeout: ReturnType<typeof setTimeout>;
+  let rowEl = $state<HTMLElement | null>(null)
+  let submenuEl = $state<HTMLElement | null>(null)
+  let showSub = $state(false)
+  let closeTimeout: ReturnType<typeof setTimeout>
 
   // --- Logic ---
 
   function handleMouseEnter() {
     if (item.disabled) return
-    clearTimeout(closeTimeout);
-    showSub = true;
+    clearTimeout(closeTimeout)
+    showSub = true
   }
 
   function handleMouseLeave() {
     closeTimeout = setTimeout(() => {
-      showSub = false;
-    }, 150); // Increased slightly for better accessibility
+      showSub = false
+    }, 150) // Increased slightly for better accessibility
   }
 
   // Use autoUpdate to keep the submenu attached if the window moves/resizes
@@ -35,24 +35,24 @@
         computePosition(rowEl!, submenuEl!, {
           placement: 'right-start',
           middleware: [
-            offset(4), 
-            flip({ fallbackPlacements: ['left-start', 'right-end'] }), 
+            offset(4),
+            flip({ fallbackPlacements: ['left-start', 'right-end'] }),
             shift({ padding: 12 })
           ]
         }).then(({ x, y }) => {
           if (submenuEl) {
-            submenuEl.style.left = `${x}px`;
-            submenuEl.style.top = `${y}px`;
+            submenuEl.style.left = `${x}px`
+            submenuEl.style.top = `${y}px`
           }
-        });
-      });
+        })
+      })
 
-      return cleanup; // Svelte 5 effect cleanup
+      return cleanup // Svelte 5 effect cleanup
     }
-  });
+  })
 </script>
 
-<div 
+<div
   bind:this={rowEl}
   class="relative w-full"
   onmouseenter={handleMouseEnter}
@@ -63,36 +63,38 @@
     type="button"
     disabled={item.disabled}
     title={item.disabled && item.tooltip ? $_(item.tooltip) : ''}
-    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[4px] cursor-pointer group transition-all 
+    class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[4px] cursor-pointer group transition-all
            {item.disabled
-             ? 'opacity-40 cursor-not-allowed text-base-content/40'
-             : showSub && item.children
-               ? 'bg-primary text-base-content'
-               : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-base-content/80'}"
+      ? 'opacity-40 cursor-not-allowed text-base-content/40'
+      : showSub && item.children
+        ? 'bg-primary text-[var(--accent-on)]'
+        : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-base-content/80'}"
     onclick={(e) => {
-      if (item.disabled) return;
+      if (item.disabled) return
       if (item.children) {
-        showSub = !showSub;
+        showSub = !showSub
       } else {
-        item.action?.();
-        onSelection();
+        item.action?.()
+        onSelection()
       }
     }}
   >
     <div class="flex items-center gap-3">
       {#if item.icon}
-        <i class="{item.icon} text-[16px] {item.disabled
-          ? 'text-base-content/30'
-          : showSub && item.children
-            ? 'text-base-content'
-            : 'text-base-content/40 group-hover:text-primary'}"></i>
+        <i
+          class="{item.icon} text-[16px] {item.disabled
+            ? 'text-[var(--muted)]'
+            : showSub && item.children
+              ? 'text-base-content'
+              : 'text-base-content/40 group-hover:text-primary'}"
+        ></i>
       {:else}
         <div class="w-4"></div>
       {/if}
-      
+
       <span class="text-[11px] font-medium tracking-wide">{$_(item.label)}</span>
     </div>
-    
+
     <div class="flex items-center gap-2">
       {#if item.shortcut}
         <span class="text-[9px] font-mono opacity-40 group-hover:opacity-100">{item.shortcut}</span>
@@ -106,7 +108,7 @@
   {#if item.children && showSub}
     <div
       bind:this={submenuEl}
-      class="submenu-container fixed z-[1002] bg-base-100 border border-white/10 rounded-lg shadow-2xl p-1.5 min-w-[200px]"
+      class="submenu-container fixed z-[1002] bg-base-100 border border-[var(--line)] rounded-lg shadow-2xl p-1.5 min-w-[200px]"
       onmouseenter={handleMouseEnter}
       onmouseleave={handleMouseLeave}
       transition:fade={{ duration: 60 }}
@@ -135,7 +137,7 @@
     content: '';
     position: absolute;
     /* Bridge the 4px gap + provide a safety buffer */
-    left: -15px; 
+    left: -15px;
     top: 0;
     bottom: 0;
     width: 20px;

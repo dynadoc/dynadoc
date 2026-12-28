@@ -21,7 +21,9 @@
       pageRanges = ''
       watermarkEnabled = Boolean($modal.isSecured)
       const t = get(_)
-      watermarkText = $modal.documentName ? `${$modal.documentName} • ${t('Secured')}` : t('Secured')
+      watermarkText = $modal.documentName
+        ? `${$modal.documentName} • ${t('Secured')}`
+        : t('Secured')
       pictureFormat = 'png'
     }
   })
@@ -45,9 +47,11 @@
 </script>
 
 {#if $modal.open}
-  <div class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center">
+  <div
+    class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center"
+  >
     <div
-      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-white/10 shadow-2xl p-6"
+      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-[var(--line)] shadow-2xl p-6"
       role="dialog"
       aria-modal="true"
       aria-label={$modal.title || $_('Export Options')}
@@ -77,7 +81,9 @@
 
       <div class="space-y-4">
         <div>
-          <div class="text-[11px] uppercase tracking-widest text-base-content/40 mb-2">{$_('Preset')}</div>
+          <div class="text-[11px] uppercase tracking-widest text-base-content/40 mb-2">
+            {$_('Preset')}
+          </div>
           <div class="grid grid-cols-3 gap-2">
             <button
               class="btn btn-sm"

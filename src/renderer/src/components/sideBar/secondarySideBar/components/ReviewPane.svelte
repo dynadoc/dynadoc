@@ -270,14 +270,14 @@
   }
 </script>
 
-<div class="h-full flex flex-col bg-base-300 text-base-content font-sans select-none">
-  <header class="p-3 bg-base-300 border-b border-white/5">
+<div class="h-full flex flex-col bg-base-200 text-base-content font-sans select-none">
+  <header class="p-3 bg-base-200 border-b border-[var(--line)]">
     <div class="flex items-center justify-between mb-3">
       <div class="flex items-center gap-2">
         <div class="size-2 rd-full bg-primary shadow-[0_0_8px_var(--bg-primary)]"></div>
-        <span class="text-[9px] font-900 tracking-[0.2em] opacity-40 uppercase"
-          >{$_('Review_Engine')}</span
-        >
+        <span class="text-[9px] font-900 tracking-[0.2em] opacity-40 uppercase">
+          {$_('Review_Engine')}
+        </span>
       </div>
       <button class="adobe-toggle-btn" class:is-active={reviewEnabled} onclick={toggleTrackChanges}>
         <i class="ph-bold ph-record"></i>
@@ -302,10 +302,9 @@
       {#each ['all', 'simple', 'none', 'original'] as mode}
         <button
           class="text-[8px] font-900 py-1 rd-1px transition-all"
-          class:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]={markupMode ===
-            mode}
-          class:text-black={markupMode === mode}
-          class:opacity-30={markupMode !== mode}
+          class:bg-primary={markupMode === mode}
+          class:text-[var(--accent-on)]={markupMode === mode}
+          class:opacity-60={markupMode !== mode}
           onclick={() => setMarkup(mode as any)}
         >
           {mode.toUpperCase()}
@@ -314,12 +313,12 @@
     </div>
   </header>
 
-  <nav class="flex px-3 bg-base-300 border-b border-white/5">
+  <nav class="flex px-3 bg-base-200 border-b border-[var(--line)]">
     {#each ['changes', 'comments'] as t}
       <button
         class="px-3 py-2 text-[10px] font-800 tracking-widest transition-all relative"
         class:opacity-100={tab === t}
-        class:opacity-30={tab !== t}
+        class:opacity-60={tab !== t}
         onclick={() => (tab = t as any)}
       >
         {t.toUpperCase()}
@@ -330,7 +329,7 @@
     {/each}
   </nav>
 
-  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-base-300">
+  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-base-200">
     <div class="p-3 flex flex-col gap-2">
       {#if tab === 'changes'}
         {#each reviewItems as item (`${item.id}-${item.pos}`)}
@@ -345,9 +344,9 @@
               <div class="card-actions">
                 <button class="act-btn accept" onclick={() => acceptItem(item)}>ACCEPT</button>
                 <button class="act-btn reject" onclick={() => rejectItem(item)}>REJECT</button>
-                <button class="act-btn jump" onclick={() => jumpTo(item.pos)}
-                  ><i class="ph-bold ph-crosshair"></i></button
-                >
+                <button class="act-btn jump" onclick={() => jumpTo(item.pos)}>
+                  <i class="ph-bold ph-crosshair"></i>
+                </button>
               </div>
             </div>
           </div>
@@ -365,7 +364,7 @@
             <div class="card-body">
               <div class="flex items-center gap-2 mb-2">
                 <div
-                  class="size-5 rd-full flex items-center justify-center text-[8px] font-900 border border-white/10"
+                  class="size-5 rd-full flex items-center justify-center text-[8px] font-900 border border-[var(--line)]"
                   style="background:{avatarColor(item.author)}"
                 >
                   {initials(item.author)}
@@ -387,12 +386,12 @@
               </div>
 
               {#if item.thread?.length > 1}
-                <div class="mt-2 pl-3 border-l border-white/5 flex flex-col gap-1.5">
+                <div class="mt-2 pl-3 border-l border-[var(--line)] flex flex-col gap-1.5">
                   {#each item.thread.slice(1) as reply}
                     <div class="text-[10px] leading-snug">
-                      <span class="font-900 opacity-40 mr-1 text-[8px] uppercase"
-                        >{reply.author}:</span
-                      >
+                      <span class="font-900 opacity-40 mr-1 text-[8px] uppercase">
+                        {reply.author}:
+                      </span>
                       <span class="opacity-80">
                         {#if reply?.html}
                           {@html sanitizeCommentHtml(reply.html)}
@@ -431,7 +430,7 @@
     </div>
   </div>
 
-  <footer class="p-2 bg-base-content/6 border-t border-white/5 flex gap-2">
+  <footer class="p-2 bg-base-content/6 border-t border-[var(--line)] flex gap-2">
     <button class="adobe-batch-btn primary flex-1">
       <i class="ph-bold ph-check-square"></i>
       <span>{$_('ACCEPT_ALL')}</span>
@@ -446,40 +445,40 @@
 <style lang="postcss">
   /* Spectrum 2 Mechanical Primitives */
   .adobe-toggle-btn {
-    @apply flex items-center gap-2 px-3 h-6 bg-[var(--color-base-100)]/10 rd-2px border border-white/5
-           text-[9px] font-900 tracking-widest transition-all hover:bg-[var(--color-base-100)]/14;
+    @apply flex items-center gap-2 px-3 h-6 bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] rd-2px border border-[var(--line)]
+           text-[9px] font-900 tracking-widest transition-all hover:bg-[color-mix(in_srgb,var(--color-base-100)_14%,transparent)];
   }
   .adobe-toggle-btn.is-active {
-    @apply text-primary border-primary/30 bg-primary/5;
+    @apply text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_5%,transparent)];
   }
 
   .adobe-pill-select {
     @apply flex items-center gap-2 px-2 h-5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-2px text-[8px] font-900 tracking-widest 
-           text-[var(--color-base-content)]/40 cursor-pointer hover:text-[var(--color-base-content)] transition-all;
+           text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] cursor-pointer hover:text-[var(--color-base-content)] transition-all;
   }
 
   .adobe-filter-btn {
-    @apply px-2 h-5 text-[8px] font-900 tracking-widest text-[var(--color-base-content)]/20 border border-transparent 
+    @apply px-2 h-5 text-[8px] font-900 tracking-widest text-[var(--muted)] border border-transparent 
            rd-2px hover:text-[var(--color-base-content)] transition-all;
   }
   .adobe-filter-btn.active {
-    @apply bg-primary/10 text-primary border-primary/20;
+    @apply bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_20%,transparent)];
   }
 
   /* Card Architecture */
   .adobe-card {
-    @apply flex bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/5 rd-2px overflow-hidden transition-all;
+    @apply flex bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] rd-2px overflow-hidden transition-all;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   }
   .adobe-card:hover {
-    @apply border-white/10 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
+    @apply border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
   }
   .is-resolved {
     @apply opacity-40 grayscale;
   }
 
   .card-gutter {
-    @apply w-[3px] bg-primary/60;
+    @apply w-[3px] bg-[color-mix(in_srgb,var(--accent)_60%,transparent)];
   }
   .card-gutter.is-delete {
     @apply bg-red-500/60;
@@ -494,14 +493,14 @@
   }
 
   .type-tag {
-    @apply text-[8px] font-900 tracking-widest text-primary opacity-60;
+    @apply text-[8px] font-900 tracking-widest text-[var(--accent-text)] opacity-60;
   }
   .meta-tag {
-    @apply text-[8px] font-mono text-[var(--color-base-content)]/20;
+    @apply text-[8px] font-mono text-[var(--muted)];
   }
 
   .content-text {
-    @apply text-[11px] text-[var(--color-base-content)]/70 leading-relaxed font-sans;
+    @apply text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] leading-relaxed font-sans;
   }
 
   .card-actions {
@@ -509,25 +508,25 @@
   }
 
   .act-btn {
-    @apply h-5 px-2 text-[8px] font-900 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-1px text-[var(--color-base-content)]/40 
+    @apply h-5 px-2 text-[8px] font-900 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-1px text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
            hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]) transition-all;
   }
   .act-btn.accept {
-    @apply hover:(bg-primary text-black);
+    @apply hover:(bg-[var(--accent)] text-[var(--accent-on)]);
   }
   .act-btn.reject {
     @apply hover:(bg-red-500 text-[var(--color-base-content)]);
   }
   .act-btn.resolve {
-    @apply text-primary/60 hover:(bg-primary/20 text-primary);
+    @apply text-[color-mix(in_srgb,var(--accent-text)_60%,transparent)] hover:(bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)]);
   }
 
   .adobe-batch-btn {
     @apply h-8 flex items-center justify-center gap-2 text-[9px] font-900 tracking-widest 
-           bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-2px text-[var(--color-base-content)]/30 hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]);
+           bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-2px text-[var(--muted)] hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]);
   }
   .adobe-batch-btn.primary {
-    @apply text-primary/80 hover:text-primary;
+    @apply text-[color-mix(in_srgb,var(--accent-text)_80%,transparent)] hover:text-[var(--accent-text)];
   }
 
   /* Custom Scrollbar */

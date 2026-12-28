@@ -10,7 +10,10 @@
   } from '../../../../extensions/tiptap/CustomChartExtension/utils/chartDataBridge'
   import { sheetRegistry } from '../../../../stores/sheetBridge.store'
   import { _$_chartInspectorPane } from '../../../../stores/chartInspectorPane.store'
-  import { _$_chartStylePresets, type ChartStylePreset } from '../../../../stores/chartPresets.store'
+  import {
+    _$_chartStylePresets,
+    type ChartStylePreset
+  } from '../../../../stores/chartPresets.store'
   import { openTextInputModal } from '../../../../stores/textInputModal.store'
   import { getTableSelectionRange } from '../../../../extensions/tiptap/CustomExcelTableExtension/utils/chartTableBridge'
 
@@ -176,7 +179,9 @@
   {:else}
     <div class="p-4 flex flex-col gap-4 overflow-y-auto">
       <div class="flex flex-col gap-2">
-        <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Chart Type')}</div>
+        <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+          {$_('Chart Type')}
+        </div>
         <select bind:value={chartType} class="select select-bordered select-sm bg-base-100">
           {#each CHART_TYPE_ORDER as type}
             <option value={type}>{$_(getChartTypeLabel(type))}</option>
@@ -212,17 +217,23 @@
 
       <div class="grid grid-cols-2 gap-2">
         <div class="flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('X Axis Label')}</div>
+          <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+            {$_('X Axis Label')}
+          </div>
           <input bind:value={xAxisLabel} class="input input-bordered input-sm bg-base-100" />
         </div>
         <div class="flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Y Axis Label')}</div>
+          <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+            {$_('Y Axis Label')}
+          </div>
           <input bind:value={yAxisLabel} class="input input-bordered input-sm bg-base-100" />
         </div>
       </div>
 
       <div class="flex flex-col gap-2">
-        <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Palette')}</div>
+        <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+          {$_('Palette')}
+        </div>
         <select bind:value={palette} class="select select-bordered select-sm bg-base-100">
           {#each paletteOptions as option}
             <option value={option.id}>{$_(option.label)}</option>
@@ -231,7 +242,9 @@
       </div>
 
       <div class="flex items-center justify-between gap-2">
-        <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Auto Sync Embed')}</div>
+        <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+          {$_('Auto Sync Embed')}
+        </div>
         <div class="flex items-center gap-2">
           <label class="flex items-center gap-2 text-sm">
             <input type="checkbox" bind:checked={embedSync} class="toggle toggle-sm" />
@@ -244,7 +257,9 @@
       </div>
 
       <div class="flex flex-col gap-2">
-        <div class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Presets')}</div>
+        <div class="text-[11px] uppercase tracking-widest text-base-content/50">
+          {$_('Presets')}
+        </div>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-xs btn-primary" onclick={savePreset}>
             {$_('Save Preset')}
@@ -266,7 +281,7 @@
       </div>
     </div>
 
-    <div class="px-4 py-2 border-t border-white/10 flex justify-end gap-2 bg-base-300/60">
+    <div class="px-4 py-2 border-t border-[var(--line)] flex justify-end gap-2 bg-base-300/60">
       <button class="btn btn-xs btn-primary" onclick={applyChanges}>{$_('Apply')}</button>
     </div>
   {/if}
@@ -274,6 +289,6 @@
 
 <style>
   .chart-inspector-pane {
-    @apply h-full min-h-0 bg-[var(--color-base-200)] text-[var(--color-base-content)]/80;
+    @apply h-full min-h-0 bg-[var(--color-base-200)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 </style>

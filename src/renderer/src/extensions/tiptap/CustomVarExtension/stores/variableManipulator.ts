@@ -12,6 +12,7 @@ import { formatDateTimeVariableValue, formatVariableValue } from '../utils/varia
 import Utils from '../../../../utils/Utils'
 import { runAI } from '../../CustomAIExtension/utils/utils'
 import type { DocumentEditorModel } from '../../../../models/Document'
+import { DocumentConfiguration } from '../../../../models/DocumentInfo'
 import EditorHelpers from '../../../../utils/EditorHelpers'
 import { CustomVarExtensionProps } from '../utils/common.utils'
 import { v4 as uuidv4 } from 'uuid'
@@ -30,6 +31,11 @@ import {
   selectVisibleGlobals,
   toPlainNumber
 } from '../utils/sheetVariables.utils'
+import {
+  normalizeTranslations,
+  parseTranslationPath,
+  type VariableTranslations
+} from '../utils/variableLanguage.utils'
 import {
   createLiveSheetWaiter,
   createPendingRefBroadcast,
@@ -616,7 +622,7 @@ export type VariableValue = {
   prompt?: any // for ai
   format?: any // for text into money,hour...format
   autoUpdate?: boolean // for datetime
-  translations?: any // for translations. Can be like {en:'valueInEnglish',fr:'valueInFrench',...}
+  translations?: VariableTranslations // values per language, by BCP 47 tag; `value` is the default
   source?: 'user' | 'ai' | string // how the variable was created
   generatedAt?: string // for AI-generated vars
   sheetSource?: SheetCellSource // the value follows this spreadsheet cell
@@ -637,12 +643,26 @@ const normalizeName = (value: any): string => normalizeText(value).toLowerCase()
 
 const isUuid = (value: any): boolean => typeof value === 'string' && UUID_REGEX.test(value)
 
+// The editor of a translation has its file as id (`.../index.fr.json`), and the
+// one of its side-by-side view `pair-` before it. Its variables are those of
+// the document it translates.
+const findTranslatedDocumentEditor = (editorId: string): DocumentEditorModel | null => {
+  const translation = parseTranslationPath(editorId.replace(/^pair-/, ''))
+  if (!translation) return null
+  return (
+    _$_documentEditorsList.getList().find((candidate) => {
+      const mainPath = candidate?.document?.getMainFilePath?.() || candidate?.document?.path
+      return mainPath?.replace(/\\/g, '/').replace(/\.[^./]+$/, '') === translation.base
+    }) || null
+  )
+}
+
 const resolveDocumentEditor = (
   editor?: DocumentEditorModel | string
 ): DocumentEditorModel | null => {
   const resolved =
     typeof editor === 'string'
-      ? get(_$_documentEditorsList.get(editor)) || null
+      ? get(_$_documentEditorsList.get(editor)) || findTranslatedDocumentEditor(editor)
       : editor || get(_$_documentEditorsList.getActive()) || null
 
   if (!resolved?.document) return resolved
@@ -819,7 +839,7 @@ const normalizeVariableValue = (
       prompt: data.prompt,
       format: data.format,
       autoUpdate: data.autoUpdate,
-      translations: data.translations,
+      translations: normalizeTranslations(data.translations ?? existing?.translations, data.type),
       source: data.source ?? existing?.source,
       generatedAt: data.generatedAt ?? existing?.generatedAt,
       sheetSource: data.sheetSource ?? existing?.sheetSource
@@ -836,7 +856,7 @@ const normalizeVariableValue = (
     value: exprOrValue,
     format: undefined,
     autoUpdate: undefined,
-    translations: undefined,
+    translations: existing?.translations,
     source: existing?.source ?? 'user',
     generatedAt: existing?.generatedAt
   }
@@ -1092,6 +1112,36 @@ export async function loadVarsFromFile(filePath: string): Promise<Record<string,
 }
 
 /**
+ * The variables already in `filePath`, for a save that merges into them.
+ *
+ * A file that cannot be parsed is copied aside before the save replaces it.
+ * Treating it as empty erased every variable of the document because of one
+ * misplaced comma. A file that cannot be read stops the save: nothing is known
+ * about what it holds.
+ */
+async function readVarsBeforeSave(
+  filePath: string
+): Promise<{ existing: Record<string, any>; raw: string }> {
+  if (!(await nodeApi.fsPromises?.exists(filePath))) return { existing: {}, raw: '' }
+  const raw = String((await nodeApi.fsPromises.readFile(filePath, 'utf-8')) || '')
+  if (!raw.trim()) return { existing: {}, raw: '' }
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { existing: parsed, raw }
+    }
+  } catch {
+    // damaged: kept below
+  }
+  const { dir, name } = nodeApi.path.parse(filePath)
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const copy = nodeApi.path.join(dir, `${name}.damaged-${stamp}.json`)
+  await nodeApi.fsPromises.writeFile(copy, raw, 'utf-8')
+  console.error(`The variables file could not be read. A copy was kept: ${copy}`)
+  return { existing: {}, raw: '' }
+}
+
+/**
  * Save variables to vars.json (pretty formatted)
  * @param {string} filePath
  * @param {Record<string, any>} vars
@@ -1111,15 +1161,7 @@ export async function saveVarsToFile2(
     const dir = nodeApi.path.dirname(filePath)
     if (!(await nodeApi.fsPromises?.exists(dir)))
       await nodeApi.fsPromises?.mkdir(dir, { recursive: true })
-    let existing: Record<string, any> = {}
-    if (await nodeApi.fsPromises?.exists(filePath)) {
-      try {
-        const raw = await nodeApi.fsPromises?.readFile(filePath, 'utf-8')
-        existing = JSON.parse(raw) || {}
-      } catch {
-        existing = {}
-      }
-    }
+    const { existing } = await readVarsBeforeSave(filePath)
     const merged = {
       ...existing,
       ...vars
@@ -1207,17 +1249,7 @@ export function saveVarsToFile(filePath: string, vars: Record<string, any>): voi
         if (!(await nodeApi.fsPromises?.exists(dir)))
           await nodeApi.fsPromises?.mkdir(dir, { recursive: true })
 
-        let existing: Record<string, any> = {}
-        let existingRaw = ''
-        if (await nodeApi.fsPromises?.exists(filePath)) {
-          try {
-            existingRaw = String((await nodeApi.fsPromises?.readFile(filePath, 'utf-8')) || '')
-            existing = JSON.parse(existingRaw) || {}
-          } catch {
-            existing = {}
-            existingRaw = ''
-          }
-        }
+        const { existing, raw: existingRaw } = await readVarsBeforeSave(filePath)
 
         const merged = {
           ...existing,
@@ -2543,6 +2575,40 @@ export function getVariable(
   }
 
   return engine.sync.getValue(variableId)
+}
+
+/**
+ * The language the text of an editor is in: its locale for a translation, else
+ * the document's own language. Empty when neither is known: variables then show
+ * their default value.
+ */
+export function getEditorLanguage(editor?: DocumentEditorModel | string | null): string {
+  if (typeof editor === 'string' && !get(_$_documentEditorsList.get(editor))) {
+    const translation = parseTranslationPath(editor.replace(/^pair-/, ''))
+    if (translation) return translation.locale
+  }
+  return resolveDocumentEditor(editor || undefined)?.document?.config?.language || ''
+}
+
+/** The languages of a document: its own, then those of its translations. */
+export function listDocumentLanguages(documentEditor: DocumentEditorModel | string): string[] {
+  const document = resolveDocumentEditor(documentEditor)?.document
+  const languages = (document?.documentMainFileTranslations || []).map((t) => t.language)
+  return [...new Set([document?.config?.language || '', ...languages])].filter(Boolean)
+}
+
+/** Sets a document's language; its chips then show their value in it. */
+export function setDocumentLanguage(
+  documentEditor: DocumentEditorModel | string,
+  language: string
+): void {
+  const resolvedEditor = resolveDocumentEditor(documentEditor)
+  if (!resolvedEditor) return
+  _$_documentEditorsList.updateDocumentConfig(resolvedEditor.id, (doc) => {
+    // A copy: a document without a configuration file shares the default one.
+    doc.config = new DocumentConfiguration({ ...doc.config, language: language || null })
+  })
+  notifyValueChange(resolvedEditor)
 }
 
 export function getVariableType(

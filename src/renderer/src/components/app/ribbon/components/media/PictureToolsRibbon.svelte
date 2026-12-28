@@ -1,7 +1,10 @@
 <script lang="ts">
   const _ = (key: string) => key
 
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
 
   let { compact = false } = $props()
 
@@ -21,7 +24,10 @@
   let _lockAspect = $state(true)
   let _ratio = $state<number | null>(null)
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -66,7 +72,10 @@
     },
     {
       id: 'settings',
-      items: [makeItem('PictureSettingsSelect', { __class: 'editor-select' }), makeItem('PictureCompress')].filter(Boolean)
+      items: [
+        makeItem('PictureSettingsSelect', { __class: 'editor-select' }),
+        makeItem('PictureCompress')
+      ].filter(Boolean)
     }
   ]
 
@@ -142,11 +151,15 @@
               <input
                 type="checkbox"
                 bind:checked={_lockAspect}
-                on:change={() => GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
+                on:change={() =>
+                  GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
               />
               <span>{_('Lock Aspect Ratio')}</span>
             </label>
-            <button class="editor-reset" on:click={() => GenericFormatingEditorCommands.resetImageSize()}>
+            <button
+              class="editor-reset"
+              on:click={() => GenericFormatingEditorCommands.resetImageSize()}
+            >
               {_('Reset Size')}
             </button>
           </div>
@@ -189,7 +202,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-size {
@@ -204,15 +217,15 @@
     align-items: center;
     gap: 4px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   .editor-size-input input {
     width: 64px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(15, 23, 42, 0.8);
-    color: white;
+    border: 1px solid var(--line);
+    background: var(--field);
+    color: var(--text);
     padding: 2px 6px;
   }
 
@@ -225,7 +238,7 @@
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-lock input {
@@ -234,14 +247,13 @@
   }
 
   .editor-reset {
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 4px 8px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.8);
-    background: rgba(15, 23, 42, 0.6);
+    color: var(--text);
+    background: var(--field);
   }
-
 
   :global(.editor-select .label) {
     text-transform: none !important;

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { nodeApi } from '../../utils/shims/node'
+  import { nodeApi } from '../../utils/shims/node'
   import { _ } from 'svelte-i18n'
   import { onDestroy, onMount } from 'svelte'
   import type * as monaco from 'monaco-editor'
@@ -46,7 +46,7 @@ import { nodeApi } from '../../utils/shims/node'
   // Loaded on demand — monaco-editor is ~8.5 MB and must not sit on the
   // first-render critical path for plain text documents.
   let monacoMod: typeof import('monaco-editor') | null = null
-// const  fs = nodeApi.fs
+  // const  fs = nodeApi.fs
   const normalizedPath = $derived.by(() => {
     if (!__src) return ''
     const raw = toLocalPath(__src)
@@ -257,7 +257,10 @@ import { nodeApi } from '../../utils/shims/node'
       editor.setValue(__value || '')
       if (position) {
         const lineCount = editor.getModel()?.getLineCount() ?? 1
-        editor.setPosition({ lineNumber: Math.min(position.lineNumber, lineCount), column: position.column })
+        editor.setPosition({
+          lineNumber: Math.min(position.lineNumber, lineCount),
+          column: position.column
+        })
         editor.setScrollTop(scrollTop)
       }
     }
@@ -271,8 +274,10 @@ import { nodeApi } from '../../utils/shims/node'
     __path={normalizedPath}
   />
 {:else if normalizedPath && exists === 'checking'}
-  <div class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+  <div
+    class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
+  >
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else}
   <div class="code-editor-core" style={`height: ${__height};`}>
@@ -281,16 +286,26 @@ import { nodeApi } from '../../utils/shims/node'
         <div class="left">
           <div class="lang-chip">
             <span class="label">{currentLanguage}</span>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('html')}>HTML</button>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('markdown')}>MD</button>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('json')}>JSON</button>
+            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('html')}>
+              HTML
+            </button>
+            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('markdown')}>
+              MD
+            </button>
+            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('json')}>
+              JSON
+            </button>
           </div>
         </div>
         <div class="right">
           {#if __wysiwygEditorId}
             <label class="toggle-row">
               <span>{$_('Live Sync')}</span>
-              <input type="checkbox" bind:checked={syncEnabled} class="toggle toggle-primary toggle-xs" />
+              <input
+                type="checkbox"
+                bind:checked={syncEnabled}
+                class="toggle toggle-primary toggle-xs"
+              />
             </label>
           {/if}
           <button class="btn btn-xs btn-ghost" on:click={toggleWordWrap}>

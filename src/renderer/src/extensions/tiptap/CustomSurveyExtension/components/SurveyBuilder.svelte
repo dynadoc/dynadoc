@@ -360,7 +360,7 @@
     // INNOVATIVE FIX: Use flat naming (survey.json, survey2.json) instead of nested folders
     const resolvedPath = await ensureNodeViewSrc(
       currentSrc,
-      'survey',  // Changed from 'index' to 'survey' for clearer naming
+      'survey', // Changed from 'index' to 'survey' for clearer naming
       DocumentModel.AssetType.SURVEY,
       null,
       undefined,
@@ -462,7 +462,7 @@
     } else {
       survey.publish = undefined
     }
-    
+
     scheduleSave()
   }
   // Package actions to pass down
@@ -543,7 +543,7 @@
                 </span>
               {:else}
                 <span
-                  class="ml-2 inline-flex items-center gap-1 text-[9px] px-2 py-0.5 rd-999 bg-white/5 text-white/40 border border-white/10"
+                  class="ml-2 inline-flex items-center gap-1 text-[9px] px-2 py-0.5 rd-999 bg-base-content/5 text-[var(--muted)] border border-[var(--line)]"
                 >
                   <i class="ph-light ph-lock-key text-[10px]"></i>
                   {$_('Draft')}
@@ -725,7 +725,7 @@
 
   .header-input {
     @apply bg-transparent border-none outline-none text-13px font-bold transition-colors w-full;
-    @apply text-[var(--theme-text-1)] focus:text-[var(--color-base-300)];
+    @apply text-[var(--theme-text-1)] focus:text-[var(--accent-text)];
     @apply placeholder:text-[var(--theme-text-muted)];
   }
 
@@ -740,7 +740,7 @@
   }
 
   .is-syncing {
-    @apply text-[var(--color-base-300)] bg-[var(--theme-overlay-medium)];
+    @apply text-[var(--accent-text)] bg-[var(--theme-overlay-medium)];
   }
 
   /* NAVIGATION */
@@ -771,7 +771,7 @@
 
   .active-indicator {
     @apply absolute left-0 top-4 bottom-4 w-[3px] rd-r-full;
-    @apply bg-[var(--color-base-300)];
+    @apply bg-[var(--accent)];
   }
 
   .section-title-input {
@@ -797,7 +797,7 @@
 
   .rail-btn {
     @apply size-10 flex items-center justify-center rd-full transition-all;
-    @apply text-[var(--theme-text-muted)] hover:bg-[var(--theme-overlay-soft)] hover:text-[var(--color-base-300)];
+    @apply text-[var(--theme-text-muted)] hover:bg-[var(--theme-overlay-soft)] hover:text-[var(--accent-text)];
   }
 
   .rail-divider {
@@ -807,7 +807,7 @@
   /* UTILS */
   .spectrum-button-toggle {
     @apply flex items-center gap-2 px-3 py-1.5 rd-6px text-11px font-bold transition-all;
-    @apply bg-[var(--color-base-300)] text-[var(--theme-elevated-text)] hover:brightness-110 active:scale-95;
+    @apply bg-[var(--accent)] text-[var(--accent-on)] hover:brightness-110 active:scale-95;
   }
 
   .spectrum-checkbox {
@@ -817,7 +817,7 @@
 
   .spectrum-checkbox input {
     @apply appearance-none size-3.5 border rd-3px transition-all cursor-pointer;
-    @apply border-[var(--theme-border-subtle)] checked:bg-[var(--color-base-300)] checked:border-[var(--color-base-300)];
+    @apply border-[var(--theme-border-subtle)] checked:bg-[var(--accent)] checked:border-[var(--accent)];
     @apply relative;
   }
 

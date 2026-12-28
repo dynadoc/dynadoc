@@ -21,7 +21,7 @@ import { authStore, startAuth, refreshAuthSession } from '../stores/auth.store'
 import { get } from 'svelte/store'
 import Platform from '../libs/platform'
 import { openConfirmModal } from '../stores/confirmModal.store'
-import { saveSnapshot } from '../services/save/savePipeline.service'
+import { reopenIfReplaced, saveSnapshot } from '../services/save/savePipeline.service'
 import { openTextInputModal } from '../stores/textInputModal.store'
 import toast from 'svelte-hot-french-toast'
 import { resolveApiBaseUrl } from '../lib/api/shared/baseUrl'
@@ -1437,9 +1437,8 @@ export default class EditorCommonUtils {
           })
 
           if (confirmConvert) {
-            const { importSpreadsheetFileIntoNewDocument } = await import(
-              '../services/export/spreadsheetExchange.service'
-            )
+            const { importSpreadsheetFileIntoNewDocument } =
+              await import('../services/export/spreadsheetExchange.service')
             await importSpreadsheetFileIntoNewDocument(documentPath)
             const active = _$_documentEditorsList.getActiveSync?.()
             if (active) {
@@ -1483,6 +1482,10 @@ export default class EditorCommonUtils {
         })
 
         if (existingEditor) {
+          if (await reopenIfReplaced(existingEditor)) {
+            if (callback) callback()
+            return get(_$_documentEditorsList)
+          }
           console.log('📄 Document already open, activating existing editor:', documentPath)
 
           // Set all inactive, then activate the existing one
@@ -1746,7 +1749,7 @@ export default class EditorCommonUtils {
         _$_lastOpenError.set({ type: 'expired', path: expiredPath })
         await openAlertModal({
           title: 'Document expired',
-          message: `This document has reached its expiration policy and was deleted automatically.\n${expiredPath}`
+          message: `This document has expired and can no longer be opened. The file was not deleted.\n${expiredPath}`
         })
         return _$_documentEditorsList.getList()
       }

@@ -193,8 +193,9 @@
                   </div>
                   <span
                     class="text-[11px] opacity-40 group-hover:opacity-100 group-hover:text-primary-content font-serif"
-                    >{$_('Abc')}</span
                   >
+                    {$_('Abc')}
+                  </span>
                 </button>
               {/each}
             {/if}
@@ -203,9 +204,10 @@
           <div
             class="p-1.5 bg-base-200 border-t border-[--color-base-400] flex justify-between items-center px-3"
           >
-            <span class="text-[9px] uppercase font-bold text-base-content/45"
-              >{filteredFonts.length} {$_('Fonts')}</span
-            >
+            <span class="text-[9px] uppercase font-bold text-base-content/45">
+              {filteredFonts.length}
+              {$_('Fonts')}
+            </span>
             <div class="flex gap-2 text-base-content/55">
               <i
                 class={'ph-light i-icon ph-funnel w-3 h-3 hover:text-base-content/90 cursor-pointer'}
@@ -381,7 +383,7 @@
               sizeOpen = false
               __onFontSizeChanged?.(__selectedSize)
             }}
-            class="w-full px-2 py-1.5 text-[11px] text-left hover:bg-primary hover:text-base-content border-b border-base-content/12 transition-colors"
+            class="w-full px-2 py-1.5 text-[11px] text-left hover:bg-primary hover:text-[var(--accent-on)] border-b border-base-content/12 transition-colors"
           >
             {size} pt
           </button>

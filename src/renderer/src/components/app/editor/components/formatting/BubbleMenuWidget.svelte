@@ -315,7 +315,7 @@
 
   // Design constants for a compact "Word-style" bubble
   const adobePanelBg = 'bg-base-100 backdrop-blur-3xl'
-  const adobeBorder = 'border-white/10'
+  const adobeBorder = 'border-[var(--line)]'
   const sectionDivider =
     'w-[1px] h-4 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-1'
 </script>
@@ -328,7 +328,7 @@
   class="bubble-menu-panel rd-[8px] border {adobeBorder} {adobePanelBg} p-1.5 shadow-[0_20px_40px_-12px_rgba(0,0,0,0.6)] flex flex-col gap-1.5"
 >
   <div
-    class="flex items-center justify-between bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-white/5"
+    class="flex items-center justify-between bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-[var(--line)]"
   >
     <div class="flex items-center gap-0.5 overflow-x-auto no-scrollbar">
       {#each fontTools as tool (tool.id)}
@@ -341,15 +341,15 @@
     <div class="px-1.5 flex items-center">
       <i
         class="ph-bold {isTableContext
-          ? 'ph-table text-base-300'
-          : 'ph-text-t text-base-content/20'} text-[14px]"
+          ? 'ph-table text-[var(--accent-text)]'
+          : 'ph-text-t text-[var(--muted)]'} text-[14px]"
       ></i>
     </div>
   </div>
 
   <div class="flex items-center gap-1">
     <div
-      class="flex-1 flex items-center bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-white/5"
+      class="flex-1 flex items-center bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-[var(--line)]"
     >
       <!-- {#each paragraphTools.slice(0, 4) as tool (tool.id)} -->
       {#each typographyTools as tool (tool.id)}
@@ -364,19 +364,23 @@
 
     {#if hasSelection}
       <div
-        class="bg-base-300/10 border border-base-300/20 rd-[4px] px-2 py-1 flex flex-col items-center min-w-10"
+        class="bg-primary/10 border border-primary/20 rd-[4px] px-2 py-1 flex flex-col items-center min-w-10"
       >
-        <span class="text-[8px] font-800 text-base-300 leading-none">{selectionChars}</span>
-        <span class="text-[7px] font-900 text-base-300/60 uppercase tracking-tighter mt-0.5"
-          >{$_('CH')}</span
+        <span class="text-[8px] font-800 text-[var(--accent-text)] leading-none">
+          {selectionChars}
+        </span>
+        <span
+          class="text-[7px] font-900 text-[color-mix(in_srgb,var(--accent-text)_60%,transparent)] uppercase tracking-tighter mt-0.5"
         >
+          {$_('CH')}
+        </span>
       </div>
     {/if}
   </div>
 
   <div class="flex items-center gap-1">
     <div
-      class="flex-1 flex items-center bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-white/5"
+      class="flex-1 flex items-center bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] rd-[4px] p-0.5 border border-[var(--line)]"
     >
       <!-- {#each paragraphTools.slice(0, 4) as tool (tool.id)} -->
       {#each paragraphTools as tool (tool.id)}
@@ -391,18 +395,18 @@
   </div>
 
   {#if isTableContext}
-    <div
-      class="flex items-center gap-1 bg-[var(--color-base-300)]/10 border border-[var(--color-base-300)]/30 rd-[4px] p-0.5"
-    >
-      <span class="text-[8px] font-900 uppercase tracking-widest text-base-300 px-1.5"
-        >{$_('Table')}</span
-      >
+    <div class="flex items-center gap-1 bg-primary/10 border border-primary/30 rd-[4px] p-0.5">
+      <span class="text-[8px] font-900 uppercase tracking-widest text-[var(--accent-text)] px-1.5">
+        {$_('Table')}
+      </span>
       {#each tableTools as tool (tool.id)}
         <svelte:component this={tool.component} {...tool.props} />
       {/each}
     </div>
   {:else if !isCodeContext}
-    <div class="flex items-center justify-around bg-black/20 rd-[4px] p-1 border border-white/5">
+    <div
+      class="flex items-center justify-around bg-black/20 rd-[4px] p-1 border border-[var(--line)]"
+    >
       {#each smartActions as action (action.id)}
         <button
           onclick={action.run}

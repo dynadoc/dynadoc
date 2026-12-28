@@ -111,7 +111,7 @@
   class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
 >
   <div
-    class="bg-base-100 w-full max-w-md rounded-2xl shadow-2xl border border-white/10 overflow-hidden animate-in fade-in zoom-in duration-300 max-h-[92vh] flex flex-col"
+    class="bg-base-100 w-full max-w-md rounded-2xl shadow-2xl border border-[var(--line)] overflow-hidden animate-in fade-in zoom-in duration-300 max-h-[92vh] flex flex-col"
   >
     <div class="p-7 pb-5 overflow-y-auto region-scroll">
       <div class="flex items-center gap-3 mb-4">
@@ -127,15 +127,15 @@
       </div>
 
       <div class="flex flex-wrap gap-1.5 mb-4">
-        <span class="trust-chip"
-          ><i class="ph-fill ph-lock-key"></i>{$_('End-to-end encrypted')}</span
-        >
-        <span class="trust-chip"
-          ><i class="ph-fill ph-eye-slash"></i>{$_('Never shared or sold')}</span
-        >
-        <span class="trust-chip"
-          ><i class="ph-fill ph-certificate"></i>{$_('Independently audited')}</span
-        >
+        <span class="trust-chip">
+          <i class="ph-fill ph-lock-key"></i>{$_('End-to-end encrypted')}
+        </span>
+        <span class="trust-chip">
+          <i class="ph-fill ph-eye-slash"></i>{$_('Never shared or sold')}
+        </span>
+        <span class="trust-chip">
+          <i class="ph-fill ph-certificate"></i>{$_('Independently audited')}
+        </span>
       </div>
 
       <p class="text-[13px] leading-relaxed mb-5 opacity-75">
@@ -279,7 +279,7 @@
     align-items: center;
     gap: 0.3rem;
     padding: 0.3rem 0.6rem;
-    border: 1px solid var(--color-base-300, rgba(255, 255, 255, 0.1));
+    border: 1px solid var(--color-base-300, var(--line));
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-base-content, #fff) 5%, transparent);
     font-size: 10px;
@@ -304,14 +304,14 @@
 
   .compliance-panel {
     padding: 0.75rem;
-    border: 1px solid var(--color-base-300, rgba(255, 255, 255, 0.1));
+    border: 1px solid var(--color-base-300, var(--line));
     border-radius: 0.75rem;
     background: color-mix(in srgb, var(--color-base-content, #fff) 4%, transparent);
   }
 
   .compliance-badge {
     padding: 0.15rem 0.5rem;
-    border: 1px solid var(--color-base-300, rgba(255, 255, 255, 0.1));
+    border: 1px solid var(--color-base-300, var(--line));
     border-radius: 999px;
     background: var(--color-base-100, transparent);
     font-size: 9.5px;
@@ -325,7 +325,7 @@
   }
   .region-scroll::-webkit-scrollbar-thumb,
   .region-list::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
     border-radius: 999px;
   }
   .region-scroll::-webkit-scrollbar-thumb:hover,

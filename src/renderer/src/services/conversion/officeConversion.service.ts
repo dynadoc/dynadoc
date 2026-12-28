@@ -1,6 +1,7 @@
 import Utils from '../../utils/Utils'
 import Platform from '../../libs/platform'
 import { nodeApi } from '../../utils/shims/node'
+import { queueFileWrite } from '../../utils/fileWriteQueue'
 
 export type OfficeConversionKind =
   | 'docx-to-html'
@@ -135,14 +136,13 @@ export async function writeFileEnsuringDirAsync(
   const safePath = normalizePathForPlatform(filePath)
   if (!safePath) return
   const parentDir = nodeApi.path.dirname(safePath)
-  if (parentDir && parentDir !== '.') {
-    await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
-  }
-  if (encoding) {
-    await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-    return
-  }
-  await nodeApi.fsPromises.writeFile(safePath, content)
+  await queueFileWrite(safePath, async () => {
+    if (parentDir && parentDir !== '.') {
+      await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
+    }
+    if (encoding) await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+    else await nodeApi.fsPromises.writeFile(safePath, content)
+  })
 }
 
 export async function prepareHtmlFileForDocx(

@@ -22,7 +22,7 @@
     gap: 16px;
     align-items: center;
     padding: 14px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--line);
   }
 
   .setting-row.compact {
@@ -32,12 +32,12 @@
   .title {
     font-size: 13px;
     font-weight: 700;
-    color: #f2f2f2;
+    color: var(--text);
   }
 
   .description {
     font-size: 11px;
-    color: #a2a2a2;
+    color: var(--inert);
     margin-top: 4px;
     line-height: 1.45;
   }

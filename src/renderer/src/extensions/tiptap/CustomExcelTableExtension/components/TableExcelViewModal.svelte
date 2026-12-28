@@ -327,14 +327,14 @@
             <span>{$_('Apply selection only')}</span>
           </label>
           <button class="excel-btn ghost" onclick={() => componentState.onReload?.()}>
-            <i class="ph-light ph-arrows-clockwise"></i>{$_('Reload')}</button
-          >
+            <i class="ph-light ph-arrows-clockwise"></i>{$_('Reload')}
+          </button>
           <button class="excel-btn ghost" onclick={() => componentState.onClose?.()}>
-            <i class="ph-light ph-x"></i>{$_('Close')}</button
-          >
+            <i class="ph-light ph-x"></i>{$_('Close')}
+          </button>
           <button class="excel-btn primary" onclick={applyChanges}>
-            <i class="ph-light ph-check"></i>{$_('Apply Changes')}</button
-          >
+            <i class="ph-light ph-check"></i>{$_('Apply Changes')}
+          </button>
         </div>
       </div>
 
@@ -358,7 +358,6 @@
     position: fixed;
     inset: 0;
     background: rgba(10, 10, 10, 0.6);
-    backdrop-filter: blur(6px);
     z-index: 10050;
     display: flex;
     align-items: center;
@@ -369,8 +368,8 @@
   .excel-modal {
     width: min(1200px, 94vw);
     height: min(720px, 90vh);
-    background: #111;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--chrome);
+    border: 1px solid var(--line);
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 30px 120px rgba(0, 0, 0, 0.55);
@@ -384,8 +383,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 14px;
-    background: linear-gradient(180deg, rgba(22, 22, 22, 0.98), rgba(18, 18, 18, 0.92));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
   }
 
   .excel-modal-title {
@@ -396,7 +395,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #e2e2e2;
+    color: var(--text);
   }
 
   .excel-chip {
@@ -404,7 +403,7 @@
     font-weight: 800;
     text-transform: uppercase;
     background: rgba(0, 190, 172, 0.16);
-    color: #66f0e0;
+    color: var(--accent-text);
     border: 1px solid rgba(0, 190, 172, 0.35);
     padding: 2px 6px;
     border-radius: 10px;
@@ -429,9 +428,9 @@
   }
 
   .excel-btn.ghost {
-    background: rgba(255, 255, 255, 0.04);
-    color: #d6d6d6;
-    border-color: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    color: var(--text);
+    border-color: var(--line);
   }
 
   .excel-btn.primary {
@@ -445,9 +444,9 @@
     align-items: center;
     gap: 6px;
     font-size: 10px;
-    color: #cfcfcf;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--inert);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border: 1px solid var(--line);
     padding: 4px 8px;
     border-radius: 8px;
   }

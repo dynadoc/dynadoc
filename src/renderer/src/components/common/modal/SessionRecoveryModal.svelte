@@ -14,12 +14,13 @@
     ($_$_documentEditorsList ?? []).filter((entry) => entry?.document?.isUnsavedDocument?.())
   )
 
-  const openIds = $derived.by(() =>
-    new Set(
-      ($_$_documentEditorsList ?? []).map(
-        (entry) => entry?.uuid || entry?.id || entry?.document?.uuid
+  const openIds = $derived.by(
+    () =>
+      new Set(
+        ($_$_documentEditorsList ?? []).map(
+          (entry) => entry?.uuid || entry?.id || entry?.document?.uuid
+        )
       )
-    )
   )
 
   const recoveryCandidates = $derived.by(() =>
@@ -74,27 +75,38 @@
 </script>
 
 {#if isOpen}
-  <div class="modal-shell fixed inset-0 z-[1185] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4" role="dialog" aria-modal="true" aria-label={$_('Session recovery')}>
-    <div class="modal-card w-full max-w-[560px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+  <div
+    class="modal-shell fixed inset-0 z-[1185] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+    role="dialog"
+    aria-modal="true"
+    aria-label={$_('Session recovery')}
+  >
+    <div
+      class="modal-card w-full max-w-[560px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+    >
       <h3 class="text-base-content text-lg font-600 mb-2">{$_('Recover unsaved work')}</h3>
       <p class="text-base-content/60 text-[12px] mb-5 whitespace-pre-wrap">
-        {$_('We found unsaved documents from your last session. Save them now or keep working and save later.')}
+        {$_(
+          'We found unsaved documents from your last session. Save them now or keep working and save later.'
+        )}
       </p>
 
-      <div class="max-h-[240px] overflow-auto border border-white/5 rounded-lg mb-5">
+      <div class="max-h-[240px] overflow-auto border border-[var(--line)] rounded-lg mb-5">
         {#if recoveryCandidates.length === 0}
           <div class="px-3 py-6 text-[12px] text-base-content/60 text-center">
             {$_('No additional unsaved sessions were found.')}
           </div>
         {:else}
           {#each recoveryCandidates as editor (editor.uuid || editor.id)}
-            <div class="flex items-center justify-between px-3 py-2 border-b border-white/5 last:border-b-0">
+            <div
+              class="flex items-center justify-between px-3 py-2 border-b border-[var(--line)] last:border-b-0"
+            >
               <div class="text-[12px] text-base-content/80 truncate">
                 {editor.document?.name || $_('Untitled')}
               </div>
               <div class="flex items-center gap-2">
                 <button
-                  class="px-2 py-1 rounded-md text-[10px] uppercase tracking-[0.2em] bg-blue-600/20 text-blue-300 hover:bg-blue-600/30"
+                  class="px-2 py-1 rounded-md text-[10px] uppercase tracking-[0.2em] bg-primary/20 text-[var(--accent-text)] hover:bg-primary/30"
                   onclick={() => handleOpenAndSave(editor.uuid || editor.id)}
                 >
                   {$_('Open & Save')}
@@ -113,7 +125,7 @@
           {$_('Dismiss')}
         </button>
         <button
-          class="px-4 py-2 rounded-md text-[11px] text-base-content font-700 bg-emerald-600 hover:bg-emerald-700"
+          class="px-4 py-2 rounded-md text-[11px] text-[var(--accent-on)] font-700 bg-primary hover:brightness-110"
           onclick={handleSaveAll}
         >
           {$_('Save All Now')}

@@ -238,7 +238,7 @@
     <div
       class="flex items-center justify-between px-3 py-2 {adobeColors.header} border-b {adobeColors.border}"
     >
-      <span class="text-[10px] font-bold uppercase tracking-widest text-[#e1e1e1]">
+      <span class="text-[10px] font-bold uppercase tracking-widest text-[var(--text)]">
         {$_('Form Elements')}
       </span>
       <div class="i-theme-workflow:form w-4 h-4 opacity-50"></div>
@@ -319,8 +319,8 @@
         on:click={() => (activeTab = tab)}
         class="flex-1 px-2 py-1 text-[11px] font-bold rounded-sm transition-all uppercase tracking-tighter
                {activeTab === tab
-          ? 'bg-[#454545] text-base-content shadow-inner'
-          : 'text-[#888] hover:text-[#bbb] hover:bg-[#333]'}"
+          ? 'bg-[var(--hover)] text-base-content shadow-inner'
+          : 'text-[var(--muted)] hover:text-[var(--inert)] hover:bg-[var(--hover)]'}"
         disabled={!isOwner || !allowInsert}
       >
         {tab}
@@ -333,8 +333,8 @@
       {#each activeComponents as component}
         <button
           on:click={() => insertComponent(component)}
-          class="group relative flex flex-col items-center justify-center border border-[#3e3e3e] bg-base-200
-                 transition-all hover:border-primary hover:bg-[#3d3d3d] active:scale-95
+          class="group relative flex flex-col items-center justify-center border border-[var(--line)] bg-base-200
+                 transition-all hover:border-primary hover:bg-[var(--hover)] active:scale-95
                  {layout === 'pane' ? 'h-20 rounded-sm' : 'p-2 w-12 h-12 rounded-sm'}"
           disabled={!isOwner || !allowInsert}
         >
@@ -345,11 +345,11 @@
           <span
             class="{component.icon} {layout === 'pane'
               ? 'w-5 h-5 mb-2'
-              : 'w-4 h-4'} text-[#959595] group-hover:text-base-content transition-colors"
+              : 'w-4 h-4'} text-[var(--muted)] group-hover:text-base-content transition-colors"
           ></span>
 
           {#if layout === 'pane'}
-            <span class="text-[10px] font-medium text-[#aaa] group-hover:text-base-content">
+            <span class="text-[10px] font-medium text-[var(--inert)] group-hover:text-base-content">
               {component.label}
             </span>
           {/if}
@@ -367,7 +367,9 @@
   </div>
 
   {#if layout === 'pane'}
-    <div class="p-2 text-[9px] text-[#666] italic border-t {adobeColors.border} bg-base-100">
+    <div
+      class="p-2 text-[9px] text-[var(--muted)] italic border-t {adobeColors.border} bg-base-100"
+    >
       {isOwner ? $_('Add fields to build your form.') : $_('Only the owner can add form fields.')}
     </div>
   {/if}
@@ -378,7 +380,7 @@
     width: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #444;
+    background: var(--hover);
     border-radius: 2px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {

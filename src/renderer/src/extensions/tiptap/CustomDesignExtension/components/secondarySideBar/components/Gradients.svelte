@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   // --- GRADIENT PRESET DATA ---
@@ -100,7 +98,7 @@
                 onclick={() => selectGradient(item.css)}
                 class="group flex items-center gap-3 w-full p-1 hover:bg-base-content/10 rounded-sm transition-all {activeGradient ===
                 item.css
-                  ? 'bg-base-content/10 ring-1 ring-blue-500'
+                  ? 'bg-base-content/10 ring-1 ring-primary'
                   : ''}"
               >
                 <div

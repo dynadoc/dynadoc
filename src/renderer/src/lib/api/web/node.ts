@@ -116,6 +116,45 @@ function noteFetchSucceeded<T>(key: string, value: T): T {
 let cacheGeneration = 0
 const asyncReadCache = new Map<string, Promise<any>>()
 
+/**
+ * The drive answers a plain entry ({ size, mod_time, is_dir }), while callers
+ * use what Node returns (`stats.isDirectory()`, `mtimeMs`). Calling a method
+ * that is not there threw, and each caller took it for a missing file: no
+ * automatic version was ever written on the web. The entry's own fields stay.
+ */
+function asStats(entry: any): any {
+  if (!entry || typeof entry !== 'object' || typeof entry.isDirectory === 'function') return entry
+  const isDirectory = Boolean(entry.is_dir ?? entry.isDir ?? entry.isDirectory)
+  const mtime = new Date(entry.mtime ?? entry.mod_time ?? entry.modTime ?? 0)
+  return {
+    ...entry,
+    size: Number(entry.size) || 0,
+    mtime,
+    mtimeMs: mtime.getTime() || 0,
+    isDirectory: () => isDirectory,
+    isFile: () => !isDirectory,
+    isSymbolicLink: () => false
+  }
+}
+
+/**
+ * The bytes of a file. `fs:readFile` answers text only, and an image or a PDF
+ * decoded as text cannot be turned back into what it was.
+ */
+async function readBytes(resolved: string): Promise<Buffer> {
+  const response = await invoke<Response>('fs:serveAsset', { asResponse: true }, resolved)
+  if (!response.ok) throw new Error(`Asset server returned ${response.status}`)
+  return Buffer.from(await response.arrayBuffer())
+}
+
+/** What `fs:writeFile` takes: text, or bytes in base64. */
+function asWritable(data: unknown, encoding?: string): [unknown, string | undefined] {
+  if (data instanceof ArrayBuffer) return [Buffer.from(data).toString('base64'), 'base64']
+  if (!ArrayBuffer.isView(data)) return [data, normalizeEncoding(encoding)]
+  const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength)
+  return [bytes.toString('base64'), 'base64']
+}
+
 function cachedRead<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   if (isGuestMode()) return fetcher()
   if (syncCache.has(key)) return Promise.resolve(syncCache.get(key) as T)
@@ -310,8 +349,7 @@ export const webNode = {
         'fs:writeFile',
         { asResponse: false },
         normalized,
-        data,
-        normalizeEncoding(encoding)
+        ...asWritable(data, encoding)
       )
       clearSyncCache()
       return result
@@ -371,7 +409,7 @@ export const webNode = {
           .then((value) => noteFetchSucceeded(key, value))
           .catch(() => noteFetchFailed(key))
       }
-      return cached<any>(key, null)
+      return asStats(cached<any>(key, null))
     },
     statSync: (filePath: string) => {
       const normalized = resolveSharePath(filePath)
@@ -389,7 +427,7 @@ export const webNode = {
           .then((value) => noteFetchSucceeded(key, value))
           .catch(() => noteFetchFailed(key))
       }
-      return cached<any>(key, null)
+      return asStats(cached<any>(key, null))
     },
     unlinkSync: (filePath: string) => {
       void invoke<boolean>(
@@ -409,6 +447,8 @@ export const webNode = {
       if (isShareCachePath(resolved)) {
         return Promise.resolve('')
       }
+      // As with Node: bytes unless a text encoding is asked for.
+      if (!encoding && !isGuestMode()) return readBytes(resolved) as unknown as Promise<string>
       return cachedRead(cacheKey('fs:readFile', [resolved, encoding]), () =>
         invoke<string>('fs:readFile', { asResponse: false }, resolved, normalizeEncoding(encoding))
       )
@@ -468,8 +508,7 @@ export const webNode = {
         'fs:writeFile',
         { asResponse: false },
         normalized,
-        data,
-        normalizeEncoding(encoding)
+        ...asWritable(data, encoding)
       )
       clearSyncCache()
       return result
@@ -493,7 +532,12 @@ export const webNode = {
         return shareCacheEnsureDir(normalized)
       }
       if (!normalized || normalized === '.') return true
-      const result = await invoke<boolean>('fs:mkdirSync', { asResponse: false }, normalized, options)
+      const result = await invoke<boolean>(
+        'fs:mkdirSync',
+        { asResponse: false },
+        normalized,
+        options
+      )
       clearSyncCache()
       return result
     },
@@ -518,7 +562,7 @@ export const webNode = {
       if (isShareCachePath(resolved)) return Promise.resolve(null)
       return cachedRead(cacheKey('fs:statSync', [resolved]), () =>
         invoke<any>('fs:statSync', { asResponse: false }, resolved)
-      )
+      ).then(asStats)
     },
     lstat: (filePath: string) => {
       const resolved = resolveSharePath(filePath)
@@ -526,26 +570,28 @@ export const webNode = {
       if (isShareCachePath(resolved)) return Promise.resolve(null)
       return cachedRead(cacheKey('fs:lstatSync', [resolved]), () =>
         invoke<any>('fs:lstatSync', { asResponse: false }, resolved)
-      )
+      ).then(asStats)
     },
     copyFile: async (sourcePath: string, destinationPath: string) => {
       const source = normalizeRemotePath(sourcePath)
       const destination = normalizeRemotePath(destinationPath)
       if (!source || !destination) return false
-      const data = await invoke<any>('fs:readFile', { asResponse: false }, source)
-      const result = await invoke<boolean>('fs:writeFile', { asResponse: false }, destination, data)
+      const result = await invoke<boolean>(
+        'fs:writeFile',
+        { asResponse: false },
+        destination,
+        ...asWritable(await readBytes(source))
+      )
       clearSyncCache()
       return result
     },
     rename: async (oldPath: string, newPath: string) => {
-      const result = await invoke<boolean>(
-        'fs:renameSync',
-        { asResponse: false },
-        normalizeRemotePath(oldPath),
-        normalizeRemotePath(newPath)
-      )
+      const [from, to] = [normalizeRemotePath(oldPath), normalizeRemotePath(newPath)]
+      if (from === to) return true
+      // Not fs:renameSync: no bridge implements it.
+      await invoke<unknown>('fs:move', { asResponse: false }, from, to)
       clearSyncCache()
-      return result
+      return true
     },
     open: (filePath: string, flags?: string) => {
       const resolved = resolveSharePath(filePath)
@@ -561,13 +607,23 @@ export const webNode = {
       clearSyncCache()
       return result
     },
-    rm: async (filePath: string, options?: any) => {
-      const result = await invoke<boolean>(
-        'fs:rmSync',
-        { asResponse: false },
-        normalizeRemotePath(filePath),
-        options
-      )
+    rm: async (filePath: string, options?: { recursive?: boolean; force?: boolean }) => {
+      const target = normalizeRemotePath(filePath)
+      // The bridge deletes whatever it is given, folders included.
+      if (!target.replace(/\/+$/, '').includes('/') || target.split('/').includes('..')) {
+        throw new Error(`EPERM: refused to delete ${filePath}`)
+      }
+      if (!(await invoke<boolean>('fs:existsSync', { asResponse: false }, target))) {
+        if (options?.force) return true
+        throw new Error(`ENOENT: no such file or directory, rm '${filePath}'`)
+      }
+      if (!options?.recursive) {
+        const entry = await invoke<object | null>('fs:statSync', { asResponse: false }, target)
+        if (asStats(entry)?.isDirectory())
+          throw new Error(`EISDIR: is a directory, rm '${filePath}'`)
+      }
+      // Not fs:rmSync: no bridge implements it.
+      const result = await invoke<boolean>('fs:unlinkSync', { asResponse: false }, target)
       clearSyncCache()
       return result
     }

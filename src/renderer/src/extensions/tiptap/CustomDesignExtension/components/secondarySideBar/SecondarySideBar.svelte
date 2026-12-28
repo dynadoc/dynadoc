@@ -1,6 +1,6 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import { fade } from 'svelte/transition';
+  import { fade } from 'svelte/transition'
   /* ... imports remain the same ... */
   import Color from './components/Color.svelte'
   import Swatches from './components/Swatches.svelte'
@@ -14,29 +14,30 @@
   import Paths from './components/Paths.svelte'
 
   // --- Runes: State Management ---
-  let activeTopTab = $state('Color');
-  let activeBottomTab = $state('Properties');
-  let activeLayersTab = $state('Layers');
+  let activeTopTab = $state('Color')
+  let activeBottomTab = $state('Properties')
+  let activeLayersTab = $state('Layers')
 
-  const topTabs = ['Color', 'Swatches', 'Gradients', 'Patterns'];
-  const topTabComponents = { Color, Swatches, Gradients, Patterns };
+  const topTabs = ['Color', 'Swatches', 'Gradients', 'Patterns']
+  const topTabComponents = { Color, Swatches, Gradients, Patterns }
 
-  const bottomTabs = ['Properties', 'Adjustments', 'Libraries'];
-  const bottomTabComponents = { Properties, Adjustments, Libraries };
+  const bottomTabs = ['Properties', 'Adjustments', 'Libraries']
+  const bottomTabComponents = { Properties, Adjustments, Libraries }
 
-  const layersTabs = ['Layers', 'Channels', 'Paths'];
-  const layersTabComponents = { Layers, Channels, Paths };
+  const layersTabs = ['Layers', 'Channels', 'Paths']
+  const layersTabComponents = { Layers, Channels, Paths }
 </script>
 
-<aside class="adobe-sidebar w-full h-full flex flex-col bg-base-100 border-l border-black/40 select-none">
-  
+<aside
+  class="adobe-sidebar w-full h-full flex flex-col bg-base-100 border-l border-black/40 select-none"
+>
   <section class="panel-group flex-shrink-0">
     <header class="tab-header">
       {#each topTabs as tab}
-        <button 
-          class="tab-btn" 
+        <button
+          class="tab-btn"
           class:active={activeTopTab === tab}
-          onclick={() => activeTopTab = tab}
+          onclick={() => (activeTopTab = tab)}
         >
           {tab}
           {#if activeTopTab === tab}
@@ -45,7 +46,7 @@
         </button>
       {/each}
     </header>
-    
+
     <div class="panel-content h-64 overflow-auto custom-scrollbar">
       <svelte:component this={topTabComponents[activeTopTab]} />
     </div>
@@ -54,10 +55,10 @@
   <section class="panel-group flex-shrink-0 border-t border-black/20">
     <header class="tab-header">
       {#each bottomTabs as tab}
-        <button 
-          class="tab-btn" 
+        <button
+          class="tab-btn"
           class:active={activeBottomTab === tab}
-          onclick={() => activeBottomTab = tab}
+          onclick={() => (activeBottomTab = tab)}
         >
           {tab}
           {#if activeBottomTab === tab}
@@ -76,13 +77,15 @@
     </div>
   </section>
 
-  <section class="panel-group flex-grow border-t border-black/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+  <section
+    class="panel-group flex-grow border-t border-black/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
+  >
     <header class="tab-header">
       {#each layersTabs as tab}
-        <button 
-          class="tab-btn" 
+        <button
+          class="tab-btn"
           class:active={activeLayersTab === tab}
-          onclick={() => activeLayersTab = tab}
+          onclick={() => (activeLayersTab = tab)}
         >
           {tab}
           {#if activeLayersTab === tab}
@@ -100,16 +103,15 @@
       <svelte:component this={layersTabComponents[activeLayersTab]} />
     </div>
   </section>
-
 </aside>
 
 <style>
   /* 🟢 ADOBE 2025 DESIGN SYSTEM (SPECTRUM 2) */
-  
+
   .adobe-sidebar {
     font-family: var(--brand-font-sans);
     /* Subtle inner glow for depth */
-    box-shadow: inset 1px 0 0 rgba(255,255,255,0.02);
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.02);
   }
 
   .panel-group {
@@ -122,8 +124,8 @@
   }
 
   .tab-btn {
-    @apply relative h-full px-3 text-[11px] text-[var(--color-base-content)]/40 
-           hover:text-[var(--color-base-content)]/80 transition-all duration-200 cursor-pointer;
+    @apply relative h-full px-3 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
+           hover:text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] transition-all duration-200 cursor-pointer;
     letter-spacing: 0.02em;
   }
 
@@ -133,17 +135,17 @@
 
   /* The "Anchor" Indicator */
   .active-indicator {
-    @apply absolute bottom-0 left-0 right-0 h-[2px] bg-primary;
+    @apply absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--accent)];
     /* box-shadow: 0 -2px 6px rgba(var(--bg-primary-rgb)); */
-    /* box-shadow: 0 -2px 6px rgba(2, 101, 210, 0.4); */
+    /* box-shadow: 0 -2px 6px rgba(0,190,172,0.4); */
   }
 
   .header-actions {
-    @apply ml-auto flex items-center gap-2 px-2 text-[var(--color-base-content)]/20;
+    @apply ml-auto flex items-center gap-2 px-2 text-[var(--muted)];
   }
 
   .header-actions i {
-    @apply text-sm hover:text-[var(--color-base-content)]/60 cursor-pointer transition-colors;
+    @apply text-sm hover:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] cursor-pointer transition-colors;
   }
 
   .panel-content {
@@ -158,10 +160,10 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255,255,255,0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255,255,255,0.2);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
   }
 </style>

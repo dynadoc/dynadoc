@@ -394,3 +394,66 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* ============================================================
+ * Native form controls and toasts
+ * The browser paints these in its own blue unless told otherwise.
+ * :where() keeps the specificity at zero, so a component can still
+ * choose its own look.
+ * ============================================================ */
+:root {
+  accent-color: var(--accent);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2386868d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.75 6 7.75 9 4.75'/%3E%3C/svg%3E");
+}
+[data-theme='dark'],
+.dark {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b2b2ba' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.75 6 7.75 9 4.75'/%3E%3C/svg%3E");
+}
+:where(a, button, input, select, textarea, summary, [tabindex], [role='button']):focus-visible {
+  outline-color: var(--accent);
+}
+select:not([multiple]):not([size]) {
+  appearance: none !important;
+  background-image: var(--select-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 8px center !important;
+  background-size: 12px 12px !important;
+  padding-right: 26px !important;
+  text-overflow: ellipsis;
+}
+select option {
+  background: var(--panel);
+  color: var(--text);
+}
+/* A `border` class without a colour falls back to the text colour, which drew
+   solid black boxes around panels. The document's own content keeps that
+   default. Layered, so every border utility still wins. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+  .ProseMirror * {
+    border-color: currentcolor;
+  }
+}
+.ddoc-toast {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line);
+  border-radius: 7px !important;
+  font-family: var(--brand-font-sans);
+  font-size: 12.5px;
+}
+
+/* ============================================================
+ * Accent used as text
+ * --accent is a fill: as text on the light theme's white it only
+ * reaches 2.3:1. --accent-text is the readable one (see main.css).
+ * ============================================================ */
+.text-primary,
+.hover\:text-primary:hover,
+.group:hover .group-hover\:text-primary {
+  color: var(--accent-text);
+}

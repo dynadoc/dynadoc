@@ -1,8 +1,8 @@
 <script lang="ts">
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   import { _ } from 'svelte-i18n'
   import { onDestroy, onMount, tick } from 'svelte'
@@ -21,7 +21,7 @@
   import { toPng } from 'html-to-image'
   import ContextMenuWidget from '../../../../common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from '../../../../common/contextMenu/utils/utils'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   type OutlinePageType = 'slide' | 'sheet' | 'chart' | 'design' | 'text'
 
@@ -375,7 +375,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
           const activeDoc = get(_$_documentEditorsList.getActive())?.document
           const newAsset = await DocumentModel.getAssetFilePathFromDocument(assetType, activeDoc)
           if (newAsset?.filePath && nodeApi?.fs?.existsSync(attrs.src)) {
-          // if (newAsset?.filePath && window.api.node?.fs?.existsSync(attrs.src)) {
+            // if (newAsset?.filePath && window.api.node?.fs?.existsSync(attrs.src)) {
             await nodeApi.fsPromises.copyFile(attrs.src, newAsset.filePath)
             attrs.src = newAsset.filePath
           }
@@ -1010,29 +1010,29 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
 <style>
   .outline-pane {
-    @apply flex flex-col h-full text-[var(--color-base-content)] border-r border-white/10;
+    @apply flex flex-col h-full text-[var(--color-base-content)] border-r border-[var(--line)];
     background: var(--theme-surface-1);
   }
 
   .outline-header {
-    @apply px-4 py-3 border-b border-white/10 flex items-center justify-between;
+    @apply px-4 py-3 border-b border-[var(--line)] flex items-center justify-between;
   }
 
   .outline-header .title {
-    @apply text-xs font-bold uppercase tracking-widest text-[var(--color-base-content)]/70;
+    @apply text-xs font-bold uppercase tracking-widest text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
 
   .outline-header .subtitle {
-    @apply text-[10px] text-[var(--color-base-content)]/40;
+    @apply text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
 
   .outline-toolbar {
-    @apply px-4 py-2 border-b border-white/10 flex items-center justify-between gap-3;
+    @apply px-4 py-2 border-b border-[var(--line)] flex items-center justify-between gap-3;
     background: var(--theme-surface-2);
   }
 
   .selection-count {
-    @apply text-[10px] uppercase tracking-widest text-[var(--color-base-content)]/50 font-semibold;
+    @apply text-[10px] uppercase tracking-widest text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] font-semibold;
   }
 
   .toolbar-actions {
@@ -1040,7 +1040,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .toolbar-actions button {
-    @apply text-[10px] uppercase px-3 py-1 rounded-full border border-white/10 text-[var(--color-base-content)]/70 hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
+    @apply text-[10px] uppercase px-3 py-1 rounded-full border border-[var(--line)] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
 
   .outline-list {
@@ -1048,7 +1048,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .empty {
-    @apply text-xs text-[var(--color-base-content)]/40 px-2 py-4;
+    @apply text-xs text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] px-2 py-4;
   }
 
   .outline-item {
@@ -1056,15 +1056,15 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .outline-item:hover {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border-white/10;
+    @apply bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border-[var(--line)];
   }
 
   .outline-item.active {
-    @apply bg-primary/20 border-primary/40;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)];
   }
 
   .outline-item.selected {
-    @apply border-primary/60 bg-primary/15;
+    @apply border-[color-mix(in_srgb,var(--accent)_60%,transparent)] bg-[color-mix(in_srgb,var(--accent)_15%,transparent)];
   }
 
   .outline-item.hidden {
@@ -1072,16 +1072,16 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .outline-item.drag-over {
-    @apply border-primary/70 bg-primary/10;
+    @apply border-[color-mix(in_srgb,var(--accent)_70%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)];
   }
 
   .thumbnail {
-    @apply w-16 h-10 rounded-md border border-white/10 flex flex-col items-center justify-center text-[9px] uppercase tracking-wider overflow-hidden;
+    @apply w-16 h-10 rounded-md border border-[var(--line)] flex flex-col items-center justify-center text-[9px] uppercase tracking-wider overflow-hidden;
     background: var(--theme-surface-2);
   }
 
   .thumbnail.slide {
-    @apply bg-gradient-to-br from-[#1f2937] to-[#111827] text-[var(--color-base-content)]/80;
+    @apply bg-gradient-to-br from-[#1f2937] to-[#111827] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 
   .thumbnail.design {
@@ -1105,7 +1105,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .thumb-type {
-    @apply text-[8px] text-[var(--color-base-content)]/50;
+    @apply text-[8px] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)];
   }
 
   .thumbnail img {
@@ -1117,7 +1117,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .label {
-    @apply text-[12px] font-semibold text-[var(--color-base-content)]/90;
+    @apply text-[12px] font-semibold text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
   }
 
   .badge-row {
@@ -1125,7 +1125,7 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .badge {
-    @apply text-[9px] uppercase px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]/60;
+    @apply text-[9px] uppercase px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .badge.warning {
@@ -1133,12 +1133,12 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }
 
   .outline-context-menu {
-    @apply fixed z-[9999] border border-white/10 rounded-md shadow-xl flex flex-col p-2 min-w-[180px];
+    @apply fixed z-[9999] border border-[var(--line)] rounded-md shadow-xl flex flex-col p-2 min-w-[180px];
     background: var(--theme-popover-bg);
   }
 
   .outline-context-menu button {
-    @apply text-left text-xs px-2 py-1.5 rounded hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]/80;
+    @apply text-left text-xs px-2 py-1.5 rounded hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 
   .outline-context-menu .divider {

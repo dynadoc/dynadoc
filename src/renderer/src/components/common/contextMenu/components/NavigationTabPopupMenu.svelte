@@ -129,7 +129,7 @@
 
 <style lang="postcss">
   .adobe-inspector-popup {
-    @apply w-[320px] border border-white/10 rd-[6px] overflow-hidden transition-all;
+    @apply w-[320px] border border-[var(--line)] rd-[6px] overflow-hidden transition-all;
     background: var(--theme-popover-bg);
     box-shadow:
       inset 0 1px 0 rgba(var(--theme-text-rgb), 0.05),
@@ -138,11 +138,11 @@
 
   /* --- Header Section --- */
   .inspector-header {
-    @apply flex items-center gap-3 p-4 bg-[var(--color-base-100)]/8 border-b border-white/5;
+    @apply flex items-center gap-3 p-4 bg-[color-mix(in_srgb,var(--color-base-100)_8%,transparent)] border-b border-[var(--line)];
   }
 
   .file-icon-wrapper {
-    @apply relative size-10 flex items-center justify-center bg-[var(--color-base-100)]/10 border border-white/5 rd-[4px] text-[20px];
+    @apply relative size-10 flex items-center justify-center bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] border border-[var(--line)] rd-[4px] text-[20px];
   }
 
   .sync-indicator {
@@ -163,7 +163,7 @@
   }
   .status-chip {
     @apply text-[8px] uppercase tracking-widest font-900 px-2 py-0.5 rounded-full
-           bg-[var(--color-base-100)]/5 text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] border border-white/10;
+           bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] border border-[var(--line)];
   }
 
   /* --- Body Section --- */
@@ -172,11 +172,11 @@
   }
 
   .meta-row {
-    @apply p-2 rd-[4px] transition-colors hover:bg-[var(--color-base-100)]/5 cursor-default outline-none;
+    @apply p-2 rd-[4px] transition-colors hover:bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] cursor-default outline-none;
   }
 
   .meta-label {
-    @apply flex items-center gap-2 text-[9px] font-900 text-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)] tracking-widest mb-1;
+    @apply flex items-center gap-2 text-[9px] font-900 text-[var(--muted)] tracking-widest mb-1;
   }
 
   .meta-value {
@@ -185,21 +185,21 @@
 
   /* --- Footer Section --- */
   .inspector-footer {
-    @apply p-3 bg-[var(--color-base-100)]/6 border-t border-white/5 flex flex-col gap-2;
+    @apply p-3 bg-[color-mix(in_srgb,var(--color-base-100)_6%,transparent)] border-t border-[var(--line)] flex flex-col gap-2;
   }
 
   .adobe-btn-primary {
-    @apply w-full h-9 flex items-center justify-center gap-2 bg-[var(--color-base-300)] text-[var(--color-elevated-text)]
+    @apply w-full h-9 flex items-center justify-center gap-2 bg-[var(--accent)] text-[var(--accent-on)]
            font-900 text-[10px] uppercase tracking-widest rd-[3px] 
-           hover:bg-[var(--color-base-300)] active:scale-[0.98] transition-all;
+           hover:bg-[var(--accent)] active:scale-[0.98] transition-all;
   }
 
   .quick-actions {
-    @apply flex items-center justify-between border-t border-white/5 pt-2 mt-1;
+    @apply flex items-center justify-between border-t border-[var(--line)] pt-2 mt-1;
   }
 
   .icon-action {
     @apply size-8 flex items-center justify-center text-[var(--color-base-content)] rd-[4px]
-           hover:(bg-[var(--color-base-100)]/5 text-[var(--color-base-content)]) transition-all;
+           hover:(bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] text-[var(--color-base-content)]) transition-all;
   }
 </style>

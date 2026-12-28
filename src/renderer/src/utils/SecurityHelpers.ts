@@ -15,9 +15,9 @@
 // You should have received a copy of the GNU General Public License
 // along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 
-import crypto from "crypto"
-import fsNode from "fs"
-import pathNode from "path"
+import crypto from 'crypto'
+import fsNode from 'fs'
+import pathNode from 'path'
 import { nodeApi } from './shims/node'
 
 // const nodeApi =
@@ -26,11 +26,9 @@ import { nodeApi } from './shims/node'
 // const fsPromises = nodeApi?.fsPromises || fsNode.promises
 // const path = nodeApi?.path || pathNode
 
-
 // import { pipeline as pipelineCb, Readable } from 'stream'
 
 export default class SecurityHelpers {
-
   private static requireNodeFs() {
     if (!nodeApi.fs || !fsPromises || !nodeApi.path) {
       throw new Error('Node filesystem is not available in this environment.')
@@ -42,7 +40,7 @@ export default class SecurityHelpers {
     const key = crypto.scryptSync(password, salt, 32)
     const iv = crypto.randomBytes(12)
 
-    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv)
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
     const encrypted = Buffer.concat([cipher.update(buffer), cipher.final()])
     const tag = cipher.getAuthTag()
 
@@ -56,31 +54,27 @@ export default class SecurityHelpers {
     const encrypted = encBuffer.subarray(44)
 
     const key = crypto.scryptSync(password, salt, 32)
-    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv)
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
     decipher.setAuthTag(tag)
 
     return Buffer.concat([decipher.update(encrypted), decipher.final()])
   }
 
   public static encryptName(name: string, password: string): string {
-    const data = Buffer.from(name, "utf-8")
+    const data = Buffer.from(name, 'utf-8')
     const enc = this.encryptFileBuffer(data, password)
-    return enc.toString("base64url")    // safe filesystem name
+    return enc.toString('base64url') // safe filesystem name
   }
 
   public static decryptName(encName: string, password: string): string {
-    const enc = Buffer.from(encName, "base64url")
+    const enc = Buffer.from(encName, 'base64url')
     const dec = this.decryptFileBuffer(enc, password)
-    return dec.toString("utf-8")
+    return dec.toString('utf-8')
   }
 
-  public static async encryptDirectoryRecursive(
-    srcDir: string,
-    dstDir: string,
-    password: string
-  ) {
+  public static async encryptDirectoryRecursive(srcDir: string, dstDir: string, password: string) {
     this.requireNodeFs()
-    console.log("encryptDirectoryRecursive srcDir ", srcDir, dstDir)
+    console.log('encryptDirectoryRecursive srcDir ', srcDir, dstDir)
     await nodeApi.fsPromises.mkdir(dstDir, { recursive: true })
 
     const items = await nodeApi.fsPromises.readdir(srcDir, { withFileTypes: true })
@@ -100,33 +94,29 @@ export default class SecurityHelpers {
         // if (Utils.VIDEO_EXTENSIONS.in (originalName)) {
 
         // }else{
-        console.log("encryptFileStream srcDir ", srcPath, dstPath, password)
+        console.log('encryptFileStream srcDir ', srcPath, dstPath)
 
         // await this.encryptFileStream(pipelineStream, srcPath, dstPath, password)
 
         const buffer = await nodeApi.fsPromises.readFile(srcPath)
         const encBuffer = this.encryptFileBuffer(buffer, password)
 
-        await nodeApi.fsPromises.writeFile(dstPath + ".enc", encBuffer)
+        await nodeApi.fsPromises.writeFile(dstPath + '.enc', encBuffer)
         // await nodeApi.fsPromises.writeFile(dstPath + ".enc", encBuffer)
       }
     }
   }
 
-  public static async decryptDirectoryRecursive(
-    srcDir: string,
-    dstDir: string,
-    password: string
-  ) {
+  public static async decryptDirectoryRecursive(srcDir: string, dstDir: string, password: string) {
     this.requireNodeFs()
     await nodeApi.fsPromises.mkdir(dstDir, { recursive: true })
 
     const items = await nodeApi.fsPromises.readdir(srcDir, { withFileTypes: true })
 
     for (const item of items) {
-      console.log("decryptDirectoryRecursive item ", item)
+      console.log('decryptDirectoryRecursive item ', item)
 
-      const encName = item.name.replace(/\.enc$/, "")
+      const encName = item.name.replace(/\.enc$/, '')
       const originalName = this.decryptName(encName, password)
       const srcPath = nodeApi.path.join(srcDir, item.name)
       const dstPath = nodeApi.path.join(dstDir, originalName)
@@ -143,10 +133,7 @@ export default class SecurityHelpers {
     }
   }
 
-
-
   // streaming-encryption
-
 
   // constants
   static SALT_LEN = 16
@@ -156,38 +143,36 @@ export default class SecurityHelpers {
   static SCRYPT_N = 16384 // cost parameter (tunable)
   static SCRYPT_R = 8
   static SCRYPT_P = 1
-  static CHUNK_SIZE = 5 * 1024 * 1024; // 5MB per split
+  static CHUNK_SIZE = 5 * 1024 * 1024 // 5MB per split
 
   public static async encryptFileChunked(
     srcPath: string,
     dstDir: string,
     password: string | Buffer
   ): Promise<void> {
+    await nodeApi.fs.promises.mkdir(dstDir, { recursive: true })
 
-    await nodeApi.fs.promises.mkdir(dstDir, { recursive: true });
+    const salt = crypto.randomBytes(this.SALT_LEN)
+    const key = this.deriveKey(password, salt)
 
-    const salt = crypto.randomBytes(this.SALT_LEN);
-    const key = this.deriveKey(password, salt);
+    const readStream = nodeApi.fs.createReadStream(srcPath, { highWaterMark: this.CHUNK_SIZE })
 
-    const readStream = nodeApi.fs.createReadStream(srcPath, { highWaterMark: this.CHUNK_SIZE });
-
-    let partIndex = 0;
+    let partIndex = 0
 
     for await (const chunk of readStream) {
+      const iv = crypto.randomBytes(this.IV_LEN)
+      const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 
-      const iv = crypto.randomBytes(this.IV_LEN);
-      const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+      const encrypted = Buffer.concat([cipher.update(chunk), cipher.final()])
+      const tag = cipher.getAuthTag()
 
-      const encrypted = Buffer.concat([cipher.update(chunk), cipher.final()]);
-      const tag = cipher.getAuthTag();
+      const partName = `${nodeApi.path.basename(srcPath)}.enc.part${String(partIndex).padStart(4, '0')}`
+      const partPath = nodeApi.path.join(dstDir, partName)
 
-      const partName = `${nodeApi.path.basename(srcPath)}.enc.part${String(partIndex).padStart(4, "0")}`;
-      const partPath = nodeApi.path.join(dstDir, partName);
+      const payload = Buffer.concat([salt, iv, tag, encrypted])
+      await nodeApi.fs.promises.writeFile(partPath, payload)
 
-      const payload = Buffer.concat([salt, iv, tag, encrypted]);
-      await nodeApi.fs.promises.writeFile(partPath, payload);
-
-      partIndex++;
+      partIndex++
     }
   }
 
@@ -196,48 +181,50 @@ export default class SecurityHelpers {
     dstPath: string,
     password: string | Buffer
   ): Promise<void> {
-
     const partFiles = (await nodeApi.fs.promises.readdir(srcDir))
-      .filter(name => /\.part\d+$/.test(name))
-      .sort(); // ensure correct ordering
+      .filter((name) => /\.part\d+$/.test(name))
+      .sort() // ensure correct ordering
 
-    const out = nodeApi.fs.createWriteStream(dstPath);
+    const out = nodeApi.fs.createWriteStream(dstPath)
 
     for (const file of partFiles) {
-      const full = nodeApi.path.join(srcDir, file);
-      const buf = await nodeApi.fs.promises.readFile(full);
+      const full = nodeApi.path.join(srcDir, file)
+      const buf = await nodeApi.fs.promises.readFile(full)
 
-      const salt = buf.subarray(0, this.SALT_LEN);
-      const iv = buf.subarray(this.SALT_LEN, this.SALT_LEN + this.IV_LEN);
-      const tag = buf.subarray(this.SALT_LEN + this.IV_LEN, this.SALT_LEN + this.IV_LEN + this.TAG_LEN);
-      const encrypted = buf.subarray(this.SALT_LEN + this.IV_LEN + this.TAG_LEN);
+      const salt = buf.subarray(0, this.SALT_LEN)
+      const iv = buf.subarray(this.SALT_LEN, this.SALT_LEN + this.IV_LEN)
+      const tag = buf.subarray(
+        this.SALT_LEN + this.IV_LEN,
+        this.SALT_LEN + this.IV_LEN + this.TAG_LEN
+      )
+      const encrypted = buf.subarray(this.SALT_LEN + this.IV_LEN + this.TAG_LEN)
 
-      const key = this.deriveKey(password, salt);
+      const key = this.deriveKey(password, salt)
 
-      const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-      decipher.setAuthTag(tag);
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
+      decipher.setAuthTag(tag)
 
-      const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-      out.write(plaintext);
+      const plaintext = Buffer.concat([decipher.update(encrypted), decipher.final()])
+      out.write(plaintext)
     }
 
     await new Promise<void>((resolve, reject) => {
-      out.on("finish", resolve);
-      out.on("error", reject);
-      out.end();
-    });
+      out.on('finish', resolve)
+      out.on('error', reject)
+      out.end()
+    })
   }
-
-
-
-
 
   /**
    * Derive key from password + salt
    */
   public static deriveKey(password: string | Buffer, salt: Buffer): Buffer {
     // Using scryptSync for simplicity; you can use async scrypt if you want non-blocking
-    return crypto.scryptSync(password, salt, this.KEY_LEN, { N: this.SCRYPT_N, r: this.SCRYPT_R, p: this.SCRYPT_P })
+    return crypto.scryptSync(password, salt, this.KEY_LEN, {
+      N: this.SCRYPT_N,
+      r: this.SCRYPT_R,
+      p: this.SCRYPT_P
+    })
   }
 
   /**
@@ -265,7 +252,7 @@ export default class SecurityHelpers {
     // open write stream in appendable mode so we can write header first, then stream ciphertext,
     // then append tag.
     const writeStream = nodeApi.fs.createWriteStream(dstPath, { flags: 'w' })
-    console.log("encryptFileStream srcDir inner ")
+    console.log('encryptFileStream srcDir inner ')
 
     // Write header: salt + iv
     await new Promise<void>((resolve, reject) => {
@@ -280,7 +267,7 @@ export default class SecurityHelpers {
 
     // After piping completes, get auth tag and append it
     const tag = cipher.getAuthTag()
-    console.log("encryptFileStream appendFile inner ", dstPath, tag)
+    console.log('encryptFileStream appendFile inner ', dstPath, tag)
 
     await nodeApi.fs.promises.appendFile(dstPath, tag)
   }
@@ -373,7 +360,12 @@ export default class SecurityHelpers {
 
       if (item.isDirectory()) {
         await this.encryptDirectoryRecursiveStream(
-          pipelineStream, srcPath, dstPath, password, encryptNames)
+          pipelineStream,
+          srcPath,
+          dstPath,
+          password,
+          encryptNames
+        )
       } else {
         // write to dstPath + ".enc"
         // await this.encryptFileChunked(srcPath, dstPath + '.enc', password)
@@ -413,7 +405,12 @@ export default class SecurityHelpers {
         // decrypt directory name if needed
         const decName = decryptNames ? this.decryptNameFromSafe(itemName, password) : itemName
         await this.decryptDirectoryRecursiveStream(
-          pipelineStream, nodeApi.path.join(srcDir, itemName), nodeApi.path.join(dstDir, decName), password, decryptNames)
+          pipelineStream,
+          nodeApi.path.join(srcDir, itemName),
+          nodeApi.path.join(dstDir, decName),
+          password,
+          decryptNames
+        )
       } else {
         // expect file to end with .enc
         if (!itemName.endsWith('.enc')) {
@@ -427,14 +424,22 @@ export default class SecurityHelpers {
 
         // await this.decryptFileStream(pipelineStream, nodeApi.path.join(srcDir, itemName), nodeApi.path.join(dstDir, decName), password)
 
-
         const stats = await nodeApi.fs.promises.stat(nodeApi.path.join(srcDir, itemName))
 
         if (stats.isFile()) {
-          await this.decryptFileStream(pipelineStream, nodeApi.path.join(srcDir, itemName), nodeApi.path.join(dstDir, decName), password)
+          await this.decryptFileStream(
+            pipelineStream,
+            nodeApi.path.join(srcDir, itemName),
+            nodeApi.path.join(dstDir, decName),
+            password
+          )
         } else {
           // assume directory of chunked parts
-          await this.decryptFileChunked(nodeApi.path.join(srcDir, itemName), nodeApi.path.join(dstDir, decName), password)
+          await this.decryptFileChunked(
+            nodeApi.path.join(srcDir, itemName),
+            nodeApi.path.join(dstDir, decName),
+            password
+          )
         }
       }
     }
@@ -474,10 +479,14 @@ export default class SecurityHelpers {
   }
 
   public static decryptSmallBuffer(encBuf: Buffer, password: string | Buffer): Buffer {
-    if (encBuf.length < this.SALT_LEN + this.IV_LEN + this.TAG_LEN) throw new Error('Invalid encrypted buffer')
+    if (encBuf.length < this.SALT_LEN + this.IV_LEN + this.TAG_LEN)
+      throw new Error('Invalid encrypted buffer')
     const salt = encBuf.subarray(0, this.SALT_LEN)
     const iv = encBuf.subarray(this.SALT_LEN, this.SALT_LEN + this.IV_LEN)
-    const tag = encBuf.subarray(this.SALT_LEN + this.IV_LEN, this.SALT_LEN + this.IV_LEN + this.TAG_LEN)
+    const tag = encBuf.subarray(
+      this.SALT_LEN + this.IV_LEN,
+      this.SALT_LEN + this.IV_LEN + this.TAG_LEN
+    )
     const encrypted = encBuf.subarray(this.SALT_LEN + this.IV_LEN + this.TAG_LEN)
     const key = this.deriveKey(password, salt)
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
@@ -485,8 +494,6 @@ export default class SecurityHelpers {
     const out = Buffer.concat([decipher.update(encrypted), decipher.final()])
     return out
   }
-
-
 
   /**
    * Decrypt a single file entirely into memory.
@@ -531,7 +538,4 @@ export default class SecurityHelpers {
       await fd.close()
     }
   }
-
-
-
 }

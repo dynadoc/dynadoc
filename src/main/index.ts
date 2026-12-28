@@ -14,6 +14,7 @@ import {
   session,
   WebContentsView
 } from 'electron'
+import { backupUnsavedCache } from './utils/unsavedCacheBackup'
 import { grantDialogResult, grantUserChosenPath, requirePath } from './ipc/filesystemPolicyHost'
 import { registerFilesystemIpc } from './ipc/filesystem'
 import { handleDocumentAssetProtocol, registerDocumentAssetScheme } from './protocol/documentAssets'
@@ -1030,10 +1031,21 @@ function getFilePathFromArgv(argv: string[]): string | null {
   )
 }
 
+/**
+ * Asks the window to open a file the user opened from the system: a double
+ * click, a drop on the dock icon, a launch argument. That is a choice made
+ * outside the page, like a file dialog, so it carries the same grant. Without
+ * it the filesystem policy answered "File not found" for the document.
+ */
+function openFileFromSystem(window: BrowserWindow, filePath: string): void {
+  grantUserChosenPath({ path: filePath, directory: false })
+  window.webContents.send('app:open-file', filePath)
+}
+
 app.on('open-file', (event, filePath) => {
   event.preventDefault()
   if (_mainWindow && !_mainWindow.isDestroyed()) {
-    _mainWindow.webContents.send('app:open-file', filePath)
+    openFileFromSystem(_mainWindow, filePath)
   } else {
     _fileToOpen = filePath
   }
@@ -1302,7 +1314,7 @@ if (!app.requestSingleInstanceLock()) {
 
       const filePath = getFilePathFromArgv(argv)
       if (filePath) {
-        _mainWindow.webContents.send('app:open-file', filePath)
+        openFileFromSystem(_mainWindow, filePath)
       }
     }
   })
@@ -1522,7 +1534,7 @@ console.log(store.get('unicorn')) */
     }
 
     if (launchFilePath) {
-      _mainWindow.webContents.send('app:open-file', launchFilePath)
+      openFileFromSystem(_mainWindow, launchFilePath)
     }
   })
 
@@ -2409,7 +2421,16 @@ app.whenReady().then(async () => {
       }
 
       const pipelineAsync = promisify(pipeline)
-      return await Utils.unddocify(pipelineAsync, zipFilePath, outputDir, isSecured)
+      // Earlier releases unpacked "Report.sddoc" into the folder of
+      // "Report.xddoc": what is in there may be the sealed text, and the copy
+      // made here would be a readable one.
+      const { dir, name } = path.parse(zipFilePath)
+      const mayHoldSealedText = fs.existsSync(path.join(dir, `${name}.sddoc`))
+      return await Utils.unddocify(pipelineAsync, zipFilePath, outputDir, isSecured, {
+        onBeforeReplace: async (folder) => {
+          if (!mayHoldSealedText) await backupUnsavedCache(folder, getCacheDirPath())
+        }
+      })
       // return '✅ Done'
     }
   )
@@ -2417,7 +2438,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(
     'decrypt-file-to-memory',
     async (_event, encPath: string, password: string | Buffer) => {
-      console.log('decrypt-file-to-memory', encPath, 'to', password)
+      console.log('decrypt-file-to-memory', encPath)
       // const pipelineAsync = promisify(pipeline)
 
       return await SecurityHelpers.decryptFileToMemory(encPath, password)

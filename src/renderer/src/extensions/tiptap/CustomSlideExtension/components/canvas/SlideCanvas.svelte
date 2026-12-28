@@ -126,7 +126,8 @@
   let _shapeList: Shape[] = $state([])
   let _positionLeft: number = $state(0)
   let _positionTop: number = $state(0)
-  let _selectionBounds: { x: number; y: number; width: number; height: number } | null = $state(null)
+  let _selectionBounds: { x: number; y: number; width: number; height: number } | null =
+    $state(null)
 
   function sync() {
     // console.log('Syncing shapes...')
@@ -240,7 +241,9 @@
     const colorStops: number[] = []
     const inferredStops = colors.every((item) => item.stop == null)
     colors.forEach((item, idx) => {
-      const stop = inferredStops ? idx / Math.max(1, colors.length - 1) : (item.stop ?? idx / colors.length)
+      const stop = inferredStops
+        ? idx / Math.max(1, colors.length - 1)
+        : (item.stop ?? idx / colors.length)
       colorStops.push(stop, item.color)
     })
 
@@ -287,11 +290,14 @@
       }
     }
 
-    if (typeof value === 'object' && (value?.type || value?.Type) && (value?.stops || value?.Stops)) {
+    if (
+      typeof value === 'object' &&
+      (value?.type || value?.Type) &&
+      (value?.stops || value?.Stops)
+    ) {
       const rawStops = value.stops || value.Stops
       const angleRaw = value.angle ?? value.Angle
-      const angleDeg =
-        typeof angleRaw === 'number' && Number.isFinite(angleRaw) ? angleRaw : 180
+      const angleDeg = typeof angleRaw === 'number' && Number.isFinite(angleRaw) ? angleRaw : 180
       const stops = (Array.isArray(rawStops) ? rawStops : [])
         .map((stop) => {
           const position =
@@ -678,12 +684,8 @@
         top: {_selectionBounds.y - 36}px;
       "
     >
-      <button class="mini-btn" onclick={() => GenericFormatingEditorCommands.bold()}>
-        B
-      </button>
-      <button class="mini-btn" onclick={() => GenericFormatingEditorCommands.italic()}>
-        I
-      </button>
+      <button class="mini-btn" onclick={() => GenericFormatingEditorCommands.bold()}> B </button>
+      <button class="mini-btn" onclick={() => GenericFormatingEditorCommands.italic()}> I </button>
       <button class="mini-btn" onclick={() => GenericFormatingEditorCommands.underline()}>
         U
       </button>
@@ -717,7 +719,7 @@
     padding: 6px 8px;
     border-radius: 10px;
     background: rgba(20, 20, 20, 0.9);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     z-index: 50;
   }
@@ -727,16 +729,16 @@
     font-size: 11px;
     font-weight: 700;
     color: #fff;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .mini-btn:hover {
-    background: rgba(255, 255, 255, 0.18);
+    background: color-mix(in srgb, var(--text) 18%, transparent);
   }
   .mini-sep {
     width: 1px;
     height: 18px;
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--text) 15%, transparent);
   }
 </style>

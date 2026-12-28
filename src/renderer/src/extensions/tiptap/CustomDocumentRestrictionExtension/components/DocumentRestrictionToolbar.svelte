@@ -217,8 +217,7 @@
     padding: 0 1rem;
     height: 32px; /* Fixed height for header/footer alignment */
     background: rgba(15, 23, 42, 0.9);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--line);
     color: #94a3b8;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     font-size: 11px;
@@ -234,12 +233,12 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0 0.75rem;
-    border-right: 1px solid rgba(255, 255, 255, 0.05);
+    border-right: 1px solid var(--line);
     transition: background 0.2s;
   }
 
   .stat-item:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
   }
 
   .value {
@@ -292,7 +291,7 @@
     align-items: center;
     gap: 0.5rem;
     margin-left: auto;
-    color: #3b82f6;
+    color: var(--accent-text);
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -301,8 +300,8 @@
   .spinner {
     width: 10px;
     height: 10px;
-    border: 2px solid rgba(59, 130, 246, 0.2);
-    border-top-color: #3b82f6;
+    border: 2px solid color-mix(in srgb, var(--accent) 20%, transparent);
+    border-top-color: var(--accent);
     border-radius: 50%;
     /* animation: spin 0.8s linear infinite; */
   }

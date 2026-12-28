@@ -378,7 +378,7 @@
 >
   <nav class="flex items-center px-2 gap-1 bg-base-100">
     <!-- <button
-      class="px-4 py-1.5 mr-2 text-[11px] font-black uppercase tracking-tighter bg-primary text-base-content rounded-t-md hover:brightness-110 transition-all"
+      class="px-4 py-1.5 mr-2 text-[11px] font-black uppercase tracking-tighter bg-primary text-[var(--accent-on)] rounded-t-md hover:brightness-110 transition-all"
     >
       File
     </button> -->

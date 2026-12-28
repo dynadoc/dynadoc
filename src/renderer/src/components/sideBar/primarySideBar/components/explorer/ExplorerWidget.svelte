@@ -1,4 +1,3 @@
-
 <!--
  Copyright (C) 2024 Dashmake Inc.
 
@@ -19,13 +18,12 @@
 -->
 <!-- ExplorerWidget.svelte -->
 <script lang="ts">
-  
-// const nodeApi =
-//   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-// const fs = nodeApi?.fs
-// const path = nodeApi?.path
+  // const nodeApi =
+  //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  // const fs = nodeApi?.fs
+  // const path = nodeApi?.path
 
-import { _ } from 'svelte-i18n'
+  import { _ } from 'svelte-i18n'
   import { _$_documentEditorsList } from '../../../../../stores/editor.store'
 
   // let _wysiwygEditor = _$_wysiwygEditorsList.get(__wysiwygEditorId)
@@ -42,7 +40,7 @@ import { _ } from 'svelte-i18n'
   import { derived } from 'svelte/store'
   import { onMount } from 'svelte'
   import CachedComponent from './CachedComponent.svelte'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   // onMount(() => {
   // derive a reactive store for the active editor
@@ -113,7 +111,8 @@ import { nodeApi } from '../../../../../utils/shims/node'
         /> -->
     <!-- <DocumentExplorer __rootPath='/path/to/dynadoc/vite.fluent.config.mts'  __rootParentPath='/path/to/projects'/> -->
     <DocumentExplorer
-      __rootPath={$activeEditor?.document?.cachePath || ($activeEditor?.document?.path ? nodeApi.path.dirname($activeEditor.document.path) : '')}
+      __rootPath={$activeEditor?.document?.cachePath ||
+        ($activeEditor?.document?.path ? nodeApi.path.dirname($activeEditor.document.path) : '')}
       __rootParentPath={$activeEditor?.document?.path || ''}
     />
     <!-- <CachedComponent
@@ -138,7 +137,12 @@ import { nodeApi } from '../../../../../utils/shims/node'
 <style>
   .explorer-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--text) 8%, transparent),
+      transparent
+    );
     margin: 6px 0;
   }
 </style>

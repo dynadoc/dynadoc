@@ -110,12 +110,15 @@
       <div class="flex items-center gap-2">
         <span class="w-3">{label}</span>
         <div class="flex-grow h-1 bg-base-100 relative">
-          <div class="absolute h-full bg-gray-500" style:width="{(Number(val) / 255) * 100}%"></div>
+          <div
+            class="absolute h-full bg-[var(--hover)]"
+            style:width="{(Number(val) / 255) * 100}%"
+          ></div>
         </div>
         <input
           type="text"
           value={val}
-          class="w-8 bg-base-100 border border-base-content/10 text-center py-0.5 outline-none focus:border-blue-500"
+          class="w-8 bg-base-100 border border-base-content/10 text-center py-0.5 outline-none focus:border-primary"
         />
       </div>
     {/each}

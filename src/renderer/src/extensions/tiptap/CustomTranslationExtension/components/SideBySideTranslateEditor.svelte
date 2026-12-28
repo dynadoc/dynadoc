@@ -17,11 +17,11 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fsPromises = nodeApi?.fsPromises
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fsPromises = nodeApi?.fsPromises
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
@@ -32,7 +32,7 @@
   import { generateJSON, generateHTML } from '@tiptap/core'
   import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
   import { v4 as uuidv4 } from 'uuid'
-import { nodeApi } from '../../../../utils/shims/node'
+  import { nodeApi } from '../../../../utils/shims/node'
 
   let { __originalPath, __translatedPath, __wysiwygEditorId } = $props()
   // --- Runes for State ---
@@ -226,7 +226,7 @@ import { nodeApi } from '../../../../utils/shims/node'
 </script>
 
 <!-- <div class="mt-4 flex justify-end">
-  <button class="bg-blue-500 text-base-content px-4 py-2 rounded hover:bg-blue-600" on:click={saveAll}>
+  <button class="bg-primary text-[var(--accent-on)] px-4 py-2 rounded hover:brightness-110" on:click={saveAll}>
     Save All Translations
   </button>
 </div> -->

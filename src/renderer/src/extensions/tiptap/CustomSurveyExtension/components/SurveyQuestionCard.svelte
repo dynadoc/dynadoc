@@ -210,8 +210,8 @@
   </div>
 
   <!-- {#if selected} -->
-    <!-- SPECTRUM FLOATING TOOLBAR -->
-    <!-- <aside class="spectrum-rail">
+  <!-- SPECTRUM FLOATING TOOLBAR -->
+  <!-- <aside class="spectrum-rail">
       <div class="rail-inner">
         <button
           class="rail-btn"
@@ -250,7 +250,7 @@
 <style lang="postcss">
   .spectrum-q-card {
     @apply relative rd-10px overflow-hidden transition-all duration-300;
-    /* Replaced bg-[var(--color-base-200)] and border-white/5 */
+    /* Replaced bg-[var(--color-base-200)] and border-[var(--line)] */
     background-color: var(--theme-surface-1);
     border: 1px solid var(--theme-border-subtle);
     /* box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2); */
@@ -258,7 +258,7 @@
 
   .spectrum-q-card.is-selected {
     @apply -translate-y-0.5;
-    /* Replaced bg-[#222222] and border-white/20 */
+    /* Replaced bg-base-200 and border-[var(--line)] */
     background-color: var(--theme-surface-2);
     border-color: var(--color-base-300);
     box-shadow:
@@ -284,7 +284,7 @@
   }
   .q-desc-input {
     @apply w-full bg-transparent border-none outline-none text-[11px];
-    /* Replaced text-white/40 */
+    /* Replaced text-[var(--muted)] */
     color: var(--theme-text-muted);
     &::placeholder {
       color: color-mix(in srgb, var(--color-base-content) 10%, transparent);
@@ -294,7 +294,7 @@
   /* TYPE SELECTOR */
   .spectrum-type-selector {
     @apply shrink-0 flex items-center gap-3 px-3 py-2 rd-6px text-[11px] font-bold transition-all;
-    /* Replaced bg-black/40 and border-white/10 */
+    /* Replaced bg-black/40 and border-[var(--line)] */
     background-color: var(--theme-surface-2);
     border: 1px solid var(--theme-border-subtle);
     color: var(--theme-text-1);
@@ -338,7 +338,7 @@
   }
   .option-input {
     @apply flex-1 bg-transparent border-b py-1 text-[12px] outline-none transition-colors;
-    /* Replaced border-white/5 and focus:border-accent */
+    /* Replaced border-[var(--line)] and focus:border-accent */
     border-color: var(--theme-border-subtle);
     color: var(--theme-text-1);
 
@@ -359,17 +359,17 @@
 
   .add-option-trigger {
     @apply flex items-center gap-3 px-2 py-3 w-full text-[11px] font-bold rd-4px transition-all mt-2;
-    /* Replaced text-white/30 and hover:text-accent */
+    /* Replaced text-[var(--muted)] and hover:text-accent */
     color: var(--theme-text-muted);
     &:hover {
-      color: var(--color-base-300);
+      color: var(--accent-text);
       background-color: var(--theme-surface-2);
     }
   }
 
   .type-preview-zone {
     @apply flex items-center gap-3 p-4 rd-6px border border-dashed text-[11px];
-    /* Replaced bg-black/20 and border-white/5 */
+    /* Replaced bg-black/20 and border-[var(--line)] */
     background-color: var(--theme-surface-2);
     border-color: var(--theme-border-subtle);
     color: var(--theme-text-muted);
@@ -378,7 +378,7 @@
   /* FOOTER */
   .card-footer {
     @apply flex items-center justify-between px-4 py-3 border-t;
-    /* Replaced bg-black/20 and border-white/5 */
+    /* Replaced bg-black/20 and border-[var(--line)] */
     background-color: var(--theme-surface-2);
     border-color: var(--theme-border-subtle);
   }
@@ -410,7 +410,7 @@
   }
   .toggle-slider {
     @apply relative w-8 h-4 rd-full transition-all;
-    /* Replaced bg-white/10 */
+    /* Replaced bg-base-content/5 */
     background-color: var(--theme-border-subtle);
   }
   .toggle-slider::after {

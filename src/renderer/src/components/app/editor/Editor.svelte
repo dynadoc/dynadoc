@@ -110,7 +110,16 @@
     if (!doc) return [__filePathToOpenFromDocument]
 
     const translations = doc.getDocumentTranslations(__filePathToOpenFromDocument)
-    return [__filePathToOpenFromDocument, ...translations.map((t) => t.path)]
+    // On the web the folder is listed from a cache that a new file has just
+    // emptied: a translation added here comes from the document's own list.
+    const slashed = (path: string): string => path.replace(/\\/g, '/')
+    const base = slashed(__filePathToOpenFromDocument || '').replace(/\.[^./]+$/, '.')
+    const paths = translations.map((t) => t.path)
+    for (const { path } of doc.documentMainFileTranslations || []) {
+      if (!slashed(path).startsWith(base)) continue
+      if (!paths.some((known) => slashed(known) === slashed(path))) paths.push(path)
+    }
+    return [__filePathToOpenFromDocument, ...paths]
   })
 
   let _initialized = $state(false)
@@ -549,7 +558,7 @@
                 class="wysiwyg-editor px-2 scrollable-section h-full min-h-0 min-w-sm"
               > -->
                 <!-- <button
-      class="bg-blue-500 text-base-content font-bold py-2 px-4 rounded mb-2"
+      class="bg-primary text-[var(--accent-on)] font-bold py-2 px-4 rounded mb-2"
       on:click={updateManually}
     >
       Update Wysiwyg Content

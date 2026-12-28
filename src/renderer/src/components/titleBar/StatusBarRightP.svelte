@@ -45,7 +45,7 @@
 <div
   class="flex items-center h-full text-[11px] font-sans select-none text-base-content/60 bg-base-100 border-t border-base-300"
 >
-  <div class="flex items-center h-full border-r border-white/10">
+  <div class="flex items-center h-full border-r border-[var(--line)]">
     <button
       onclick={() => (showNotes = !showNotes)}
       class="status-text-action flex items-center px-3 h-full hover:bg-base-200 transition-colors"
@@ -59,7 +59,7 @@
 
     <button
       onclick={() => (showComments = !showComments)}
-      class="status-text-action flex items-center px-3 h-full hover:bg-base-200 transition-colors border-l border-white/5"
+      class="status-text-action flex items-center px-3 h-full hover:bg-base-200 transition-colors border-l border-[var(--line)]"
       class:text-base-content={showComments}
       class:bg-base-200={showComments}
       title={$_('Comments')}
@@ -69,7 +69,7 @@
     </button>
   </div>
 
-  <div class="flex items-center h-full px-1 border-r border-white/10 bg-base-100">
+  <div class="flex items-center h-full px-1 border-r border-[var(--line)] bg-base-100">
     <button
       onclick={() => (activeView = 'normal')}
       class="w-8 h-full flex items-center justify-center hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] transition-all cursor-pointer"

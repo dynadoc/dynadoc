@@ -141,6 +141,7 @@ export class DocumentConfiguration {
   security?: DocumentSecurityConfiguration | null
   exports?: DocumentExportRecord[] | null
   form?: DocumentFormConfiguration | null
+  language?: string | null // BCP 47 tag of the main file's text
 
   // zoomLevel: number
   // activeRibbon?: keyof typeof RibbonType | null
@@ -152,6 +153,7 @@ export class DocumentConfiguration {
     security?: DocumentSecurityConfiguration | null
     exports?: DocumentExportRecord[] | null
     form?: DocumentFormConfiguration | null
+    language?: string | null
   }) {
     this.pagination = params.pagination
     this.restrictionRules = params.restrictionRules ?? null
@@ -159,6 +161,7 @@ export class DocumentConfiguration {
     this.security = params.security ?? null
     this.exports = params.exports ?? null
     this.form = params.form ?? null
+    this.language = params.language ?? null
   }
 
   /**
@@ -180,7 +183,8 @@ export class DocumentConfiguration {
       reviewSettings: this.reviewSettings,
       security: this.security,
       exports: this.exports ?? [],
-      form: this.form ?? null
+      form: this.form ?? null,
+      language: this.language ?? null
     }
   }
 
@@ -189,17 +193,10 @@ export class DocumentConfiguration {
    * Restores the Map for pagesToIgnore.
    */
   static fromJSON(json: any): DocumentConfiguration {
-    if (!json || !json.pagination) {
-      return new DocumentConfiguration({
-        pagination: { ...defaultPaginationOptions },
-        restrictionRules: defaultDocumentRestrictionRules,
-        reviewSettings: null,
-        security: null,
-        exports: [],
-        form: null
-      })
-    }
-    const pagination = { ...json.pagination }
+    // A missing page layout falls back alone. Returning the defaults for the
+    // whole file dropped the document's security settings along with it.
+    json = json || {}
+    const pagination = { ...(json.pagination || defaultPaginationOptions) }
 
     // Restore the Map from the serialized Array entries
     if (Array.isArray(json.pagination?.pagesToIgnore)) {
@@ -216,11 +213,12 @@ export class DocumentConfiguration {
 
     return new DocumentConfiguration({
       pagination: pagination,
-      restrictionRules: json.restrictionRules,
+      restrictionRules: json.restrictionRules ?? defaultDocumentRestrictionRules,
       reviewSettings: json.reviewSettings ?? null,
       security: json.security ?? null,
       exports: Array.isArray(json.exports) ? json.exports : [],
-      form: json.form ?? null
+      form: json.form ?? null,
+      language: typeof json.language === 'string' ? json.language : null
     })
   }
 }

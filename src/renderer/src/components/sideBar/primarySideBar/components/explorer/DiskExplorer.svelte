@@ -31,7 +31,7 @@
   import { convertPptxToSlidesHtml } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/pptxImport'
   import { DocumentModel } from '../../../../../models/Document'
   import TreeView from '../../../../common/react/treeView/TreeView.svelte'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
   type FileNode = {
     name: string
@@ -48,10 +48,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
   }>()
 
   const t = get(_)
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
   const convertibleExtensions = new Set(Utils.CONVERTIBLE_EXTENSIONS)
   const textLikeExtensions = new Set(Utils.CONVERTIBLE_TEXT_LIKE_EXTENSIONS)
   const htmlLikeExtensions = new Set(Utils.CONVERTIBLE_HTML_LIKE_EXTENSIONS)
@@ -118,7 +118,11 @@ import { nodeApi } from '../../../../../utils/shims/node'
     const outputBase = await ensureUniqueOutputPath(nodeApi.path.join(outputDir, baseName))
 
     const cacheRoot = await window.api.getCacheDir()
-    const scratchDir = nodeApi.path.join(cacheRoot, 'imports', `${baseName}-${Date.now().toString(36)}`)
+    const scratchDir = nodeApi.path.join(
+      cacheRoot,
+      'imports',
+      `${baseName}-${Date.now().toString(36)}`
+    )
     await nodeApi.fsPromises?.mkdir(scratchDir, { recursive: true })
 
     let htmlPath = ''
@@ -627,19 +631,19 @@ import { nodeApi } from '../../../../../utils/shims/node'
 
 <style>
   .conversion-progress {
-    @apply mx-2 mb-2 rounded-md bg-[#111319] border border-white/10 px-3 py-2 text-[11px] text-[var(--color-base-content)]/70;
+    @apply mx-2 mb-2 rounded-md bg-base-200 border border-[var(--line)] px-3 py-2 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .progress-meta {
-    @apply flex items-center justify-between mb-1 uppercase tracking-[0.18em] text-[9px] text-[var(--color-base-content)]/40;
+    @apply flex items-center justify-between mb-1 uppercase tracking-[0.18em] text-[9px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .current-file {
-    @apply mt-1 text-[10px] text-[var(--color-base-content)]/50 truncate;
+    @apply mt-1 text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] truncate;
   }
   .conversion-summary {
-    @apply mx-2 mb-2 rounded-md bg-[#0f1116] border border-white/10 px-3 py-2 text-[11px] text-[var(--color-base-content)]/70;
+    @apply mx-2 mb-2 rounded-md bg-base-200 border border-[var(--line)] px-3 py-2 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .summary-header {
-    @apply flex items-center justify-between mb-2 uppercase tracking-[0.18em] text-[9px] text-[var(--color-base-content)]/40;
+    @apply flex items-center justify-between mb-2 uppercase tracking-[0.18em] text-[9px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .summary-actions {
     @apply flex items-center gap-2;
@@ -648,10 +652,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
     @apply grid grid-cols-2 gap-2;
   }
   .summary-label {
-    @apply text-[9px] uppercase tracking-[0.16em] text-[var(--color-base-content)]/30 mb-1;
+    @apply text-[9px] uppercase tracking-[0.16em] text-[var(--muted)] mb-1;
   }
   .summary-empty {
-    @apply text-[var(--color-base-content)]/40;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .conversion-summary ul {
     @apply space-y-1 max-h-24 overflow-y-auto;
@@ -666,10 +670,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
     @apply truncate;
   }
   .queue-manager {
-    @apply mx-2 mb-2 rounded-md bg-[#0b0d12] border border-white/10 px-3 py-2 text-[11px] text-[var(--color-base-content)]/70;
+    @apply mx-2 mb-2 rounded-md bg-base-200 border border-[var(--line)] px-3 py-2 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .queue-header {
-    @apply flex items-center justify-between mb-2 uppercase tracking-[0.18em] text-[9px] text-[var(--color-base-content)]/40;
+    @apply flex items-center justify-between mb-2 uppercase tracking-[0.18em] text-[9px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .queue-actions {
     @apply flex items-center gap-2;
@@ -678,16 +682,16 @@ import { nodeApi } from '../../../../../utils/shims/node'
     @apply grid grid-cols-2 gap-2 mb-2;
   }
   .queue-analytics .label {
-    @apply text-[9px] uppercase tracking-[0.16em] text-[var(--color-base-content)]/30;
+    @apply text-[9px] uppercase tracking-[0.16em] text-[var(--muted)];
   }
   .queue-analytics .value {
-    @apply text-[var(--color-base-content)]/80 font-semibold;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] font-semibold;
   }
   .queue-list {
     @apply space-y-1 max-h-40 overflow-y-auto;
   }
   .queue-row {
-    @apply flex items-center justify-between gap-2 bg-[#0f131a] border border-white/5 rounded px-2 py-1;
+    @apply flex items-center justify-between gap-2 bg-base-100 border border-[var(--line)] rounded px-2 py-1;
   }
   .queue-main {
     @apply flex items-center gap-2 min-w-0;
@@ -696,19 +700,19 @@ import { nodeApi } from '../../../../../utils/shims/node'
     @apply truncate;
   }
   .queue-main .duration {
-    @apply text-[var(--color-base-content)]/40 text-[10px];
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] text-[10px];
   }
   .queue-main .status {
-    @apply text-[9px] uppercase tracking-[0.16em] px-1.5 py-0.5 rounded border border-white/10;
+    @apply text-[9px] uppercase tracking-[0.16em] px-1.5 py-0.5 rounded border border-[var(--line)];
   }
   .queue-main .status.pending {
-    @apply text-[var(--color-base-content)]/50;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)];
   }
   .queue-main .status.running {
     @apply text-amber-200 border-amber-200/30;
   }
   .queue-main .status.done {
-    @apply text-emerald-200 border-emerald-200/30;
+    @apply text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_30%,transparent)];
   }
   .queue-main .status.failed {
     @apply text-rose-200 border-rose-200/30;
@@ -717,6 +721,6 @@ import { nodeApi } from '../../../../../utils/shims/node'
     @apply flex items-center gap-1;
   }
   .queue-empty {
-    @apply text-[var(--color-base-content)]/40;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
 </style>

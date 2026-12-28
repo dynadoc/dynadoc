@@ -1,7 +1,10 @@
 <script lang="ts">
   import { get } from 'svelte/store'
   import { _ as base_ } from 'svelte-i18n'
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
   import { _$_activeDocKind } from '../../../../../stores/docKind.store'
   import { SLIDE_THEMES } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/slideDesign'
 
@@ -65,7 +68,10 @@
     GenericFormatingEditorCommands.setDocumentTheme(id)
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -180,17 +186,19 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 6px 8px;
     min-width: 72px;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-theme-card:hover {
-    border-color: rgba(99, 102, 241, 0.65);
-    background: rgba(99, 102, 241, 0.12);
+    border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .editor-theme-header {
@@ -224,7 +232,7 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--line);
   }
 
   .editor-item {
@@ -237,7 +245,7 @@
   .editor-separator {
     width: 1px;
     height: 46px;
-    background: rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
   }
 
   :global(.editor-select .label) {

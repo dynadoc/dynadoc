@@ -9,12 +9,12 @@
   import ContextMenuWidget from '../../../../common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from '../../../../common/contextMenu/utils/utils'
   import EditorCommonUtils from '../../../../../utils/common.utils'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
 
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   let searchQuery = $state('')
   let draggingId = $state<string | null>(null)
@@ -74,21 +74,21 @@ import { nodeApi } from '../../../../../utils/shims/node'
     })
   }
 
- // 1. Derive the display tabs from the explorer tabs
-const displayTabs = $derived(buildDisplayTabs(__openEditorsExplorer));
+  // 1. Derive the display tabs from the explorer tabs
+  const displayTabs = $derived(buildDisplayTabs(__openEditorsExplorer))
 
-// 2. Derive the filtered list based on the search query
-const filteredTabs = $derived.by(() => {
-  const query = searchQuery.trim().toLowerCase();
-  
-  if (!query) return displayTabs;
+  // 2. Derive the filtered list based on the search query
+  const filteredTabs = $derived.by(() => {
+    const query = searchQuery.trim().toLowerCase()
 
-  return displayTabs.filter((tab) => {
-    const titleMatch = tab.displayTitle.toLowerCase().includes(query);
-    const suffixMatch = tab.suffix?.toLowerCase().includes(query);
-    return titleMatch || suffixMatch;
-  });
-});
+    if (!query) return displayTabs
+
+    return displayTabs.filter((tab) => {
+      const titleMatch = tab.displayTitle.toLowerCase().includes(query)
+      const suffixMatch = tab.suffix?.toLowerCase().includes(query)
+      return titleMatch || suffixMatch
+    })
+  })
 
   function handleOnItemClick(tab: NavigationTab) {
     _$_documentEditorsList.setActive(tab.id)
@@ -203,7 +203,7 @@ const filteredTabs = $derived.by(() => {
 
     <div class="px-4 pb-2">
       <input
-        class="w-full bg-base-200 border border-white/10 rounded px-2 py-1 text-[11px]"
+        class="w-full bg-base-200 border border-[var(--line)] rounded px-2 py-1 text-[11px]"
         placeholder={$_('Filter open editors...')}
         bind:value={searchQuery}
       />
@@ -211,40 +211,42 @@ const filteredTabs = $derived.by(() => {
 
     <!-- <vscode-scrollable>
       <vscode-tree> -->
-        {#each filteredTabs as element (element.id)}
-            <div
-              class="group flex items-center h-7 px-2 transition-colors cursor-pointer
+    {#each filteredTabs as element (element.id)}
+      <div
+        class="group flex items-center h-7 px-2 transition-colors cursor-pointer
                 {dragOverId === element.id
-                ? 'bg-primary/25 border-l-2 border-primary'
-                : element.isActive
-                  ? 'bg-primary/20 border-l-2 border-primary'
-                  : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-l-2 border-transparent'}"
-              onclick={() => handleOnItemClick(element)}
-              oncontextmenu={(e) => handleContextMenu(e, element)}
-              draggable={true}
-              ondragstart={() => handleDragStart(element.id)}
-              ondragover={(e) => handleDragOver(e, element.id)}
-              ondrop={() => handleDrop(element.id)}
-            >
-              <span
-                class="opacity-0 transition duration-150 group-hover:opacity-100 mr-2"
-                onclick={() => handleClose(element)}
-              >
-                <i class="ph-light ph-x"></i>
-              </span>
-              {@html getFileIcon(element.title)}
-              <span class="ml-2 text-[11px] truncate">
-                {element.displayTitle}
-              </span>
-              {#if element.isDirty}
-                <span class="ml-2 text-[9px] uppercase tracking-[0.2em] text-amber-400">{$_('Unsaved')}</span>
-              {/if}
-              {#if element.suffix}
-                <span class="ml-1 text-[10px] opacity-40 truncate">— {element.suffix}</span>
-              {/if}
-            </div>
-        {/each}
-      <!-- </vscode-tree>
+          ? 'bg-primary/25 border-l-2 border-primary'
+          : element.isActive
+            ? 'bg-primary/20 border-l-2 border-primary'
+            : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border-l-2 border-transparent'}"
+        onclick={() => handleOnItemClick(element)}
+        oncontextmenu={(e) => handleContextMenu(e, element)}
+        draggable={true}
+        ondragstart={() => handleDragStart(element.id)}
+        ondragover={(e) => handleDragOver(e, element.id)}
+        ondrop={() => handleDrop(element.id)}
+      >
+        <span
+          class="opacity-0 transition duration-150 group-hover:opacity-100 mr-2"
+          onclick={() => handleClose(element)}
+        >
+          <i class="ph-light ph-x"></i>
+        </span>
+        {@html getFileIcon(element.title)}
+        <span class="ml-2 text-[11px] truncate">
+          {element.displayTitle}
+        </span>
+        {#if element.isDirty}
+          <span class="ml-2 text-[9px] uppercase tracking-[0.2em] text-amber-400">
+            {$_('Unsaved')}
+          </span>
+        {/if}
+        {#if element.suffix}
+          <span class="ml-1 text-[10px] opacity-40 truncate">— {element.suffix}</span>
+        {/if}
+      </div>
+    {/each}
+    <!-- </vscode-tree>
     </vscode-scrollable> -->
   </div>
 </div>

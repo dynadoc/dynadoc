@@ -11,6 +11,9 @@ name: E2E web
 #   - by hand (workflow_dispatch), with inputs to hunt flaky tests or to make
 #     screenshot baselines.
 #   - on a pull request only when it changes the suite or this workflow.
+#   - every night, the slide and drawing specs only, five times each: a test
+#     that passes only on retry fails that run, so a flaky test shows before
+#     it blocks the web image.
 # Not on other pull requests: the suite takes several minutes and is not a
 # required check.
 #
@@ -38,6 +41,8 @@ on:
     paths:
       - 'tests/e2e/**'
       - '.github/workflows/e2e.yml'
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       repeat_each:
@@ -85,9 +90,11 @@ jobs:
     env:
       CI: 'true'
       E2E_VISUAL: '1'
-      REPEAT_EACH: ${{ inputs.repeat_each || 1 }}
+      REPEAT_EACH: ${{ inputs.repeat_each || (github.event_name == 'schedule' && 5) || 1 }}
+      # Empty: every spec.
+      SPECS: ${{ github.event_name == 'schedule' && 'presentation.spec.ts design.spec.ts' || '' }}
       UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && 'true' || 'false' }}
-      FAIL_ON_FLAKY: ${{ inputs.fail_on_flaky && 'true' || 'false' }}
+      FAIL_ON_FLAKY: ${{ (inputs.fail_on_flaky || github.event_name == 'schedule') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -119,7 +126,8 @@ jobs:
         if: env.UPDATE_SNAPSHOTS != 'true'
         env:
           E2E_SKIP_BUILD: '1'
-        run: npm run test:e2e -- --repeat-each="$REPEAT_EACH"
+        # $SPECS is split into words on purpose: one argument per spec.
+        run: npm run test:e2e -- --repeat-each="$REPEAT_EACH" $SPECS
 
       - name: Regenerate the screenshot baselines
         if: env.UPDATE_SNAPSHOTS == 'true'

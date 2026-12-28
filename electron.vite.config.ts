@@ -28,6 +28,7 @@ import UnoCSS from 'unocss/vite'
 import { reuseDevBuild } from './tools/dev-build-reuse.mjs'
 import { cacheSvelteCompile } from './tools/svelte-compile-cache.mjs'
 import { unoContent } from './tools/uno-class-scan.mjs'
+import { copyPdfjsViewer } from './tools/copy-pdfjs-viewer.mjs'
 import fs from 'node:fs'
 // import path from 'node:path';
 // import svg  from 'vite-plugin-svgstring';
@@ -227,48 +228,9 @@ export default defineConfig({
           })
         }
       },
-      // pdf.js's standalone viewer is vendored at src/renderer/pdfjs and reached
-      // as ./pdfjs/web/viewer.html by PdfViewer.svelte. Vite copies
-      // src/renderer/public verbatim, but this folder sits beside public/, not
-      // inside it, and no build config has ever copied it -- `git log -S pdfjs`
-      // over the build files turns up only the npm dependency. So out/renderer
-      // has had no pdfjs directory since the folder landed (c74329e8,
-      // 2025-12-03) and the viewer has been a 404 in every packaged build. It
-      // worked in dev only, where Vite serves the renderer root directly.
-      //
-      // Copied rather than moved into public/ so the 394 vendored files stay
-      // where git already has them, and so the exclusions stay visible in one
-      // place: source maps are 9.1 MB of the folder's 20 MB, and
-      // compressed.tracemonkey-pldi-09.pdf is pdf.js's own demo document.
-      (() => {
-        const SOURCE = path.resolve(__dirname, 'src/renderer/pdfjs')
-        const DEMO_PDF = 'compressed.tracemonkey-pldi-09.pdf'
-        let outDir = ''
-        return {
-          name: 'ddoc-copy-pdfjs-viewer',
-          apply: 'build' as const,
-          configResolved(config: { build: { outDir: string } }) {
-            outDir = config.build.outDir
-          },
-          closeBundle(this: { error: (m: string) => void }) {
-            const destination = path.join(outDir, 'pdfjs')
-            fs.cpSync(SOURCE, destination, {
-              recursive: true,
-              filter: (from: string) => !from.endsWith('.map') && path.basename(from) !== DEMO_PDF
-            })
-            // Fail the build rather than ship a viewer that 404s. That is the
-            // bug this plugin exists to fix, and it was invisible for months
-            // precisely because nothing checked.
-            const entry = path.join(destination, 'web', 'viewer.html')
-            const worker = path.join(destination, 'build', 'pdf.worker.mjs')
-            for (const required of [entry, worker]) {
-              if (!fs.existsSync(required)) {
-                this.error(`ddoc-copy-pdfjs-viewer did not produce ${required}`)
-              }
-            }
-          }
-        }
-      })(),
+      // Copied rather than moved into public/, so the 394 vendored files stay where
+      // git has them. The source maps and the demo document are left out.
+      copyPdfjsViewer(path.resolve(__dirname, 'src/renderer/pdfjs')),
       // svelte(),
       cacheSvelteCompile(svelte(svelteOptions), svelteOptions),
       react(),

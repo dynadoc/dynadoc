@@ -95,6 +95,15 @@ import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
+import {
+  claimFolder,
+  compareArchive,
+  forgetLocalText,
+  moveUuidTo,
+  rememberArchive,
+  uuidForFile,
+  workingFolderFor
+} from '../utils/localTextState'
 import { CustomSurveyExtensionProps } from '../extensions/tiptap/CustomSurveyExtension/utils/common.utils'
 const t = (key: string) => get(base_)(key)
 
@@ -313,6 +322,34 @@ function notifyRenewRequired(): void {
   }
 }
 
+/** Gives a document that gets a uuid of its own the versions made so far. */
+async function copyVersions(
+  cacheRoot: string,
+  from: string,
+  to: string,
+  extension: string
+): Promise<void> {
+  const { join, basename, extname } = nodeApi.path
+  const { exists, readFile, writeFile, mkdir, copyFile } = nodeApi.fsPromises
+  const [source, target] = [join(cacheRoot, 'snapshots', from), join(cacheRoot, 'snapshots', to)]
+  const [sourceIndex, targetIndex] = [join(source, 'index.json'), join(target, 'index.json')]
+  try {
+    if (!(await exists(sourceIndex)) || (await exists(targetIndex))) return
+    await mkdir(target, { recursive: true })
+    const copied: { path: string }[] = []
+    for (const entry of JSON.parse(await readFile(sourceIndex, 'utf-8'))) {
+      // A sealed document and a plain one do not exchange theirs.
+      if (extname(entry.path) !== extension || !(await exists(entry.path))) continue
+      const path = join(target, basename(entry.path))
+      await copyFile(entry.path, path)
+      copied.push({ ...entry, path })
+    }
+    await writeFile(targetIndex, JSON.stringify(copied, null, 2), 'utf-8')
+  } catch (error) {
+    console.warn('Failed to copy the versions of a document', error)
+  }
+}
+
 async function ensureDocumentMarkerInCache(cachePath: string, uuid?: string): Promise<void> {
   if (!cachePath) return
   let markerId = uuid
@@ -360,12 +397,32 @@ async function safeRemovePath(targetPath: string): Promise<void> {
   }
 }
 
+/**
+ * A folder beside an imported Office file, for the document made from it.
+ *
+ * Off desktop there is no cache to unpack into, and the folder becomes the
+ * document. It is never one that exists: it may hold an earlier import with
+ * edits, or a document of the same name.
+ */
+async function newFolderForImport(filePath: string): Promise<string> {
+  const { dir, name } = nodeApi.path.parse(filePath)
+  for (let count = 1; ; count++) {
+    const folder = nodeApi.path.join(dir, count === 1 ? name : `${name} (${count})`)
+    if (!(await nodeApi.fsPromises.exists(folder))) {
+      await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+      return folder
+    }
+  }
+}
+
 async function cleanupConversionArtifacts(
   cacheDir: string,
   tempFilePath: string,
   keepPaths: string[] = []
 ): Promise<void> {
   if (!cacheDir || !tempFilePath) return
+  // Off desktop the folder is on the user's drive, not a cache to tidy.
+  if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
   if (!nodeApi.path?.dirname) return
   const normalizedCache = cacheDir
   if (!tempFilePath.startsWith(normalizedCache)) return
@@ -1022,7 +1079,15 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       return null
     }
 
-    const isDir = (await nodeApi.fsPromises.lstat(filePath)).isDirectory()
+    // The web bridge answers a plain object: a flag, not Node's method.
+    const stat = (await nodeApi.fsPromises.lstat(filePath)) as {
+      isDirectory?: boolean | (() => boolean)
+      isDir?: boolean
+    } | null
+    const isDir =
+      typeof stat?.isDirectory === 'function'
+        ? stat.isDirectory()
+        : Boolean(stat?.isDirectory || stat?.isDir)
     const fileDir = isDir ? filePath : nodeApi.path.dirname(filePath)
     const baseName = isDir
       ? 'document'
@@ -2024,7 +2089,6 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (isDesktopPlatform && !(await nodeApi.fsPromises.exists(filePath))) return null
     let contentStr = ''
     let password = 'test'
-    console.log('------- getFile yees', password)
     // The legacy password decrypt only applies to a file that is itself an
     // encrypted container. A sealed document's working copy is unpacked in
     // clear before it is opened, so its index.html must be read as text —
@@ -2968,13 +3032,26 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
   }
 
-  private static async _deletePathSafe(targetPath?: string | null) {
-    if (!targetPath) return
+  /**
+   * Removes the readable working copy of a sealed document that has expired.
+   *
+   * Nothing else is ever deleted here. The rule comes from the document, so
+   * following it any further let whoever wrote a file delete the reader's
+   * original, or the folder around it. An `.xddoc` is readable without this
+   * application, so removing its working copy would protect nothing.
+   */
+  private async _discardSealedWorkingCopy() {
+    if (nodeApi.path.extname(this.path || '') !== Utils.DYNADOC_EXTENSIONS.secured) return
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
     try {
-      if (!(await nodeApi.fsPromises.exists(targetPath))) return
-      await nodeApi.fsPromises.rm(targetPath, { recursive: true, force: true })
+      const cacheRoot = await window.api.getCacheDir()
+      if (!cacheRoot || !this.cachePath) return
+      const relative = nodeApi.path.relative(cacheRoot, this.cachePath)
+      const isInside = relative && !relative.startsWith('..') && !nodeApi.path.isAbsolute(relative)
+      if (!isInside) return
+      await nodeApi.fsPromises.rm(this.cachePath, { recursive: true, force: true })
     } catch (err) {
-      console.warn('Failed to delete path', targetPath, err)
+      console.warn('Failed to remove the working copy of an expired document', err)
     }
   }
 
@@ -3065,12 +3142,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
 
     await DocumentModel._appendEphemeralAuditLog(audit)
 
-    const shouldDeleteOnExpire = matchedRule?.deleteOnExpire !== false
-    if (shouldDeleteOnExpire) {
-      await DocumentModel._deletePathSafe(this.path)
-      await DocumentModel._deletePathSafe(this.cachePath)
-      await DocumentModel._deletePathSafe(this.cacheDirPath)
-    }
+    await this._discardSealedWorkingCopy()
 
     throw new Error(`EPHEMERAL_EXPIRED::${this.path}`)
   }
@@ -3503,6 +3575,20 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (!isDesktopPlatform && openAsFile && !isPackedDynadoc) {
       cacheDir = ''
       baseDocDir = ''
+    }
+    const isConverted =
+      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+    if (!isDesktopPlatform && !isShareCachePath && isConverted) {
+      cacheDir = await newFolderForImport(documentPath)
+    }
+    if (isDesktopPlatform && !baseDocDir && (isPackedDynadoc || isConverted)) {
+      const separate = nodeApi.path.join(appCacheDir, uuidv4(), nodeApi.path.basename(cacheDir))
+      cacheDir = workingFolderFor(documentPath, cacheDir, separate)
+      // Before anything is written: a conversion or an opening that stops
+      // halfway leaves this file's content in there.
+      if (isConverted) await rememberArchive(documentPath, cacheDir)
+      else claimFolder(documentPath, cacheDir)
     }
     const tempDir = cacheDir
     let cachePath = ''
@@ -3976,8 +4062,22 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       (typeof statForUnddoc.isDirectory === 'function'
         ? statForUnddoc.isDirectory()
         : Boolean((statForUnddoc as any).isDirectory || (statForUnddoc as any).isDir))
+    // Whether the file was replaced since this computer last opened or saved it
+    // (see localTextState). A sealed document always goes through its server.
+    const archiveState =
+      isDesktopPlatform && documentExtension === Utils.DYNADOC_EXTENSIONS.default
+        ? await compareArchive(documentPath, cacheDir)
+        : 'unknown'
+    const hasWorkingCopy =
+      archiveState === 'same' &&
+      (await nodeApi.fsPromises.exists(nodeApi.path.join(cacheDir, Utils.MAIN_DOCUMENT_FILE)))
     if (isDirForUnddoc) {
       ddocCacheDir = documentPath
+    } else if (hasWorkingCopy) {
+      // It holds the same document, plus any edit not saved yet. Unpacking over
+      // it put the saved text on disk under an editor still showing the edits,
+      // and saving then packed the text without them.
+      ddocCacheDir = cacheDir
     } else {
       try {
         ddocCacheDir = await window.api.unddocify(
@@ -4029,6 +4129,28 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     let infoData = JSON.parse(
       await this._getInfoFileContentAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME)
     )
+    if (isDesktopPlatform && isPackedDynadoc && !isDirForUnddoc) {
+      if (infoData?.uuid) {
+        const known = await uuidForFile(documentPath, infoData.uuid, uuidv4())
+        if (known.uuid !== infoData.uuid) {
+          // A copy, or the file another one was saved from. With one uuid, each
+          // showed the tab and the text of the other, and saved it as its own.
+          if (!documentPath.startsWith(appCacheDir)) {
+            await copyVersions(appCacheDir, infoData.uuid, known.uuid, documentExtension)
+          }
+          infoData.uuid = known.uuid
+          await writeFileEnsuringDirAsync(
+            await this._getInfoFilePathAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME),
+            JSON.stringify(infoData, null, 2),
+            'utf-8'
+          )
+        }
+        if (known.isInherited || archiveState === 'changed') {
+          await forgetLocalText(infoData.uuid, ddocCacheDir)
+        }
+      }
+      await rememberArchive(documentPath, cacheDir)
+    }
     let configData = JSON.parse(
       await this._getConfigurationFileContentAsync(
         ddocCacheDir,
@@ -4239,6 +4361,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // filesystem policy for every folder the user picked in Save As:
           // the dialog grants the chosen file, not its neighbours.
           const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
+          await rememberArchive(written || outputPath, cacheDir)
+          moveUuidTo(written || outputPath, this.uuid)
           return written || outputPath
         }
         const parsed = nodeApi.path.parse(outputPath)

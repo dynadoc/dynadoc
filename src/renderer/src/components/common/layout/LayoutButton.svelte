@@ -38,13 +38,13 @@
   px-4 py-1.5 rounded-[4px] text-[13px] font-500 tracking-wide transition-all duration-200
   flex items-center justify-center gap-2 select-none outline-none
   
-  bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[#cccccc] border border-white/10 backdrop-blur-md
+  bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--inert)] border border-[var(--line)] backdrop-blur-md
   
-  hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-base-content hover:border-white/20 hover:shadow-[0_4px_12px_rgba(0,0,0,0.3)]
+  hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-base-content hover:border-[var(--fieldline)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.3)]
   
   active:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] active:scale-97 active:border-white/5
   
-  focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e1e1e]
+  focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e1e1e]
 "
   >
     {#if __direction == Layout.DIRECTION.HORIZONTAL}

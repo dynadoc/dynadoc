@@ -36,9 +36,13 @@
   let responseText: string = $state('')
   let isLoading: boolean = $state(true)
   let temperature: number = $state(node?.attrs?.temperature ?? 0.7)
-  let versionCount: number = $state(Array.isArray(node?.attrs?.versions) ? node.attrs.versions.length : 1)
+  let versionCount: number = $state(
+    Array.isArray(node?.attrs?.versions) ? node.attrs.versions.length : 1
+  )
   let currentVersion: number = $state(
-    typeof node?.attrs?.currentVersion === 'number' ? node.attrs.currentVersion : Math.max(0, versionCount - 1)
+    typeof node?.attrs?.currentVersion === 'number'
+      ? node.attrs.currentVersion
+      : Math.max(0, versionCount - 1)
   )
   let controller: AbortController
   let hasStarted = false
@@ -92,7 +96,9 @@
     const content = DOMParser.fromSchema(schema).parse(element)
 
     // 3. Dispatch transaction to replace inner content with parsed nodes
-    const versions = Array.isArray(currentNode.attrs?.versions) ? [...currentNode.attrs.versions] : []
+    const versions = Array.isArray(currentNode.attrs?.versions)
+      ? [...currentNode.attrs.versions]
+      : []
     versions.push(htmlResult)
     const nextVersionIndex = versions.length - 1
     versionCount = versions.length
@@ -327,22 +333,22 @@
 
 <NodeViewWrapper class="ai-node-container block">
   <!-- <div
-    class="relative rounded-lg border-2 border-dashed border-indigo-300/50 bg-indigo-50/5 transition-all"
+    class="relative rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 transition-all"
     style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(168, 85, 247, 0.05) 100%);"
   > -->
   <div
-    class="relative bg-indigo-50/5 transition-all"
+    class="relative bg-primary/5 transition-all"
     style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(168, 85, 247, 0.05) 100%);"
   >
     <div class="flex items-center gap-2 mb-3 select-none absolute left-[-3%]">
       <ContextMenu>
-        <i class="ph-bold ph-sparkle text-indigo-500"></i>
+        <i class="ph-bold ph-sparkle text-[var(--accent-text)]"></i>
         <svelte:fragment slot="content">
           <CustomAIExtensionComponentContextMenu
             status={isLoading ? 'drafting' : 'idle'}
-            versionCount={versionCount}
+            {versionCount}
             currentVersion={currentVersion + 1}
-            temperature={temperature}
+            {temperature}
             on:regenerate={handleRegenerate}
             on:accept={handleAccept}
             on:showPrompt={handleShowPrompt}
@@ -353,10 +359,10 @@
         </svelte:fragment>
       </ContextMenu>
 
-      <!-- <i class="ph-bold ph-sparkle text-indigo-500 animate-pulse"></i> -->
-      <!-- <span class="text-[10px] font-bold uppercase tracking-widest text-indigo-400">AI Assistant</span> -->
+      <!-- <i class="ph-bold ph-sparkle text-[var(--accent-text)] animate-pulse"></i> -->
+      <!-- <span class="text-[10px] font-bold uppercase tracking-widest text-[var(--accent-text)]">AI Assistant</span> -->
       {#if isLoading}
-        <span class="text-[9px] text-indigo-300 italic">{$_('Drafting...')}</span>
+        <span class="text-[9px] text-[var(--accent-text)] italic">{$_('Drafting...')}</span>
       {/if}
     </div>
 
@@ -364,8 +370,8 @@
       <!-- <div class="prose prose-sm max-w-none text-base-content"> -->
       {#if isLoading}
         <div class="whitespace-pre-wrap opacity-60 italic text-sm">
-          {responseText}<span class="inline-block w-1 h-4 ml-1 bg-indigo-500"></span>
-          <!-- {responseText}<span class="inline-block w-1 h-4 ml-1 bg-indigo-500 animate-bounce"></span> -->
+          {responseText}<span class="inline-block w-1 h-4 ml-1 bg-primary"></span>
+          <!-- {responseText}<span class="inline-block w-1 h-4 ml-1 bg-primary animate-bounce"></span> -->
         </div>
       {/if}
 

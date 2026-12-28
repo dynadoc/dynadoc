@@ -328,7 +328,7 @@
     background: color-mix(in srgb, currentColor 10%, transparent);
   }
   .flag-btn.active {
-    background: var(--color-primary, #4f8ef7);
+    background: var(--color-primary, var(--accent));
     color: white;
   }
 

@@ -72,7 +72,7 @@ const IGNORE_SELECTORS = new Set([
 ])
 
 function getActiveEditorContext(): ActiveEditorContext | null {
-  const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
+  const activeEntry = _$_wysiwygEditorsList.getDisplayedEntry()
   const activeDocument = _$_documentEditorsList.getActiveSync?.()
   if (!activeEntry || !activeDocument) return null
   return { activeEntry, activeDocument }
@@ -274,6 +274,10 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
 }
 
 export async function printActiveEditor(options: ExportPdfOptions = {}, printOptions?: any) {
+  // On the web the export is the browser's print dialog already.
+  if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+    return exportActiveEditorToPdf(options)
+  }
   const api = (window as any)?.api
   const tempRoot = api?.getCacheDir ? await api.getCacheDir() : null
   const tempDir = tempRoot

@@ -259,12 +259,12 @@
       }}
       onblur={onCommitInlineCreate}
     />
-    <button class="afte-inline-ok" onclick={onCommitInlineCreate}
-      ><i class="ph-bold ph-check"></i></button
-    >
-    <button class="afte-inline-cancel" onclick={onCancelInlineCreate}
-      ><i class="ph-bold ph-x"></i></button
-    >
+    <button class="afte-inline-ok" onclick={onCommitInlineCreate}>
+      <i class="ph-bold ph-check"></i>
+    </button>
+    <button class="afte-inline-cancel" onclick={onCancelInlineCreate}>
+      <i class="ph-bold ph-x"></i>
+    </button>
   </div>
 {/if}
 
@@ -287,26 +287,26 @@
     border-radius: 5px;
     margin: 1px 6px;
     padding-right: 6px;
-    color: rgba(255, 255, 255, 0.65);
+    color: var(--inert);
     font-size: 12px;
     transition: background 0.12s;
     position: relative;
     user-select: none;
   }
   .afte-entry:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: rgba(255, 255, 255, 0.9);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    color: var(--text);
   }
   .afte-entry:hover .afte-actions {
     opacity: 1;
   }
   .afte-selected {
-    background: rgba(99, 102, 241, 0.18) !important;
-    color: rgba(165, 167, 255, 0.95) !important;
+    background: color-mix(in srgb, var(--accent) 18%, transparent) !important;
+    color: var(--accent-text) !important;
   }
   .afte-dragover {
-    background: rgba(99, 102, 241, 0.25) !important;
-    outline: 1px dashed rgba(99, 102, 241, 0.6);
+    background: color-mix(in srgb, var(--accent) 25%, transparent) !important;
+    outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
     outline-offset: -1px;
   }
   .afte-new {
@@ -328,7 +328,7 @@
     width: 14px;
     flex-shrink: 0;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     transition: transform 0.15s;
   }
   .afte-expand.afte-expanded {
@@ -342,7 +342,7 @@
   .afte-cb {
     width: 14px;
     height: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--line);
     border-radius: 3px;
     flex-shrink: 0;
     display: flex;
@@ -353,8 +353,8 @@
     transition: all 0.12s;
   }
   .afte-cb-checked {
-    background: var(--p, #6366f1);
-    border-color: var(--p, #6366f1);
+    background: var(--p, var(--accent));
+    border-color: var(--p, var(--accent));
     color: white;
   }
 
@@ -375,7 +375,7 @@
   }
   .afte-ext {
     font-size: 9px;
-    color: rgba(255, 255, 255, 0.25);
+    color: var(--muted);
     flex-shrink: 0;
     letter-spacing: 0.05em;
   }
@@ -398,13 +398,13 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.4);
+    color: var(--muted);
     font-size: 11px;
     transition: all 0.12s;
   }
   .afte-act:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.85);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    color: var(--text);
   }
   .afte-act-danger:hover {
     background: rgba(239, 68, 68, 0.15);
@@ -413,8 +413,8 @@
 
   .afte-rename-input {
     flex: 1;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--p, #6366f1);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    border: 1px solid var(--p, var(--accent));
     border-radius: 4px;
     color: var(--bc, #e5e7eb);
     font-size: 12px;
@@ -430,7 +430,7 @@
     height: 30px;
     padding-right: 8px;
     margin: 1px 6px;
-    background: rgba(99, 102, 241, 0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
     border-radius: 5px;
     animation: afte-fade-in 0.1s ease;
   }
@@ -445,8 +445,8 @@
 
   .afte-inline-input {
     flex: 1;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid var(--p, #6366f1);
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    border: 1px solid var(--p, var(--accent));
     border-radius: 4px;
     color: var(--bc, #e5e7eb);
     font-size: 12px;

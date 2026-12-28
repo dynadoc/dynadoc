@@ -39,7 +39,11 @@
   import { _$_ribbonContext } from '../../../../../stores/ribbon.store'
   import SlideAutoResizeToggle from './SlideAutoResizeToggle.svelte'
   import SlideQuickStyles from './SlideQuickStyles.svelte'
-  import { createExcelItem, createExcelItemSafe, createTableItem } from '../excel/utils/excelRibbonUtils'
+  import {
+    createExcelItem,
+    createExcelItemSafe,
+    createTableItem
+  } from '../excel/utils/excelRibbonUtils'
   const _ = (key: string) => key
 
   function createGenericItem(key: keyof typeof GenericFormattingComponentMap, icon?: string): Item {
@@ -52,7 +56,9 @@
         props: {
           ...config.props,
           ...(icon
-            ? { __icon: `<div class="text-base-content-600 w-[25px] max-w-[max-content]">${icon}</div>` }
+            ? {
+                __icon: `<div class="text-base-content-600 w-[25px] max-w-[max-content]">${icon}</div>`
+              }
             : {})
         }
       }
@@ -66,7 +72,7 @@
   let _currentHighlightColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.highlight || '#FFFF00'}"
   ></div>
 </div>`)
@@ -74,7 +80,7 @@
   let _currentTextColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.text || '#FFFF00'}"
   ></div>
 </div>`)
@@ -82,7 +88,7 @@
   let _currentBackgroundColorIndicator = $derived(`
   <div class="flex items-center justify-center gap-1">
   <div
-    class="w-4 h-1 rounded-full border border-white/20 shadow-sm"
+    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
     style="background-color: ${$colorStore.selection.background || '#FFFF00'}"
   ></div>
 </div>`)
@@ -884,10 +890,12 @@
       title: _('Editing'),
       items: [createExcelItemSafe('Fill'), createExcelItemSafe('Clear'), createTableItem('Sort')]
     }
-  ].map((group) => ({
-    ...group,
-    items: compactItems(group.items)
-  })).filter((group) => group.items.length)
+  ]
+    .map((group) => ({
+      ...group,
+      items: compactItems(group.items)
+    }))
+    .filter((group) => group.items.length)
 
   const slideGroups: Group[] = [
     {
@@ -922,7 +930,9 @@
     }
   ]
 
-  const sheetBaseGroups = $derived(baseGroups.filter((group) => ['clipboard', 'font'].includes(group.id)))
+  const sheetBaseGroups = $derived(
+    baseGroups.filter((group) => ['clipboard', 'font'].includes(group.id))
+  )
 
   const groups: Group[] = $derived(
     $_$_ribbonContext.inSlide
