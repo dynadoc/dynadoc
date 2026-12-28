@@ -513,17 +513,14 @@ export const webNode = {
       clearSyncCache()
       return result
     },
-    readdir: (dirPath: string) => {
+    readdir: async (dirPath: string, options?: { withFileTypes?: boolean }) => {
       const resolved = resolveSharePath(dirPath)
-      if (shareCacheHas(resolved)) {
-        return Promise.resolve(shareCacheListDir(resolved) as any)
-      }
-      if (isShareCachePath(resolved)) {
-        return Promise.resolve([])
-      }
-      return cachedRead(cacheKey('fs:readdirSync', [resolved]), () =>
-        invoke<string[]>('fs:readdir', { asResponse: false }, resolved)
+      if (shareCacheHas(resolved)) return shareCacheListDir(resolved) as any
+      if (isShareCachePath(resolved)) return []
+      const entries = await cachedRead(cacheKey('fs:readdirSync', [resolved]), () =>
+        invoke<any[]>('fs:readdir', { asResponse: false }, resolved)
       )
+      return options?.withFileTypes && Array.isArray(entries) ? entries.map(asStats) : entries
     },
     mkdir: async (dirPath: string, options?: any) => {
       const normalized = normalizeRemotePath(dirPath)

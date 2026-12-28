@@ -29,6 +29,8 @@ import { nodeApi } from '../../utils/shims/node'
 import Platform from '../../libs/platform'
 import { showExportToast } from './export.common.utils'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
+import { CustomFileExtensionProps } from '../../extensions/tiptap/CustomFileFolderExtension/utils/common.utils'
+import { toLocalPath } from '../../utils/assetUrl'
 import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/utils/variableDisplay.utils'
 
 const $_ = get(_)
@@ -155,6 +157,53 @@ function buildOfficeCss(context: ActiveEditorContext): string {
   })
 
   return chunks.join('\n')
+}
+
+/**
+ * The text's own look, for the page sent to the server: it cannot read a linked
+ * file, and the styles of the application are not the document's. The colour is
+ * left out, being the theme's.
+ */
+function buildTextCss(context: ActiveEditorContext): string {
+  const root = context.activeEntry.editor?.view?.dom
+  if (!(root instanceof HTMLElement)) return ''
+  const { fontFamily, fontSize } = window.getComputedStyle(root)
+  return `body{font-family:${fontFamily};font-size:${fontSize};}`
+}
+
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.webp': 'image/webp'
+}
+
+/** Puts the images in the page: the converter does not see the user's files. */
+async function embedImages(html: string): Promise<string> {
+  const page = new DOMParser().parseFromString(html, 'text/html')
+  const sources = page.querySelectorAll(`img[src], ${CustomFileExtensionProps.tagName}[src]`)
+  await Promise.all(
+    Array.from(sources, async (element) => {
+      const path = toLocalPath(element.getAttribute('src') || '').split('?')[0]
+      const type = IMAGE_MIME_TYPES[nodeApi.path.extname(path).toLowerCase()]
+      if (!type || /^(data|blob|https?):/i.test(path)) return
+      try {
+        const bytes = (await nodeApi.fsPromises.readFile(path)) as unknown as Uint8Array
+        const image = page.createElement('img')
+        image.setAttribute('src', `data:${type};base64,${Buffer.from(bytes).toString('base64')}`)
+        for (const name of ['alt', 'width', 'height']) {
+          const value = element.getAttribute(name)
+          if (value) image.setAttribute(name, value)
+        }
+        element.replaceWith(image)
+      } catch (error) {
+        console.warn('An image is missing from the export', { path, error })
+      }
+    })
+  )
+  return page.body.innerHTML
 }
 
 function getLastExportDir(): string | null {
@@ -334,7 +383,9 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       return null
     }
 
-    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly), context.activeEntry.id)
+    const htmlFragment = await embedImages(
+      sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly), context.activeEntry.id)
+    )
     const docTitle = options.suggestedName || context.activeDocument?.document?.name || 'export'
 
     let outputPath = options.outputPath
@@ -344,7 +395,9 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         lastDir ||
         context.activeDocument?.document?.dirPath ||
         nodeApi.path.dirname(context.activeEntry.filePath)
-      const defaultPath = baseDir ? nodeApi.path.join(baseDir, `${docTitle}.${format}`) : `${docTitle}.${format}`
+      const defaultPath = baseDir
+        ? nodeApi.path.join(baseDir, `${docTitle}.${format}`)
+        : `${docTitle}.${format}`
 
       const filters = {
         docx: [{ name: $_('Word Document'), extensions: ['docx'] }],
@@ -364,7 +417,9 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       odt: ensureOdtExtension,
       odp: ensureOdpExtension
     }
-    const finalOutputPath = outputPath ? extensionEnsurer[format](outputPath) : `${docTitle}.${format}`
+    const finalOutputPath = outputPath
+      ? extensionEnsurer[format](outputPath)
+      : `${docTitle}.${format}`
     const tempFileName = `dynadoc-${format}-export-${Date.now()}`
     const cssFilePathName = `${tempFileName}-styles.css`
 
@@ -377,14 +432,15 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     const tempFilePath = nodeApi.path.join(localStagingDir, `${tempFileName}-${Date.now()}.html`)
     const cssFilePath = nodeApi.path.join(localStagingDir, cssFilePathName)
 
-    const cssContent = buildOfficeCss(context)
+    const cssContent = Platform.isDesktopPlatform ? buildOfficeCss(context) : ''
     if (cssContent.trim()) {
       await writeFileEnsuringDirAsync(cssFilePath, cssContent, 'utf-8')
     }
 
     let fullHtml = toCompleteOfficeHtml(htmlFragment, {
       title: docTitle,
-      styles: cssContent.trim() ? [cssFilePath] : []
+      styles: cssContent.trim() ? [cssFilePath] : [],
+      css: Platform.isDesktopPlatform ? '' : buildTextCss(context)
     })
 
     // Force self-closing tags for common XHTML void elements
@@ -412,15 +468,14 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       } else if (format === 'odp') {
         resultPath = await convertHtmlFileToOdp(tempFilePath, finalOutputPath, conversionOptions)
       }
-
-      if (typeof resultPath === 'string' && resultPath.toLowerCase().includes('error')) {
-        throw new Error(resultPath)
-      }
     } catch (error) {
       console.error(`${format.toUpperCase()} export failed:`, error)
       await openAlertModal({
         title: 'Export failed',
-        message: `Unable to export the document to ${format.toUpperCase()}. ${String(error)}`.slice(0, 300)
+        message: `Unable to export the document to ${format.toUpperCase()}. ${String(error)}`.slice(
+          0,
+          300
+        )
       })
       return null
     } finally {
@@ -433,7 +488,12 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     }
 
     let resolvedPath = resultPath
-    console.log(`[docx] Exported ${format.toUpperCase()} file path:`, { resultPath, resolvedPath, finalOutputPath, tempFilePath: tempFilePath })
+    console.log(`[docx] Exported ${format.toUpperCase()} file path:`, {
+      resultPath,
+      resolvedPath,
+      finalOutputPath,
+      tempFilePath: tempFilePath
+    })
 
     if (Platform.isDesktopPlatform && resolvedPath && resolvedPath !== finalOutputPath) {
       try {
@@ -445,7 +505,6 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         // ignore move failure
       }
     }
-
 
     if (!resolvedPath) {
       await openAlertModal({
@@ -476,7 +535,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       recordDocumentExport(context.activeDocument, {
         format: format,
         target: format,
-        outputPath: resolvedPath,
+        outputPath: resolvedPath.startsWith('blob:') ? finalOutputPath : resolvedPath,
         selectionOnly,
         scope: selectionOnly ? 'selection' : 'document'
       })
@@ -485,9 +544,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     await maybeDownloadConvertedFile(resolvedPath, nodeApi.path.basename(finalOutputPath))
 
     return resolvedPath
-
   } finally {
     EditorCommonUtils.toggleDocumentBodyLoading()
   }
 }
-

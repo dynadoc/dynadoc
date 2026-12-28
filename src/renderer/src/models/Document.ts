@@ -3747,6 +3747,10 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             documentPath = cacheDir
             documentDir = cacheDir
             cachePath = cacheDir
+            // This import made the folder. A page with no configuration beside it
+            // opens as code, and the Word converter does not always give one.
+            await this._getConfigurationFilePathAsync(cacheDir, true)
+            await this._getInfoFilePathAsync(cacheDir, true)
             // Cleanup temp ddoc and lock files if they exist
             /* if (tempDocumentFilePath) {
               const xddocPath = tempDocumentFilePath.endsWith('.xddoc') ? tempDocumentFilePath : `${tempDocumentFilePath}.xddoc`

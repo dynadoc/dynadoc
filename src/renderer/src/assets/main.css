@@ -2616,6 +2616,8 @@ html[data-viewport='sm'] body {
   [data-no-print],
   #grammar-suggestion-widget,
   #word-comment-gutter-widget,
+  .svelte-hot-french-toast__toaster,
+  .office-export-toast,
   .rm-pagination-gap {
     display: none !important;
   }
@@ -2654,6 +2656,17 @@ html[data-viewport='sm'] body {
     background: transparent !important;
   }
 
+  /* The sheet drawn on the screen: its height and the space around it are more
+     than a page, and left a blank one at the end. */
+  .ProseMirror,
+  :has(> .editor-content) {
+    min-height: 0 !important;
+  }
+  .editor-shell {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
   /* A translation prints like its document: its text alone, on the full width.
      The width set by the split pane is inline, and the text has the colour of
      the theme, which is light on a dark one. */
@@ -2675,4 +2688,32 @@ html[data-viewport='sm'] body {
     break-before: page !important;
     page-break-before: always !important;
   }
+
+  /* ── 7. Export options (see services/export/printSetup.ts) ── */
+  .print-outside-selection {
+    display: none !important;
+  }
+  .print-selection-only .rm-page-break {
+    break-before: auto !important;
+    page-break-before: auto !important;
+  }
+  /* Fixed: browsers repeat it on every page. */
+  .print-watermark {
+    display: flex !important;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-35deg);
+    color: #000;
+    font: 700 var(--print-watermark-size) sans-serif;
+    white-space: nowrap;
+    opacity: var(--print-watermark-opacity);
+    pointer-events: none;
+  }
+}
+
+.print-watermark {
+  display: none;
 }

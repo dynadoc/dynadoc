@@ -2,11 +2,12 @@
  * Export to PDF on the web prints the live document with the desktop's print
  * styles. It used to send a server the page size and no page.
  */
+import type { Page } from '@playwright/test'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { test, expect } from './support/fixtures'
 import { newTextDocument, uniqueToken } from './support/app'
 
-test('exporting to PDF prints the document alone', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     // The dialog itself belongs to the browser. "afterprint" is held back so
     // the page is still set up for printing when the test makes the PDF.
@@ -14,33 +15,94 @@ test('exporting to PDF prints the document alone', async ({ page }) => {
       document.documentElement.dataset.printed = document.title
     }
   })
-  const text = uniqueToken()
-  const editor = await newTextDocument(page)
-  await editor.pressSequentially(text)
+})
+
+/** Exports, with the options `choose` sets in the dialog, and reads the PDF. */
+async function exportPdf(page: Page, choose?: (dialog: Page['locator']) => Promise<unknown>) {
   await page.getByTitle('Export to PDF').click()
+  await choose?.((selector, options) =>
+    page.locator('.modal-card').last().locator(selector, options)
+  )
   await page
     .locator('.modal-card')
     .getByRole('button', { name: 'Export', exact: true })
     .last()
     .click()
   await expect(page.locator('html[data-printed]')).toHaveCount(1)
-
   const pdf = await getDocument({
     data: new Uint8Array(await page.pdf({ preferCSSPageSize: true, printBackground: true }))
   }).promise
-  const first = await pdf.getPage(1)
-  const { width, height } = first.getViewport({ scale: 1 })
+  const pages: string[] = []
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const { items } = await (await pdf.getPage(number)).getTextContent()
+    pages.push(items.map((item) => ('str' in item ? item.str : '')).join(' '))
+  }
+  return { pdf, pages }
+}
+
+const finishPrinting = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+
+test('exporting to PDF prints the document alone', async ({ page }) => {
+  const text = uniqueToken()
+  const editor = await newTextDocument(page)
+  await editor.pressSequentially(text)
+  const { pdf, pages } = await exportPdf(page)
+
+  const { width, height } = (await pdf.getPage(1)).getViewport({ scale: 1 })
   // A4, in points.
   expect(Math.round(width)).toBeCloseTo(595, -1)
   expect(Math.round(height)).toBeCloseTo(842, -1)
-  const words = (await first.getTextContent()).items
-    .map((item) => ('str' in item ? item.str : ''))
-    .join(' ')
-  expect(words).toContain(text)
-  expect(words).not.toContain('Export')
+  expect(pages).toHaveLength(1)
+  expect(pages[0]).toContain(text)
+  expect(pages[0]).not.toContain('Export')
 
   const title = await page.title()
-  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await finishPrinting(page)
   expect(await page.title()).not.toBe('')
   expect(title).not.toMatch(/\.pdf$/)
+})
+
+test('a PDF of the selection holds what is selected and nothing else', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  // Enough lines before the selection to fill more than a page.
+  await editor.evaluate((element) => {
+    const lines = Array.from({ length: 60 }, (_, i) => `<p>before${i}</p>`).join('')
+    const data = new DataTransfer()
+    data.setData('text/html', `${lines}<p>left middle right</p><ul><li>item</li></ul>`)
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  await editor.getByText('left middle right').evaluate((line) => {
+    const text = line.firstChild!
+    getSelection()!.setBaseAndExtent(text, 'left '.length, text, 'left middle'.length)
+  })
+  await expect.poll(() => page.evaluate(() => String(getSelection()))).toBe('middle')
+
+  const { pages } = await exportPdf(page, (dialog) =>
+    dialog('label', { hasText: 'Selection only' }).getByRole('checkbox').check()
+  )
+  expect(pages.map((text) => text.trim())).toEqual(['middle'])
+
+  await finishPrinting(page)
+  await expect(page.locator('.print-outside-selection')).toHaveCount(0)
+  await expect(editor).toContainText('left middle right')
+})
+
+test('a PDF with a watermark has it on every page', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element) => {
+    const data = new DataTransfer()
+    data.setData('text/html', Array.from({ length: 90 }, (_, i) => `<p>line${i}</p>`).join(''))
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  const { pages } = await exportPdf(page, async (dialog) => {
+    await dialog('label', { hasText: 'Watermark' }).getByRole('checkbox').check()
+    await dialog('input[placeholder="Confidential"]').fill('Draft copy')
+  })
+  expect(pages.length).toBeGreaterThan(1)
+  for (const text of pages) expect(text).toContain('Draft copy')
+  expect(pages.join()).not.toContain('Saved')
+
+  await finishPrinting(page)
+  await expect(page.locator('.print-watermark')).toHaveCount(0)
 })

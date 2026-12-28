@@ -1,4 +1,7 @@
 /**
+ * Office files on the web. The converter is a server of its own: its answers
+ * are given here in the shape the bridge gives them.
+ *
  * Two presentations imported on the same day land in the same upload folder.
  * Both used it as their document folder, so the second replaced the first.
  */
@@ -8,7 +11,7 @@ import path from 'node:path'
 import JSZip from 'jszip'
 import { STUB_ROOT } from './support/env'
 import { test, expect } from './support/fixtures'
-import { documentTabs, openApp, uniqueToken } from './support/app'
+import { documentTabs, newTextDocument, openApp, textEditor, uniqueToken } from './support/app'
 
 /** The least a presentation needs: one slide with one line of text. */
 async function presentationWith(text: string): Promise<Buffer> {
@@ -74,4 +77,68 @@ test('a second import keeps the first one', async ({ page }) => {
     await expect.poll(() => documentsWith(name).length, { timeout: 30_000 }).toBeGreaterThan(0)
   }
   expect(documentsWith(first)).not.toEqual([])
+})
+
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+const base64 = (text: string): string => Buffer.from(text).toString('base64')
+
+test('a Word file is imported with its text and images', async ({ page }) => {
+  const name = uniqueToken()
+  await page.route(/\/fs\/upload\?/, async (route) => {
+    const remote = new URL(route.request().url()).searchParams.get('path') || ''
+    const file = path.join(STUB_ROOT, remote)
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, 'docx')
+    await route.fulfill({ json: { path: remote } })
+  })
+  await page.route(/\/api\/document\/convert$/, async (route) => {
+    const html = `<html><head><title></title></head><body><p>Text of ${name}</p><p><img src="assets/img/image1.png" style="width: 1in; height: 1in"/></p></body></html>`
+    const files = [
+      { path: 'index.html', data: base64(html) },
+      { path: 'assets/img/image1.png', data: PNG }
+    ]
+    await route.fulfill({ json: { ok: true, data: 'index.html', files } })
+  })
+  await openApp(page)
+  // A name with "error" in it was taken for a failure.
+  await importFile(page, `${name} error.docx`, Buffer.from('docx'))
+  await expect(textEditor(page)).toContainText(`Text of ${name}`, { timeout: 60_000 })
+  const image = textEditor(page).locator('img.image-renderer')
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBe(1)
+})
+
+test('a Word export carries the images and the font of the text', async ({ page }) => {
+  let sent = ''
+  await page.route(/\/api\/document\/convert$/, async (route) => {
+    sent = route.request().postDataBuffer()?.toString('utf8') ?? ''
+    const files = [{ path: 'document.docx', data: base64('converted') }]
+    await route.fulfill({ json: { ok: true, data: 'document.docx', files } })
+  })
+  const remote = `home/${uniqueToken()}.png`
+  writeFileSync(path.join(STUB_ROOT, remote), Buffer.from(PNG, 'base64'))
+  const text = uniqueToken()
+  const editor = await newTextDocument(page)
+  await editor.pressSequentially(text)
+  await editor.evaluate((element, src) => {
+    ;(element as any).editor.commands.insertContent({ type: 'file', attrs: { src } })
+  }, remote)
+  await expect(editor.locator('img.image-renderer')).toBeVisible()
+  // Inserted, the image is selected: only the selection would be offered.
+  await editor.evaluate((element) => (element as any).editor.commands.focus('start'))
+
+  const download = page.waitForEvent('download')
+  await page
+    .getByTitle(/Export to (Word|DOCX)/i)
+    .first()
+    .click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/\.docx$/)
+  expect(readFileSync(await file.path(), 'utf8')).toBe('converted')
+  expect(sent).toContain(text)
+  expect(sent).toContain(`src="data:image/png;base64,${PNG}"`)
+  expect(sent).toMatch(/<style>body\{font-family:/)
 })

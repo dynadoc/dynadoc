@@ -403,6 +403,12 @@ async function writeSnapshot(
     lastDurationMs: Date.now() - startedAt,
     fileMtimes: scan.fileMtimes
   })
+  if (!isDesktopPlatform() && !doc.isSecured) {
+    // Not waited for: a server without file history must not fail the version.
+    void window.server?.sync
+      ?.record?.({ cachePath: sourceRoot })
+      ?.catch((err: unknown) => console.warn('File history was not updated', err))
+  }
   return snapshotPath
 }
 
@@ -449,6 +455,16 @@ async function restoreInFolder(
     const isSecured = nodeApi.path.extname(entry.path) === Utils.DYNADOC_EXTENSIONS.secured
     await window.api.unddocify(entry.path, folder, isSecured)
   }
+  await reopenFromFolder(documentEditor, folder, textFile)
+}
+
+/** Loads the document again after its files were replaced on the drive. */
+async function reopenFromFolder(
+  documentEditor: DocumentEditorModel,
+  folder: string,
+  textFile: string
+): Promise<void> {
+  const doc = documentEditor.document
   _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
   // The main text stays: a live session needs its history to replace it.
   await forgetLocalText(doc.uuid, folder, await buildCollabDocId(doc, textFile))
@@ -456,6 +472,38 @@ async function restoreInFolder(
   // A main text opened by its path has itself as parent, which is no folder.
   const parentPath = doc.parentPath === doc.path ? null : doc.parentPath || null
   await EditorCommonUtils.addNewDocumentEditor(doc.path, parentPath)
+}
+
+type FileHistoryResult = { ok: boolean; message?: string } | undefined
+
+/**
+ * Adds the current text of the document's files to their history (web). The
+ * history is not encrypted, so a protected document has none.
+ */
+export async function recordFileHistory(
+  documentEditor: DocumentEditorModel
+): Promise<FileHistoryResult> {
+  const doc = documentEditor.document
+  if (doc.isSecured) return { ok: false, message: 'Protected documents have no file history.' }
+  await Utils.flushPendingWrites()
+  const cachePath = await resolveSnapshotSourceRoot(doc)
+  return window.server?.sync?.record?.({ cachePath })
+}
+
+/** Puts one file of the document back as it was, and shows it (web). */
+export async function restoreFileVersion(
+  documentEditor: DocumentEditorModel,
+  version: { uuid: string; path: string; timestamp: string }
+): Promise<FileHistoryResult> {
+  // The server keeps the current text first: it has to be the last one typed.
+  await Utils.flushPendingWrites()
+  const result = await window.server?.sync?.rollback?.(version)
+  if (!result?.ok) return result
+  const folder = await resolveSnapshotSourceRoot(documentEditor.document)
+  const isText = /\.html?$/i.test(version.path)
+  const mainFile = nodeApi.path.join(folder, Utils.MAIN_DOCUMENT_FILE)
+  await reopenFromFolder(documentEditor, folder, isText ? version.path : mainFile)
+  return result
 }
 
 /**

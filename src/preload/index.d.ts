@@ -211,9 +211,7 @@ declare global {
           path: string
           publicRole?: 'viewer' | 'commenter' | 'editor'
         }) => Promise<{ ok: boolean; message?: string; code?: number }>
-        syncDoc: (payload: {
-          cachePath: string
-        }) => Promise<{
+        syncDoc: (payload: { cachePath: string }) => Promise<{
           ok: boolean
           uploadedCount?: number
           totalCount?: number
@@ -252,6 +250,8 @@ declare global {
         stop: (payload: { cachePath: string }) => Promise<{ ok: boolean; message?: string }>
         open: (payload: { cachePath: string }) => Promise<any>
         commit: (payload: { cachePath: string }) => Promise<any>
+        /** Web only: adds the document's files to their history. */
+        record?: (payload: { cachePath: string }) => Promise<any>
         history: (payload: { uuid: string }) => Promise<any>
         rollback: (payload: { uuid: string; path: string; timestamp: string }) => Promise<any>
         rename: (payload: { from: string; to: string }) => Promise<any>

@@ -2697,6 +2697,9 @@ app.whenReady().then(async () => {
       if (pageSize) {
         pdfOptions.pageSize = pageSize
       }
+      if (printOptions.pageRanges) {
+        pdfOptions.pageRanges = String(printOptions.pageRanges)
+      }
 
       // Print the live renderer window directly — the @media print CSS in main.css
       // hides all UI chrome so only the tiptap document content is captured.

@@ -6,6 +6,8 @@ import Platform from '../../libs/platform'
 import type { Editor } from '@tiptap/core'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 
+import { setUpPrint } from './printSetup'
+
 import { Previewer } from 'pagedjs'
 
 let _generator: UnoGenerator | null = null
@@ -28,6 +30,7 @@ interface ExportOptions {
   outputPath?: string
   fileName?: string
   title?: string
+  selectionOnly?: boolean
   watermarkText?: string
   watermarkOpacity?: number
   watermarkSize?: number
@@ -713,7 +716,8 @@ function collectCSSVariables(): string {
 function printInBrowser(
   size: { width: number; height: number },
   margins: { top: number; bottom: number; left: number; right: number },
-  fileName: string
+  fileName: string,
+  onDone: () => void
 ): void {
   const style = document.createElement('style')
   const { top, right, bottom, left } = margins
@@ -727,6 +731,7 @@ function printInBrowser(
     () => {
       style.remove()
       document.title = title
+      onDone()
     },
     { once: true }
   )
@@ -785,7 +790,8 @@ export async function exportTiptapToPdf(options: ExportOptions) {
       width: toInches(pageWpx),
       height: toInches(pageHpx)
     },
-    margins
+    margins,
+    pageRanges: options.printOptions?.pageRanges
   }
 
   if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop) {
@@ -804,23 +810,28 @@ export async function exportTiptapToPdf(options: ExportOptions) {
     }
     if (!outputPath) return null
 
-    await api.exportToPDF(
-      {
-        printFromSender: true,
-        pageWidth: pageWpx,
-        pageHeight: pageHpx,
-        printOptions,
-        fileName: suggestedName
-      },
-      outputPath
-    )
+    const restore = setUpPrint(options.editor, options)
+    try {
+      await api.exportToPDF(
+        {
+          printFromSender: true,
+          pageWidth: pageWpx,
+          pageHeight: pageHpx,
+          printOptions,
+          fileName: suggestedName
+        },
+        outputPath
+      )
+    } finally {
+      restore()
+    }
     return outputPath
   }
 
   if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
     const { width, height } = printOptions.pageSize
     const size = printOptions.landscape ? { width: height, height: width } : { width, height }
-    printInBrowser(size, margins, suggestedName)
+    printInBrowser(size, margins, suggestedName, setUpPrint(options.editor, options))
     return suggestedName
   }
 

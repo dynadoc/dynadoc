@@ -50,6 +50,16 @@ function isDesktop() {
   return Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
 }
 
+/**
+ * The desktop converter answers its error in place of the path. Elsewhere it is
+ * thrown, and a document can be called "Error report".
+ */
+function throwIfErrorText(result: unknown): void {
+  if (isDesktop() && typeof result === 'string' && result.toLowerCase().includes('error')) {
+    throw new Error(result)
+  }
+}
+
 function sanitizeDownloadName(name: string, fallback: string) {
   const cleaned = String(name || '')
     .replace(/[\\/:*?"<>|]+/g, '-')
@@ -84,7 +94,13 @@ export function stripOfficeExtension(pathValue: string) {
 
 export function toCompleteOfficeHtml(
   html: string,
-  options: { title?: string; styles?: string[]; scripts?: string[]; lang?: string } = {}
+  options: {
+    title?: string
+    styles?: string[]
+    css?: string
+    scripts?: string[]
+    lang?: string
+  } = {}
 ) {
   const title = options.title || 'DynaDoc Export'
   const lang = options.lang || 'en'
@@ -104,6 +120,7 @@ export function toCompleteOfficeHtml(
     ${metaTags}
     <title>${title}</title>
     ${styleTags}
+    ${options.css ? `<style>${options.css}</style>` : ''}
     ${scriptTags}
 </head>
 <body>
@@ -175,9 +192,7 @@ export async function convertDocxFileToHtml(
 
   await nodeApi.fsPromises.mkdir(resolvedOutput, { recursive: true }).catch(() => undefined)
   const htmlPath = await api.convertDocxToHtml(safeFilePath, resolvedOutput)
-  if (typeof htmlPath === 'string' && htmlPath.toLowerCase().includes('error')) {
-    throw new Error(htmlPath)
-  }
+  throwIfErrorText(htmlPath)
   if (returnFilePath) return htmlPath
   return api.readFileContent
     ? api.readFileContent(htmlPath)
@@ -197,9 +212,7 @@ export async function convertOdtFileToHtml(
   const resolvedOutput = normalizePathForPlatform(outputPath)
 
   const htmlPath = await api.convertOdtToHtml(safeFilePath, resolvedOutput)
-  if (typeof htmlPath === 'string' && htmlPath.toLowerCase().includes('error')) {
-    throw new Error(htmlPath)
-  }
+  throwIfErrorText(htmlPath)
   if (returnFilePath) return htmlPath
   return api.readFileContent
     ? api.readFileContent(htmlPath)
@@ -222,9 +235,7 @@ export async function convertHtmlFileToDocx(
 
   try {
     const docxPath = await api.convertHtmlToDocx(sourcePath, finalOutputPath)
-    if (typeof docxPath === 'string' && docxPath.toLowerCase().includes('error')) {
-      throw new Error(docxPath)
-    }
+    throwIfErrorText(docxPath)
     if (options.downloadOnWeb !== false) {
       await maybeDownloadConvertedFile(
         docxPath,
@@ -255,9 +266,7 @@ export async function convertHtmlFileToOdt(
 
   try {
     const odtPath = await api.convertHtmlToOdt(sourcePath, finalOutputPath)
-    if (typeof odtPath === 'string' && odtPath.toLowerCase().includes('error')) {
-      throw new Error(odtPath)
-    }
+    throwIfErrorText(odtPath)
     if (options.downloadOnWeb !== false) {
       await maybeDownloadConvertedFile(
         odtPath,
@@ -288,9 +297,7 @@ export async function convertHtmlFileToOdp(
 
   try {
     const odpPath = await api.convertHtmlToOdp(sourcePath, finalOutputPath)
-    if (typeof odpPath === 'string' && odpPath.toLowerCase().includes('error')) {
-      throw new Error(odpPath)
-    }
+    throwIfErrorText(odpPath)
     if (options.downloadOnWeb !== false) {
       await maybeDownloadConvertedFile(
         odpPath,
@@ -319,15 +326,42 @@ export async function convertPptxFileToPresentation(
   return api.convertPptxToPresentation(safePptxPath, safeOutputDir)
 }
 
+function downloadUrl(url: string, downloadName: string): void {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = downloadName
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}
+
 export async function triggerBrowserDownloadFromPath(
   filePath: string,
   fileName?: string
 ): Promise<boolean> {
   if (typeof document === 'undefined' || isDesktop()) return false
 
+  if (filePath.startsWith('blob:')) {
+    downloadUrl(filePath, sanitizeDownloadName(fileName || '', 'dynadoc-export'))
+    return true
+  }
+
   const safePath = normalizePathForPlatform(filePath)
   const ext = nodeApi.path.extname(safePath).toLowerCase()
-  const isBinary = [Utils.OFFICE_EXTENSIONS.word, Utils.OFFICE_EXTENSIONS.powerpoint, '.pdf', '.zip', '.xlsx', '.png', '.jpg', '.jpeg', '.odt', '.odp'].includes(ext)
+  const isBinary = [
+    Utils.OFFICE_EXTENSIONS.word,
+    Utils.OFFICE_EXTENSIONS.powerpoint,
+    '.pdf',
+    '.zip',
+    '.xlsx',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.odt',
+    '.odp'
+  ].includes(ext)
 
   const downloadName = sanitizeDownloadName(
     fileName || nodeApi.path.basename(safePath),
@@ -347,7 +381,9 @@ export async function triggerBrowserDownloadFromPath(
 
   if (!blob) {
     if (isBinary) {
-      console.error('triggerBrowserDownloadFromPath: failed to get blob for binary file', { safePath })
+      console.error('triggerBrowserDownloadFromPath: failed to get blob for binary file', {
+        safePath
+      })
       return false
     }
     // Fallback only for text files
@@ -355,15 +391,7 @@ export async function triggerBrowserDownloadFromPath(
     blob = new Blob([content || ''], { type: 'text/plain' })
   }
 
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = downloadName
-  link.rel = 'noopener'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
+  downloadUrl(URL.createObjectURL(blob), downloadName)
   return true
 }
 
@@ -371,4 +399,3 @@ export async function maybeDownloadConvertedFile(pathValue: string, fileName?: s
   if (!pathValue || isDesktop()) return false
   return triggerBrowserDownloadFromPath(pathValue, fileName)
 }
-

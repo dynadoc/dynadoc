@@ -153,11 +153,12 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
       paginationOptions: livePaginationOptions,
       fileName: options.fileName || `${context.activeDocument?.document?.name || 'export'}.pdf`,
       outputPath: options.outputPath,
+      selectionOnly: options.selectionOnly,
       watermarkText,
       watermarkOpacity: options.watermarkOpacity,
       printOptions: {
         scale: presetScale,
-        pageRanges: options.pageRanges
+        pageRanges: options.pageRanges?.replace(/\s+/g, '')
       }
     })
     if (outputPath && context.activeDocument) {

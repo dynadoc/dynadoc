@@ -14,7 +14,9 @@
     restoreSnapshot,
     openSnapshotForCompare,
     getDocumentLockInfo,
-    getSaveSessionId
+    getSaveSessionId,
+    recordFileHistory,
+    restoreFileVersion
   } from '../../../../../services/save/savePipeline.service'
   import EditorHelpers from '../../../../../utils/EditorHelpers'
   import EditorCommonUtils from '../../../../../utils/common.utils'
@@ -56,6 +58,8 @@
     base_checksum: string
     size: number
     conflict?: boolean
+    /** Where the content is on the drive (web). */
+    snapshot?: string
   }
 
   type SnapshotFile = {
@@ -112,7 +116,8 @@
     added: true,
     modified: true,
     removed: true,
-    unchanged: false
+    // On the web every file is in this state.
+    unchanged: isDriveFolder
   })
 
   let categoryFilter = $state('all')
@@ -471,7 +476,7 @@
 
     const cachePath = getCachePath()
     const localPath = entry.path || nodeApi.path.join(cachePath, entry.relativePath)
-    const shadowPath = getShadowPath(cachePath, entry)
+    const baselinePath = isDriveFolder ? item.snapshot || '' : getShadowPath(cachePath, entry)
 
     try {
       if (!isTextFile(entry.ext)) {
@@ -483,9 +488,8 @@
         )
         return
       }
-      const leftText = (await nodeApi.fsPromises?.exists(shadowPath))
-        ? await nodeApi.fsPromises?.readFile(shadowPath, 'utf-8')
-        : ''
+      const hasBaseline = Boolean(baselinePath && (await nodeApi.fsPromises?.exists(baselinePath)))
+      const leftText = hasBaseline ? await nodeApi.fsPromises?.readFile(baselinePath, 'utf-8') : ''
       const rightText = (await nodeApi.fsPromises?.exists(localPath))
         ? await nodeApi.fsPromises?.readFile(localPath, 'utf-8')
         : ''
@@ -501,9 +505,11 @@
       diffCache = new Map(
         diffCache.set(key, {
           loading: false,
-          baselineLabel: (await nodeApi.fsPromises?.exists(shadowPath))
-            ? 'Last synced baseline'
-            : 'Baseline unavailable',
+          baselineLabel: !hasBaseline
+            ? 'Baseline unavailable'
+            : isDriveFolder
+              ? t('Selected version')
+              : 'Last synced baseline',
           rows: diff.rows,
           stats: diff.stats,
           truncated: diff.truncated
@@ -742,7 +748,11 @@
 
     isSyncing = true
     try {
-      const result = await window.server?.sync?.commit?.({ cachePath })
+      const active = $activeEditorStore
+      const result =
+        isDriveFolder && active
+          ? await recordFileHistory(active)
+          : await window.server?.sync?.commit?.({ cachePath })
       if (!result?.ok) {
         await openAlertModal({
           title: t('Versioning'),
@@ -768,6 +778,14 @@
 
     isSyncing = false
     await refreshAll()
+    await refreshHistory()
+  }
+
+  /** The lists already shown were read before the change. */
+  async function refreshHistory(): Promise<void> {
+    historyByFile = new Map()
+    if (selectedFilePath) await loadHistory(selectedFilePath)
+    for (const entry of fileEntries.filter(isExpanded)) await loadHistoryForEntry(entry)
   }
 
   async function createSnapshot() {
@@ -921,11 +939,12 @@
     }
 
     try {
-      const result = await window.server?.sync?.rollback?.({
-        uuid: entry.uuid,
-        path: entry.path,
-        timestamp: item.timestamp
-      })
+      const version = { uuid: entry.uuid, path: entry.path, timestamp: item.timestamp }
+      const active = $activeEditorStore
+      const result =
+        isDriveFolder && active
+          ? await restoreFileVersion(active, version)
+          : await window.server?.sync?.rollback?.(version)
       if (!result?.ok) {
         await openAlertModal({
           title: t('Merge Snapshot'),
@@ -940,6 +959,7 @@
     }
 
     await refreshAll()
+    await refreshHistory()
   }
 
   async function handleConflictUseRemote(entry: FileEntry, item: HistoryEntry) {
@@ -1360,11 +1380,13 @@
                                                 {diffState.baselineLabel}
                                               </span>
                                             </div>
-                                            <div class="diff-note">
-                                              {$_(
-                                                'Baseline uses the last synced snapshot stored locally.'
-                                              )}
-                                            </div>
+                                            {#if !isDriveFolder}
+                                              <div class="diff-note">
+                                                {$_(
+                                                  'Baseline uses the last synced snapshot stored locally.'
+                                                )}
+                                              </div>
+                                            {/if}
 
                                             <div class="diff-table">
                                               <div class="diff-table-header">

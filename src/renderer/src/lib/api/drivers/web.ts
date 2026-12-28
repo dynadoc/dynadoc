@@ -11,6 +11,7 @@ import {
 import { resolveApiBaseUrl } from '../shared/baseUrl'
 import { CALLBACK_NONCE_PARAM, issueCallbackNonce } from '../web/authCallbackNonce'
 import { webNode } from '../web/node'
+import { convertIntoFolder, convertToDownload } from '../web/convert'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../utils/common.utils'
 import { storeUploadedFile } from '../../../utils/uploadCache'
 import Utils from '../../../utils/Utils'
@@ -409,14 +410,14 @@ const api: AppPlatformAPI & Record<string, any> = {
 
   convertHtmlToDocx: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'html', outputPath })
+    return convertToDownload({ file: blob, fileName, kind: 'html', outputPath })
   },
   convertDocxToHtml: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(
       inputPath,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     )
-    return convertDocumentMultipart<string>({
+    return convertIntoFolder({
       file: blob,
       fileName,
       kind: Utils.OFFICE_EXTENSIONS_FORMAT.word,
@@ -425,7 +426,7 @@ const api: AppPlatformAPI & Record<string, any> = {
   },
   convertHtmlToOdt: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({
+    return convertToDownload({
       file: blob,
       fileName,
       kind: 'html-to-odt',
@@ -437,11 +438,11 @@ const api: AppPlatformAPI & Record<string, any> = {
       inputPath,
       'application/vnd.oasis.opendocument.text'
     )
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'odt', outputPath })
+    return convertIntoFolder({ file: blob, fileName, kind: 'odt', outputPath })
   },
   convertHtmlToOdp: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({
+    return convertToDownload({
       file: blob,
       fileName,
       kind: 'html-to-odp',
@@ -453,7 +454,7 @@ const api: AppPlatformAPI & Record<string, any> = {
       inputPath,
       'application/vnd.oasis.opendocument.presentation'
     )
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'odp', outputPath })
+    return convertIntoFolder({ file: blob, fileName, kind: 'odp', outputPath })
   },
   // exportDdocToHtml: (cacheDir: string, outputPath: string) =>
   //   invoke('export-ddoc-to-html', cacheDir, outputPath),
@@ -462,12 +463,13 @@ const api: AppPlatformAPI & Record<string, any> = {
       inputPath,
       'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     )
-    return convertDocumentMultipart<string>({
+    const { data } = await convertDocumentMultipart<string>({
       file: blob,
       fileName,
       kind: Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint,
       outputPath
     })
+    return data
   },
   latexCompile: (inputPath: string) => invoke('latex:compile', { asResponse: false }, inputPath),
   latexSaveTempTex: (content: string) =>
@@ -1228,14 +1230,17 @@ export const WebDriver = {
         syncDocFolderWeb(payload?.cachePath || payload?.cacheRoot || ''),
       commit: async (payload: any) =>
         syncDocFolderWeb(payload?.cachePath || payload?.cacheRoot || ''),
-      // The rest stay honest. `stop` has no watcher to stop, and history,
-      // rollback and rename are drive-side versioning operations that this
-      // upload path does not implement — answering `ok:false` is correct for
-      // them, where it was a silent lie for the two above.
+      // The history of each file, which the server keeps. `commit` cannot do
+      // both: autosave calls it every few seconds, on protected documents too.
+      record: (payload: { cachePath: string }) =>
+        invoke('sync:commit', { asResponse: false }, payload),
+      history: (payload: { uuid: string }) =>
+        invoke('sync:history', { asResponse: false }, payload),
+      rollback: (payload: { uuid: string; path: string; timestamp: string }) =>
+        invoke('sync:rollback', { asResponse: false }, payload),
+      // The rest keep a local copy up to date: there is none here.
       stop: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
       open: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
-      history: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
-      rollback: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
       rename: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' })
     },
     auth: {

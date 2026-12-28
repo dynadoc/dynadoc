@@ -248,3 +248,36 @@ test('a version holds the whole document and can be restored', async ({ context 
   // What was replaced can be brought back the same way.
   await expect(restore).toHaveCount(2)
 })
+
+test('a file has a history, and an earlier text of it can be restored', async ({ context }) => {
+  const folder = `home/${uniqueToken()}/history`
+  writeDocument(folder, {
+    'index.html': '<p>first text</p>',
+    'index.config.json': PAGE,
+    'index.info.json': { uuid: crypto.randomUUID() }
+  })
+  const page = await openFromDrive(context, folder)
+  await expect(textEditor(page)).toContainText('first text', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'Show left sidebar' }).click()
+  await page.getByRole('button', { name: 'Source Control' }).click()
+  const panel = page.locator('#versionControl-pane')
+  const record = async (): Promise<void> => {
+    await panel.getByTitle('Sync to cloud').click()
+    await expect(page.getByText(/^Synced [1-9]/)).toBeVisible()
+    await page.getByRole('button', { name: 'OK', exact: true }).last().click()
+  }
+
+  await record()
+  await panel.getByRole('button', { name: /index\.html/ }).click()
+  const versions = panel.getByRole('button', { name: 'Merge snapshot' })
+  await expect(versions).toHaveCount(1)
+
+  await appendText(textEditor(page), ' with a mistake')
+  await record()
+  await expect(versions).toHaveCount(2)
+
+  await versions.first().click()
+  await page.getByRole('button', { name: 'Apply', exact: true }).last().click()
+  await expect(textEditor(page)).toHaveText('first text', { timeout: 60_000 })
+  await expect.poll(() => savedText(folder)).not.toContain('mistake')
+})
