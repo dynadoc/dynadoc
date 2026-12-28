@@ -95,6 +95,7 @@ import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
+import { compareArchive, forgetLocalText, rememberArchive } from '../utils/localTextState'
 import { CustomSurveyExtensionProps } from '../extensions/tiptap/CustomSurveyExtension/utils/common.utils'
 const t = (key: string) => get(base_)(key)
 
@@ -2032,7 +2033,6 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (isDesktopPlatform && !(await nodeApi.fsPromises.exists(filePath))) return null
     let contentStr = ''
     let password = 'test'
-    console.log('------- getFile yees', password)
     // The legacy password decrypt only applies to a file that is itself an
     // encrypted container. A sealed document's working copy is unpacked in
     // clear before it is opened, so its index.html must be read as text —
@@ -2976,13 +2976,26 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
   }
 
-  private static async _deletePathSafe(targetPath?: string | null) {
-    if (!targetPath) return
+  /**
+   * Removes the readable working copy of a sealed document that has expired.
+   *
+   * Nothing else is ever deleted here. The rule comes from the document, so
+   * following it any further let whoever wrote a file delete the reader's
+   * original, or the folder around it. An `.xddoc` is readable without this
+   * application, so removing its working copy would protect nothing.
+   */
+  private async _discardSealedWorkingCopy() {
+    if (nodeApi.path.extname(this.path || '') !== Utils.DYNADOC_EXTENSIONS.secured) return
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
     try {
-      if (!(await nodeApi.fsPromises.exists(targetPath))) return
-      await nodeApi.fsPromises.rm(targetPath, { recursive: true, force: true })
+      const cacheRoot = await window.api.getCacheDir()
+      if (!cacheRoot || !this.cachePath) return
+      const relative = nodeApi.path.relative(cacheRoot, this.cachePath)
+      const isInside = relative && !relative.startsWith('..') && !nodeApi.path.isAbsolute(relative)
+      if (!isInside) return
+      await nodeApi.fsPromises.rm(this.cachePath, { recursive: true, force: true })
     } catch (err) {
-      console.warn('Failed to delete path', targetPath, err)
+      console.warn('Failed to remove the working copy of an expired document', err)
     }
   }
 
@@ -3073,12 +3086,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
 
     await DocumentModel._appendEphemeralAuditLog(audit)
 
-    const shouldDeleteOnExpire = matchedRule?.deleteOnExpire !== false
-    if (shouldDeleteOnExpire) {
-      await DocumentModel._deletePathSafe(this.path)
-      await DocumentModel._deletePathSafe(this.cachePath)
-      await DocumentModel._deletePathSafe(this.cacheDirPath)
-    }
+    await this._discardSealedWorkingCopy()
 
     throw new Error(`EPHEMERAL_EXPIRED::${this.path}`)
   }
@@ -3984,8 +3992,22 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       (typeof statForUnddoc.isDirectory === 'function'
         ? statForUnddoc.isDirectory()
         : Boolean((statForUnddoc as any).isDirectory || (statForUnddoc as any).isDir))
+    // Whether the file was replaced since this computer last opened or saved it
+    // (see localTextState). A sealed document always goes through its server.
+    const archiveState =
+      isDesktopPlatform && documentExtension === Utils.DYNADOC_EXTENSIONS.default
+        ? await compareArchive(documentPath, cacheDir)
+        : 'unknown'
+    const hasWorkingCopy =
+      archiveState === 'same' &&
+      (await nodeApi.fsPromises.exists(nodeApi.path.join(cacheDir, Utils.MAIN_DOCUMENT_FILE)))
     if (isDirForUnddoc) {
       ddocCacheDir = documentPath
+    } else if (hasWorkingCopy) {
+      // It holds the same document, plus any edit not saved yet. Unpacking over
+      // it put the saved text on disk under an editor still showing the edits,
+      // and saving then packed the text without them.
+      ddocCacheDir = cacheDir
     } else {
       try {
         ddocCacheDir = await window.api.unddocify(
@@ -4037,6 +4059,10 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     let infoData = JSON.parse(
       await this._getInfoFileContentAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME)
     )
+    if (nodeApi.path.extname(documentPath) === Utils.DYNADOC_EXTENSIONS.default) {
+      if (archiveState === 'changed') await forgetLocalText(infoData?.uuid)
+      if (isDesktopPlatform && !isDirForUnddoc) await rememberArchive(documentPath, cacheDir)
+    }
     let configData = JSON.parse(
       await this._getConfigurationFileContentAsync(
         ddocCacheDir,
@@ -4247,6 +4273,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // filesystem policy for every folder the user picked in Save As:
           // the dialog grants the chosen file, not its neighbours.
           const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
+          await rememberArchive(written || outputPath, cacheDir)
           return written || outputPath
         }
         const parsed = nodeApi.path.parse(outputPath)

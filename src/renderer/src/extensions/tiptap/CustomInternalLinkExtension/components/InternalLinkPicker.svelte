@@ -130,8 +130,19 @@
 
   // ── Highlight matched text ───────────────────────────────────────────────────
 
+  function escapeHtml(text: string): string {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
+
   function highlight(text: string, q: string): string {
-    if (!q.trim()) return text
+    // A file name is text: it must not become markup in the {@html} below.
+    text = escapeHtml(text)
+    q = escapeHtml(q.trim())
+    if (!q) return text
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return text.replace(new RegExp(`(${escaped})`, 'gi'), '<mark>$1</mark>')
   }

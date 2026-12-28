@@ -688,6 +688,13 @@
                 ? 'Password / key'
                 : 'Shared secret / policy token'}
             />
+          {:else}
+            <p class="flex gap-2 text-[10px] leading-snug text-warning">
+              <i class="ph-bold i-icon ph-warning"></i>
+              {$_(
+                'Without a password this is a visual effect only: the text stays readable inside the file.'
+              )}
+            </p>
           {/if}
         </section>
 
@@ -873,14 +880,10 @@
             <input type="checkbox" bind:checked={ephemeralDeleteForOwner} />
             {$_('Delete for owner too')}
           </label>
-          <label class="flex items-center gap-2 text-[10px]">
-            <input type="checkbox" bind:checked={ephemeralDeleteOnExpire} />
-            {$_('Delete file on expiration')}
-          </label>
           <div
             class="text-[9px] text-[var(--muted)] bg-base-200 border border-[#2d3342] rounded px-2 py-1"
           >
-            {$_('Expired documents are deleted on open; audit metadata is kept without content.')}
+            {$_('Expired documents can no longer be opened. The file itself is not deleted.')}
           </div>
         </section>
 

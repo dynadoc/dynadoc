@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import SvelteVirtualList from '@humanspeak/svelte-virtual-list'
   import { onMount, tick } from 'svelte'
@@ -700,7 +701,7 @@
               {/if}
             </div>
             <div class="prose-content">
-              {@html item.originalHtml}
+              {@html sanitizeDocumentHtml(item.originalHtml)}
             </div>
           </div>
 
@@ -717,7 +718,7 @@
               {:else}
                 <div class="preview-text">
                   {#if item.translatedHtml}
-                    {@html item.translatedHtml}
+                    {@html sanitizeDocumentHtml(item.translatedHtml)}
                   {:else}
                     <div class="adobe-shimmer-box">
                       <div class="shimmer-line w-full"></div>
@@ -744,7 +745,7 @@
               <span class="node-id">ORIGINAL</span>
             </div>
             <div class="prose-content">
-              {@html item.originalHtml}
+              {@html sanitizeDocumentHtml(item.originalHtml)}
             </div>
           </div>
 
@@ -768,11 +769,11 @@
               {:else}
                 <div class="preview-text">
                   {#if !isUntranslated}
-                    {@html item.translatedHtml}
+                    {@html sanitizeDocumentHtml(item.translatedHtml)}
                   {:else}
                     <div class="untranslated-placeholder">
                       <span class="untranslated-label">Draft (Using Source)</span>
-                      {@html item.originalHtml}
+                      {@html sanitizeDocumentHtml(item.originalHtml)}
                     </div>
                   {/if}
                 </div>
@@ -797,7 +798,7 @@
               <span class="node-id">SOURCE</span>
             </div>
             <div class="prose-content">
-              {@html item.originalHtml}
+              {@html sanitizeDocumentHtml(item.originalHtml)}
             </div>
           </div>
 
@@ -824,7 +825,7 @@
                 <div class="editor-portal" use:teleportEditor in:fade={{ duration: 100 }}></div>
               {:else}
                 <div class="preview-text" class:opacity-40={isMissing}>
-                  {@html isMissing ? item.originalHtml : item.translatedHtml}
+                  {@html sanitizeDocumentHtml(isMissing ? item.originalHtml : item.translatedHtml)}
                 </div>
               {/if}
             </div>
@@ -854,7 +855,7 @@
               <span class="node-id">SOURCE {isStale ? '• UPDATED' : ''}</span>
             </div>
             <div class="prose-content">
-              {@html item.originalHtml}
+              {@html sanitizeDocumentHtml(item.originalHtml)}
             </div>
           </div>
 
@@ -896,7 +897,7 @@
                 <div class="editor-portal" use:teleportEditor in:fade={{ duration: 100 }}></div>
               {:else}
                 <div class="preview-text" class:opacity-40={isMissing}>
-                  {@html isMissing ? item.originalHtml : item.translatedHtml}
+                  {@html sanitizeDocumentHtml(isMissing ? item.originalHtml : item.translatedHtml)}
                 </div>
               {/if}
             </div>
@@ -914,7 +915,7 @@
               <span class="node-id">SOURCE {isStale ? '(UPDATED)' : ''}</span>
             </div>
             <div class="prose-content">
-              {@html item.originalHtml}
+              {@html sanitizeDocumentHtml(item.originalHtml)}
             </div>
           </div>
 

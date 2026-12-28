@@ -21,6 +21,7 @@
   //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
   // const fs = nodeApi?.fs
   // const path = nodeApi?.path
+  import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import { Editor, generateHTML } from '@tiptap/core'
   import Collaboration from '@tiptap/extension-collaboration'
@@ -875,7 +876,7 @@
       </div>
 
       <div class="text-[13px] leading-relaxed text-base-content/80 max-h-40 overflow-y-auto">
-        {@html hoveredOriginal}
+        {@html sanitizeDocumentHtml(hoveredOriginal)}
       </div>
 
       <div

@@ -1112,6 +1112,36 @@ export async function loadVarsFromFile(filePath: string): Promise<Record<string,
 }
 
 /**
+ * The variables already in `filePath`, for a save that merges into them.
+ *
+ * A file that cannot be parsed is copied aside before the save replaces it.
+ * Treating it as empty erased every variable of the document because of one
+ * misplaced comma. A file that cannot be read stops the save: nothing is known
+ * about what it holds.
+ */
+async function readVarsBeforeSave(
+  filePath: string
+): Promise<{ existing: Record<string, any>; raw: string }> {
+  if (!(await nodeApi.fsPromises?.exists(filePath))) return { existing: {}, raw: '' }
+  const raw = String((await nodeApi.fsPromises.readFile(filePath, 'utf-8')) || '')
+  if (!raw.trim()) return { existing: {}, raw: '' }
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return { existing: parsed, raw }
+    }
+  } catch {
+    // damaged: kept below
+  }
+  const { dir, name } = nodeApi.path.parse(filePath)
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const copy = nodeApi.path.join(dir, `${name}.damaged-${stamp}.json`)
+  await nodeApi.fsPromises.writeFile(copy, raw, 'utf-8')
+  console.error(`The variables file could not be read. A copy was kept: ${copy}`)
+  return { existing: {}, raw: '' }
+}
+
+/**
  * Save variables to vars.json (pretty formatted)
  * @param {string} filePath
  * @param {Record<string, any>} vars
@@ -1131,15 +1161,7 @@ export async function saveVarsToFile2(
     const dir = nodeApi.path.dirname(filePath)
     if (!(await nodeApi.fsPromises?.exists(dir)))
       await nodeApi.fsPromises?.mkdir(dir, { recursive: true })
-    let existing: Record<string, any> = {}
-    if (await nodeApi.fsPromises?.exists(filePath)) {
-      try {
-        const raw = await nodeApi.fsPromises?.readFile(filePath, 'utf-8')
-        existing = JSON.parse(raw) || {}
-      } catch {
-        existing = {}
-      }
-    }
+    const { existing } = await readVarsBeforeSave(filePath)
     const merged = {
       ...existing,
       ...vars
@@ -1227,17 +1249,7 @@ export function saveVarsToFile(filePath: string, vars: Record<string, any>): voi
         if (!(await nodeApi.fsPromises?.exists(dir)))
           await nodeApi.fsPromises?.mkdir(dir, { recursive: true })
 
-        let existing: Record<string, any> = {}
-        let existingRaw = ''
-        if (await nodeApi.fsPromises?.exists(filePath)) {
-          try {
-            existingRaw = String((await nodeApi.fsPromises?.readFile(filePath, 'utf-8')) || '')
-            existing = JSON.parse(existingRaw) || {}
-          } catch {
-            existing = {}
-            existingRaw = ''
-          }
-        }
+        const { existing, raw: existingRaw } = await readVarsBeforeSave(filePath)
 
         const merged = {
           ...existing,

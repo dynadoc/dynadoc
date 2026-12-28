@@ -1,4 +1,5 @@
 {
+  "documentReplacedOutside": "“{name}” was changed outside Dynadoc, so the new file was loaded. Unsaved edits, if any, are kept in its versions.",
   "(truncated)": "(truncated)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "- Keep secure (.sddoc) copies for sensitive drafts",
   "- Restrict locale export for confidential documents": "- Restrict locale export for confidential documents",
@@ -995,7 +996,8 @@
   "Optional description": "Optional description",
   "HIDE_RESOLVED": "HIDE_RESOLVED",
   "Autosave": "Autosave",
-  "Expired documents are deleted on open; audit metadata is kept without content.": "Expired documents are deleted on open; audit metadata is kept without content.",
+  "Expired documents can no longer be opened. The file itself is not deleted.": "Expired documents can no longer be opened. The file itself is not deleted.",
+  "Without a password this is a visual effect only: the text stays readable inside the file.": "Without a password this is a visual effect only: the text stays readable inside the file.",
   "The audio file could not be found.": "The audio file could not be found.",
   "Apply now": "Apply now",
   "Compile": "Compile",
@@ -1219,7 +1221,6 @@
   "Video missing": "Video missing",
   "Live Math Preview": "Live Math Preview",
   "Open file": "Open file",
-  "Delete file on expiration": "Delete file on expiration",
   "No spreadsheet selected": "No spreadsheet selected",
   "Document Security": "Document Security",
   "P": "P",

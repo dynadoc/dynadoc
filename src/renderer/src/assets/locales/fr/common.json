@@ -1,4 +1,5 @@
 {
+  "documentReplacedOutside": "« {name} » a été modifié en dehors de Dynadoc : le nouveau fichier a été chargé. Les modifications non enregistrées, s’il y en avait, sont conservées dans ses versions.",
   "(truncated)": "(tronqué)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "Conservez des copies sécurisées (.sddoc) pour les brouillons sensibles",
   "- Restrict locale export for confidential documents": "Restreindre l’export des langues pour les documents confidentiels",
@@ -995,7 +996,8 @@
   "Optional description": "Description optionnelle",
   "HIDE_RESOLVED": "HIDE_RESOLVED",
   "Autosave": "Enregistrement auto",
-  "Expired documents are deleted on open; audit metadata is kept without content.": "Les documents expirés sont supprimés à l’ouverture ; les métadonnées d’audit sont conservées sans contenu.",
+  "Expired documents can no longer be opened. The file itself is not deleted.": "Un document expiré ne peut plus être ouvert. Le fichier lui-même n’est pas supprimé.",
+  "Without a password this is a visual effect only: the text stays readable inside the file.": "Sans mot de passe, il s’agit d’un simple effet visuel : le texte reste lisible dans le fichier.",
   "The audio file could not be found.": "Le fichier audio est introuvable.",
   "Apply now": "Appliquer now",
   "Compile": "Compiler",
@@ -1219,7 +1221,6 @@
   "Video missing": "Vidéo missing",
   "Live Math Preview": "Live Math Aperçu",
   "Open file": "Ouvrir file",
-  "Delete file on expiration": "Supprimer file on expiration",
   "No spreadsheet selected": "Aucun tableur sélectionné",
   "Document Security": "Document Sécurité",
   "P": "P",

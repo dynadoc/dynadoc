@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import { CustomAIExtensionProps } from '../../CustomAIExtension/utils/common.utils'
   import { CustomDesignExtensionProps } from '../../CustomDesignExtension/utils/common.utils'
@@ -189,7 +190,7 @@
         <div
           class="content-preview prose-invert pointer-events-none line-clamp-2 text-[13px] leading-relaxed text-base-content/70 transition-colors group-hover:text-base-content"
         >
-          {@html getNodeContent(item.html, i, item)}
+          {@html sanitizeDocumentHtml(getNodeContent(item.html, i, item))}
           <!-- {@html item.content} -->
         </div>
 

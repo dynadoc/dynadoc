@@ -18,6 +18,7 @@
 -->
 
 <script lang="ts">
+  import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
   import { fade } from 'svelte/transition'
@@ -123,7 +124,7 @@
           (rawValue as VariableValue).autoUpdate
         )}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.richtext}
-        {@html (shown.rawValue as VariableValue).value}
+        {@html sanitizeDocumentHtml((shown.rawValue as VariableValue).value)}
       {:else if (rawValue as VariableValue).type === VariableManipulatorUtils.VAR_TYPE.file}
         <!-- Render file type -->
         <FileRenderer __src={(rawValue as VariableValue).url} {__maxPageWidth} {__maxPageHeight}

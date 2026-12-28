@@ -1,4 +1,5 @@
 {
+  "documentReplacedOutside": "「{name}」は Dynadoc の外部で変更されたため、新しいファイルを読み込みました。未保存の編集があった場合は、バージョンに保存されています。",
   "(truncated)": "(省略)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "機密な下書きには安全な(.sddoc)コピーを保持",
   "- Restrict locale export for confidential documents": "機密文書のロケール書き出しを制限",
@@ -995,7 +996,8 @@
   "Optional description": "説明（任意）",
   "HIDE_RESOLVED": "HIDE_RESOLVED",
   "Autosave": "自動保存",
-  "Expired documents are deleted on open; audit metadata is kept without content.": "期限切れのドキュメントは開くと削除されます。監査メタデータは内容なしで保持されます。",
+  "Expired documents can no longer be opened. The file itself is not deleted.": "期限切れのドキュメントは開けなくなります。ファイル自体は削除されません。",
+  "Without a password this is a visual effect only: the text stays readable inside the file.": "パスワードがない場合は見た目だけの効果です。テキストはファイル内で読み取れます。",
   "The audio file could not be found.": "音声ファイルが見つかりませんでした。",
   "Apply now": "適用 now",
   "Compile": "コンパイル",
@@ -1219,7 +1221,6 @@
   "Video missing": "動画 missing",
   "Live Math Preview": "Live Math プレビュー",
   "Open file": "開く file",
-  "Delete file on expiration": "削除 file on expiration",
   "No spreadsheet selected": "スプレッドシートが選択されていません",
   "Document Security": "ドキュメント セキュリティ",
   "P": "P",

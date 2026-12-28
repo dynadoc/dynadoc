@@ -1109,7 +1109,7 @@ export default class Utils {
   }
 
   public static async saveEncryptedDdoc(pipelineStream, cacheDir, outputPath, password) {
-    console.log('outputPath saveEncryptedDdoc ', cacheDir, outputPath, password)
+    console.log('outputPath saveEncryptedDdoc ', cacheDir, outputPath)
     //  let topFolderName = nodeApi.path.basename(folderPath)
     // const tempEncryptedDir = nodeApi.path.join("enc_tmp", window.getTempDir());
     const tempEncryptedDir = nodeApi.path.join(
@@ -1144,7 +1144,7 @@ export default class Utils {
     // const tempUnzip = nodeApi.path.join(outputCacheDir,"..", "enc_unzip_tmp");
     // const tempUnzip = nodeApi.path.join(outputCacheDir, "enc_unzip_tmp");
     await nodeApi.fsPromises.mkdir(tempUnzip, { recursive: true })
-    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir, password)
+    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir)
     // const tempUnzip = outputCacheDir + "_unzip_tmp"
 
     // const pipelineAsync = promisify(pipeline)
@@ -1158,7 +1158,7 @@ export default class Utils {
     // await SecurityHelpers.decryptDirectoryRecursive(unzipDir, outputCacheDir, password)
 
     // await nodeApi.fsPromises.rm(tempUnzip, { recursive: true, force: true })
-    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip, password)
+    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip)
 
     // return unzipDir
     return outputCacheDir
@@ -1169,7 +1169,7 @@ export default class Utils {
     const tempUnzip = nodeApi.path.join(outputCacheDir, '..', 'enc_unzip_tmp')
     // const tempUnzip = nodeApi.path.join(outputCacheDir, "enc_unzip_tmp");
     await nodeApi.fsPromises.mkdir(tempUnzip, { recursive: true })
-    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir, password)
+    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir)
     // const tempUnzip = outputCacheDir + "_unzip_tmp"
 
     // const pipelineAsync = promisify(pipeline)
@@ -1188,7 +1188,7 @@ export default class Utils {
     // await SecurityHelpers.decryptDirectoryRecursive(unzipDir, outputCacheDir, password)
 
     // await nodeApi.fsPromises.rm(tempUnzip, { recursive: true, force: true })
-    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip, password)
+    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip)
 
     // return unzipDir
     return outputCacheDir
