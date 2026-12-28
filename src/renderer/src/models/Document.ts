@@ -95,7 +95,15 @@ import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
-import { compareArchive, forgetLocalText, rememberArchive } from '../utils/localTextState'
+import {
+  claimFolder,
+  compareArchive,
+  forgetLocalText,
+  moveUuidTo,
+  rememberArchive,
+  uuidForFile,
+  workingFolderFor
+} from '../utils/localTextState'
 import { CustomSurveyExtensionProps } from '../extensions/tiptap/CustomSurveyExtension/utils/common.utils'
 const t = (key: string) => get(base_)(key)
 
@@ -311,6 +319,34 @@ function notifyRenewRequired(): void {
     }
   } catch {
     // ignore
+  }
+}
+
+/** Gives a document that gets a uuid of its own the versions made so far. */
+async function copyVersions(
+  cacheRoot: string,
+  from: string,
+  to: string,
+  extension: string
+): Promise<void> {
+  const { join, basename, extname } = nodeApi.path
+  const { exists, readFile, writeFile, mkdir, copyFile } = nodeApi.fsPromises
+  const [source, target] = [join(cacheRoot, 'snapshots', from), join(cacheRoot, 'snapshots', to)]
+  const [sourceIndex, targetIndex] = [join(source, 'index.json'), join(target, 'index.json')]
+  try {
+    if (!(await exists(sourceIndex)) || (await exists(targetIndex))) return
+    await mkdir(target, { recursive: true })
+    const copied: { path: string }[] = []
+    for (const entry of JSON.parse(await readFile(sourceIndex, 'utf-8'))) {
+      // A sealed document and a plain one do not exchange theirs.
+      if (extname(entry.path) !== extension || !(await exists(entry.path))) continue
+      const path = join(target, basename(entry.path))
+      await copyFile(entry.path, path)
+      copied.push({ ...entry, path })
+    }
+    await writeFile(targetIndex, JSON.stringify(copied, null, 2), 'utf-8')
+  } catch (error) {
+    console.warn('Failed to copy the versions of a document', error)
   }
 }
 
@@ -3546,6 +3582,14 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (!isDesktopPlatform && !isShareCachePath && isConverted) {
       cacheDir = await newFolderForImport(documentPath)
     }
+    if (isDesktopPlatform && !baseDocDir && (isPackedDynadoc || isConverted)) {
+      const separate = nodeApi.path.join(appCacheDir, uuidv4(), nodeApi.path.basename(cacheDir))
+      cacheDir = workingFolderFor(documentPath, cacheDir, separate)
+      // Before anything is written: a conversion or an opening that stops
+      // halfway leaves this file's content in there.
+      if (isConverted) await rememberArchive(documentPath, cacheDir)
+      else claimFolder(documentPath, cacheDir)
+    }
     const tempDir = cacheDir
     let cachePath = ''
     let packedDocPath = ''
@@ -4085,9 +4129,27 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     let infoData = JSON.parse(
       await this._getInfoFileContentAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME)
     )
-    if (nodeApi.path.extname(documentPath) === Utils.DYNADOC_EXTENSIONS.default) {
-      if (archiveState === 'changed') await forgetLocalText(infoData?.uuid, ddocCacheDir)
-      if (isDesktopPlatform && !isDirForUnddoc) await rememberArchive(documentPath, cacheDir)
+    if (isDesktopPlatform && isPackedDynadoc && !isDirForUnddoc) {
+      if (infoData?.uuid) {
+        const known = await uuidForFile(documentPath, infoData.uuid, uuidv4())
+        if (known.uuid !== infoData.uuid) {
+          // A copy, or the file another one was saved from. With one uuid, each
+          // showed the tab and the text of the other, and saved it as its own.
+          if (!documentPath.startsWith(appCacheDir)) {
+            await copyVersions(appCacheDir, infoData.uuid, known.uuid, documentExtension)
+          }
+          infoData.uuid = known.uuid
+          await writeFileEnsuringDirAsync(
+            await this._getInfoFilePathAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME),
+            JSON.stringify(infoData, null, 2),
+            'utf-8'
+          )
+        }
+        if (known.isInherited || archiveState === 'changed') {
+          await forgetLocalText(infoData.uuid, ddocCacheDir)
+        }
+      }
+      await rememberArchive(documentPath, cacheDir)
     }
     let configData = JSON.parse(
       await this._getConfigurationFileContentAsync(
@@ -4300,6 +4362,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // the dialog grants the chosen file, not its neighbours.
           const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
           await rememberArchive(written || outputPath, cacheDir)
+          moveUuidTo(written || outputPath, this.uuid)
           return written || outputPath
         }
         const parsed = nodeApi.path.parse(outputPath)

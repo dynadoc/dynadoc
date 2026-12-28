@@ -12,6 +12,7 @@
 //     - a configuration without a page layout lost its security settings
 //     - an expired document deleted the reader's own file
 //     - one syntax error in vars.json erased every variable
+//     - two files of the same name shared one folder, sealed or not
 //
 // Usage
 //   npm run test:smoke:document-safety
@@ -322,6 +323,60 @@ try {
   check('an untouched file is the same', await local.compareArchive(docPath, docCache), 'same')
   check('but not for another folder', await local.compareArchive(docPath, at('x')), 'unknown')
 
+  // "Report.xddoc", "Report.sddoc" and "Report.docx" lead to one folder. The
+  // text of the sealed one was then saved, readable, into the plain one.
+  const [plain, sealed, usual] = [at('Report.xddoc'), at('Report.sddoc'), at('cache/Report')]
+  const apart = at('cache/55555555-5555-4555-8555-555555555555/Report')
+  write(sealed, 'sealed')
+  const folderOf = (file) => local.workingFolderFor(file, usual, apart)
+  check('the first file gets the usual folder', folderOf(plain), usual)
+  await local.rememberArchive(plain, usual)
+  check(
+    'and finds it again',
+    [folderOf(plain), await local.compareArchive(plain, usual)],
+    [usual, 'same']
+  )
+  check('a sealed file of the same name gets its own', folderOf(sealed), apart)
+  check('so does an Office file', folderOf(at('Report.docx')), apart)
+  await local.rememberArchive(sealed, apart)
+  check('and keeps it', local.workingFolderFor(sealed, usual, at('other/Report')), apart)
+  check('the plain one is still the same', await local.compareArchive(plain, usual), 'same')
+  await local.rememberArchive(sealed, usual)
+  check('Save As takes the folder', await local.compareArchive(plain, usual), 'unknown')
+  check('and the first file moves out of it', folderOf(plain), apart)
+  check(
+    'upper and lower case are one folder',
+    local.workingFolderFor(plain, at('CACHE/report').replace(at('CACHE'), at('cache')), apart),
+    apart
+  )
+
+  const [shared, fresh] = ['66666666-6666-4666-8666-666666666666', 'fresh-uuid']
+  const uuidOf = async (file, next = fresh) => {
+    const { uuid, isInherited } = await local.uuidForFile(file, shared, next)
+    return [uuid, isInherited]
+  }
+  write(plain, 'plain')
+  check('a uuid is for the first file', await uuidOf(plain), [shared, false])
+  check('again', await uuidOf(plain), [shared, false])
+  check('a copy gets its own', await uuidOf(sealed), [fresh, false])
+  check('the same each time', await uuidOf(sealed, 'another'), [fresh, false])
+  local.moveUuidTo(sealed, shared)
+  check('Save As takes the uuid', await uuidOf(plain, 'plain-uuid'), ['plain-uuid', false])
+  fs.renameSync(sealed, at('Renamed.sddoc'))
+  check('a renamed file keeps it', await uuidOf(at('Renamed.sddoc')), [shared, true])
+
+  const store = globalThis.localStorage.setItem
+  globalThis.localStorage.setItem = () => {
+    throw new Error('full')
+  }
+  local.claimFolder(sealed, at('cache/Full'))
+  check(
+    'a full storage mixes nothing',
+    local.workingFolderFor(plain, at('cache/Full'), apart),
+    apart
+  )
+  globalThis.localStorage.setItem = store
+
   globalThis.__opened = []
   globalThis.__closed = []
   check('a tab whose file is the same stays', await versions.reopenIfReplaced(editor), false)
@@ -352,6 +407,33 @@ try {
   const policyStart = model.indexOf('private async _applyEphemeralPolicy(')
   const policy = model.slice(policyStart, model.indexOf('getEphemeralTimeRemaining()', policyStart))
   check('the expiry policy was found', policyStart > 0)
+
+  const copyStart = model.indexOf('async function copyVersions(')
+  const { copyVersions } = await load(
+    'copyVersions',
+    `import { nodeApi } from 'shims/node'
+     ${model.slice(copyStart, model.indexOf('\n}\n', copyStart) + 3)}
+     export { copyVersions }`,
+    { 'shims/node': nodeApiStub }
+  )
+  const history = at('history')
+  const old = (name) => path.join(history, 'snapshots/old', name)
+  write(old('a.xddoc'), 'A')
+  write(old('b.sddoc'), 'B')
+  const listed = ['a.xddoc', 'b.sddoc', 'missing.xddoc'].map((n) => ({
+    path: old(n),
+    createdAt: n
+  }))
+  write(old('index.json'), JSON.stringify(listed))
+  await copyVersions(history, 'old', 'new', '.xddoc')
+  const copiedTo = path.join(history, 'snapshots/new/a.xddoc')
+  check(
+    'a copy keeps the versions of its own kind',
+    JSON.parse(read(path.join(history, 'snapshots/new/index.json'))),
+    [{ path: copiedTo, createdAt: 'a.xddoc' }]
+  )
+  check('and the first document its own', [read(copiedTo), read(old('a.xddoc'))], ['A', 'A'])
+
   check('expiry deletes no path by itself', /\.(rm|unlink|rmdir)\(|deleteFile/.test(policy), false)
   check('expiry still refuses to open', /throw new Error\(`EPHEMERAL_EXPIRED::/.test(policy))
 

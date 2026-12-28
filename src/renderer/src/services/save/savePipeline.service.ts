@@ -10,7 +10,12 @@ import type { DocumentEditorModel } from '../../models/Document'
 import EditorCommonUtils from '../../utils/common.utils'
 import { isSecureLeaseAvailable, notifySecureLeaseRequired } from '../../stores/secureLease.store'
 import { nodeApi } from '../../utils/shims/node'
-import { compareArchive, forgetLocalText, replaceTextFromFile } from '../../utils/localTextState'
+import {
+  claimFolderIfFree,
+  compareArchive,
+  forgetLocalText,
+  replaceTextFromFile
+} from '../../utils/localTextState'
 import { buildCollabDocId } from '../../utils/collabUtils'
 
 // const nodeApi = typeof window !== 'undefined' ? (window as any).node : undefined
@@ -601,7 +606,12 @@ export async function reopenReplacedDocuments(): Promise<void> {
   const view = get(_$_currentView)
   const active = _$_documentEditorsList.getActiveSync?.()
   let reopened = false
-  for (const editor of get(_$_documentEditorsList) || []) {
+  const editors = get(_$_documentEditorsList) || []
+  for (const { document: doc } of isDesktopPlatform() ? editors : []) {
+    const isPacked = Object.values(Utils.DYNADOC_EXTENSIONS).some((ext) => doc?.path?.endsWith(ext))
+    if (isPacked && doc.cachePath) claimFolderIfFree(doc.path, doc.cachePath)
+  }
+  for (const editor of editors) {
     try {
       reopened = (await reopenIfReplaced(editor)) || reopened
     } catch (err) {

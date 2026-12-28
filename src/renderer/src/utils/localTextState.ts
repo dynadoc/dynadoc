@@ -28,8 +28,109 @@ async function signature(filePath: string): Promise<string> {
   }
 }
 
+/**
+ * Which file a working folder, or a document uuid, belongs to.
+ *
+ * "Report.xddoc", "Report.sddoc" and "Report.docx" all lead to one folder, and
+ * after Save As the editor goes on in the folder of the first file. Using what
+ * is in there for the wrong file wrote the text of a sealed document, readable,
+ * into the plain one. A copy of a document also has its uuid, which names its
+ * tab, its versions and the text kept in IndexedDB.
+ */
+const FOLDER_OWNER = 'ddoc.folder:'
+const UUID_OWNER = 'ddoc.uuidOwner:'
+const OWN_UUID = 'ddoc.ownUuid:'
+/** Owners that could not be stored: they still count until the app closes. */
+const unsavedOwners = new Map<string, string>()
+
+// "report" and "Report" are one folder on most desktop disks.
+const folderKey = (folder: string): string => FOLDER_OWNER + folder.normalize('NFC').toLowerCase()
+
+function ownerOf(key: string): string {
+  return unsavedOwners.get(key) ?? localStorage.getItem(key) ?? ''
+}
+
+function setOwner(key: string, filePath: string): void {
+  try {
+    localStorage.setItem(key, filePath)
+    unsavedOwners.delete(key)
+  } catch {
+    unsavedOwners.set(key, filePath)
+  }
+}
+
+export function claimFolder(filePath: string, folder: string): void {
+  setOwner(folderKey(folder), filePath)
+}
+
+/** For a tab restored from a session that did not record owners yet. */
+export function claimFolderIfFree(filePath: string, folder: string): void {
+  if (!ownerOf(folderKey(folder))) claimFolder(filePath, folder)
+}
+
+/**
+ * The folder to unpack `filePath` into: `usual`, unless it holds another file.
+ * A separate one keeps the name, which the document's title comes from.
+ */
+export function workingFolderFor(filePath: string, usual: string, separate: string): string {
+  const { basename } = nodeApi.path
+  const { folder } = readKnownArchive(filePath)
+  const isOwn = folder && ownerOf(folderKey(folder)) === filePath
+  if (isOwn && basename(folder) === basename(usual)) return folder
+  const owner = ownerOf(folderKey(usual))
+  return !owner || owner === filePath ? usual : separate
+}
+
+async function isGone(filePath: string): Promise<boolean> {
+  try {
+    await nodeApi.fsPromises.stat(filePath)
+    return false
+  } catch (err) {
+    // Any other failure says nothing about the file.
+    return /ENOENT/.test(String((err as Error)?.message ?? err))
+  }
+}
+
+/**
+ * The uuid `filePath` goes by on this computer: the one it holds, unless that
+ * is another file's. `isInherited`: that other file is gone (renamed, deleted),
+ * and what was kept for it may not be what this one says.
+ */
+export async function uuidForFile(
+  filePath: string,
+  uuid: string,
+  newUuid: string
+): Promise<{ uuid: string; isInherited: boolean }> {
+  const owner = ownerOf(UUID_OWNER + uuid)
+  if (owner === filePath) return { uuid, isInherited: false }
+  if (!owner || (await isGone(owner))) {
+    setOwner(UUID_OWNER + uuid, filePath)
+    return { uuid, isInherited: Boolean(owner) }
+  }
+  // The same one each time, until a save writes it into the file.
+  const key = `${OWN_UUID}${uuid}:${filePath}`
+  const own = ownerOf(key) || newUuid
+  setOwner(key, own)
+  setOwner(UUID_OWNER + own, filePath)
+  return { uuid: own, isInherited: false }
+}
+
+/** After Save As, the open editor goes on with the new file. */
+export function moveUuidTo(filePath: string, uuid: string): void {
+  if (uuid) setOwner(UUID_OWNER + uuid, filePath)
+}
+
+function readKnownArchive(filePath: string): { current?: string; folder?: string } {
+  try {
+    return JSON.parse(localStorage.getItem(KEY + filePath) || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+
 /** `folder` is the working copy the file was unpacked into, or packed from. */
 export async function rememberArchive(filePath: string, folder: string): Promise<void> {
+  claimFolder(filePath, folder)
   const current = await signature(filePath)
   if (!current) return
   try {
@@ -44,16 +145,12 @@ export async function compareArchive(
   filePath: string,
   folder: string
 ): Promise<'same' | 'changed' | 'unknown'> {
-  let known: { current?: string; folder?: string } = {}
-  try {
-    known = JSON.parse(localStorage.getItem(KEY + filePath) || '{}') || {}
-  } catch {
-    // unknown
-  }
+  const known = readKnownArchive(filePath)
   const current = await signature(filePath)
   if (!known.current || !current) return 'unknown'
   if (known.current !== current) return 'changed'
-  return known.folder === folder ? 'same' : 'unknown'
+  const isOwn = known.folder === folder && ownerOf(folderKey(folder)) === filePath
+  return isOwn ? 'same' : 'unknown'
 }
 
 const TEXT_KEY = 'ddoc.text:'

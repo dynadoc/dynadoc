@@ -2421,8 +2421,15 @@ app.whenReady().then(async () => {
       }
 
       const pipelineAsync = promisify(pipeline)
+      // Earlier releases unpacked "Report.sddoc" into the folder of
+      // "Report.xddoc": what is in there may be the sealed text, and the copy
+      // made here would be a readable one.
+      const { dir, name } = path.parse(zipFilePath)
+      const mayHoldSealedText = fs.existsSync(path.join(dir, `${name}.sddoc`))
       return await Utils.unddocify(pipelineAsync, zipFilePath, outputDir, isSecured, {
-        onBeforeReplace: (folder) => backupUnsavedCache(folder, getCacheDirPath())
+        onBeforeReplace: async (folder) => {
+          if (!mayHoldSealedText) await backupUnsavedCache(folder, getCacheDirPath())
+        }
       })
       // return '✅ Done'
     }
