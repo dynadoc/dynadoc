@@ -361,12 +361,32 @@ async function safeRemovePath(targetPath: string): Promise<void> {
   }
 }
 
+/**
+ * A folder beside an imported Office file, for the document made from it.
+ *
+ * Off desktop there is no cache to unpack into, and the folder becomes the
+ * document. It is never one that exists: it may hold an earlier import with
+ * edits, or a document of the same name.
+ */
+async function newFolderForImport(filePath: string): Promise<string> {
+  const { dir, name } = nodeApi.path.parse(filePath)
+  for (let count = 1; ; count++) {
+    const folder = nodeApi.path.join(dir, count === 1 ? name : `${name} (${count})`)
+    if (!(await nodeApi.fsPromises.exists(folder))) {
+      await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+      return folder
+    }
+  }
+}
+
 async function cleanupConversionArtifacts(
   cacheDir: string,
   tempFilePath: string,
   keepPaths: string[] = []
 ): Promise<void> {
   if (!cacheDir || !tempFilePath) return
+  // Off desktop the folder is on the user's drive, not a cache to tidy.
+  if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
   if (!nodeApi.path?.dirname) return
   const normalizedCache = cacheDir
   if (!tempFilePath.startsWith(normalizedCache)) return
@@ -3520,6 +3540,12 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       cacheDir = ''
       baseDocDir = ''
     }
+    const isConverted =
+      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+    if (!isDesktopPlatform && !isShareCachePath && isConverted) {
+      cacheDir = await newFolderForImport(documentPath)
+    }
     const tempDir = cacheDir
     let cachePath = ''
     let packedDocPath = ''
@@ -4060,7 +4086,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       await this._getInfoFileContentAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME)
     )
     if (nodeApi.path.extname(documentPath) === Utils.DYNADOC_EXTENSIONS.default) {
-      if (archiveState === 'changed') await forgetLocalText(infoData?.uuid)
+      if (archiveState === 'changed') await forgetLocalText(infoData?.uuid, ddocCacheDir)
       if (isDesktopPlatform && !isDirForUnddoc) await rememberArchive(documentPath, cacheDir)
     }
     let configData = JSON.parse(

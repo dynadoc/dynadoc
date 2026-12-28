@@ -10,7 +10,8 @@ import type { DocumentEditorModel } from '../../models/Document'
 import EditorCommonUtils from '../../utils/common.utils'
 import { isSecureLeaseAvailable, notifySecureLeaseRequired } from '../../stores/secureLease.store'
 import { nodeApi } from '../../utils/shims/node'
-import { compareArchive, forgetLocalText } from '../../utils/localTextState'
+import { compareArchive, forgetLocalText, replaceTextFromFile } from '../../utils/localTextState'
+import { buildCollabDocId } from '../../utils/collabUtils'
 
 // const nodeApi = typeof window !== 'undefined' ? (window as any).node : undefined
 // const fs = nodeApi?.fs
@@ -45,6 +46,11 @@ const SNAPSHOT_IDLE_MS = 20_000
 /** Total size of a document's versions; the newest three are always kept. */
 const AUTOSAVE_MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 const AUTOSAVE_MIN_KEPT = 3
+/** On the web a version is packed by the server and stored on the user's drive. */
+const WEB_MAX_SNAPSHOTS = 5
+const WEB_SNAPSHOT_INTERVAL_MS = 10 * 60_000
+const isDesktopPlatform = (): boolean =>
+  Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
 /** A version that took long to write waits this many times longer for the next. */
 const AUTOSAVE_COST_FACTOR = 20
 const SNAPSHOT_STATE_FILE = 'snapshot-state.json'
@@ -79,6 +85,8 @@ type SnapshotEntry = {
    * flag existed hold only the files changed since the one before them.
    */
   complete?: boolean
+  /** The version is only the text of this file of the document (web). */
+  textOf?: string
 }
 
 const readSnapshotIndex = async (snapshotRoot: string): Promise<SnapshotEntry[]> => {
@@ -271,6 +279,7 @@ export async function saveDocumentWithFormatPicker(documentEditor: DocumentEdito
 /** Drops the oldest versions beyond the count and size limits. */
 const trimSnapshots = async (entries: SnapshotEntry[]): Promise<SnapshotEntry[]> => {
   const kept: SnapshotEntry[] = []
+  const maxCount = isDesktopPlatform() ? AUTOSAVE_MAX_SNAPSHOTS : WEB_MAX_SNAPSHOTS
   let totalBytes = 0
   for (const entry of entries) {
     const size = await nodeApi.fsPromises
@@ -280,7 +289,7 @@ const trimSnapshots = async (entries: SnapshotEntry[]): Promise<SnapshotEntry[]>
     totalBytes += size
     const fits =
       kept.length < AUTOSAVE_MIN_KEPT ||
-      (kept.length < AUTOSAVE_MAX_SNAPSHOTS && totalBytes <= AUTOSAVE_MAX_TOTAL_BYTES)
+      (kept.length < maxCount && totalBytes <= AUTOSAVE_MAX_TOTAL_BYTES)
     if (fits) {
       kept.push(entry)
       continue
@@ -320,24 +329,30 @@ let snapshotQueue: Promise<unknown> = Promise.resolve()
 /**
  * Writes a version of the document that can be restored on its own.
  *
- * `force` skips the waiting rules, for the version taken before a restore.
+ * `force` skips the waiting rules, for a version the user asks for. `keepAll`
+ * drops no older one, which can be the one about to be restored.
  */
 export function saveSnapshot(
   documentEditor: DocumentEditorModel,
-  options: { force?: boolean } = {}
+  options: { force?: boolean; keepAll?: boolean } = {}
 ): Promise<string | null> {
-  const run = snapshotQueue.then(() => writeSnapshot(documentEditor, options.force === true))
+  const run = snapshotQueue.then(() => writeSnapshot(documentEditor, options))
   snapshotQueue = run.catch(() => {})
   return run
 }
 
 async function writeSnapshot(
   documentEditor: DocumentEditorModel,
-  force: boolean
+  { force, keepAll }: { force?: boolean; keepAll?: boolean }
 ): Promise<string | null> {
   if (!documentEditor?.document || !nodeApi.fsPromises || !nodeApi.path) return null
   const doc = documentEditor.document
   const snapshotRoot = await getSnapshotRoot(documentEditor)
+  // Before anything else on the web, where each step below is a request.
+  if (!force && !isDesktopPlatform()) {
+    const { lastSnapshotAt = 0 } = await readSnapshotState(snapshotRoot)
+    if (Date.now() - lastSnapshotAt < WEB_SNAPSHOT_INTERVAL_MS) return null
+  }
   await nodeApi.fsPromises.mkdir(snapshotRoot, { recursive: true })
   await removeSnapshotTempFolders(snapshotRoot)
   const sourceRoot = await resolveSnapshotSourceRoot(doc)
@@ -354,7 +369,7 @@ async function writeSnapshot(
   const scan = await scanSnapshotFiles(sourceRoot, state.fileMtimes || {})
   const isRemoved = Object.keys(state.fileMtimes || {}).some((rel) => !(rel in scan.fileMtimes))
   const isUnchanged = scan.changedFiles.length === 0 && !isRemoved
-  if (isUnchanged && entries[0]?.complete) return null
+  if (isUnchanged && entries.find((entry) => !entry.textOf)?.complete) return null
   if (!force) {
     if (scan.latestMtime && Date.now() - scan.latestMtime < SNAPSHOT_IDLE_MS) return null
     const pause = (state.lastDurationMs || 0) * AUTOSAVE_COST_FACTOR
@@ -374,14 +389,65 @@ async function writeSnapshot(
   await packSnapshotFolder(sourceRoot, snapshotPath, doc.isSecured)
 
   entries.unshift({ path: snapshotPath, createdAt: timestamp, complete: true })
-  // Not before a restore: the version about to be restored can be the oldest.
-  await writeSnapshotIndex(snapshotRoot, force ? entries : await trimSnapshots(entries))
+  await writeSnapshotIndex(snapshotRoot, keepAll ? entries : await trimSnapshots(entries))
   await writeSnapshotState(snapshotRoot, {
     lastSnapshotAt: Date.now(),
     lastDurationMs: Date.now() - startedAt,
     fileMtimes: scan.fileMtimes
   })
   return snapshotPath
+}
+
+/**
+ * Keeps a text of the document that is about to be replaced by another one.
+ * Nothing else changes, so it is stored as it is, without packing.
+ */
+export function saveTextVersion(
+  doc: DocumentEditorModel['document'],
+  filePath: string,
+  html: string
+): Promise<void> {
+  const run = snapshotQueue.then(async () => {
+    const snapshotRoot = await getSnapshotRoot({ document: doc } as DocumentEditorModel)
+    const createdAt = new Date().toISOString()
+    const name = `${doc.name || 'Untitled'}-${createdAt.replace(/[:.]/g, '-')}.html`
+    const path = nodeApi.path.join(snapshotRoot, name)
+    await nodeApi.fsPromises.mkdir(snapshotRoot, { recursive: true })
+    await nodeApi.fsPromises.writeFile(path, html, 'utf-8')
+    const entries = await readSnapshotIndex(snapshotRoot)
+    entries.unshift({ path, createdAt, textOf: filePath })
+    await writeSnapshotIndex(snapshotRoot, await trimSnapshots(entries))
+  })
+  snapshotQueue = run.catch(() => {})
+  return run
+}
+
+/**
+ * On the web a document is a folder on the drive: the server unpacks the
+ * version over it. Only the text goes through here for a text version.
+ */
+async function restoreInFolder(
+  documentEditor: DocumentEditorModel,
+  entry: SnapshotEntry,
+  folder: string
+): Promise<void> {
+  const doc = documentEditor.document
+  const mainFile = nodeApi.path.join(folder, Utils.MAIN_DOCUMENT_FILE)
+  const textFile = entry.textOf || mainFile
+  if (entry.textOf) {
+    const html = await nodeApi.fsPromises.readFile(entry.path, 'utf-8')
+    await nodeApi.fsPromises.writeFile(entry.textOf, html, 'utf-8')
+  } else {
+    const isSecured = nodeApi.path.extname(entry.path) === Utils.DYNADOC_EXTENSIONS.secured
+    await window.api.unddocify(entry.path, folder, isSecured)
+  }
+  _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
+  // The main text stays: a live session needs its history to replace it.
+  await forgetLocalText(doc.uuid, folder, await buildCollabDocId(doc, textFile))
+  replaceTextFromFile(textFile)
+  // A main text opened by its path has itself as parent, which is no folder.
+  const parentPath = doc.parentPath === doc.path ? null : doc.parentPath || null
+  await EditorCommonUtils.addNewDocumentEditor(doc.path, parentPath)
 }
 
 /**
@@ -462,10 +528,18 @@ export async function restoreSnapshot(documentEditor: DocumentEditorModel, snaps
     // First, so that restoring can itself be undone from the same menu. The
     // editors write a second after the last change: finish that before.
     await Utils.flushPendingWrites()
-    await saveSnapshot(documentEditor, { force: true })
+    await saveSnapshot(documentEditor, { force: true, keepAll: true })
     const snapshotRoot = await getSnapshotRoot(documentEditor)
     const entry = (await readSnapshotIndex(snapshotRoot)).find((e) => e.path === snapshotPath)
     if (!(await nodeApi.fsPromises.exists(snapshotPath))) return false
+    if (!isDesktopPlatform() && entry) {
+      const folder = await resolveSnapshotSourceRoot(doc)
+      const mainFile = nodeApi.path.join(folder, Utils.MAIN_DOCUMENT_FILE)
+      if (folder && (await nodeApi.fsPromises.exists(mainFile))) {
+        await restoreInFolder(documentEditor, entry, folder)
+        return true
+      }
+    }
     if (!entry?.complete) snapshotPath = await completeOldSnapshot(documentEditor, snapshotPath)
 
     // Only a document file can be replaced by a version. Anything else (a
@@ -486,7 +560,7 @@ export async function restoreSnapshot(documentEditor: DocumentEditorModel, snaps
 
   _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
   // The editor prefers the text it kept to the one in the file.
-  await forgetLocalText(doc.uuid)
+  await forgetLocalText(doc.uuid, doc.cachePath)
   await EditorCommonUtils.addNewDocumentEditor(doc.path, doc.parentPath || null)
   return true
 }
@@ -501,8 +575,7 @@ const reopening = new Map<string, Promise<boolean>>()
  */
 export function reopenIfReplaced(documentEditor: DocumentEditorModel): Promise<boolean> {
   const doc = documentEditor?.document
-  const isDesktop = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
-  if (!isDesktop || !doc?.path || !doc.path.endsWith(Utils.DYNADOC_EXTENSIONS.default)) {
+  if (!isDesktopPlatform() || !doc?.path || !doc.path.endsWith(Utils.DYNADOC_EXTENSIONS.default)) {
     return Promise.resolve(false)
   }
   const pending = reopening.get(doc.path)

@@ -220,6 +220,7 @@ try {
         export const _$_lastSaveDirectory = null`,
       'libs/platform': `export default {
         SUPPORTED_PLATFORMS: { desktop: 'desktop' }, getPlatform: () => 'desktop' }`,
+      'utils/collabUtils': 'export const buildCollabDocId = async () => "room"',
       'svelte-i18n': `export const _ = { subscribe: (run) => { run((key) => key); return () => {} } }`,
       'svelte-hot-french-toast': 'export default (text) => globalThis.__notices.push(text)',
       'utils/common.utils': `export default {

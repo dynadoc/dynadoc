@@ -416,7 +416,8 @@
   {:else if !isPreviewable}
     <div class="text-[var(--muted)] p-4">File not supported: {fileExtension}</div>
   {:else if isPdf}
-    <PdfViewer __src={isDesktopPlatform ? rawPath : resolvedBinarySrc} />
+    <!-- By path: pdf.js refuses a file served by another origin, as the drive is. -->
+    <PdfViewer __src={isDesktopPlatform || isDriveStreamPath ? rawPath : resolvedBinarySrc} />
     <!-- <PdfViewer src={fileUrl} /> -->
   {:else if isImage}
     <ImageRenderer __src={resolvedBinarySrc} __editable={false} />

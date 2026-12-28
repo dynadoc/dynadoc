@@ -705,6 +705,35 @@ function collectCSSVariables(): string {
 }
 
 /**
+ * Opens the browser's print dialog, which saves a PDF, on the live document.
+ *
+ * The same page and the same print styles as on desktop. A server cannot do
+ * this: it does not have the page, and was sent its size alone.
+ */
+function printInBrowser(
+  size: { width: number; height: number },
+  margins: { top: number; bottom: number; left: number; right: number },
+  fileName: string
+): void {
+  const style = document.createElement('style')
+  const { top, right, bottom, left } = margins
+  style.textContent = `@page { size: ${size.width}in ${size.height}in; margin: ${top}in ${right}in ${bottom}in ${left}in; }`
+  document.head.append(style)
+  // Browsers suggest the page's title as the file name.
+  const title = document.title
+  document.title = fileName.replace(/\.pdf$/i, '')
+  window.addEventListener(
+    'afterprint',
+    () => {
+      style.remove()
+      document.title = title
+    },
+    { once: true }
+  )
+  window.print()
+}
+
+/**
  * High-Fidelity Tiptap to PDF Export
  *
  * Prints the LIVE rendered DOM directly via event.sender.printToPDF().
@@ -788,7 +817,14 @@ export async function exportTiptapToPdf(options: ExportOptions) {
     return outputPath
   }
 
-  // Web / non-desktop fallback
+  if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+    const { width, height } = printOptions.pageSize
+    const size = printOptions.landscape ? { width: height, height: width } : { width, height }
+    printInBrowser(size, margins, suggestedName)
+    return suggestedName
+  }
+
+  // Mobile
   await api.exportToPDF({
     printFromSender: true,
     pageWidth: pageWpx,

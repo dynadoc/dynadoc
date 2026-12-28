@@ -92,8 +92,9 @@
   // import SelectedTextModel from './models/SelectedTextModel.js'
   import type { Event } from 'electron'
   import Utils from '../../../../utils/Utils.js'
-  import { prosemirrorToYXmlFragment } from 'y-prosemirror'
-  import { DOMParser } from 'prosemirror-model'
+  import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror'
+  import { DOMParser, DOMSerializer } from 'prosemirror-model'
+  import toast from 'svelte-hot-french-toast'
 
   // import { Editor } from '@tiptap/core'
 
@@ -260,6 +261,14 @@
   import { CustomTranslationExtension } from '../../../../extensions/tiptap/CustomTranslationExtension/CustomTranslationExtension.svelte'
   import ExportOptionsModal from '../../../common/modal/ExportOptionsModal.svelte'
   import { ProviderManager } from '../../../../ProviderManager'
+  import {
+    hadLiveSession,
+    isFileTextChanged,
+    refreshIfFileChanged,
+    rememberFileText,
+    rememberLiveSession,
+    takeReplaceTextFromFile
+  } from '../../../../utils/localTextState'
   import { getShareLinkContext } from '../../../../stores/shareLink.store'
   import { isGuestMode } from '../../../../utils/authMode'
   import { authStore } from '../../../../stores/auth.store'
@@ -1528,6 +1537,49 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
     })
   }
 
+  /**
+   * On the web, someone else may have written the file since this browser last
+   * did. The local copy hid that text, and the next keystroke wrote over it.
+   * Whichever of the two is not shown is kept as a version.
+   */
+  async function reconcileWithFile(filePath: string, roomName: string): Promise<void> {
+    const fileText = String((await nodeApi.fsPromises.readFile(filePath, 'utf-8')) ?? '')
+    const isRestored = takeReplaceTextFromFile(filePath)
+    const isChanged = isRestored || isFileTextChanged(filePath, fileText)
+    rememberFileText(filePath, fileText)
+    if (!isChanged || !_editorContent || xmlFragment.length === 0) return
+
+    const schema = EditorExtensionHelpers.getHeadlessSchema(__wysiwygEditorId)
+    const localDoc = yXmlFragmentToProseMirrorRootNode(xmlFragment, schema)
+    const parsedFile = new window.DOMParser().parseFromString(
+      EditorHelpers.sanitizeHtml(_editorContent),
+      'text/html'
+    )
+    const fileDoc = DOMParser.fromSchema(schema).parse(parsedFile.body)
+    const withoutIds = (doc: unknown): string =>
+      JSON.stringify(doc, (key, value) => (key === 'uuid' || key === 'uid' ? undefined : value))
+    if (withoutIds(localDoc.toJSON()) === withoutIds(fileDoc.toJSON())) return
+
+    const keepsRoom =
+      !isRestored && (Boolean(_collaborationExtensionProvider) || hadLiveSession(filePath))
+    if (!isRestored) {
+      const { saveTextVersion } = await import('../../../../services/save/savePipeline.service')
+      const holder = document.createElement('div')
+      holder.append(DOMSerializer.fromSchema(schema).serializeFragment(localDoc.content))
+      await saveTextVersion(__documentToOpen, filePath, keepsRoom ? fileText : holder.innerHTML)
+    }
+    console.info('[document] the file changed elsewhere', { roomName, isRestored, keepsRoom })
+    if (keepsRoom) return
+    // Emptied, then filled from the file by the usual seed below.
+    _collaborationExtensionYDoc.transact(
+      () => xmlFragment.delete(0, xmlFragment.length),
+      'local-initial-seed'
+    )
+    if (!isRestored) {
+      toast(get(_)('documentReplacedOutside', { values: { name: __documentToOpen?.name || '' } }))
+    }
+  }
+
   onMount(async () => {
     try {
       // A document with no main file used to throw here, outside the try, and
@@ -1535,6 +1587,7 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       if (!__filePathToOpenFromDocument) {
         throw new Error('This document has no content file to open.')
       }
+      if (!isDesktopPlatform) await refreshIfFileChanged(__filePathToOpenFromDocument)
       const rawHtml = prepareStyleHtmlForEditor(prepareHtmlForEditor(__filePathToOpenFromDocument))
       _editorContent = await __documentToOpen.getFileContent(rawHtml)
     } catch (err: any) {
@@ -1658,6 +1711,16 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       // ignore persistence sync errors
     }
     _openTiming?.mark('persistence-synced')
+    if (!isDesktopPlatform && !shareContext && !_isReadOnly) {
+      try {
+        await reconcileWithFile(__filePathToOpenFromDocument, collabDocId)
+      } catch (error) {
+        console.warn('The local text could not be compared with the file', error)
+      }
+      const rememberLive = (): void => rememberLiveSession(__filePathToOpenFromDocument)
+      if (_collaborationExtensionProvider?.isSynced) rememberLive()
+      else _collaborationExtensionProvider?.on?.('synced', rememberLive)
+    }
     // A room that holds nothing but empty paragraphs is empty for our
     // purpose: that is what an editor leaves behind in local persistence
     // when it opened on nothing, and it must not block the seed next time.

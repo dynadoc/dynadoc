@@ -274,6 +274,10 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
 }
 
 export async function printActiveEditor(options: ExportPdfOptions = {}, printOptions?: any) {
+  // On the web the export is the browser's print dialog already.
+  if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+    return exportActiveEditorToPdf(options)
+  }
   const api = (window as any)?.api
   const tempRoot = api?.getCacheDir ? await api.getCacheDir() : null
   const tempDir = tempRoot

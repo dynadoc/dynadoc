@@ -34,6 +34,7 @@ import { onMount } from 'svelte'
 import { debounce } from 'lodash'
 import { nodeApi } from './shims/node'
 import { isFileUnreadable } from './unreadableFiles'
+import { rememberFileText } from './localTextState'
 import { checkDocumentWrite, guardedKindName } from './documentContentGuard'
 import { openAlertModal } from '../stores/alertModal.store'
 // import { _$_translationPairsMap } from '../extensions/tiptap/CustomTranslationExtension/stores/translationSync.store'
@@ -479,6 +480,9 @@ export default class Utils {
       if (nodeApi.fsPromises?.writeFile) {
         const write: Promise<void> = nodeApi.fsPromises
           .writeFile(safePath, content, 'utf-8')
+          .then(() => {
+            if (safePath.endsWith('.html')) rememberFileText(safePath, content)
+          })
           .catch((err: any) => {
             console.error('Error writing file:', err)
           })

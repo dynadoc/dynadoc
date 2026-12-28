@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import UnoCSS from 'unocss/vite'
 import { unoContent } from './tools/uno-class-scan.mjs'
+import { copyPdfjsViewer } from './tools/copy-pdfjs-viewer.mjs'
 import path from 'path'
 import sveltePreprocess from 'svelte-preprocess'
 import { sharedAliases } from './vite.alias'
@@ -18,6 +19,7 @@ export default defineConfig({
     exclude: ['latex.js', 'rollup', 'fsevents']
   },
   plugins: [
+    copyPdfjsViewer(path.resolve(__dirname, 'src/renderer/pdfjs')),
     svelte({
       configFile: path.resolve(__dirname, 'svelte.config.mjs'),
       preprocess: sveltePreprocess({

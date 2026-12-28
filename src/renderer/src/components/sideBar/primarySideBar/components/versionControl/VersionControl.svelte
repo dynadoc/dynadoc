@@ -19,6 +19,7 @@
   import EditorHelpers from '../../../../../utils/EditorHelpers'
   import EditorCommonUtils from '../../../../../utils/common.utils'
   import { nodeApi } from '../../../../../utils/shims/node'
+  import Platform from '../../../../../libs/platform'
 
   type RemoteEntry = {
     path: string
@@ -83,6 +84,8 @@
   let isLoading = $state(false)
   let isSyncing = $state(false)
   let errorMessage = $state('')
+  /** On the web the document's folder is the one on the drive: nothing to compare. */
+  const isDriveFolder = !Platform.isDesktopPlatform
 
   let fileEntries = $state<FileEntry[]>([])
   let historyEntries = $state<HistoryEntry[]>([])
@@ -327,7 +330,7 @@
     const active = $activeEditorStore
     if (!active) return
     autosaveLoading = true
-    await createAutosaveSnapshot(active)
+    await createAutosaveSnapshot(active, { force: true })
     await refreshAutosaveSnapshots()
   }
 
@@ -648,8 +651,16 @@
     let remote: RemoteEntry[] = []
 
     try {
-      const result = await window.server?.sync?.open?.({ cachePath })
-      if (result?.ok) {
+      const result = isDriveFolder ? null : await window.server?.sync?.open?.({ cachePath })
+      if (isDriveFolder) {
+        remote = local.map(({ relativePath, name, size, modTime }) => ({
+          path: relativePath,
+          name,
+          size,
+          mod_time: modTime,
+          is_dir: false
+        }))
+      } else if (result?.ok) {
         remote = (result?.items || []) as RemoteEntry[]
       } else if (result?.message) {
         errorMessage = result.message
@@ -873,7 +884,9 @@
     const cachePath = getCachePath()
     const toPath = nodeApi.path.join(cachePath, newName)
     try {
-      const result = await window.server?.sync?.rename?.({ from: entry.path, to: toPath })
+      const result = isDriveFolder
+        ? { ok: await nodeApi.fsPromises.rename(entry.path, toPath) }
+        : await window.server?.sync?.rename?.({ from: entry.path, to: toPath })
       if (!result?.ok) {
         await openAlertModal({
           title: t('Rename'),
