@@ -26,21 +26,32 @@ test.afterEach(async () => {
   await page.context().close()
 })
 
-/** Makes a call from the page and returns the answer. */
-async function call(route: string, payload?: unknown): Promise<Response> {
+/**
+ * Makes a call from the page and returns the answer.
+ *
+ * `keepText`: the test reads the text of the answer. The browser drops a
+ * refused EventSource at once, often before its text can be read, so a watch
+ * call is then made with fetch, which reads it to the end.
+ */
+async function call(route: string, payload?: unknown, keepText = false): Promise<Response> {
   const [method, path] = route.split(' ')
   const answer = page.waitForResponse((response) => new URL(response.url()).pathname === path)
   await page.evaluate(
-    ([method, path, body]) => {
-      if (path === '/api/ipc/watch') {
+    ([method, path, body, keepText]) => {
+      const isWatch = path === '/api/ipc/watch'
+      const url = isWatch ? `${path}?channel=watch-file&path=home/a.html` : path
+      if (isWatch && !keepText) {
         // The way the app opens it.
-        const stream = new EventSource(`${path}?channel=watch-file&path=home/a.html`)
+        const stream = new EventSource(url)
         stream.onerror = () => stream.close()
         return
       }
-      void fetch(path, { method, body, headers: { 'Content-Type': 'application/json' } })
+      fetch(url, { method, body, headers: { 'Content-Type': 'application/json' } })
+        .then((answer) => answer.text())
+        // The page can close before the answer is read.
+        .catch(() => {})
     },
-    [method, path, payload ? JSON.stringify(payload) : undefined] as const
+    [method, path, payload ? JSON.stringify(payload) : undefined, keepText] as const
   )
   return answer
 }
@@ -79,7 +90,8 @@ for (const [when, prepare] of Object.entries(TEXT)) {
     { route: 'POST /api/ipc/invoke', payload: { channel: 'auth:list-sessions', args: [] } }
   ]) {
     test(`the refusal of ${route} passes when ${when}`, async () => {
-      const response = await prepare(await call(route, payload))
+      const keepText = when === 'its text can be read'
+      const response = await prepare(await call(route, payload, keepText))
       expect(response.status()).toBeGreaterThanOrEqual(400)
       expect(await issuesFor(response)).toEqual([])
     })
@@ -102,7 +114,7 @@ for (const { name, answer } of [
 ]) {
   test(`a watch call that fails with ${name} is reported`, async () => {
     await page.route(/\/api\/ipc\/watch/, (route) => route.fulfill(answer))
-    const response = await call('GET /api/ipc/watch')
+    const response = await call('GET /api/ipc/watch', undefined, true)
     expect(await response.text()).toBe(answer.body)
     expect(await issuesFor(response)).toEqual([
       expect.stringContaining(`GET /api/ipc/watch ${answer.status}`)
