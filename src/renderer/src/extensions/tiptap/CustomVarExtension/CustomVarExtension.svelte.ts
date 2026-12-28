@@ -783,6 +783,10 @@ export const CustomVarExtension = Node.create({
         lastIndex = match.index + match[0].length
       }
 
+      // No variable here: replacing the text with itself would drop the selection
+      // and add an empty undo step.
+      if (lastIndex === 0) return
+
       // push remaining text after last match
       if (lastIndex < text.length) {
         content.push(editor.state.schema.text(text.slice(lastIndex), marks))
