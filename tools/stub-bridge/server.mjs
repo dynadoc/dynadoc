@@ -43,7 +43,6 @@
  */
 
 import { createServer } from 'node:http'
-import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -559,25 +558,28 @@ const channels = {
     return channels['fs:readdir']([payload.path ?? ''])
   },
 
-  /** Streams the file with a content type, for the client's asset loader. */
+  /**
+   * Sends the file with a content type, for the client's asset loader.
+   *
+   * The file is read whole before the headers go out. The app can write it at
+   * the same moment: a size read first, then a stream, could send more bytes
+   * than announced, and that broken answer stops the dev and preview servers
+   * that proxy this one.
+   */
   'fs:serveAsset': async (args, { response }) => {
     const target = localPath(requirePath(args))
     const stats = await fs.stat(target)
     if (stats.isDirectory()) {
       throw new StubError(refusal('fs:serveAsset was given a directory'), 400)
     }
+    const data = await fs.readFile(target)
     const type = MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream'
     response.writeHead(200, {
       ...corsHeaders(),
       'Content-Type': type,
-      'Content-Length': String(stats.size)
+      'Content-Length': data.length
     })
-    await new Promise((resolve, reject) => {
-      const stream = createReadStream(target)
-      stream.on('error', reject)
-      stream.on('end', resolve)
-      stream.pipe(response)
-    })
+    response.end(data)
     return { handled: true }
   }
 }
