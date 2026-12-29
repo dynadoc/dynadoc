@@ -1,6 +1,6 @@
 {
   "name": "dynadoc",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Open-source document editor and office suite: rich text, spreadsheets, slides, forms and design in one document",
   "main": "./out/main/index.js",
   "author": "Dashmake Inc.",
