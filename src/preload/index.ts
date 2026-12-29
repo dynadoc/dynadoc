@@ -163,9 +163,10 @@ const api = {
     folderPath: string,
     outputFile: string,
     shouldSecured?: boolean,
-    require2fa?: boolean
+    require2fa?: boolean,
+    useNewFormat?: boolean
   ): Promise<string> =>
-    ipcRenderer.invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa),
+    ipcRenderer.invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa, useNewFormat),
   unddocify: (
     zipFilePath: string,
     outputDir: string,
@@ -341,8 +342,7 @@ const api = {
       filePath: string,
       data: string | Uint8Array,
       encoding?: 'utf-8' | 'base64'
-    ): Promise<void> =>
-      ipcRenderer.invoke('fs:writeFile', filePath, data, encoding),
+    ): Promise<void> => ipcRenderer.invoke('fs:writeFile', filePath, data, encoding),
     readDir: (dirPath: string): Promise<unknown[]> => ipcRenderer.invoke('fs:readDir', dirPath),
     mkdir: (dirPath: string, options?: { recursive?: boolean }): Promise<void> =>
       ipcRenderer.invoke('fs:mkdir', dirPath, options),

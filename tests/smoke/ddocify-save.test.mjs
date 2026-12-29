@@ -208,7 +208,7 @@ try {
   const saveTo = modelSource.slice(modelSource.indexOf('async saveTo('))
   check(
     'desktop saves hand the chosen path to ddocify',
-    /if \(isDesktopPlatform\) \{[\s\S]{0,800}window\.api\.ddocify\(cacheDir, outputPath/.test(
+    /if \(isDesktopPlatform\) \{[\s\S]{0,800}window\.api\.ddocify\(\s*cacheDir,\s*outputPath/.test(
       saveTo
     ),
     true

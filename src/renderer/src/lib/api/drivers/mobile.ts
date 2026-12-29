@@ -229,8 +229,9 @@ const api: AppPlatformAPI & Record<string, any> = {
     folderPath: string,
     outputFile: string,
     shouldSecured?: boolean,
-    require2fa?: boolean
-  ) => invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa),
+    require2fa?: boolean,
+    useNewFormat?: boolean
+  ) => invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa, useNewFormat),
   unddocify: (zipFilePath: string, outputDir: string, isSecured?: boolean, stepupToken?: string) =>
     invoke('unddocify', zipFilePath, outputDir, isSecured, stepupToken),
   decryptFileToMemory: async (encPath: string, password: string | ArrayBuffer) => {

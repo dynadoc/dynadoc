@@ -2341,7 +2341,8 @@ app.whenReady().then(async () => {
       folderPath: string,
       outputFile: string,
       shouldSecured?: boolean,
-      require2fa?: boolean
+      require2fa?: boolean,
+      useNewFormat?: boolean
     ) => {
       console.log('ddocifying', folderPath, 'to', outputFile)
       // This handler writes a file wherever the renderer says, so it answers
@@ -2376,7 +2377,10 @@ app.whenReady().then(async () => {
       }
 
       const pipelineAsync = promisify(pipeline)
-      const written = await Utils.ddocify(pipelineAsync, folderPath, outputFile, shouldSecured)
+      const written = await Utils.ddocify(pipelineAsync, folderPath, outputFile, shouldSecured, {
+        useNewFormat: useNewFormat === true,
+        savedBy: `Dynadoc ${app.getVersion()}`
+      })
       // ddocify adds the document extension when the chosen name lacks one
       // ("Report" becomes "Report.xddoc"). That file is the one the user asked
       // for, and the renderer reads and saves it from now on, so it carries

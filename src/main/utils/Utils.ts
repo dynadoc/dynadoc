@@ -5,6 +5,11 @@ import { ZipFile } from 'yazl'
 import * as yauzl from 'yauzl'
 import { pipeline as pipelineCb } from 'stream'
 import { promisify } from 'util'
+import { STATE_FOLDER } from '../documentFormat/format'
+import { packDocument } from '../documentFormat/pack'
+import { openDocument, type OpenedDocument } from '../documentFormat/read'
+import { readState, stampOf, writeState } from '../documentFormat/state'
+import { rememberUnpacked, unpackDocument, unpackedBytes } from '../documentFormat/unpack'
 
 const pipeline = promisify(pipelineCb)
 
@@ -36,7 +41,15 @@ export type UnpackOptions = {
 }
 
 /** Never part of a document: repositories and system files. */
-const PRIVATE_NAMES = new Set(['.git', '.svn', '.hg', '.ds_store', 'thumbs.db', 'desktop.ini'])
+const PRIVATE_NAMES = new Set([
+  '.git',
+  '.svn',
+  '.hg',
+  '.ds_store',
+  'thumbs.db',
+  'desktop.ini',
+  STATE_FOLDER
+])
 /** How the document was shared with this user. Can hold the link's password. */
 const SHARE_META_FILE = 'share.meta.json'
 const INFO_FILE = 'index.info.json'
@@ -51,6 +64,20 @@ const COMPRESSED_EXTENSIONS = new Set(
 
 /** The `.<uuid>` file the application drops in a document's folder. */
 const DOCUMENT_MARKER = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+/** Histories and unfinished writes of the application. */
+const APPLICATION_FILE =
+  /^\.(history|ddoc-history|dynadoc-shadow|.*\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i
+
+export type PackOptions = {
+  /** Use format 2 for a new file, and convert one of the first format. */
+  useNewFormat?: boolean
+  savedBy?: string
+}
+
+function isNotDocumentContent(name: string): boolean {
+  if (PRIVATE_NAMES.has(name.toLowerCase()) || name === SHARE_META_FILE) return true
+  return DOCUMENT_MARKER.test(name) || APPLICATION_FILE.test(name)
+}
 
 export default class Utils {
   static DDOC_EXTENSIONS = {
@@ -64,7 +91,8 @@ export default class Utils {
     _pipelineStream: typeof pipeline,
     folderPath: string,
     outputFile: string,
-    shouldSecured?: boolean
+    shouldSecured?: boolean,
+    options: PackOptions = {}
   ): Promise<string> {
     let finalOutput = outputFile
     const ext = path.extname(outputFile).toLowerCase()
@@ -99,13 +127,70 @@ export default class Utils {
     const resolvedFinal = path.resolve(finalOutput)
     const partial = `${resolvedFinal}.${process.pid}-${Date.now().toString(36)}.partial`
     try {
-      await this.zipDirectory(sourcePath, partial, [resolvedFinal])
-      await fsp.rename(partial, resolvedFinal)
+      const current = await this.formatOf(resolvedFinal)
+      const isNew = current === 2 || Boolean(await readState(sourcePath))
+      if (isNew || options.useNewFormat) {
+        await this.packNewFormat(sourcePath, partial, resolvedFinal, options, current === 1)
+      } else {
+        await this.zipDirectory(sourcePath, partial, [resolvedFinal])
+        await fsp.rename(partial, resolvedFinal)
+      }
     } catch (error) {
       await fsp.rm(partial, { force: true }).catch(() => {})
       throw error
     }
     return finalOutput
+  }
+
+  /** 0 when there is no document at this path yet, or not one that can be read. */
+  private static async formatOf(filePath: string): Promise<0 | 1 | 2> {
+    const { size } = await fsp.stat(filePath).catch(() => ({ size: 0 }))
+    if (!size) return 0
+    try {
+      const document = await openDocument(filePath)
+      await document?.zip.close()
+      return document ? 2 : 1
+    } catch (error) {
+      // Saving over a file this version cannot read would lose what is in it.
+      if (/^DOCUMENT_TOO_NEW/.test((error as Error).message)) throw error
+      return 0
+    }
+  }
+
+  private static async packNewFormat(
+    folder: string,
+    partial: string,
+    target: string,
+    { savedBy }: PackOptions,
+    isConversion: boolean
+  ): Promise<void> {
+    const state = await packDocument(folder, partial, target, {
+      isExcluded: isNotDocumentContent,
+      isCompressed: (extension) => COMPRESSED_EXTENSIONS.has(extension),
+      savedBy
+    })
+    if (isConversion) await this.keepOriginal(target)
+    await fsp.rename(partial, target)
+    // A folder of the user's own that is only being packed is left as it is.
+    const names = await fsp.readdir(folder)
+    const isWorkingCopy = names.some(
+      (name) => name === STATE_FOLDER || name === INFO_FILE || DOCUMENT_MARKER.test(name)
+    )
+    if (!isWorkingCopy) return
+    state.archiveStamp = await stampOf(target)
+    await writeState(folder, state).catch((error) => {
+      // The document is saved. The next save compresses everything again.
+      console.warn('The state of the working copy was not written', error)
+    })
+  }
+
+  /** The file as it was before its first save in the new format. */
+  private static async keepOriginal(target: string): Promise<void> {
+    const { dir, name, ext } = path.parse(target)
+    const backup = path.join(dir, `${name}.v1-backup${ext}`)
+    await fsp.copyFile(target, backup, fs.constants.COPYFILE_EXCL).catch((error) => {
+      if (error.code !== 'EEXIST') throw error
+    })
   }
 
   /**
@@ -125,7 +210,22 @@ export default class Utils {
   ): Promise<string> {
     const destDir = path.resolve(outputDir)
     const staging = `${destDir}.${process.pid}-${Date.now().toString(36)}.unpack`
+    let document: OpenedDocument | null = null
     try {
+      document = await openDocument(inputFile)
+      if (document) {
+        const limits = options.limits ?? DOCUMENT_UNPACK_LIMITS
+        this.assertWithinLimits(document, limits)
+        const archive = path.resolve(inputFile)
+        const state = await unpackDocument(document, archive, staging, destDir)
+        await fsp.mkdir(destDir, { recursive: true })
+        if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
+          await options.onBeforeReplace(destDir)
+        }
+        await this.matchFolder(staging, destDir, archive)
+        await rememberUnpacked(document, destDir, state)
+        return destDir
+      }
       const { topLevelEntries, topLevelFiles } = await this.unzipToDir(
         inputFile,
         staging,
@@ -136,9 +236,24 @@ export default class Utils {
         await options.onBeforeReplace(destDir)
       }
       await this.matchFolder(staging, destDir, path.resolve(inputFile))
+      // What the folder remembered was about another file.
+      await fsp.rm(path.join(destDir, STATE_FOLDER), { recursive: true, force: true })
       return this.resolveExtractedRoot(destDir, topLevelEntries, topLevelFiles)
     } finally {
+      await document?.zip.close()
       await fsp.rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+  }
+
+  private static assertWithinLimits(document: OpenedDocument, limits: UnpackLimits): void {
+    if (Math.max(document.zip.entries.size, document.items.size) > limits.maxEntries) {
+      throw new Error('This document has too many files to be opened safely.')
+    }
+    const total = unpackedBytes(document)
+    const isTooLarge = total > limits.maxTotalBytes
+    const isBomb = total > limits.ratioFloorBytes && total > document.zip.bytes * limits.maxRatio
+    if (isTooLarge || isBomb) {
+      throw new Error('This document is too large to be opened safely once unpacked.')
     }
   }
 

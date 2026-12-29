@@ -18,6 +18,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { strToU8, unzipSync, zipSync } from 'fflate'
+import Utils from '../../src/main/utils/Utils'
 import { SETTINGS_FILE, STUB_ROOT } from './support/env'
 import { test, expect } from './support/fixtures'
 import { dashboardHeading, textEditor, uniqueToken } from './support/app'
@@ -54,9 +55,9 @@ function filesIn(folder: string): string[] {
 
 /**
  * The stub does not pack documents, the full bridge does. This stands in for
- * it: a zip of the folder, and its files written over a folder.
+ * it, with the application's own code for the file.
  */
-async function packLikeTheBridge(context: BrowserContext): Promise<void> {
+async function packLikeTheBridge(context: BrowserContext, useNewFormat = false): Promise<void> {
   await context.route(/\/api\/ipc\/watch\?/, (route) => route.abort('aborted'))
   await context.route(/\/api\/ipc\/invoke$/, async (route) => {
     let call: { channel?: string; args?: string[] } = {}
@@ -67,19 +68,10 @@ async function packLikeTheBridge(context: BrowserContext): Promise<void> {
     }
     const [from, to] = call.args ?? []
     if (call.channel === 'ddocify') {
-      const entries = filesIn(from).map((file) => [
-        path.relative(onDrive(from), file),
-        new Uint8Array(readFileSync(file))
-      ])
       mkdirSync(path.dirname(onDrive(to)), { recursive: true })
-      writeFileSync(onDrive(to), zipSync(Object.fromEntries(entries)))
+      await Utils.ddocify(null, onDrive(from), onDrive(to), false, { useNewFormat })
     } else if (call.channel === 'unddocify') {
-      const entries = unzipSync(new Uint8Array(readFileSync(onDrive(from))))
-      for (const [name, bytes] of Object.entries(entries)) {
-        const file = path.join(onDrive(to), name)
-        mkdirSync(path.dirname(file), { recursive: true })
-        writeFileSync(file, bytes)
-      }
+      await Utils.unddocify(null, onDrive(from), onDrive(to))
     } else {
       await route.fallback()
       return
@@ -213,41 +205,51 @@ test('a newer text on the drive is shown, and the unsaved one is kept', async ({
   ])
 })
 
-test('a version holds the whole document and can be restored', async ({ context }) => {
-  const folder = `home/${uniqueToken()}/versions`
-  const uuid = crypto.randomUUID()
-  // Not valid UTF-8: a copy made as text would damage it.
-  const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80])
-  writeDocument(folder, {
-    'index.html': '<p>first text</p>',
-    'index.config.json': PAGE,
-    'index.info.json': { uuid },
-    'projects/a.html': '<p>chapter</p>'
+for (const format of ['first', 'new'] as const) {
+  test(`a version in the ${format} format holds the whole document and can be restored`, async ({
+    context
+  }) => {
+    if (format === 'new') await packLikeTheBridge(context, true)
+    const folder = `home/${uniqueToken()}/versions`
+    const uuid = crypto.randomUUID()
+    // Not valid UTF-8: a copy made as text would damage it.
+    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0xfe, 0x00, 0x80])
+    writeDocument(folder, {
+      'index.html': '<p>first text</p>',
+      'index.config.json': PAGE,
+      'index.info.json': { uuid },
+      'projects/a.html': '<p>chapter</p>'
+    })
+    writeFileSync(path.join(onDrive(folder), 'image.png'), image)
+    const page = await openFromDrive(context, folder)
+    await expect(textEditor(page)).toContainText('first text', { timeout: 60_000 })
+
+    await page.getByRole('button', { name: 'Show left sidebar' }).click()
+    await page.getByRole('button', { name: 'Source Control' }).click()
+    await page.getByRole('button', { name: 'File Manager', exact: true }).click()
+    await page.getByTitle('Create Snapshot Now').click()
+    const restore = page.locator('#versionControl-pane').getByRole('button', { name: 'Restore' })
+    await expect(restore).toHaveCount(1)
+    const [archive] = filesIn(`cache/snapshots/${uuid}`).filter((file) => file.endsWith('.xddoc'))
+    const names = Object.keys(unzipSync(new Uint8Array(readFileSync(archive))))
+    expect(names.includes('tree.json')).toBe(format === 'new')
+    const unpacked = `cache/check/${uuid}`
+    await Utils.unddocify(null, archive, onDrive(unpacked))
+    expect(readFileSync(path.join(onDrive(unpacked), 'projects/a.html'), 'utf8')).toContain(
+      'chapter'
+    )
+    expect(readFileSync(path.join(onDrive(unpacked), 'image.png')).equals(image)).toBe(true)
+
+    await appendText(textEditor(page), ' with a mistake')
+    await expect.poll(() => savedText(folder), { timeout: 30_000 }).toContain('mistake')
+    await restore.click()
+    await expect(textEditor(page)).toHaveText('first text', { timeout: 60_000 })
+    await expect.poll(() => savedText(folder)).not.toContain('mistake')
+    expect(readFileSync(path.join(onDrive(folder), 'image.png')).equals(image)).toBe(true)
+    // What was replaced can be brought back the same way.
+    await expect(restore).toHaveCount(2)
   })
-  writeFileSync(path.join(onDrive(folder), 'image.png'), image)
-  const page = await openFromDrive(context, folder)
-  await expect(textEditor(page)).toContainText('first text', { timeout: 60_000 })
-
-  await page.getByRole('button', { name: 'Show left sidebar' }).click()
-  await page.getByRole('button', { name: 'Source Control' }).click()
-  await page.getByRole('button', { name: 'File Manager', exact: true }).click()
-  await page.getByTitle('Create Snapshot Now').click()
-  const restore = page.locator('#versionControl-pane').getByRole('button', { name: 'Restore' })
-  await expect(restore).toHaveCount(1)
-  const [archive] = filesIn(`cache/snapshots/${uuid}`).filter((file) => file.endsWith('.xddoc'))
-  const packed = unzipSync(new Uint8Array(readFileSync(archive)))
-  expect(Object.keys(packed)).toEqual(expect.arrayContaining(['index.html', 'projects/a.html']))
-  expect(Buffer.from(packed['image.png']).equals(image)).toBe(true)
-
-  await appendText(textEditor(page), ' with a mistake')
-  await expect.poll(() => savedText(folder), { timeout: 30_000 }).toContain('mistake')
-  await restore.click()
-  await expect(textEditor(page)).toHaveText('first text', { timeout: 60_000 })
-  await expect.poll(() => savedText(folder)).not.toContain('mistake')
-  expect(readFileSync(path.join(onDrive(folder), 'image.png')).equals(image)).toBe(true)
-  // What was replaced can be brought back the same way.
-  await expect(restore).toHaveCount(2)
-})
+}
 
 test('a file has a history, and an earlier text of it can be restored', async ({ context }) => {
   const folder = `home/${uniqueToken()}/history`

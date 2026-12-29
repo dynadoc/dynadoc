@@ -21,6 +21,7 @@
   import { _, isLoading } from 'svelte-i18n'
   import { get } from 'svelte/store'
   import Utils from '../../../../../utils/Utils'
+  import { usesNewFormat } from '../../../../../stores/documentFormat.store'
   import { openAlertModal } from '../../../../../stores/alertModal.store'
   import { openConfirmModal } from '../../../../../stores/confirmModal.store'
   import {
@@ -160,7 +161,13 @@
       }
 
       const packSource = nodeApi.path.dirname(htmlPath)
-      const ddocPath = await window.api.ddocify(packSource, outputBase)
+      const ddocPath = await window.api.ddocify(
+        packSource,
+        outputBase,
+        false,
+        false,
+        usesNewFormat()
+      )
       return ddocPath
     } finally {
       try {
