@@ -68,3 +68,19 @@ test('create, show and edit variables from the @ menu', async ({ page }) => {
   await expect(editor).toContainText('Lyon 69000')
   await expect(editor).toContainText('Rue 12')
 })
+
+test('text selected right after a paste stays selected', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element) => {
+    const data = new DataTransfer()
+    data.setData('text/html', '<p>left middle right</p><p>for {client}</p>')
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  await editor.getByText('left middle right').evaluate((line) => {
+    const text = line.firstChild!
+    getSelection()!.setBaseAndExtent(text, 'left '.length, text, 'left middle'.length)
+  })
+  // The pasted name becomes a chip a moment after the paste.
+  await expect(editor.locator('span[data-variable="client"]')).toHaveCount(1)
+  expect(await page.evaluate(() => String(getSelection()))).toBe('middle')
+})

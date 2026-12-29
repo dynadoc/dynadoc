@@ -7,7 +7,10 @@
   import { _ } from 'svelte-i18n'
   import { get } from 'svelte/store'
   import EditorCommonUtils from '../../../../utils/common.utils'
-  import { isSecureLeaseAvailable, notifySecureLeaseRequired } from '../../../../stores/secureLease.store'
+  import {
+    isSecureLeaseAvailable,
+    notifySecureLeaseRequired
+  } from '../../../../stores/secureLease.store'
   import { ShareActions, type ShareTarget } from '../../../../utils/shareUtils'
   import { authStore } from '../../../../stores/auth.store'
 
@@ -296,7 +299,7 @@
 
   /* Adjust background for Dark Mode if needed */
   /* :global(.dark) .adobe-menu {
-    @apply bg-[var(--color-base-200)] text-[#e1e1e1] border-white/10;
+    @apply bg-[var(--color-base-200)] text-[var(--text)] border-[var(--line)];
   } */
 
   .menu-group {
@@ -314,11 +317,11 @@
 
   .right-action-btn {
     @apply pl-3 text-[11px] text-black/40 border-l border-black/10 ml-3 
-           hover:text-[var(--color-base-300)] transition-colors uppercase font-700 tracking-tight;
+           hover:text-[var(--accent-text)] transition-colors uppercase font-700 tracking-tight;
   }
 
   :global(.dark) .right-action-btn {
-    @apply text-[var(--color-base-content)]/30 border-white/10 hover:text-[var(--color-base-content)];
+    @apply text-[var(--muted)] border-[var(--line)] hover:text-[var(--color-base-content)];
   }
 
   /* Group Divider line */
@@ -341,7 +344,7 @@
     @apply text-[10px] font-700 text-black/40 hover:text-black transition-colors;
   }
   :global(.dark) .sub-row-item {
-    @apply text-[var(--color-base-content)]/30 hover:text-[var(--color-base-content)];
+    @apply text-[var(--muted)] hover:text-[var(--color-base-content)];
   }
 
   .sub-divider {

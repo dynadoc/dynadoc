@@ -8,13 +8,19 @@
 
 <section>
   <h3>{$_('Auto Save')}</h3>
-  <SettingRow title={$_('Auto-save')} description={$_('Continuously save edits to avoid data loss.')}>
+  <SettingRow
+    title={$_('Auto-save')}
+    description={$_('Continuously save edits to avoid data loss.')}
+  >
     <ToggleSwitch checked />
   </SettingRow>
-  <SettingRow title={$_('Auto-save interval')} description={$_('How frequently changes are committed.')}>
+  <SettingRow
+    title={$_('Auto-save interval')}
+    description={$_('How frequently changes are committed.')}
+  >
     <SelectField
       value={$_('10 seconds')}
-      options={[ $_('5 seconds'), $_('10 seconds'), $_('30 seconds'), $_('1 minute') ]}
+      options={[$_('5 seconds'), $_('10 seconds'), $_('30 seconds'), $_('1 minute')]}
     />
   </SettingRow>
   <SettingRow
@@ -27,8 +33,19 @@
 
 <section>
   <h3>{$_('File Handling')}</h3>
-  <SettingRow title={$_('Default format')} description={$_('Choose the file format for new documents.')}>
-    <SelectField value={Utils.DYNADOC_EXTENSIONS.default} options={[Utils.DYNADOC_EXTENSIONS.default, Utils.OFFICE_EXTENSIONS.word, Utils.PDF_EXTENSION, '.md']} />
+  <SettingRow
+    title={$_('Default format')}
+    description={$_('Choose the file format for new documents.')}
+  >
+    <SelectField
+      value={Utils.DYNADOC_EXTENSIONS.default}
+      options={[
+        Utils.DYNADOC_EXTENSIONS.default,
+        Utils.OFFICE_EXTENSIONS.word,
+        Utils.PDF_EXTENSION,
+        '.md'
+      ]}
+    />
   </SettingRow>
   <SettingRow
     title={$_('Backup copies')}
@@ -46,8 +63,11 @@
   >
     <ToggleSwitch checked />
   </SettingRow>
-  <SettingRow title={$_('Network priority')} description={$_('Tune bandwidth for large asset uploads.')}>
-    <SelectField value={$_('Balanced')} options={[ $_('Low'), $_('Balanced'), $_('High') ]} />
+  <SettingRow
+    title={$_('Network priority')}
+    description={$_('Tune bandwidth for large asset uploads.')}
+  >
+    <SelectField value={$_('Balanced')} options={[$_('Low'), $_('Balanced'), $_('High')]} />
   </SettingRow>
 </section>
 
@@ -60,7 +80,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

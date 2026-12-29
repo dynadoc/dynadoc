@@ -9,13 +9,16 @@
 
 <section>
   <h3>{$_('Page Setup')}</h3>
-  <SettingRow title={$_('Default orientation')} description={$_('Applies to new pages and exports.')}>
-    <SelectField options={[ $_('Portrait'), $_('Landscape') ]} value={$_('Portrait')} />
+  <SettingRow
+    title={$_('Default orientation')}
+    description={$_('Applies to new pages and exports.')}
+  >
+    <SelectField options={[$_('Portrait'), $_('Landscape')]} value={$_('Portrait')} />
   </SettingRow>
   <SettingRow title={$_('Margins')} description={$_('Preset margins for new pages.')}>
     <SelectField
       bind:value={marginPreset}
-      options={[ $_('Normal'), $_('Narrow'), $_('Wide'), $_('Mirror'), $_('Custom') ]}
+      options={[$_('Normal'), $_('Narrow'), $_('Wide'), $_('Mirror'), $_('Custom')]}
     />
   </SettingRow>
   <SettingRow
@@ -61,7 +64,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

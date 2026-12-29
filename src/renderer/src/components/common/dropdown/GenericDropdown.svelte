@@ -84,7 +84,7 @@
 </script>
 
 <!-- <div
-  class="{width} bg-[#292827] text-[#f3f2f1] rounded-sm shadow-xl border border-[#484644] py-1 font-sans select-none overflow-hidden"
+  class="{width} bg-base-200 text-[var(--text)] rounded-sm shadow-xl border border-[var(--line)] py-1 font-sans select-none overflow-hidden"
 > -->
 <div
   class="{__width} bg-base-100 text-base-content rounded-sm shadow-xl border border-base-300 py-1 font-sans select-none overflow-hidden"
@@ -126,9 +126,9 @@
           {#if has__icons}
             <div class="w-6 flex flex-shrink-0 items-center justify-start">
               {#if item.__icon}
-                <span class="w-4 h-4 text-base-content/60 group-hover:text-base-content"
-                  >{@html item.__icon}</span
-                >
+                <span class="w-4 h-4 text-base-content/60 group-hover:text-base-content">
+                  {@html item.__icon}
+                </span>
               {/if}
             </div>
           {/if}
@@ -146,7 +146,7 @@
             <span class="relative ml-2 group/info">
               <i class="ph-light ph-info text-[12px] text-base-content/50"></i>
               <span
-                class="pointer-events-none absolute right-0 top-6 z-50 w-64 rounded-md bg-base-200 border border-white/10 px-2.5 py-2 text-[10px] text-base-content/80 opacity-0 translate-y-1 group-hover/info:opacity-100 group-hover/info:translate-y-0 transition"
+                class="pointer-events-none absolute right-0 top-6 z-50 w-64 rounded-md bg-base-200 border border-[var(--line)] px-2.5 py-2 text-[10px] text-base-content/80 opacity-0 translate-y-1 group-hover/info:opacity-100 group-hover/info:translate-y-0 transition"
               >
                 {item.__detail}
               </span>
@@ -154,7 +154,7 @@
           {/if}
 
           {#if item.__keybinding}
-            <span class="ml-4 text-xs text-[#a19f9d] font-normal">
+            <span class="ml-4 text-xs text-[var(--inert)] font-normal">
               {item.__keybinding}
             </span>
           {/if}

@@ -257,7 +257,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-badge {
@@ -267,8 +267,8 @@
     letter-spacing: 0.08em;
     padding: 2px 6px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid var(--line);
+    color: var(--text);
     margin-right: 6px;
   }
 

@@ -15,7 +15,6 @@ import '@phosphor-icons/web/light'
 import '@phosphor-icons/web/bold'
 // import '../../../../components/common/web-component/vscode-elements/dist/bundled.js'
 
-
 type FileNode = { name: string; path: string; isFolder: boolean }
 // import fileIcons from 'file-icons-js'
 
@@ -124,11 +123,11 @@ async function nameExists(parentDir: string, name: string) {
 }
 
 type TreeProps = {
-  rootPath: string;
-  rootParentPath: string;
-  includeExtensions?: string[]; // e.g., ['.json', '.ts']
-  excludeExtensions?: string[]; // e.g., ['.tmp', '.log']
-};
+  rootPath: string
+  rootParentPath: string
+  includeExtensions?: string[] // e.g., ['.json', '.ts']
+  excludeExtensions?: string[] // e.g., ['.tmp', '.log']
+}
 
 function ReactTree({
   rootPath,
@@ -152,7 +151,6 @@ function ReactTree({
 
   const [createValue, setCreateValue] = useState('')
 
-
   // const loadChildren = async (itemId: string) => {
   const loadChildren1 = async (itemId: string) => {
     var children = await window.api.readDir(itemId)
@@ -173,41 +171,37 @@ function ReactTree({
     // return { name: itemId, path: itemId, isFolder: true }
   }
 
-const loadChildren = async (itemId: string) => {
-  let children = await window.api.readDir(itemId);
-  children = children as FileNode[];
+  const loadChildren = async (itemId: string) => {
+    let children = await window.api.readDir(itemId)
+    children = children as FileNode[]
 
-  const filteredChildren = children.filter((file) => {
-    console.log("filteredChildrenfile",{file})
-    // 1. RULE: Folders always pass the filter
-    if (file.isFolder) return true;
+    const filteredChildren = children.filter((file) => {
+      console.log('filteredChildrenfile', { file })
+      // 1. RULE: Folders always pass the filter
+      if (file.isFolder) return true
 
-    const fileName = file.name.toLowerCase();
+      const fileName = file.name.toLowerCase()
 
-    // 2. RULE: Check Exclusions (Hide these specific files)
-    if (excludeExtensions.length > 0) {
-      const isExcluded = excludeExtensions.some(ext => 
-        fileName.endsWith(ext.toLowerCase())
-      );
-      if (isExcluded) return false;
-    }
+      // 2. RULE: Check Exclusions (Hide these specific files)
+      if (excludeExtensions.length > 0) {
+        const isExcluded = excludeExtensions.some((ext) => fileName.endsWith(ext.toLowerCase()))
+        if (isExcluded) return false
+      }
 
-    // 3. RULE: Check Inclusions (If list exists, file MUST be in it)
-    if (includeExtensions.length > 0) {
-      return includeExtensions.some(ext => 
-        fileName.endsWith(ext.toLowerCase())
-      );
-    }
+      // 3. RULE: Check Inclusions (If list exists, file MUST be in it)
+      if (includeExtensions.length > 0) {
+        return includeExtensions.some((ext) => fileName.endsWith(ext.toLowerCase()))
+      }
 
-    // 4. Default: Show all files if no inclusion list is provided
-    return true;
-  });
+      // 4. Default: Show all files if no inclusion list is provided
+      return true
+    })
 
-  return filteredChildren.map((element) => ({
-    id: element.path,
-    data: element
-  }));
-};
+    return filteredChildren.map((element) => ({
+      id: element.path,
+      data: element
+    }))
+  }
 
   const tree = useTree<FileNode>({
     rootItemId: rootPath,
@@ -257,8 +251,11 @@ const loadChildren = async (itemId: string) => {
 
   // Click to open file/folder
   const handleClick = async (item: FileNode) => {
-    if (item.isFolder) { await window.api.openFile(item.path) }
-    else { await EditorCommonUtils.addNewDocumentEditor(item.path, rootParentPath) }
+    if (item.isFolder) {
+      await window.api.openFile(item.path)
+    } else {
+      await EditorCommonUtils.addNewDocumentEditor(item.path, rootParentPath)
+    }
     // if (!item.isFolder) await EditorHelpers.addNewDocumentEditor(item.path)
   }
 
@@ -315,10 +312,7 @@ const loadChildren = async (itemId: string) => {
   const handleDragOver = (event: React.DragEvent) => {
     event.preventDefault()
   }
-  function startNewItem(
-    type: 'file' | 'folder',
-    parentDir: string
-  ) {
+  function startNewItem(type: 'file' | 'folder', parentDir: string) {
     setCreatingItem({ parent: parentDir, type })
     setCreateValue('')
     setRenamingId(null) // avoid conflict
@@ -361,7 +355,6 @@ const loadChildren = async (itemId: string) => {
     // Automatically open file after creation
     if (type === 'file') EditorCommonUtils.addNewDocumentEditor(createdPath, rootParentPath)
   }
-
 
   const startRename = (item: FileNode) => {
     setRenamingId(item.path)
@@ -471,8 +464,9 @@ const loadChildren = async (itemId: string) => {
         icon: '/path/to/dynadoc/src/renderer/src/assets/img/common/clipboard.png',
         action() {
           handleClick(file)
-        },
-      }, {
+        }
+      },
+      {
         label: 'Rename',
         // clickId: renameId,
         shortcut: 'F2',
@@ -497,7 +491,6 @@ const loadChildren = async (itemId: string) => {
           // const parent = item.isFolder() ? file.path : file.directory
           // startNewItem('file', parent)
           startNewItem('file', file.path)
-
         }
       },
       {
@@ -517,8 +510,7 @@ const loadChildren = async (itemId: string) => {
         label: 'Translate',
         // clickId: translateId,
         shortcut: 'F3',
-        action() {
-        }
+        action() {}
       }
     ]
 
@@ -535,8 +527,6 @@ const loadChildren = async (itemId: string) => {
       __y: e.clientY,
       __show: true
     })
-
-
   }
 
   useEffect(() => {
@@ -569,8 +559,6 @@ const loadChildren = async (itemId: string) => {
     //   window.api.offInvokeMenuAction(handler)
     // }
   }, [items])
-
-
 
   /* function TreeItem({
     item,
@@ -636,14 +624,14 @@ const loadChildren = async (itemId: string) => {
               if (e.key === 'Escape') finishRename(item.getItemData(), false)
             }}
             className=" w-full"
-          // className="input input-xs w-full"
+            // className="input input-xs w-full"
           />
         ) : item.isFolder() ? (
           <details open={isExpanded}>
-
             <summary
-              className={`flex items-center gap-2 cursor-pointer ${isFocused ? 'bg-primary/20' : ''
-                }`}
+              className={`flex items-center gap-2 cursor-pointer ${
+                isFocused ? 'bg-primary/20' : ''
+              }`}
               onClick={toggleExpand}
               onContextMenu={(e) => handleOnContextMenu(item.getItemData(), e, item)}
             >
@@ -654,28 +642,22 @@ const loadChildren = async (itemId: string) => {
               {item.isLoading() && <span className="loading loading-spinner loading-xs"></span>}
             </summary>
 
-            {creatingItem &&
-              creatingItem.parent === item.getItemData().path && (
-                <li className="pl-4">
-                  <input
-                    autoFocus
-                    className="w-full border rounded px-1 py-0.5"
-                    placeholder={
-                      creatingItem.type === 'file'
-                        ? 'New file...'
-                        : 'New folder...'
-                    }
-                    value={createValue}
-                    onChange={(e) => setCreateValue(e.target.value)}
-                    onKeyDown={async (e) => {
-                      if (e.key === 'Enter') await finishCreate(true)
-                      if (e.key === 'Escape') finishCreate(false)
-                    }}
-                    onBlur={() => finishCreate(true)}
-                  />
-                </li>
-              )}
-
+            {creatingItem && creatingItem.parent === item.getItemData().path && (
+              <li className="pl-4">
+                <input
+                  autoFocus
+                  className="w-full border rounded px-1 py-0.5"
+                  placeholder={creatingItem.type === 'file' ? 'New file...' : 'New folder...'}
+                  value={createValue}
+                  onChange={(e) => setCreateValue(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === 'Enter') await finishCreate(true)
+                    if (e.key === 'Escape') finishCreate(false)
+                  }}
+                  onBlur={() => finishCreate(true)}
+                />
+              </li>
+            )}
 
             {/* render children only if expanded */}
             {isExpanded && (
@@ -716,7 +698,6 @@ const loadChildren = async (itemId: string) => {
 
   const Tree = ({ tree, ...handlers }) => {
     return (
-
       // <ul
       //   className="menu menu-xs bg-base-200 rounded-box max-w-xs w-full"
       //   {...tree.getContainerProps()}
@@ -732,7 +713,6 @@ const loadChildren = async (itemId: string) => {
         tabIndex={0}
         onKeyDown={handleKeyDown}
       >
-
         {/* <div
           className="w-full"
           {...tree.getContainerProps()}
@@ -749,10 +729,8 @@ const loadChildren = async (itemId: string) => {
         {/* </vscode-tree> */}
         {/* </div> */}
       </ul>
-
     )
   }
-
 
   function TreeItem({ item, ...handlers }) {
     const {
@@ -765,45 +743,47 @@ const loadChildren = async (itemId: string) => {
       handleClick,
       handleOnContextMenu,
       creatingItem
-    } = handlers;
+    } = handlers
 
-    const isFocused = focusedItemId === item.getId();
-    const isRenaming = renamingId === item.getItemData().path;
-    const isExpanded = item.isExpanded();
-    const level = item.getItemMeta().level;
+    const isFocused = focusedItemId === item.getId()
+    const isRenaming = renamingId === item.getItemData().path
+    const isExpanded = item.isExpanded()
+    const level = item.getItemMeta().level
 
     // INNOVATIVE FEATURE: Status Indicators (Linked to your Secured Content)
-    const isSecured = item.getItemName().endsWith(Utils.DYNADOC_EXTENSIONS.secured) || item.getItemName().endsWith(Utils.DYNADOC_EXTENSIONS.default);
-    const lastModified = "2m ago"; // Mock metadata
+    const isSecured =
+      item.getItemName().endsWith(Utils.DYNADOC_EXTENSIONS.secured) ||
+      item.getItemName().endsWith(Utils.DYNADOC_EXTENSIONS.default)
+    const lastModified = '2m ago' // Mock metadata
 
     const toggleExpand = async (e) => {
-      e.stopPropagation();
+      e.stopPropagation()
       if (isExpanded) {
-        item.collapse();
+        item.collapse()
       } else {
-        if (!item.hasLoadedChildren?.()) await item.loadChildren?.();
-        item.expand();
+        if (!item.hasLoadedChildren?.()) await item.loadChildren?.()
+        item.expand()
       }
-    };
+    }
 
     return (
       <li key={item.getId()} className="list-none select-none">
         <div
           className={`
           group relative flex items-center h-7 px-2 transition-all duration-150 cursor-pointer
-          ${isFocused ? 'bg-primary/10 border-l-2 border-primary' : 'hover:bg-white/5 border-l-2 border-transparent'}
+          ${isFocused ? 'bg-primary/10 border-l-2 border-primary' : 'hover:bg-[var(--hover)] border-l-2 border-transparent'}
         `}
           style={{ paddingLeft: `${level * 12 + 8}px` }}
           onClick={() => {
-            setFocusedItemId(item.getId());
-            if (!item.isFolder()) handleClick(item.getItemData());
+            setFocusedItemId(item.getId())
+            if (!item.isFolder()) handleClick(item.getItemData())
           }}
           onContextMenu={(e) => handleOnContextMenu(item.getItemData(), e, item)}
         >
           {/* INDENTATION GUIDE: Adobe 2025 Visual Breadcrumb */}
           {level > 0 && (
             <div
-              className="absolute top-0 bottom-0 border-l border-white/5"
+              className="absolute top-0 bottom-0 border-l border-[var(--line)]"
               style={{ left: `${level * 12 - 4}px` }}
             />
           )}
@@ -812,18 +792,24 @@ const loadChildren = async (itemId: string) => {
           {item.isFolder() && (
             <button
               onClick={toggleExpand}
-              className="p-1 mr-1 text-base-content/30 hover:text-base-content transition-colors"
+              className="p-1 mr-1 text-[var(--muted)] hover:text-base-content transition-colors"
             >
-              <i className={`ph-bold text-[10px] ${isExpanded ? 'ph-caret-down' : 'ph-caret-right'}`}></i>
+              <i
+                className={`ph-bold text-[10px] ${isExpanded ? 'ph-caret-down' : 'ph-caret-right'}`}
+              ></i>
             </button>
           )}
 
           {/* FILE/FOLDER ICON */}
-          <div className={`mr-2 flex items-center ${isFocused ? 'text-primary' : 'text-base-content/50'}`}>
+          <div
+            className={`mr-2 flex items-center ${isFocused ? 'text-primary' : 'text-base-content/50'}`}
+          >
             {item.isFolder() ? (
               <i className={`ph-light ${isExpanded ? 'ph-folder-open' : 'ph-folder'}`}></i>
             ) : (
-              <i className={`ph-bold ${isSecured ? 'ph-shield-checkered text-primary' : 'ph-file-text'}`}></i>
+              <i
+                className={`ph-bold ${isSecured ? 'ph-shield-checkered text-primary' : 'ph-file-text'}`}
+              ></i>
             )}
           </div>
 
@@ -838,12 +824,14 @@ const loadChildren = async (itemId: string) => {
                 onChange={(e) => setRenameValue(e.target.value)}
                 onBlur={() => finishRename(item.getItemData(), true)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') finishRename(item.getItemData(), true);
-                  if (e.key === 'Escape') finishRename(item.getItemData(), false);
+                  if (e.key === 'Enter') finishRename(item.getItemData(), true)
+                  if (e.key === 'Escape') finishRename(item.getItemData(), false)
                 }}
               />
             ) : (
-              <span className={`text-[11px] font-medium truncate ${isFocused ? 'text-base-content' : 'text-base-content/60'}`}>
+              <span
+                className={`text-[11px] font-medium truncate ${isFocused ? 'text-base-content' : 'text-base-content/60'}`}
+              >
                 {item.getItemName()}
               </span>
             )}
@@ -852,29 +840,37 @@ const loadChildren = async (itemId: string) => {
           {/* INNOVATIVE FEATURE: Inline Metadata Overlays */}
           <div className="flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
             {isSecured && (
-              <div className="badge badge-outline border-primary/30 text-primary text-[8px] font-black tracking-tighter h-4">SECURE</div>
+              <div className="badge badge-outline border-primary/30 text-primary text-[8px] font-black tracking-tighter h-4">
+                SECURE
+              </div>
             )}
-            <span className="text-[9px] text-base-content/20 font-mono italic">{lastModified}</span>
+            <span className="text-[9px] text-[var(--muted)] font-mono italic">{lastModified}</span>
 
             {/* QUICK ACTIONS */}
-            <button className="text-base-content/30 hover:text-base-content"><i className="ph-bold ph-dots-three"></i></button>
+            <button className="text-[var(--muted)] hover:text-base-content">
+              <i className="ph-bold ph-dots-three"></i>
+            </button>
           </div>
 
-          {item.isLoading() && <span className="loading loading-spinner loading-[10px] ml-2"></span>}
+          {item.isLoading() && (
+            <span className="loading loading-spinner loading-[10px] ml-2"></span>
+          )}
         </div>
 
         {/* CREATE NEW ITEM INPUT */}
         {creatingItem && creatingItem.parent === item.getItemData().path && (
           <div className="py-1" style={{ paddingLeft: `${(level + 1) * 12 + 8}px` }}>
             <div className="flex items-center gap-2 bg-primary/5 p-1 border border-primary/20 rounded-sm">
-              <i className={`ph-bold text-[11px] ${creatingItem.type === 'file' ? 'ph-file-plus' : 'ph-folder-plus'}`}></i>
+              <i
+                className={`ph-bold text-[11px] ${creatingItem.type === 'file' ? 'ph-file-plus' : 'ph-folder-plus'}`}
+              ></i>
               <input
                 autoFocus
                 className="bg-transparent outline-none text-[11px] w-full text-base-content/80"
                 placeholder={`New ${creatingItem.type}...`}
                 onKeyDown={async (e) => {
-                  if (e.key === 'Enter') await handlers.finishCreate(true);
-                  if (e.key === 'Escape') handlers.finishCreate(false);
+                  if (e.key === 'Enter') await handlers.finishCreate(true)
+                  if (e.key === 'Escape') handlers.finishCreate(false)
                 }}
               />
             </div>
@@ -890,7 +886,7 @@ const loadChildren = async (itemId: string) => {
           </ul>
         )}
       </li>
-    );
+    )
   }
   // useEffect(() => {
   //   const handler = (event, id) => {
@@ -916,7 +912,6 @@ const loadChildren = async (itemId: string) => {
     handleOnContextMenu
   }
   return <Tree tree={tree} {...treeHandlers} />
-
 }
 
 // Custom element wrapper
@@ -951,58 +946,60 @@ customElements.define('react-tree', ReactTreeElement) */
 class ReactTreeElement extends HTMLElement {
   static get observedAttributes() {
     // return ['root-path', 'root-parent-path'];
-    return ['root-path', 'root-parent-path', 'include-ext', 'exclude-ext'];
+    return ['root-path', 'root-parent-path', 'include-ext', 'exclude-ext']
   }
 
   constructor() {
-    super();
-    this._root = null;
+    super()
+    this._root = null
   }
 
   connectedCallback() {
     // Initialize the root only once
     if (!this._root) {
-      this._root = ReactDOM.createRoot(this);
+      this._root = ReactDOM.createRoot(this)
     }
-    this._render();
+    this._render()
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
     // Only re-render if the value actually changed and we are connected
     if (this._root && oldValue !== newValue) {
-      this._render();
+      this._render()
     }
   }
 
   disconnectedCallback() {
     // Clean up React tree when element is removed from DOM to prevent memory leaks
     if (this._root) {
-      this._root.unmount();
-      this._root = null;
+      this._root.unmount()
+      this._root = null
     }
   }
 
   _render1() {
     // Always pull the latest attributes directly from the element
-    const rootPath = this.getAttribute('root-path') || '/';
-    const rootParentPath = this.getAttribute('root-parent-path') || '/';
+    const rootPath = this.getAttribute('root-path') || '/'
+    const rootParentPath = this.getAttribute('root-parent-path') || '/'
 
     this._root.render(
-      <ReactTree
-        key={rootPath}
-        rootPath={rootPath}
-        rootParentPath={rootParentPath}
-      />
-    );
+      <ReactTree key={rootPath} rootPath={rootPath} rootParentPath={rootParentPath} />
+    )
   }
 
   _render() {
-    const rootPath = this.getAttribute('root-path') || '/';
-    const rootParentPath = this.getAttribute('root-parent-path') || '/';
+    const rootPath = this.getAttribute('root-path') || '/'
+    const rootParentPath = this.getAttribute('root-parent-path') || '/'
 
     // Parse strings like ".json,.ts" into arrays
-    const includeExt = this.getAttribute('include-ext')?.split(',').map(s => s.trim()) || [];
-    const excludeExt = this.getAttribute('exclude-ext')?.split(',').map(s => s.trim()) || [];
+    const includeExt =
+      this.getAttribute('include-ext')
+        ?.split(',')
+        .map((s) => s.trim()) || []
+    const excludeExt =
+      this.getAttribute('exclude-ext')
+        ?.split(',')
+        .map((s) => s.trim()) || []
 
     this._root.render(
       <ReactTree
@@ -1012,7 +1009,7 @@ class ReactTreeElement extends HTMLElement {
         includeExtensions={includeExt}
         excludeExtensions={excludeExt}
       />
-    );
+    )
   }
 }
 

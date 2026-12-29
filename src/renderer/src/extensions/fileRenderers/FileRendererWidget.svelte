@@ -127,7 +127,9 @@
   const isVideo = $derived(Object.values(Utils.VIDEO_EXTENSIONS).includes(_fileExtension))
   const isAudio = $derived(Object.values(Utils.AUDIO_EXTENSIONS).includes(_fileExtension))
   const isSpreadsheet = $derived(
-    _fileExtension === Utils.OFFICE_EXTENSIONS.excel || _fileExtension === '.csv' || _fileExtension === '.xls'
+    _fileExtension === Utils.OFFICE_EXTENSIONS.excel ||
+      _fileExtension === '.csv' ||
+      _fileExtension === '.xls'
   )
   const isCode = $derived(
     Object.values(Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST ?? {}).includes(_fileExtension)
@@ -147,12 +149,14 @@
     __path={_rawSrc}
   />
 {:else if _exists === 'checking'}
-  <div class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+  <div
+    class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
+  >
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else if !isPreviewable}
   <!--  -->
-  <div class="text-gray-500 p-4">File not supported: {_fileExtension} - {_fileUrl}</div>
+  <div class="text-[var(--muted)] p-4">File not supported: {_fileExtension} - {_fileUrl}</div>
   <!--  -->
 {:else if isPdf}
   {#if node}
@@ -334,7 +338,7 @@
   {/if}
 {:else}
   <!--  -->
-  <div class="text-gray-500 p-4">Unsupported file type: {_fileExtension}</div>
+  <div class="text-[var(--muted)] p-4">Unsupported file type: {_fileExtension}</div>
   <!--  -->
 {/if}
 

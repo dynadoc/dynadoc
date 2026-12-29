@@ -181,7 +181,9 @@
   const isVideo = $derived(Object.values(Utils.VIDEO_EXTENSIONS).includes(_fileExtension))
   const isAudio = $derived(Object.values(Utils.AUDIO_EXTENSIONS).includes(_fileExtension))
   const isSpreadsheet = $derived(
-    _fileExtension === Utils.OFFICE_EXTENSIONS.excel || _fileExtension === '.csv' || _fileExtension === '.xls'
+    _fileExtension === Utils.OFFICE_EXTENSIONS.excel ||
+      _fileExtension === '.csv' ||
+      _fileExtension === '.xls'
   )
   const isCode = $derived(
     Object.values(Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST ?? {}).includes(_fileExtension)
@@ -202,7 +204,7 @@
       <div class="absolute top-2 right-2 z-50 flex gap-2 animate-in fade-in zoom-in duration-200">
         <button
           onclick={loadFile}
-          class="flex items-center gap-2 px-3 py-1.5 bg-base-200 border border-white/10 rounded-md shadow-2xl text-[10px] font-bold uppercase tracking-widest text-primary hover:bg-[#3d3d3d] transition-all active:scale-95"
+          class="flex items-center gap-2 px-3 py-1.5 bg-base-200 border border-[var(--line)] rounded-md shadow-2xl text-[10px] font-bold uppercase tracking-widest text-primary hover:bg-[var(--hover)] transition-all active:scale-95"
           title={$_('Reload Asset')}
         >
           <i class="ph-bold ph-arrows-clockwise"></i>
@@ -224,7 +226,7 @@
       __path={_rawSrc}
     />
   {:else if !isPreviewable}
-    <div class="text-gray-500 p-4">File not supported: {_fileExtension}</div>
+    <div class="text-[var(--muted)] p-4">File not supported: {_fileExtension}</div>
   {:else}
     <MaxMinSizeContrainstWidget
       __width={_itemWidth}

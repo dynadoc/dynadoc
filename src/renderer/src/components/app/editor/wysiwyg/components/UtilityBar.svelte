@@ -178,15 +178,15 @@
       </div>
     </div>
 
-    <button class="theme-util-btn-icon" title={$_('Two-Page Spread')}
-      ><i class="ph-light ph-book-open"></i></button
-    >
-    <button class="theme-util-btn-icon" title={$_('Dark Mode Canvas')}
-      ><i class="ph-light ph-moon"></i></button
-    >
-    <button class="theme-util-btn-icon" title={$_('Focus Mode (Hide UI)')}
-      ><i class="ph-light ph-arrows-out"></i></button
-    >
+    <button class="theme-util-btn-icon" title={$_('Two-Page Spread')}>
+      <i class="ph-light ph-book-open"></i>
+    </button>
+    <button class="theme-util-btn-icon" title={$_('Dark Mode Canvas')}>
+      <i class="ph-light ph-moon"></i>
+    </button>
+    <button class="theme-util-btn-icon" title={$_('Focus Mode (Hide UI)')}>
+      <i class="ph-light ph-arrows-out"></i>
+    </button>
 
     <div class="h-4 w-px bg-base-300 mx-1"></div>
 
@@ -254,7 +254,7 @@
   }
 
   .collab-pill {
-    @apply flex items-center gap-2 px-2 py-1 rounded-full border border-[var(--color-base-300)]/60 bg-[color-mix(in_srgb,var(--color-base-100)_40%,transparent)] backdrop-blur;
+    @apply flex items-center gap-2 px-2 py-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_60%,transparent)] bg-[color-mix(in_srgb,var(--color-base-100)_90%,transparent)];
   }
 
   .avatar-stack {
@@ -262,7 +262,7 @@
   }
 
   .avatar {
-    @apply h-6 w-6 rounded-full border border-[var(--color-base-200)]/60 flex items-center justify-center text-[9px] font-semibold text-[var(--color-base-content)] shadow-sm;
+    @apply h-6 w-6 rounded-full border border-[color-mix(in_srgb,var(--color-base-200)_60%,transparent)] flex items-center justify-center text-[9px] font-semibold text-[var(--color-base-content)] shadow-sm;
     margin-left: -6px;
     overflow: hidden;
   }
@@ -278,15 +278,15 @@
   }
 
   .avatar-empty {
-    @apply bg-[var(--color-base-300)] text-[var(--color-base-content)]/70;
+    @apply bg-[var(--hover)] text-[var(--inert)];
   }
 
   .avatar-count {
-    @apply bg-[var(--color-base-300)] text-[var(--color-base-content)]/70;
+    @apply bg-[var(--hover)] text-[var(--inert)];
   }
 
   .status-label {
-    @apply flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.1em] bg-[color-mix(in_srgb,var(--color-base-300)_70%,transparent)] text-[var(--color-base-content)]/70;
+    @apply flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.1em] bg-[var(--accent-soft)] text-[var(--accent-text)];
   }
 
   .dot {

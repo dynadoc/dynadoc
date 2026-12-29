@@ -228,7 +228,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-cell-size {
@@ -242,8 +242,8 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 2px 6px;
     font-size: 11px;
@@ -272,7 +272,7 @@
     grid-template-rows: repeat(3, 18px);
     gap: 2px;
     padding: 2px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
 
@@ -280,12 +280,12 @@
     width: 18px;
     height: 18px;
     border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
 
   .editor-align-grid button:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
   }
 
   :global(.editor-table-tools .uppercase) {

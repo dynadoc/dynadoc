@@ -36,7 +36,7 @@
 </script>
 
 <div
-  class="inline-block p-3 bg-base-100 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl select-none font-sans"
+  class="inline-block p-3 bg-base-100 backdrop-blur-xl border border-[var(--line)] rounded-xl shadow-2xl select-none font-sans"
   onmouseleave={resetHover}
 >
   <div class="flex items-center justify-between mb-3 px-1">
@@ -77,24 +77,25 @@
     {/each}
   </div>
 
-  <div class="mt-4 pt-3 border-t border-white/5 flex flex-col gap-2">
+  <div class="mt-4 pt-3 border-t border-[var(--line)] flex flex-col gap-2">
     <label class="flex items-center justify-between group cursor-pointer">
       <div class="flex items-center gap-2">
         <i
           class="ph-bold ph-layout text-[10px] {__withHeader
             ? 'text-primary'
-            : 'text-base-content/20'}"
+            : 'text-[var(--muted)]'}"
         ></i>
         <span
           class="text-[10px] font-bold text-base-content/60 group-hover:text-base-content transition-colors"
-          >{$_('Include Header')}</span
         >
+          {$_('Include Header')}
+        </span>
       </div>
       <input type="checkbox" bind:checked={__withHeader} class="checkbox-custom" />
     </label>
 
     <button
-      class="w-full mt-1 py-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border border-white/5 rounded text-[9px] font-black uppercase tracking-widest text-base-content/40 hover:text-primary transition-all"
+      class="w-full mt-1 py-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border border-[var(--line)] rounded text-[9px] font-black uppercase tracking-widest text-base-content/40 hover:text-primary transition-all"
     >
       {$_('Custom Table...')}
     </button>
@@ -107,7 +108,7 @@
     appearance: none;
     width: 12px;
     height: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--line);
     border-radius: 2px;
     position: relative;
     cursor: pointer;
@@ -120,7 +121,7 @@
   .checkbox-custom:checked::after {
     content: '✓';
     position: absolute;
-    color: white;
+    color: var(--text);
     font-size: 8px;
     top: 50%;
     left: 50%;

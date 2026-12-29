@@ -6,6 +6,10 @@
  * the "General" format: the stored value is right and the spreadsheet already
  * shows 01234, so a chip showing 1234 is a wrong value that looks fine. The
  * rule is the sheet's (toPlainNumber): only a plain decimal is a number.
+ *
+ * variableLanguage.utils.ts picks the value to show in a language: a missing
+ * translation must read as the default value, never as another language, and
+ * a variable without translations must come out untouched (dynadoc#145).
  */
 
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
@@ -56,9 +60,11 @@ if (build.status !== 0) {
   process.exit(1)
 }
 
-const { formatVariableValue: format, formatDateTimeVariableValue: formatDateTime } = await import(
-  `file://${compiled}`
-)
+const {
+  formatVariableValue: format,
+  formatDateTimeVariableValue: formatDateTime,
+  formatTextVariable
+} = await import(`file://${compiled}`)
 
 // --- leading zeros and other codes keep what was typed -------------------
 check('a zip code keeps its zero', format('01234', 'General'), '01234')
@@ -73,6 +79,14 @@ check(
   [format('.5', '0.00'), format('-.25', '0.00'), format('1.', '0.00'), format('0.', '0.0')],
   ['0.50', '-0.25', '1.00', '0.0']
 )
+// --- a text variable: the engine's value (second) is not what was typed ----
+const text = (value, engineValue, code = 'General') =>
+  formatTextVariable({ type: 'text', value, format: code }, engineValue)
+check('a typed code keeps its zero, whatever the engine reads', text('01234', 1234), '01234')
+check('a typed zero is a value', text('0', 0), '0')
+check('a typed amount takes its format', text('1234.5', 1234.5, '#,##0.00'), '1,234.50')
+check('a formula shows its result', text('=1200+34.5', 1234.5, '#,##0.00'), '1,234.50')
+check('a formula with no result shows nothing', text('=A1', null), null)
 check('a code keeps its zero under a number format', format('007', '0.00'), '007')
 
 // --- plain decimals are numbers -----------------------------------------
@@ -153,10 +167,134 @@ check(
   '2030-01-02'
 )
 
+// --- values per language -----------------------------------------------------
+const languageModule = path.join(outDir, 'variableLanguage.utils.mjs')
+const languageBuild = spawnSync(
+  esbuild,
+  [
+    path.join(
+      repoRoot,
+      'src/renderer/src/extensions/tiptap/CustomVarExtension/utils/variableLanguage.utils.ts'
+    ),
+    '--platform=node',
+    '--format=esm',
+    '--log-level=warning',
+    `--outfile=${languageModule}`
+  ],
+  { encoding: 'utf-8' }
+)
+if (languageBuild.status !== 0) {
+  console.error(`[variable-format] FAIL: could not compile\n${languageBuild.stderr}`)
+  rmSync(outDir, { recursive: true, force: true })
+  process.exit(1)
+}
+const {
+  findTranslation,
+  normalizeTranslations,
+  parseTranslationPath,
+  resolveVariableValueForLanguage: inLanguage,
+  variableInLanguage
+} = await import(`file://${languageModule}`)
+
+const client = {
+  type: 'text',
+  value: 'Acme Ltd.',
+  translations: { fr: 'Acme SA', 'fr-CH': 'Acme Suisse SA' }
+}
+check(
+  'the exact tag, then its base, then the default',
+  ['fr-CH', 'fr-CA', 'fr', 'en', 'de-AT'].map((lang) => inLanguage(client, lang)),
+  ['Acme Suisse SA', 'Acme SA', 'Acme SA', 'Acme Ltd.', 'Acme Ltd.']
+)
+check('the case of a tag does not matter', inLanguage(client, 'FR-ch'), 'Acme Suisse SA')
+check(
+  'a base tag does not borrow a regional value',
+  inLanguage({ ...client, translations: { 'fr-CH': 'Acme Suisse SA' } }, 'fr'),
+  'Acme Ltd.'
+)
+check(
+  'no language gives the default',
+  ['', null, undefined].map((lang) => inLanguage(client, lang)),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.']
+)
+check(
+  'no translations, or an empty one, gives the default',
+  [undefined, {}, { fr: '' }].map((translations) => inLanguage({ ...client, translations }, 'fr')),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.']
+)
+check(
+  'types other than text and rich text ignore translations',
+  ['ai', 'file', 'datetime', 'richtext'].map((type) => inLanguage({ ...client, type }, 'fr')),
+  ['Acme Ltd.', 'Acme Ltd.', 'Acme Ltd.', 'Acme SA']
+)
+check('the tag the value was found under', findTranslation(client, 'fr-CA')?.tag, 'fr')
+
+const variable = { value: 'Acme Ltd.', rawValue: { ...client, format: 'General' } }
+const inFrench = variableInLanguage(variable, 'fr')
+check(
+  'a translated variable keeps its other fields',
+  [inFrench.value, inFrench.rawValue.value, inFrench.rawValue.format],
+  ['Acme SA', 'Acme SA', 'General']
+)
+check('the stored variable is not changed', variable.rawValue.value, 'Acme Ltd.')
+check(
+  'without a translation it is the same object',
+  variableInLanguage(variable, 'en') === variable,
+  true
+)
+
+check(
+  'translations survive a save and reload',
+  normalizeTranslations(JSON.parse(JSON.stringify(normalizeTranslations(client.translations)))),
+  client.translations
+)
+check(
+  'only languages with a value are stored',
+  [normalizeTranslations({ fr: 'Acme SA', en: '', de: null }), normalizeTranslations({ fr: '' })],
+  [{ fr: 'Acme SA' }, undefined]
+)
+const richText = (fr) =>
+  inLanguage({ type: 'richtext', value: '<p>Hello</p>', translations: { fr } }, 'fr')
+check(
+  'a rich text value without content gives the default',
+  [
+    '',
+    '<p></p>',
+    '<p><br></p><p>&nbsp;</p>',
+    '<ul><li><p></p></li></ul>',
+    '<h1><strong> </strong></h1>'
+  ].map(richText),
+  Array(5).fill('<p>Hello</p>')
+)
+check(
+  'a rich text value with content is kept as written',
+  ['<p>Bonjour</p>', '<hr>', '<p><img src="a.png"></p>'].map(richText),
+  ['<p>Bonjour</p>', '<hr>', '<p><img src="a.png"></p>']
+)
+check(
+  'a rich text value without content is not stored',
+  [
+    normalizeTranslations({ fr: '<p></p>', en: '<p>Hi</p>' }, 'richtext'),
+    normalizeTranslations({ fr: '<p></p>' }, 'richtext'),
+    normalizeTranslations({ fr: '<p></p>' }, 'text')
+  ],
+  [{ en: '<p>Hi</p>' }, undefined, { fr: '<p></p>' }]
+)
+check(
+  'a translation file gives its locale, any other file none',
+  [
+    'home/doc/index.fr-FR.json',
+    'C:\\docs\\note.fr.json',
+    'home/doc/index.html',
+    'a/index.json'
+  ].map(parseTranslationPath),
+  [{ base: 'home/doc/index', locale: 'fr-FR' }, { base: 'C:/docs/note', locale: 'fr' }, null, null]
+)
+
 rmSync(outDir, { recursive: true, force: true })
 
 if (failures > 0) {
   console.error(`\n[variable-format] FAILED — ${failures} check(s) did not hold.`)
   process.exit(1)
 }
-console.log('\n[variable-format] OK — variable values keep their leading zeros')
+console.log('\n[variable-format] OK — variable values keep their zeros and their language')

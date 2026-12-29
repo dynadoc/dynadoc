@@ -1,5 +1,5 @@
 <script lang="ts">
-import { nodeApi } from '../../utils/shims/node'
+  import { nodeApi } from '../../utils/shims/node'
   import { _ } from 'svelte-i18n'
   import FileRenderer from './FileRenderer.svelte'
   import FolderRenderer from './FolderRenderer.svelte'
@@ -7,8 +7,8 @@ import { nodeApi } from '../../utils/shims/node'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
   import { toLocalPath } from '../../utils/assetUrl'
 
-// const  fs = nodeApi.fs
-// const  path = nodeApi.path
+  // const  fs = nodeApi.fs
+  // const  path = nodeApi.path
 
   interface Props {
     node?: any
@@ -56,8 +56,7 @@ import { nodeApi } from '../../utils/shims/node'
   // Determine the actual source: check the prop __src, then node attributes
   let effectiveSrc = $derived(__src || node?.attrs?.src || '')
   const normalizedSrc = $derived.by(() => {
-    const raw =
-      toLocalPath(effectiveSrc)
+    const raw = toLocalPath(effectiveSrc)
     return (raw || '').split('?')[0]
   })
   const isExternalUrl = (value: string) => /^(blob:|data:|https?:)/i.test(value || '')
@@ -144,13 +143,22 @@ import { nodeApi } from '../../utils/shims/node'
 {#if node}
   <NodeViewWrapper class="folder">
     {#if !effectiveSrc}
-      <MissingFilePlaceholder __title={$_('No folder selected')} __subtitle={$_('Choose a folder to preview.')} />
+      <MissingFilePlaceholder
+        __title={$_('No folder selected')}
+        __subtitle={$_('Choose a folder to preview.')}
+      />
     {:else if folderExists === 'checking'}
-      <div class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
-        <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+      <div
+        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
+      >
+        <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
       </div>
     {:else if folderExists === false}
-      <MissingFilePlaceholder __title={$_('Folder missing')} __subtitle={$_('The folder could not be found.')} __path={effectiveSrc} />
+      <MissingFilePlaceholder
+        __title={$_('Folder missing')}
+        __subtitle={$_('The folder could not be found.')}
+        __path={effectiveSrc}
+      />
     {:else if items.length === 0}
       <div class="empty">{$_('Folder is empty')}</div>
     {:else}
@@ -192,13 +200,22 @@ import { nodeApi } from '../../utils/shims/node'
 {:else}
   <div class="folder">
     {#if !effectiveSrc}
-      <MissingFilePlaceholder __title={$_('No folder selected')} __subtitle={$_('Choose a folder to preview.')} />
+      <MissingFilePlaceholder
+        __title={$_('No folder selected')}
+        __subtitle={$_('Choose a folder to preview.')}
+      />
     {:else if folderExists === 'checking'}
-      <div class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
-        <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+      <div
+        class="h-32 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
+      >
+        <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
       </div>
     {:else if folderExists === false}
-      <MissingFilePlaceholder __title={$_('Folder missing')} __subtitle={$_('The folder could not be found.')} __path={effectiveSrc} />
+      <MissingFilePlaceholder
+        __title={$_('Folder missing')}
+        __subtitle={$_('The folder could not be found.')}
+        __path={effectiveSrc}
+      />
     {:else if items.length === 0}
       <div class="empty">{$_('Folder is empty')}</div>
     {:else}

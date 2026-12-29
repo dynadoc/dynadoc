@@ -59,7 +59,7 @@
         background: '#181818',
         foreground: '#cccccc',
         cursor: '#0265D2',
-        selectionBackground: 'rgba(2, 101, 210, 0.3)'
+        selectionBackground: 'rgba(0,190,172,0.3)'
       },
       allowTransparency: true
     })
@@ -118,15 +118,17 @@
 </script>
 
 <DetachedPanel title={$_('Terminal')}>
-  <div class="flex flex-col h-full bg-[#181818] border-t border-white/5 font-sans overflow-hidden">
+  <div
+    class="flex flex-col h-full bg-base-200 border-t border-[var(--line)] font-sans overflow-hidden"
+  >
     <div class="flex items-center justify-between px-2 h-9 bg-base-100 border-b border-black/20">
       <div class="flex items-center h-full overflow-x-auto no-scrollbar gap-px">
         {#each $_$_terminalsList as t (t.id)}
           <button
             onclick={() => switchTerminal(t.id)}
-            class="h-full px-3 flex items-center gap-2 group transition-all border-r border-white/5 relative
+            class="h-full px-3 flex items-center gap-2 group transition-all border-r border-[var(--line)] relative
                  {t.isActive
-              ? 'bg-[#181818] text-primary'
+              ? 'bg-base-200 text-primary'
               : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-base-content/40'}"
           >
             <i class="ph-bold ph-terminal-window text-[12px] {t.isActive ? 'text-primary' : ''}"
@@ -154,7 +156,7 @@
 
         <button
           onclick={() => createNewTerminal()}
-          class="px-3 h-full hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-base-content/30 hover:text-primary transition-all"
+          class="px-3 h-full hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--muted)] hover:text-primary transition-all"
           title={$_('Open New Session')}
         >
           <i class="ph-bold ph-plus text-[12px]"></i>
@@ -177,7 +179,7 @@
       </div>
     </div>
 
-    <div class="flex-grow relative bg-[#181818]">
+    <div class="flex-grow relative bg-base-200">
       {#each $_$_terminalsList as t (t.id)}
         <div
           id="terminal-{t.id}"
@@ -206,7 +208,7 @@
   }
 
   .theme-icon-btn {
-    @apply p-1.5 rounded-[3px] text-[var(--color-base-content)]/40 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:text-primary transition-all;
+    @apply p-1.5 rounded-[3px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:text-[var(--accent-text)] transition-all;
   }
 
   .no-scrollbar::-webkit-scrollbar {

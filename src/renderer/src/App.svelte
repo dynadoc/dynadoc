@@ -41,6 +41,7 @@
     _$_homeTourCompleted,
     _$_editorTourCompleted
   } from './stores/common.store'
+  import { reopenReplacedDocuments } from './services/save/savePipeline.service'
   import EditorCommonUtils, { goToHomeScreen, goToNewDocumentScreen } from './utils/common.utils'
   import NewDocumentScreen from './components/app/newDocument/NewDocumentScreen.svelte'
   import { resolveApiBaseUrl } from './lib/api/shared/baseUrl'
@@ -279,6 +280,8 @@
       })
       onDestroy(unsub)
     }
+
+    void reopenReplacedDocuments()
 
     // EditorHelpers.restoreAllDocumentEditors()
     // Notify parent that it's ready

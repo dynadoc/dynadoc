@@ -61,7 +61,7 @@
     font-weight: 700;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--inert);
   }
 
   .header-footer-overlay-hint {

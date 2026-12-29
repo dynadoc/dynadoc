@@ -177,12 +177,19 @@
 
 {#if $modal.open}
   <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-    <div class="w-[min(900px,96vw)] max-h-[90vh] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden">
-      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10 bg-base-300/80">
+    <div
+      class="w-[min(900px,96vw)] max-h-[90vh] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden"
+    >
+      <div
+        class="px-4 py-3 flex items-center justify-between border-b border-[var(--line)] bg-base-300/80"
+      >
         <div class="text-[11px] uppercase tracking-widest text-base-content/60">
           {$_('Chart Inspector')}
         </div>
-        <button class="text-base-content/60 hover:text-base-content/90 transition-colors" onclick={() => modal.cancel()}>
+        <button
+          class="text-base-content/60 hover:text-base-content/90 transition-colors"
+          onclick={() => modal.cancel()}
+        >
           ✕
         </button>
       </div>
@@ -190,7 +197,9 @@
       <div class="p-4 flex flex-col gap-4 overflow-y-auto">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Chart Type')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Chart Type')}
+            </label>
             <select bind:value={chartType} class="select select-bordered select-sm bg-base-100">
               {#each CHART_TYPE_ORDER as type}
                 <option value={type}>{$_(getChartTypeLabel(type))}</option>
@@ -199,14 +208,26 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Title')}</label>
-            <input bind:value={title} class="input input-bordered input-sm bg-base-100" placeholder="Quarterly Revenue" />
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Title')}
+            </label>
+            <input
+              bind:value={title}
+              class="input input-bordered input-sm bg-base-100"
+              placeholder="Quarterly Revenue"
+            />
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Range')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Range')}
+            </label>
             <div class="flex gap-2">
-              <input bind:value={range} class="input input-bordered input-sm bg-base-100 flex-1" placeholder="A1:C10" />
+              <input
+                bind:value={range}
+                class="input input-bordered input-sm bg-base-100 flex-1"
+                placeholder="A1:C10"
+              />
               <button class="btn btn-xs btn-outline" onclick={useCurrentSelection}>
                 {$_('Use Selection')}
               </button>
@@ -217,7 +238,9 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Legend')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Legend')}
+            </label>
             <label class="flex items-center gap-2 text-sm">
               <input type="checkbox" bind:checked={legendEnabled} class="toggle toggle-sm" />
               <span>{legendEnabled ? $_('Visible') : $_('Hidden')}</span>
@@ -225,17 +248,31 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('X Axis Label')}</label>
-            <input bind:value={xAxisLabel} class="input input-bordered input-sm bg-base-100" placeholder="Quarter" />
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('X Axis Label')}
+            </label>
+            <input
+              bind:value={xAxisLabel}
+              class="input input-bordered input-sm bg-base-100"
+              placeholder="Quarter"
+            />
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Y Axis Label')}</label>
-            <input bind:value={yAxisLabel} class="input input-bordered input-sm bg-base-100" placeholder="Revenue" />
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Y Axis Label')}
+            </label>
+            <input
+              bind:value={yAxisLabel}
+              class="input input-bordered input-sm bg-base-100"
+              placeholder="Revenue"
+            />
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Palette')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Palette')}
+            </label>
             <select bind:value={palette} class="select select-bordered select-sm bg-base-100">
               {#each paletteOptions as option}
                 <option value={option.id}>{$_(option.label)}</option>
@@ -244,7 +281,9 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Templates')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Templates')}
+            </label>
             <div class="flex flex-wrap gap-2">
               {#each templates as template}
                 <button class="btn btn-xs btn-outline" onclick={() => applyTemplate(template.id)}>
@@ -255,7 +294,9 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <label class="text-[11px] uppercase tracking-widest text-base-content/50">{$_('Presets')}</label>
+            <label class="text-[11px] uppercase tracking-widest text-base-content/50">
+              {$_('Presets')}
+            </label>
             <div class="flex flex-wrap gap-2">
               <button class="btn btn-xs btn-primary" onclick={savePreset}>
                 {$_('Save Preset')}
@@ -278,7 +319,7 @@
         </div>
       </div>
 
-      <div class="px-4 py-2 border-t border-white/10 flex justify-end gap-2 bg-base-300/60">
+      <div class="px-4 py-2 border-t border-[var(--line)] flex justify-end gap-2 bg-base-300/60">
         <button class="btn btn-xs btn-ghost" onclick={() => modal.cancel()}>
           {$_('Cancel')}
         </button>

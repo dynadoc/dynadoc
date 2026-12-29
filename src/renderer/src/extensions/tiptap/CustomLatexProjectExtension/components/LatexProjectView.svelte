@@ -1,5 +1,5 @@
 <script lang="ts">
-import { nodeApi } from '../../../../utils/shims/node'
+  import { nodeApi } from '../../../../utils/shims/node'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
@@ -36,7 +36,7 @@ import { nodeApi } from '../../../../utils/shims/node'
   let maxPageHeight = $state(node?.attrs?.maxPageHeight || null)
   let maxPageWidth = $state(node?.attrs?.maxPageWidth || null)
   let wysiwygEditorIdToUpdate = $state(node?.attrs?.wysiwygEditorIdToUpdate || null)
-// const  fs = nodeApi.fs
+  // const  fs = nodeApi.fs
   const pdfAvailable = $derived.by(() => {
     if (!lastPdfPath) return false
     if (!nodeApi.fs?.existsSync) return true
@@ -158,16 +158,16 @@ import { nodeApi } from '../../../../utils/shims/node'
 </script>
 
 <NodeViewWrapper
-  class="latex-project-node block w-full my-4 rounded-xl border border-white/10 bg-base-100/60 shadow-lg"
+  class="latex-project-node block w-full my-4 rounded-xl border border-[var(--line)] bg-base-100/60 shadow-lg"
 >
   <!-- <div class="p-4 flex items-center justify-between gap-4">
     <div class="flex items-start gap-3">
-      <div class="w-10 h-10 rounded-lg bg-[#242424] border border-white/10 flex items-center justify-center">
+      <div class="w-10 h-10 rounded-lg bg-base-200 border border-[var(--line)] flex items-center justify-center">
         <i class="ph-bold ph-function text-[#8bd5ff] text-[16px]"></i>
       </div>
       <div>
         <div class="text-[13px] font-semibold text-base-content/90">{title}</div>
-        <div class="text-[10px] uppercase tracking-[0.2em] text-base-300">
+        <div class="text-[10px] uppercase tracking-[0.2em] text-[var(--accent-text)]">
           {status === 'compiling'
             ? $_('Compiling')
             : status === 'error'
@@ -176,7 +176,7 @@ import { nodeApi } from '../../../../utils/shims/node'
             ? $_('Uncompiled Changes')
             : $_('Ready')}
         </div>
-        <div class="text-[10px] text-base-300 mt-1">
+        <div class="text-[10px] text-[var(--accent-text)] mt-1">
           {fileCount} {$_('files')} •
           {lastCompiledAt ? new Date(lastCompiledAt).toLocaleTimeString() : $_('Never compiled')}
         </div>
@@ -198,7 +198,7 @@ import { nodeApi } from '../../../../utils/shims/node'
     </div>
   </div>
   <div class="px-4 pb-3">
-    <div class="rounded-lg border border-white/5 bg-black/20 px-3 py-2 text-[10px] text-base-content/50">
+    <div class="rounded-lg border border-[var(--line)] bg-black/20 px-3 py-2 text-[10px] text-base-content/50">
       {projectPath}
     </div>
   </div> -->
@@ -213,14 +213,14 @@ import { nodeApi } from '../../../../utils/shims/node'
     </div>
   {:else}
     <!-- <div class="px-6 py-8">
-      <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-[#141414] via-[var(--color-base-200)] to-[#101010] p-6 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.6)]">
+      <div class="rounded-2xl border border-[var(--line)] bg-gradient-to-br from-[#141414] via-[var(--color-base-200)] to-[#101010] p-6 shadow-[0_20px_60px_-24px_rgba(0,0,0,0.6)]">
         <div class="flex items-start gap-4">
           <div class="h-12 w-12 rounded-xl bg-[#0f1b22] border border-[#1b2b33] flex items-center justify-center">
             <i class="ph-bold ph-function text-[#7fd4ff] text-[18px]"></i>
           </div>
           <div class="flex-1 min-w-0">
             <div class="text-[14px] font-semibold text-base-content/90">{title}</div>
-            <div class="text-[11px] uppercase tracking-[0.22em] text-base-300 mt-1">
+            <div class="text-[11px] uppercase tracking-[0.22em] text-[var(--accent-text)] mt-1">
               {status === 'compiling'
                 ? $_('Compiling')
                 : status === 'error'
@@ -232,7 +232,7 @@ import { nodeApi } from '../../../../utils/shims/node'
             <p class="text-[12px] text-base-content/60 mt-3 leading-relaxed">
               {$_('No PDF preview yet. Compile to generate a preview, or open the project to edit your LaTeX files.')}
             </p>
-            <div class="text-[10px] text-base-300 mt-3">
+            <div class="text-[10px] text-[var(--accent-text)] mt-3">
               {fileCount} {$_('files')} •
               {lastCompiledAt ? new Date(lastCompiledAt).toLocaleTimeString() : $_('Never compiled')}
             </div>
@@ -320,7 +320,7 @@ import { nodeApi } from '../../../../utils/shims/node'
 
 <style lang="postcss">
   .adobe-blueprint {
-    @apply flex gap-4 my-6 p-4 rd-4px border border-dashed border-[var(--color-base-300)];
+    @apply flex gap-4 my-6 p-4 rd-4px border border-dashed border-[var(--accent)];
     /* Subtle mechanical depth */
     /* box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2); */
   }
@@ -330,7 +330,7 @@ import { nodeApi } from '../../../../utils/shims/node'
     @apply flex flex-col items-center gap-2;
   }
   .gutter-icon {
-    @apply size-7 flex items-center justify-center rd-3px bg-black/40 border border-white/10 text-[var(--color-base-300)] text-12px;
+    @apply size-7 flex items-center justify-center rd-3px bg-black/40 border border-[var(--line)] text-[var(--accent-text)] text-12px;
   }
   .gutter-line {
     @apply w-[1px] flex-1 bg-gradient-to-b from-white/10 to-transparent;
@@ -345,36 +345,36 @@ import { nodeApi } from '../../../../utils/shims/node'
     @apply flex justify-between items-start mb-3;
   }
   .eyebrow {
-    @apply text-[8px] font-900 tracking-[0.2em] text-[var(--color-base-300)] block;
+    @apply text-[8px] font-900 tracking-[0.2em] text-[var(--accent-text)] block;
   }
   .filename {
-    @apply text-11px text-[var(--color-base-300)] block mt-0.5;
+    @apply text-11px text-[var(--accent-text)] block mt-0.5;
   }
 
   .status-indicator {
-    @apply flex items-center gap-2 px-2 py-0.5 bg-black/40 rd-2px border border-white/5;
+    @apply flex items-center gap-2 px-2 py-0.5 bg-black/40 rd-2px border border-[var(--line)];
   }
   .status-text {
-    @apply text-[8px] font-900 tracking-widest text-[var(--color-base-300)];
+    @apply text-[8px] font-900 tracking-widest text-[var(--accent-text)];
   }
   .status-dot {
     @apply size-1 rd-full bg-[var(--accent)] shadow-[0_0_5px_var(--accent)];
   }
 
   .instruction {
-    @apply text-12px text-[var(--color-base-content)]/50 leading-relaxed max-w-2xl mb-5;
+    @apply text-12px text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] leading-relaxed max-w-2xl mb-5;
   }
 
   /* --- Footer & Actions --- */
   .blueprint-footer {
-    @apply flex items-center justify-between pt-3 border-t border-white/5;
+    @apply flex items-center justify-between pt-3 border-t border-[var(--line)];
   }
 
   .stats-group {
     @apply flex gap-4;
   }
   .stat-item {
-    @apply flex items-center gap-1.5 text-[9px] font-800 text-[var(--color-base-content)]/20 tracking-wider;
+    @apply flex items-center gap-1.5 text-[9px] font-800 text-[var(--muted)] tracking-wider;
   }
 
   .action-cluster {
@@ -386,10 +386,10 @@ import { nodeApi } from '../../../../utils/shims/node'
   }
 
   .adobe-action-btn.primary {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-300)] border border-primary/20 hover:(bg-primary text-black border-transparent);
+    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--accent-text)] border border-[color-mix(in_srgb,var(--accent)_20%,transparent)] hover:(bg-[var(--accent)] text-[var(--accent-on)] border-transparent);
   }
 
   .adobe-action-btn.secondary {
-    @apply text-[var(--color-base-300)] hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]);
+    @apply text-[var(--accent-text)] hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]);
   }
 </style>

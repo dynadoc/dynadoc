@@ -1,78 +1,88 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import ContextMenu from '../../../../components/common/contextMenu/ContextMenu.svelte';
+  import ContextMenu from '../../../../components/common/contextMenu/ContextMenu.svelte'
 
   // Svelte 5 Runes
-  let { 
-    __author = "Editor", 
-    __text = "", 
-    __onUnset, 
+  let {
+    __author = 'Editor',
+    __text = '',
+    __onUnset,
     __onDelete,
     __timestamp = new Date().toLocaleTimeString(),
-    __type = "note" 
-  } = $props();
+    __type = 'note'
+  } = $props()
 
-  let showFullPreview = $state(false);
+  let showFullPreview = $state(false)
 
   // Adobe Type Config for categorization
   const TYPE_THEMES = {
-    todo: { color: 'text-blue-400', bg: 'bg-blue-400/10', label: 'TODO' },
+    todo: { color: 'text-blue-400', bg: 'bg-primary/10', label: 'TODO' },
     fixme: { color: 'text-error', bg: 'bg-error/10', label: 'FIXME' },
     note: { color: 'text-purple-400', bg: 'bg-purple-400/10', label: 'NOTE' }
-  };
+  }
 
-  const currentTheme = $derived(TYPE_THEMES[__type] || TYPE_THEMES.note);
-  const wordCount = $derived(__text.split(/\s+/).filter(Boolean).length);
+  const currentTheme = $derived(TYPE_THEMES[__type] || TYPE_THEMES.note)
+  const wordCount = $derived(__text.split(/\s+/).filter(Boolean).length)
 </script>
 
 <ContextMenu>
   <div class="relative inline-flex items-center align-middle group px-1 cursor-pointer">
     <!-- <span class="w-[2px] h-[1.2em] bg-primary/40 rounded-full mr-1 group-hover:bg-primary transition-colors"></span> -->
-  <span class=" programming-style-comment-caret-label-trigger">
-
-    <button 
-      class="flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-base-300 border border-base-100/20 
+    <span class=" programming-style-comment-caret-label-trigger">
+      <button
+        class="flex items-center gap-1.5 px-1.5 py-0.5 rounded-[2px] bg-base-300 border border-base-100/20
              text-[9px] font-black uppercase tracking-tighter transition-all shadow-sm"
-    >
-      <i class="ph-bold ph-code text-[10px] {currentTheme.color}"></i>
-      <!-- <span class="opacity-40">{__author.split(' ')[0]}</span> -->
-      <!-- <span class="opacity-20 font-mono">[{wordCount}w]</span> -->
-    </button>
+      >
+        <i class="ph-bold ph-code text-[10px] {currentTheme.color}"></i>
+        <!-- <span class="opacity-40">{__author.split(' ')[0]}</span> -->
+        <!-- <span class="opacity-20 font-mono">[{wordCount}w]</span> -->
+      </button>
+    </span>
   </div>
 
   <svelte:fragment slot="content">
-    <div class="w-72 bg-base-300 border border-base-100 shadow-2xl rounded-sm overflow-hidden font-sans text-[12px] animate-in fade-in zoom-in-95 duration-150">
-      
+    <div
+      class="w-72 bg-base-300 border border-base-100 shadow-2xl rounded-sm overflow-hidden font-sans text-[12px] animate-in fade-in zoom-in-95 duration-150"
+    >
       <div class="px-3 py-2 bg-base-200 border-b border-base-100 flex justify-between items-center">
         <div class="flex items-center gap-2">
-          <span class="badge badge-xs rounded-none font-bold text-[8px] {currentTheme.bg} {currentTheme.color} border-none px-1">
+          <span
+            class="badge badge-xs rounded-none font-bold text-[8px] {currentTheme.bg} {currentTheme.color} border-none px-1"
+          >
             {currentTheme.label}
           </span>
           <span class="text-[10px] opacity-40 font-mono tracking-tighter">{__timestamp}</span>
         </div>
         <div class="flex items-center gap-2 opacity-30">
-           <i class="ph-light ph-lock-key"></i>
-           <i class="ph-light ph-dots-three-circle hover:opacity-100 cursor-pointer"></i>
+          <i class="ph-light ph-lock-key"></i>
+          <i class="ph-light ph-dots-three-circle hover:opacity-100 cursor-pointer"></i>
         </div>
       </div>
 
       <div class="p-4 bg-base-100">
         <div class="flex gap-3">
-          <div class="flex flex-col gap-0.5 opacity-20 font-mono text-[9px] select-none pt-0.5 border-r border-base-300 pr-2">
+          <div
+            class="flex flex-col gap-0.5 opacity-20 font-mono text-[9px] select-none pt-0.5 border-r border-base-300 pr-2"
+          >
             <span>01</span>
             {#if showFullPreview}<span>02</span><span>03</span>{/if}
           </div>
-          
+
           <div class="flex flex-col gap-2">
-            <p class="text-[11px] leading-relaxed text-base-content/80 italic font-mono {showFullPreview ? '' : 'line-clamp-3'}">
-               "{__text}"
+            <p
+              class="text-[11px] leading-relaxed text-base-content/80 italic font-mono {showFullPreview
+                ? ''
+                : 'line-clamp-3'}"
+            >
+              "{__text}"
             </p>
-            
+
             {#if __text.length > 80}
-              <button 
-                onclick={(e) => { e.stopPropagation(); showFullPreview = !showFullPreview }}
+              <button
+                onclick={(e) => {
+                  e.stopPropagation()
+                  showFullPreview = !showFullPreview
+                }}
                 class="text-[9px] font-bold text-primary uppercase tracking-widest hover:underline text-left"
               >
                 {showFullPreview ? 'Collapse View' : 'Expand Content'}
@@ -83,29 +93,34 @@
       </div>
 
       <div class="grid grid-cols-2 border-t border-base-100 bg-base-200">
-        <button 
+        <button
           onclick={__onUnset}
           class="flex items-center justify-center gap-2 py-3 hover:bg-base-100 transition-colors border-r border-base-100 group"
         >
-          <i class="ph-light ph-arrow-square-out opacity-40 group-hover:text-primary group-hover:opacity-100"></i>
+          <i
+            class="ph-light ph-arrow-square-out opacity-40 group-hover:text-primary group-hover:opacity-100"
+          ></i>
           <span class="text-[10px] font-bold uppercase tracking-widest">{$_('Reveal')}</span>
         </button>
 
-        <button 
+        <button
           onclick={__onDelete}
           class="flex items-center justify-center gap-2 py-3 hover:bg-base-100 transition-colors group"
         >
-          <i class="ph-light ph-trash opacity-40 group-hover:text-error group-hover:opacity-100"></i>
+          <i class="ph-light ph-trash opacity-40 group-hover:text-error group-hover:opacity-100"
+          ></i>
           <span class="text-[10px] font-bold uppercase tracking-widest">{$_('Discard')}</span>
         </button>
       </div>
 
       <div class="flex p-1 bg-base-300 gap-1 border-t border-base-100">
-         {#each Object.keys(TYPE_THEMES) as t}
-           <button class="flex-1 py-1 rounded-[1px] hover:bg-base-100 text-[8px] font-bold uppercase opacity-20 hover:opacity-100 transition-opacity">
-             {t}
-           </button>
-         {/each}
+        {#each Object.keys(TYPE_THEMES) as t}
+          <button
+            class="flex-1 py-1 rounded-[1px] hover:bg-base-100 text-[8px] font-bold uppercase opacity-20 hover:opacity-100 transition-opacity"
+          >
+            {t}
+          </button>
+        {/each}
       </div>
     </div>
   </svelte:fragment>
@@ -116,7 +131,6 @@
   :global(.programming-comment-trigger) {
     vertical-align: baseline;
   }
-
 
   /* Ensure caret wrapper is positioned relative */
   :global(.programming-style-comment-wrapper) {
@@ -130,7 +144,7 @@
   /* :global(.programming-style-comment-caret) {
     width: 2px;
     height: 1.2em;
-    background: #3b82f6; /* Tailwind blue-500 /
+    background: var(--accent); /* Tailwind blue-500 /
     margin-left: 2px;
   } */
 

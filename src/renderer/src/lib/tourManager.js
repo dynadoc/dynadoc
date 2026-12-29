@@ -138,7 +138,11 @@ function addSvelteStep(tour, StepComponent, options, componentProps = {}) {
   })
 }
 
+// One tour at a time. The last step of the home tour points at the button that
+// creates a document, and doing so starts the editor tour: both used to stay
+// open, one popover over the other.
 function createTour() {
+  Shepherd.activeTour?.cancel()
   return new Shepherd.Tour(DEFAULT_TOUR_OPTIONS)
 }
 

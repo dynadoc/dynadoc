@@ -128,13 +128,21 @@ myChart.setOption({
     console.log('buildChartOptionbuildChartOption missingReason 1', { missingReason })
 
     const range = parseA1Range(rangeA1)
-        console.log('buildChartOptionbuildChartOption missingReason 12', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 12', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (!range) {
       missingReason = 'Select a range to render this chart'
       return
     }
-    console.log('buildChartOptionbuildChartOption missingReason 123', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 123', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (sourceType !== 'table' && !resolveSheetMethods()) {
       missingReason = 'Spreadsheet not loaded'
@@ -609,11 +617,11 @@ myChart.setOption({
   }
 
   .chart-badge {
-    @apply rounded-full bg-blue-600/90 text-[var(--color-base-content)] px-2 py-1 text-[10px];
+    @apply rounded-full bg-[color-mix(in_srgb,var(--accent)_90%,transparent)] text-[var(--color-base-content)] px-2 py-1 text-[10px];
   }
 
   .chart-range {
-    @apply ml-2 text-black/60 dark:text-[var(--color-base-content)]/60;
+    @apply ml-2 text-black/60 dark:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .chart-actions {
@@ -635,7 +643,7 @@ myChart.setOption({
   }
 
   .chart-empty {
-    @apply flex flex-col items-center justify-center gap-2 text-center py-10 text-black/60 dark:text-[var(--color-base-content)]/60;
+    @apply flex flex-col items-center justify-center gap-2 text-center py-10 text-black/60 dark:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .chart-empty-title {

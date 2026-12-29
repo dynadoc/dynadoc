@@ -27,12 +27,11 @@ import {
   CustomFolderExtensionProps
 } from '../CustomFileFolderExtension/utils/common.utils'
 import {
-  getVariable,
   deleteVariable,
   cleanupSpreadsheetVariablesForPath,
   cleanupTableCellVariablesForSheet
 } from '../CustomVarExtension/stores/variableManipulator'
-import { getVariableDisplayValue } from '../CustomVarExtension/utils/variableDisplay.utils'
+import { displayVariableIn } from '../CustomVarExtension/utils/variableDisplay.utils'
 import { _$_wysiwygEditorsList } from '../../../stores/editor.store'
 
 function posToDOMRect(view: any, from: number, to: number) {
@@ -173,9 +172,7 @@ function replaceVariableTokens(
     const varId = String(id || '').trim()
     if (!varId) return full
     tokens.add(varId)
-    const raw = getVariable(varId, editorId, false)
-    const value = getVariable(varId, editorId, true)
-    const display = getVariableDisplayValue({ value, rawValue: raw }, { plainText: true }) || varId
+    const display = displayVariableIn(varId, editorId, { plainText: true }) || varId
     return `<span class=\"variable-reference\" data-var-id=\"${escapeHtml(varId)}\">${escapeHtml(display)}</span>`
   })
 
@@ -274,9 +271,7 @@ function getItemData(id, node, schema, editorId: string): SuggestionItemsType {
 
   if (typeName === CustomVarExtensionProps.name) {
     const varId = node.attrs?.[CustomVarExtensionProps.tagAttributeName] || id
-    const raw = getVariable(varId, editorId, false)
-    const value = getVariable(varId, editorId, true)
-    const display = getVariableDisplayValue({ value, rawValue: raw }, { plainText: true }) || varId
+    const display = displayVariableIn(varId, editorId, { plainText: true }) || varId
     html = `<span class=\"variable-reference\" data-var-id=\"${escapeHtml(String(varId))}\">${escapeHtml(display)}</span>`
     plainText = display
     varTokens = [String(varId)]

@@ -36,7 +36,7 @@
     aria-label={$modal.title || $_('Notice')}
   >
     <div
-      class="modal-card w-full max-w-[420px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[420px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <h3 class="text-base-content text-lg font-600 mb-2">{$modal.title || $_('Notice')}</h3>
       <p class="text-base-content/60 text-[12px] mb-5 whitespace-pre-wrap">
@@ -46,7 +46,7 @@
       <div class="flex justify-end">
         <button
           onclick={close}
-          class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/10"
+          class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
         >
           {$modal.confirmText || $_('OK')}
         </button>

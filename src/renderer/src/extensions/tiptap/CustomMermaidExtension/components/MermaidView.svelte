@@ -3,7 +3,10 @@
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
   import { debounce } from 'lodash-es'
-  import { onVariableChange, getVariable } from '../../CustomVarExtension/stores/variableManipulator'
+  import {
+    onVariableChange,
+    getVariable
+  } from '../../CustomVarExtension/stores/variableManipulator'
   import { getVariableDisplayValue } from '../../CustomVarExtension/utils/variableDisplay.utils'
   import EditorHelpers from '../../../../utils/EditorHelpers'
   import { toLocalPath } from '../../../../utils/assetUrl'
@@ -62,7 +65,8 @@
     if (typeof value === 'number' || typeof value === 'boolean') return String(value)
     if (typeof value === 'object') {
       if ('rawValue' in value || 'value' in value) {
-        return getVariableDisplayValue(value as any, { plainText: true })
+        // A line break would end the statement of the diagram.
+        return getVariableDisplayValue(value as any, { plainText: true }).replace(/\n/g, ' ')
       }
       try {
         return JSON.stringify(value)
@@ -257,18 +261,16 @@
 </script>
 
 <!-- <NodeViewWrapper
-  class="node-view-mermaid my-4 block w-full rounded-xl border border-white/10 bg-base-100/60 shadow-lg backdrop-blur"
+  class="node-view-mermaid my-4 block w-full rounded-xl border border-[var(--line)] bg-base-100/60 shadow-lg backdrop-blur"
 > -->
-<NodeViewWrapper
-  class="node-view-mermaid my-4 block w-full"
->
+<NodeViewWrapper class="node-view-mermaid my-4 block w-full">
   <div class="mermaid-node-view relative" data-source={isFileSource ? 'file' : 'internal'}>
     {#if selected}
       <!-- <div
-        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-black/40 px-2 py-1 shadow-md backdrop-blur"
+        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/40 px-2 py-1 shadow-md backdrop-blur"
       > -->
       <div
-        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-base-100/50 px-2 py-1 shadow-md backdrop-blur"
+        class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-base-100/90 px-2 py-1 shadow-md"
       >
         {#if !isFileSource}
           <button class="btn btn-xs btn-ghost" onclick={toggleEditMode}>
@@ -277,13 +279,17 @@
           </button>
         {/if}
         <div
-          class="rounded-md border border-white/10 bg-base-300/30 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-base-content/70"
+          class="rounded-md border border-[var(--line)] bg-base-300/30 px-2 py-1 text-[10px] uppercase tracking-[0.18em] text-base-content/70"
           title={isFileSource ? normalizedSrc || '' : $_('Stored in node attributes')}
         >
           {isFileSource ? $_('File') : $_('Internal')}
         </div>
         {#if isFileSource}
-          <button class="btn btn-xs btn-ghost" onclick={refreshFromDisk} disabled={fileStatus === 'loading'}>
+          <button
+            class="btn btn-xs btn-ghost"
+            onclick={refreshFromDisk}
+            disabled={fileStatus === 'loading'}
+          >
             <i class="ph-light ph-arrow-clockwise"></i>
             {$_('Refresh')}
           </button>
@@ -294,9 +300,9 @@
     <!-- <div class="mermaid-header flex items-start justify-between gap-3 px-4 pt-4">
       <div class="flex items-start gap-3">
         <div
-          class="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-black/30"
+          class="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line)] bg-black/30"
         >
-          <i class="ph ph-git-branch text-[18px] text-base-300"></i>
+          <i class="ph ph-git-branch text-[18px] text-[var(--accent-text)]"></i>
         </div>
         <div class="min-w-0">
           <div class="truncate text-[13px] font-semibold text-base-content/90">{title}</div>
@@ -312,29 +318,35 @@
     </div> -->
 
     <div class="">
-    <!-- <div class="px-4 pb-4 pt-3"> -->
+      <!-- <div class="px-4 pb-4 pt-3"> -->
       {#if isEditing && !isFileSource}
-        <div class="mermaid-editor rounded-lg border border-white/10 bg-black/30">
+        <div class="mermaid-editor rounded-lg border border-[var(--line)] bg-black/30">
           <div class="mermaid-editor-header flex items-center justify-between px-3 py-2">
             <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/60">
               {$_('Mermaid Source')}
             </div>
-            <div class="text-[10px] text-base-content/45">{$_('Variables like {name} resolve in preview')}</div>
+            <div class="text-[10px] text-base-content/45">
+              {$_('Variables like {name} resolve in preview')}
+            </div>
           </div>
           <div class="mermaid-monaco" bind:this={monacoContainer}></div>
         </div>
       {:else}
         <div class="mermaid-preview">
-        <!-- <div class="mermaid-preview rounded-lg border border-white/10 bg-black/20 p-3"> -->
+          <!-- <div class="mermaid-preview rounded-lg border border-[var(--line)] bg-black/20 p-3"> -->
           {#if fileStatus === 'loading'}
             <div class="text-[12px] text-base-content/60">{$_('Loading diagram...')}</div>
           {:else if fileStatus === 'error'}
-            <div class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200">
+            <div
+              class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200"
+            >
               <div class="font-semibold">{$_('Could not read file')}</div>
               <div class="mt-1 break-words text-[11px] opacity-80">{fileError}</div>
             </div>
           {:else if renderError}
-            <div class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200">
+            <div
+              class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200"
+            >
               <div class="font-semibold">{$_('Mermaid render error')}</div>
               <div class="mt-1 whitespace-pre-wrap break-words text-[11px] opacity-80">
                 {renderError}
@@ -343,7 +355,7 @@
           {:else if isRendering}
             <div class="text-[12px] text-base-content/60">{$_('Rendering...')}</div>
           {:else if svgContent}
-            <div class="mermaid-svg"> {@html svgContent}</div>
+            <div class="mermaid-svg">{@html svgContent}</div>
           {:else}
             <div class="text-[12px] text-base-content/60">{$_('No diagram source')}</div>
           {/if}

@@ -111,7 +111,7 @@
 </script>
 
 <div
-  class="w-72 bg-base-100 border border-white/10 rounded-lg shadow-2xl flex flex-col font-sans overflow-hidden"
+  class="w-72 bg-base-100 border border-[var(--line)] rounded-lg shadow-2xl flex flex-col font-sans overflow-hidden"
 >
   <div class="px-3 py-2 bg-base-200 border-b border-black/20 flex items-center justify-between">
     <div class="flex items-center gap-2">
@@ -121,7 +121,7 @@
       </span>
     </div>
     <div
-      class="size-3 rounded-full shadow-inner border border-white/10"
+      class="size-3 rounded-full shadow-inner border border-[var(--line)]"
       style="background: {_activeColor}"
     ></div>
   </div>
@@ -129,33 +129,35 @@
   <div class="p-4 space-y-5">
     <button
       onclick={() => handleQuickSelect(null)}
-      class="w-full flex items-center justify-between p-2 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-white/5 transition-all group"
+      class="w-full flex items-center justify-between p-2 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-[var(--line)] transition-all group"
     >
       <!-- <button
       onclick={() => handleQuickSelect('inherit')}
-      class="w-full flex items-center justify-between p-2 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-white/5 transition-all group"
+      class="w-full flex items-center justify-between p-2 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-[var(--line)] transition-all group"
     > -->
       <div class="flex items-center gap-3">
         <div
-          class="size-5 rounded border border-white/20 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] flex items-center justify-center relative overflow-hidden"
+          class="size-5 rounded border border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] flex items-center justify-center relative overflow-hidden"
         >
           <div class="absolute w-[120%] h-[1.5px] bg-red-500 rotate-45"></div>
         </div>
         <span
           class="text-[11px] font-bold text-base-content/80 group-hover:text-primary transition-colors"
-          >{$_('Default Color')}</span
         >
+          {$_('Default Color')}
+        </span>
       </div>
       <i
-        class="ph-bold ph-arrow-counter-clockwise text-base-content/20 group-hover:text-base-content text-[12px]"
+        class="ph-bold ph-arrow-counter-clockwise text-[var(--muted)] group-hover:text-base-content text-[12px]"
       ></i>
     </button>
 
     <div>
       <span
-        class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em] block mb-3"
-        >{$_('System Palette')}</span
+        class="text-[9px] font-black text-[var(--muted)] uppercase tracking-[0.15em] block mb-3"
       >
+        {$_('System Palette')}
+      </span>
       <div class="grid grid-cols-5 gap-2">
         {#each swatches as color}
           <button
@@ -169,36 +171,37 @@
             {#if _activeColor?.toLowerCase() === color.toLowerCase()}
               <div class="absolute inset-0 border-2 border-primary ring-1 ring-black/50"></div>
               <div
-                class="absolute inset-0 border-2 border-[#0265D2] flex items-center justify-center"
+                class="absolute inset-0 border-2 border-primary flex items-center justify-center"
               >
                 <i class="ph-bold ph-check text-[10px] text-base-content shadow-md"></i>
               </div>
             {/if}
             <div
-              class="absolute inset-0 opacity-0 group-hover:opacity-100 border border-white/40 pointer-events-none"
+              class="absolute inset-0 opacity-0 group-hover:opacity-100 border border-[var(--line)] pointer-events-none"
             ></div>
           </button>
         {/each}
       </div>
     </div>
 
-    <div class="pickr-wrapper pt-2 border-t border-white/5">
+    <div class="pickr-wrapper pt-2 border-t border-[var(--line)]">
       <span
-        class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em] block mb-3"
-        >{$_('Custom Mixer')}</span
+        class="text-[9px] font-black text-[var(--muted)] uppercase tracking-[0.15em] block mb-3"
       >
+        {$_('Custom Mixer')}
+      </span>
       <div bind:this={pickrContainer} class="theme-pickr"></div>
     </div>
 
     <div class="flex items-center justify-between">
-      <span class="text-[9px] font-black text-base-content/20 uppercase tracking-[0.15em]"
-        >{$_('Recent')}</span
-      >
+      <span class="text-[9px] font-black text-[var(--muted)] uppercase tracking-[0.15em]">
+        {$_('Recent')}
+      </span>
       <div class="flex gap-1.5">
         {#each recentColors as color}
           <button
             onclick={() => handleQuickSelect(color)}
-            class="size-5 rounded-full border border-white/5 hover:ring-1 ring-primary transition-all"
+            class="size-5 rounded-full border border-[var(--line)] hover:ring-1 ring-primary transition-all"
             style="background: {color}"
           ></button>
         {/each}
@@ -209,12 +212,13 @@
   <div class="px-4 py-2 bg-black/20 flex items-center justify-between">
     <!-- <div class="flex items-center gap-2">
        <i class="ph-bold ph-eyedropper text-base-content/40 hover:text-primary cursor-pointer"></i>
-       <span class="text-[9px] font-mono text-base-content/20">A11Y CHECK: <span class="text-green-500">PASS</span></span>
+       <span class="text-[9px] font-mono text-[var(--muted)]">A11Y CHECK: <span class="text-green-500">PASS</span></span>
      </div> -->
     <button
       class="text-[10px] font-black uppercase text-primary hover:text-base-content transition-colors"
-      >{$_('Apply')}</button
     >
+      {$_('Apply')}
+    </button>
   </div>
 </div>
 
@@ -229,13 +233,13 @@
     width: 100% !important;
     height: 100% !important;
     border-radius: 4px !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid var(--line) !important;
   }
 
   :global(.pcr-app) {
-    background: #2d2d2d !important;
+    background: var(--hover) !important;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border: 1px solid var(--line) !important;
     border-radius: 8px !important;
   }
 
@@ -248,7 +252,7 @@
   }
 
   :global(.pcr-interaction .pcr-save) {
-    background: #0265d2 !important; /* Adobe Primary */
+    background: var(--accent) !important; /* Adobe Primary */
     font-size: 10px !important;
     font-weight: 800 !important;
     text-transform: uppercase !important;

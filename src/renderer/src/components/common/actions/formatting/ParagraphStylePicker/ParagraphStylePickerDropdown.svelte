@@ -40,7 +40,7 @@
 <!-- <div class="flex gap-2 p-2 border rounded bg-[rgba(255,255,255,0.03)]"> -->
 
 <div class="">
-<!-- <div class="dropdown"> -->
+  <!-- <div class="dropdown"> -->
   <!-- <div tabindex="0" role="button" class="btn m-1">
     <button class="style-sample more-styles">
       <i class="fa-solid fa-angle-down"></i>
@@ -186,7 +186,7 @@
   .style-preview {
     display: block;
     font-size: 10px;
-    color: #666;
+    color: var(--muted);
     margin-top: 2px;
   }
 
@@ -214,7 +214,7 @@
 
   .style-name.quote {
     font-style: italic;
-    color: #777;
+    color: var(--muted);
   }
 
   /* --- Pane Footer --- */

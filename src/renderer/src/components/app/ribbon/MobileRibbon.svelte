@@ -191,7 +191,7 @@
     padding: 8px 10px;
   }
   .mobile-ribbon-btn {
-    @apply flex flex-col items-center gap-1 rounded-md text-[var(--color-base-content)]/80 text-[10px] py-2 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
+    @apply flex flex-col items-center gap-1 rounded-md text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] text-[10px] py-2 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
   .mobile-ribbon-btn i {
     font-size: 18px;
@@ -233,7 +233,7 @@
     gap: 10px;
   }
   .sheet-item {
-    @apply flex flex-col items-center gap-2 rounded-lg bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] py-3 text-xs text-[var(--color-base-content)]/80;
+    @apply flex flex-col items-center gap-2 rounded-lg bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] py-3 text-xs text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
   .sheet-item i {
     font-size: 20px;
@@ -249,7 +249,7 @@
     fill: currentColor;
   }
   .close-btn {
-    @apply text-[var(--color-base-content)]/80 hover:text-[var(--color-base-content)];
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] hover:text-[var(--color-base-content)];
   }
   .sheet-footer {
     margin-top: 12px;

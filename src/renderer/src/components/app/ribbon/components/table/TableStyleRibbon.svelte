@@ -21,7 +21,10 @@
     items: RibbonItem[]
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -92,27 +95,51 @@
     <div class="editor-section editor-options">
       <div class="editor-option-grid">
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.headerRow} on:change={() => toggleOption('headerRow')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.headerRow}
+            on:change={() => toggleOption('headerRow')}
+          />
           <span>{_('First Row')}</span>
         </label>
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.totalRow} on:change={() => toggleOption('totalRow')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.totalRow}
+            on:change={() => toggleOption('totalRow')}
+          />
           <span>{_('Last Row')}</span>
         </label>
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.bandedRows} on:change={() => toggleOption('bandedRows')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.bandedRows}
+            on:change={() => toggleOption('bandedRows')}
+          />
           <span>{_('Banded Rows')}</span>
         </label>
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.bandedColumns} on:change={() => toggleOption('bandedColumns')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.bandedColumns}
+            on:change={() => toggleOption('bandedColumns')}
+          />
           <span>{_('Banded Columns')}</span>
         </label>
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.firstColumn} on:change={() => toggleOption('firstColumn')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.firstColumn}
+            on:change={() => toggleOption('firstColumn')}
+          />
           <span>{_('First Column')}</span>
         </label>
         <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.lastColumn} on:change={() => toggleOption('lastColumn')} />
+          <input
+            type="checkbox"
+            bind:checked={tableOptions.lastColumn}
+            on:change={() => toggleOption('lastColumn')}
+          />
           <span>{_('Last Column')}</span>
         </label>
       </div>
@@ -193,7 +220,7 @@
     column-gap: 16px;
     row-gap: 6px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-check {
@@ -221,14 +248,16 @@
     min-width: 48px;
     padding: 4px;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, background 0.2s ease;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
   }
 
   .editor-style-card:hover {
-    border-color: rgba(99, 102, 241, 0.55);
-    background: rgba(99, 102, 241, 0.12);
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   .editor-style-grid {
@@ -251,12 +280,12 @@
   }
 
   .editor-style-more {
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 4px 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
 
   .editor-item {
@@ -269,7 +298,7 @@
   .editor-separator {
     width: 1px;
     height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   :global(.editor-select .label) {

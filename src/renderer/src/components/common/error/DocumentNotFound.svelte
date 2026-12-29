@@ -61,11 +61,11 @@
       <div class="relative mb-8">
         <div class="absolute -inset-4 bg-ddoc-primary/5 blur-2xl rd-full"></div>
         <div
-          class="relative size-80px flex items-center justify-center rd-[12px] bg-base-content/5 border border-white/5 shadow-inner"
+          class="relative size-80px flex items-center justify-center rd-[12px] bg-base-content/5 border border-[var(--line)] shadow-inner"
         >
           <i class="ph-light ph-file-search text-[42px] text-ddoc-primary"></i>
           <div
-            class="absolute -bottom-1 -right-1 size-24px bg-base-100 rd-full flex items-center justify-center border border-white/10"
+            class="absolute -bottom-1 -right-1 size-24px bg-base-100 rd-full flex items-center justify-center border border-[var(--line)]"
           >
             <i class="ph-bold ph-x text-ddoc-orange text-[10px]"></i>
           </div>
@@ -130,43 +130,43 @@
   }
 
   .adobe-card-container {
-    @apply w-full max-w-[440px] rd-[8px] border border-white/10 overflow-hidden;
+    @apply w-full max-w-[440px] rd-[8px] border border-[var(--line)] overflow-hidden;
     background: var(--theme-popover-bg);
     box-shadow: var(--theme-popover-shadow);
   }
 
   .card-header {
-    @apply flex items-center justify-between px-4 py-3 bg-[var(--color-base-100)]/8 border-b border-white/5;
+    @apply flex items-center justify-between px-4 py-3 bg-[color-mix(in_srgb,var(--color-base-100)_8%,transparent)] border-b border-[var(--line)];
   }
 
   .technical-label {
-    @apply text-[10px] font-900 uppercase tracking-[0.15em] text-[var(--color-base-content)]/40;
+    @apply text-[10px] font-900 uppercase tracking-[0.15em] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
 
   .primary-action-btn {
-    @apply flex items-center justify-center gap-2.5 w-full py-3 bg-[var(--color-base-300)] 
+    @apply flex items-center justify-center gap-2.5 w-full py-3 bg-[var(--accent)] 
            text-black text-[12px] font-700 uppercase tracking-widest rd-[4px] transition-all
-           hover:(bg-[#009D8E] shadow-[0_0_20px_rgba(0,190,172,0.3)]) active:scale-[0.98];
+           hover:(bg-[var(--accent)] shadow-[0_0_20px_rgba(0,190,172,0.3)]) active:scale-[0.98];
   }
 
   .secondary-tool-btn {
-    @apply flex items-center justify-center gap-2 py-2.5 bg-[var(--color-base-100)]/5 border border-white/5
-           text-[var(--color-base-content)]/70 text-[11px] font-600 rd-[4px] transition-all
-           hover:(bg-[var(--color-base-100)]/10 text-[var(--color-base-content)] border-white/10) active:scale-[0.98];
+    @apply flex items-center justify-center gap-2 py-2.5 bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] border border-[var(--line)]
+           text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] text-[11px] font-600 rd-[4px] transition-all
+           hover:(bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] text-[var(--color-base-content)] border-[var(--line)]) active:scale-[0.98];
   }
 
   .card-footer {
-    @apply flex items-center justify-between px-4 py-3 bg-[var(--color-base-100)]/6 border-t border-white/5
-           text-[9px] font-800 uppercase tracking-widest text-[var(--color-base-content)]/30;
+    @apply flex items-center justify-between px-4 py-3 bg-[color-mix(in_srgb,var(--color-base-100)_6%,transparent)] border-t border-[var(--line)]
+           text-[9px] font-800 uppercase tracking-widest text-[var(--muted)];
   }
 
   .footer-action {
     @apply flex items-center gap-1.5 cursor-pointer text-[9px] font-800 uppercase tracking-widest
-           text-[var(--color-base-content)]/30 transition-colors
-           hover:text-[var(--color-base-content)]/60;
+           text-[var(--muted)] transition-colors
+           hover:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .adobe-kbd {
-    @apply px-1.5 py-0.5 rd-[3px] bg-[var(--color-base-100)]/5 border border-white/10 text-[var(--color-base-content)]/40 font-mono;
+    @apply px-1.5 py-0.5 rd-[3px] bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] border border-[var(--line)] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] font-mono;
   }
 </style>

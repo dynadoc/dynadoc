@@ -760,7 +760,7 @@
 
   .codex-input:empty:before {
     content: attr(data-placeholder);
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     pointer-events: none;
   }
 
@@ -771,9 +771,9 @@
     padding: 0px 6px;
     margin: 1px 2px;
     border-radius: 4px;
-    background: rgba(66, 133, 244, 0.25);
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
     color: #d6e4ff;
-    border: 1px solid rgba(66, 133, 244, 0.45);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
     font-size: 10px;
     font-weight: 600;
     line-height: 18px;

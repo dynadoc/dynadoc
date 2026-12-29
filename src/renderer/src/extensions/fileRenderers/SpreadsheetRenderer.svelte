@@ -1,5 +1,5 @@
 <script lang="ts">
-import { nodeApi } from '../../utils/shims/node'
+  import { nodeApi } from '../../utils/shims/node'
   import { onMount } from 'svelte'
   import { openConfirmModal } from '../../stores/confirmModal.store'
   import EditorHelpers from '../../utils/EditorHelpers'
@@ -77,9 +77,8 @@ import { nodeApi } from '../../utils/shims/node'
     if (!confirmed) return
     converting = true
     try {
-      const { importSpreadsheetFileIntoNewDocument } = await import(
-        '../../services/export/spreadsheetExchange.service'
-      )
+      const { importSpreadsheetFileIntoNewDocument } =
+        await import('../../services/export/spreadsheetExchange.service')
       await importSpreadsheetFileIntoNewDocument(__src)
       const active = _$_documentEditorsList.getActiveSync?.()
       if (active) {
@@ -92,30 +91,35 @@ import { nodeApi } from '../../utils/shims/node'
 </script>
 
 {#if !_path}
-  <MissingFilePlaceholder __title={$_('No spreadsheet selected')} __subtitle={$_('Pick a spreadsheet to preview.')} />
+  <MissingFilePlaceholder
+    __title={$_('No spreadsheet selected')}
+    __subtitle={$_('Pick a spreadsheet to preview.')}
+  />
 {:else if _exists === 'checking'}
   <div
-    class="spreadsheet-file-wrapper animate-pulse rounded-lg flex items-center justify-center border border-white/5"
+    class="spreadsheet-file-wrapper animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
   >
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else if _exists === false}
-  <MissingFilePlaceholder __title={$_('Spreadsheet missing')} __subtitle={$_('The spreadsheet file could not be found.')} __path={_path} />
+  <MissingFilePlaceholder
+    __title={$_('Spreadsheet missing')}
+    __subtitle={$_('The spreadsheet file could not be found.')}
+    __path={_path}
+  />
 {:else}
-<div class="spreadsheet-file-wrapper">
-<!-- {__src} -->
-  <react-spreadsheet-file-viewer
-    file-path={__src}
-    read-only={__readOnly ? 'true' : null}
-  ></react-spreadsheet-file-viewer>
-  <!-- {#if __readOnly} -->
+  <div class="spreadsheet-file-wrapper">
+    <!-- {__src} -->
+    <react-spreadsheet-file-viewer file-path={__src} read-only={__readOnly ? 'true' : null}
+    ></react-spreadsheet-file-viewer>
+    <!-- {#if __readOnly} -->
     <div class="spreadsheet-file-actions">
       <button class="btn btn-xs btn-primary" on:click={handleConvert} disabled={converting}>
         {converting ? 'Converting…' : 'Convert to Dynadoc'}
       </button>
     </div>
-  <!-- {/if} -->
-</div>
+    <!-- {/if} -->
+  </div>
 {/if}
 
 <style>
@@ -139,7 +143,7 @@ import { nodeApi } from '../../utils/shims/node'
   }
 
   :global(.react-spreadsheet-file-loading) {
-    color: #e2e8f0;
+    color: var(--text);
     font-size: 12px;
     padding: 16px;
   }

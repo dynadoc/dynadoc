@@ -71,11 +71,16 @@
     {
       id: 'calculation',
       label: _('Calculation'),
-      items: [makeExcelItem('CalculationOptions'), makeExcelItem('CalculateNow'), makeExcelItem('CalculateSheet')].filter(
-        Boolean
-      )
+      items: [
+        makeExcelItem('CalculationOptions'),
+        makeExcelItem('CalculateNow'),
+        makeExcelItem('CalculateSheet')
+      ].filter(Boolean)
     }
-  ].filter((group) => (group.items?.length ?? 0) + (group.primary?.length ?? 0) + (group.grid?.length ?? 0) > 0)
+  ].filter(
+    (group) =>
+      (group.items?.length ?? 0) + (group.primary?.length ?? 0) + (group.grid?.length ?? 0) > 0
+  )
 </script>
 
 <div class="editor-formulas">
@@ -185,13 +190,13 @@
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     text-align: center;
   }
 
   .editor-separator {
     width: 1px;
     height: 46px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 </style>

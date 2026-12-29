@@ -242,7 +242,7 @@
   // Innovative: Auto-save status indicator
   const statusColors = {
     synced: 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]',
-    saving: 'bg-base-300 animate-pulse',
+    saving: 'bg-primary animate-pulse',
     error: 'bg-red-500 animate-bounce'
   }
   const isDesktopPlatform = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
@@ -332,13 +332,13 @@
     >
       <div class="flex flex-col gap-[2px]">
         <div
-          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
         <div
-          class="w-2 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-2 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
         <div
-          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
       </div>
       <span class="text-[12px] font-medium text-base-content/80">{$_('File')}</span>
@@ -514,7 +514,7 @@
 
   {#if previewOpen}
     <div
-      class="history-preview fixed z-50 min-w-48 rounded-md border border-white/10 bg-base-100/95 shadow-lg backdrop-blur px-2 py-1 text-[10px] text-base-content/70"
+      class="history-preview fixed z-50 min-w-48 rounded-md border border-[var(--line)] bg-base-100/95 shadow-lg backdrop-blur px-2 py-1 text-[10px] text-base-content/70"
       style="left: {previewPos.x}px; top: {previewPos.y}px;"
     >
       <div
@@ -537,30 +537,30 @@
 
   <!-- <div class="ml-auto flex items-center gap-3 pr-2">
     <div class="flex flex-col items-end">
-      <span class="text-[9px] font-black text-base-content/20 uppercase tracking-tighter leading-none"
+      <span class="text-[9px] font-black text-[var(--muted)] uppercase tracking-tighter leading-none"
         >Status</span
       >
       <span class="text-[10px] font-bold text-green-500/70 leading-none">Cloud Synced</span>
     </div>
     <div
-      class="size-8 rounded-full bg-[--theme-text-1]/5 border border-white/10 flex items-center justify-center overflow-hidden"
+      class="size-8 rounded-full bg-[--theme-text-1]/5 border border-[var(--line)] flex items-center justify-center overflow-hidden"
     >
-      <i class="ph-light ph-user text-base-content/20 text-lg"></i>
+      <i class="ph-light ph-user text-[var(--muted)] text-lg"></i>
     </div>
   </div> -->
 </div>
 
 <style>
   .rail-btn {
-    @apply text-[var(--color-base-content)]/70 flex items-center justify-center py-0.5 px-1 rounded-[4px] 
-            hover:text-[var(--color-base-content)]/70 hover:bg-[--color-base-300]/50 
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] flex items-center justify-center py-0.5 px-1 rounded-[4px] 
+            hover:text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] hover:bg-[--color-base-300]/50 
            transition-all duration-200 cursor-pointer text-[16px];
   }
   .rail-btn--disabled {
     @apply opacity-30 cursor-not-allowed pointer-events-none;
   }
   .rail-btn--ready {
-    @apply text-[var(--color-base-content)]/70;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .history-preview {
     @apply select-none;

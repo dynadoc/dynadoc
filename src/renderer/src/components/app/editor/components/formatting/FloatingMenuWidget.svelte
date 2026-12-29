@@ -18,7 +18,7 @@
 -->
 <script lang="ts">
   import { _ } from 'svelte-i18n'
-  import FloatingMenu from "./FloatingMenu.svelte"
+  import FloatingMenu from './FloatingMenu.svelte'
 
   let { editor } = $props()
 </script>
@@ -76,7 +76,7 @@
   }
 
   .floating-menu button.is-active {
-    background: #0077ff;
+    background: var(--accent);
     color: white;
   }
 </style>

@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { _ , locale as svelteLocale } from 'svelte-i18n'
+  import { _, locale as svelteLocale } from 'svelte-i18n'
   import { get } from 'svelte/store'
   import { _$_documentEditorsList } from '../../../stores/editor.store'
   import { _$_translationPickerModal } from '../../../stores/translationPickerModal.store'
-  import { getFlagEmoji, getTranslationLanguages } from '../../../extensions/tiptap/CustomTranslationExtension/utils/utils'
+  import {
+    getFlagEmoji,
+    getTranslationLanguages
+  } from '../../../extensions/tiptap/CustomTranslationExtension/utils/utils'
 
   const modal = _$_translationPickerModal
   const activeTranslationStore = _$_documentEditorsList.getActiveTranslation()
-  const preselectLanguageCode =
-    get(activeTranslationStore)?.language || get(svelteLocale) || 'en'
+  const preselectLanguageCode = get(activeTranslationStore)?.language || get(svelteLocale) || 'en'
 
   const PINNED_KEY = 'ddoc.translation.pinned'
   const RECENT_KEY = 'ddoc.translation.recent'
@@ -158,7 +160,7 @@
     aria-label={$modal.title || $_('Translate')}
   >
     <div
-      class="modal-card w-full max-w-[680px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[680px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
       onclick={(e) => e.stopPropagation()}
     >
       <div class="flex items-start justify-between gap-4 mb-4">
@@ -180,9 +182,11 @@
       <div class="flex items-center gap-3 mb-4">
         <div class="flex-1">
           <div class="relative">
-            <i class="ph-light ph-magnifying-glass absolute left-3 top-2.5 text-[12px] text-base-content/40"></i>
+            <i
+              class="ph-light ph-magnifying-glass absolute left-3 top-2.5 text-[12px] text-base-content/40"
+            ></i>
             <input
-              class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 pl-9 pr-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+              class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 pl-9 pr-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               placeholder={$_('Search language')}
               bind:value={searchQuery}
               onkeydown={handleKeyDown}
@@ -211,7 +215,13 @@
                   <div class="lang-name">{lang.name}</div>
                   <div class="lang-code">{lang.code}</div>
                 </div>
-                <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
+                <button
+                  class="pin"
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    togglePin(lang.code)
+                  }}
+                >
                   <i class="ph-fill ph-push-pin"></i>
                 </button>
               </div>
@@ -234,8 +244,18 @@
                   <div class="lang-name">{lang.name}</div>
                   <div class="lang-code">{lang.code}</div>
                 </div>
-                <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
-                  <i class={pinnedCodes.includes(lang.code) ? 'ph-fill ph-push-pin' : 'ph-light ph-push-pin'}></i>
+                <button
+                  class="pin"
+                  onclick={(e) => {
+                    e.stopPropagation()
+                    togglePin(lang.code)
+                  }}
+                >
+                  <i
+                    class={pinnedCodes.includes(lang.code)
+                      ? 'ph-fill ph-push-pin'
+                      : 'ph-light ph-push-pin'}
+                  ></i>
                 </button>
               </div>
             {/each}
@@ -256,8 +276,18 @@
                 <div class="lang-name">{lang.name}</div>
                 <div class="lang-code">{lang.code}</div>
               </div>
-              <button class="pin" onclick={(e) => { e.stopPropagation(); togglePin(lang.code) }}>
-                <i class={pinnedCodes.includes(lang.code) ? 'ph-fill ph-push-pin' : 'ph-light ph-push-pin'}></i>
+              <button
+                class="pin"
+                onclick={(e) => {
+                  e.stopPropagation()
+                  togglePin(lang.code)
+                }}
+              >
+                <i
+                  class={pinnedCodes.includes(lang.code)
+                    ? 'ph-fill ph-push-pin'
+                    : 'ph-light ph-push-pin'}
+                ></i>
               </button>
             </div>
           {/each}
@@ -276,7 +306,7 @@
           {$_('Cancel')}
         </button>
         <button
-          class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/10 disabled:opacity-40"
+          class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110 disabled:opacity-40"
           onclick={confirmSelection}
           disabled={!selectedLanguage}
         >
@@ -307,7 +337,7 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: rgba(255, 255, 255, 0.4);
+    color: var(--muted);
     margin-bottom: 8px;
   }
   .grid {
@@ -320,8 +350,8 @@
     align-items: center;
     gap: 10px;
     padding: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border: 1px solid var(--line);
     border-radius: 10px;
     transition: all 0.15s ease;
     text-align: left;
@@ -343,15 +373,15 @@
   }
   .lang-name {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--text);
   }
   .lang-code {
     font-size: 9px;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.4);
+    color: var(--muted);
   }
   .pin {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--inert);
   }
 </style>

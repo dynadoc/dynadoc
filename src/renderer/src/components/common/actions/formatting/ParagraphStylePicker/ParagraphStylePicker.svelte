@@ -29,14 +29,7 @@
 
   type StyleTab = 'styles' | 'paragraph' | 'lists'
   type StylePresetId =
-    | 'normal'
-    | 'noSpacing'
-    | 'title'
-    | 'subtitle'
-    | 'heading1'
-    | 'heading2'
-    | 'heading3'
-    | 'quote'
+    'normal' | 'noSpacing' | 'title' | 'subtitle' | 'heading1' | 'heading2' | 'heading3' | 'quote'
 
   type StylePreset = {
     id: StylePresetId
@@ -428,11 +421,11 @@
             <div class="section border-t pt-4">
               <div class="adobe-grid-2">
                 <button on:click={() => run(() => GenericFormatingEditorCommands.indent())}>
-                  <i class="ph-bold ph-text-indent"></i>{$_('INDENT')}</button
-                >
+                  <i class="ph-bold ph-text-indent"></i>{$_('INDENT')}
+                </button>
                 <button on:click={() => run(() => GenericFormatingEditorCommands.outdent())}>
-                  <i class="ph-bold ph-text-outdent"></i>{$_('OUTDENT')}</button
-                >
+                  <i class="ph-bold ph-text-outdent"></i>{$_('OUTDENT')}
+                </button>
               </div>
             </div>
           {/if}
@@ -445,40 +438,43 @@
                   on:click={() => run(() => GenericFormatingEditorCommands.bulletList())}
                   class:is-active={activeEditor?.isActive('bulletList')}
                 >
-                  <i class="ph-bold ph-list-bullets"></i>{$_('BULLETS')}</button
-                >
+                  <i class="ph-bold ph-list-bullets"></i>{$_('BULLETS')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.orderedList())}
                   class:is-active={activeEditor?.isActive('orderedList')}
                 >
-                  <i class="ph-bold ph-list-numbers"></i>{$_('NUMBERED')}</button
-                >
+                  <i class="ph-bold ph-list-numbers"></i>{$_('NUMBERED')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.taskList())}
                   class:is-active={activeEditor?.isActive('taskList')}
                 >
-                  <i class="ph-bold ph-list-checks"></i>{$_('CHECKLIST')}</button
-                >
+                  <i class="ph-bold ph-list-checks"></i>{$_('CHECKLIST')}
+                </button>
                 <button
                   on:click={() => run(() => GenericFormatingEditorCommands.blockquote())}
                   class:is-active={activeEditor?.isActive('blockquote')}
                 >
-                  <i class="ph-bold ph-quotes"></i>{$_('BLOCKQUOTE')}</button
-                >
+                  <i class="ph-bold ph-quotes"></i>{$_('BLOCKQUOTE')}
+                </button>
               </div>
             </div>
 
             {#if inTable}
               <div class="section highlight-box">
-                <span class="section-label text-base-300">{$_('TABLE_CONTEXT_ACTIVE')}</span>
+                <span class="section-label text-[var(--accent-text)]">
+                  {$_('TABLE_CONTEXT_ACTIVE')}
+                </span>
                 <div class="adobe-grid-2 mt-2">
-                  <button on:click={() => run(() => GenericFormatingEditorCommands.addRowAfter())}
-                    ><i class="ph-bold ph-rows"></i>{$_('+ROW')}</button
-                  >
+                  <button on:click={() => run(() => GenericFormatingEditorCommands.addRowAfter())}>
+                    <i class="ph-bold ph-rows"></i>{$_('+ROW')}
+                  </button>
                   <button
                     on:click={() => run(() => GenericFormatingEditorCommands.addColumnAfter())}
-                    ><i class="ph-bold ph-columns"></i>{$_('+COL')}</button
                   >
+                    <i class="ph-bold ph-columns"></i>{$_('+COL')}
+                  </button>
                 </div>
               </div>
             {/if}
@@ -501,7 +497,7 @@
 
   /* --- Tool Buttons --- */
   .adobe-tool-btn {
-    @apply h-8 px-3 rd-[4px] flex items-center bg-transparent text-[var(--color-base-content)]/40 
+    @apply h-8 px-3 rd-[4px] flex items-center bg-transparent text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
            hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:text-[var(--color-base-content)] transition-all text-[11px] font-700 uppercase tracking-widest;
   }
   .adobe-tool-btn.is-active {
@@ -511,7 +507,7 @@
   /* --- Dropdown Trigger --- */
   .adobe-dropdown-trigger {
     @apply h-9 px-3 rd-[4px] bg-[var(--color-base-200)] border border-[var(--color-base-300)] flex items-center gap-4
-           min-w-[140px] text-left transition-all hover:border-[var(--color-primary)]/40;
+           min-w-[140px] text-left transition-all hover:border-[color-mix(in_srgb,var(--color-primary)_40%,transparent)];
   }
   .trigger-content {
     @apply flex flex-col flex-1;
@@ -520,7 +516,7 @@
     @apply text-[8px] font-900 text-[var(--color-primary)] tracking-[0.2em] uppercase;
   }
   .current-val {
-    @apply text-[11px] font-700 text-[var(--color-base-content)]/80;
+    @apply text-[11px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
 
   /* --- Advanced Style Pane --- */
@@ -536,7 +532,7 @@
     @apply text-[10px] font-900 tracking-[0.2em] text-[var(--color-primary)] block;
   }
   .sub-title {
-    @apply text-[10px] text-[var(--color-base-content)]/30 block mt-0.5;
+    @apply text-[10px] text-[var(--muted)] block mt-0.5;
   }
 
   /* --- Adobe Mechanical Tabs --- */
@@ -544,7 +540,7 @@
     @apply flex p-1 bg-[var(--color-base-200)] border-b border-[var(--color-base-300)];
   }
   .adobe-tabs button {
-    @apply flex-1 py-1.5 text-[9px] font-900 tracking-widest text-[var(--color-base-content)]/20 rd-[3px] transition-all;
+    @apply flex-1 py-1.5 text-[9px] font-900 tracking-widest text-[var(--muted)] rd-[3px] transition-all;
   }
   .adobe-tabs button.is-active {
     @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)] shadow-lg;
@@ -555,7 +551,7 @@
     @apply p-4 max-h-[480px] overflow-y-auto;
   }
   .section-label {
-    @apply text-[9px] font-900 text-[var(--color-base-content)]/20 tracking-widest block mb-3;
+    @apply text-[9px] font-900 text-[var(--muted)] tracking-widest block mb-3;
   }
 
   .style-card {
@@ -563,16 +559,16 @@
            text-left transition-all hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
   }
   .style-card.is-active {
-    @apply border-[var(--color-primary)]/40 bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)];
+    @apply border-[color-mix(in_srgb,var(--color-primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)];
   }
   .card-identity {
     @apply flex justify-between items-center;
   }
   .card-title {
-    @apply text-[12px] font-700 text-[var(--color-base-content)]/90;
+    @apply text-[12px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
   }
   .card-desc {
-    @apply text-[10px] text-[var(--color-base-content)]/40 block mt-1 leading-relaxed;
+    @apply text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] block mt-1 leading-relaxed;
   }
   .active-indicator {
     @apply opacity-0 text-[var(--color-primary)];
@@ -586,7 +582,7 @@
     @apply grid grid-cols-4 gap-px bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--color-base-300)] rd-[4px] overflow-hidden;
   }
   .adobe-grid-4 button {
-    @apply h-10 bg-[var(--color-base-100)] text-[var(--color-base-content)]/30 hover:text-[var(--color-base-content)] transition-all;
+    @apply h-10 bg-[var(--color-base-100)] text-[var(--muted)] hover:text-[var(--color-base-content)] transition-all;
   }
   .adobe-grid-4 button.is-active {
     @apply text-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
@@ -597,11 +593,11 @@
   }
   .adobe-grid-2 button {
     @apply h-9 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] border border-[var(--color-base-300)] rd-[4px] text-[10px] font-800 
-           tracking-widest flex items-center justify-center gap-2 text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)];
+           tracking-widest flex items-center justify-center gap-2 text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[var(--color-base-content)];
   }
 
   .highlight-box {
-    @apply mt-4 p-3 bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)] rd-[4px] border border-[var(--color-primary)]/10;
+    @apply mt-4 p-3 bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)] rd-[4px] border border-[color-mix(in_srgb,var(--color-primary)_10%,transparent)];
   }
 
   /* Preset Styles (Typography Preview) */
@@ -637,7 +633,7 @@
   }
 
   .tab-label {
-    @apply text-[10px] font-800 tracking-tight text-[var(--color-base-content)]/40 uppercase 
+    @apply text-[10px] font-800 tracking-tight text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] uppercase 
            whitespace-nowrap transition-colors mt-0.5;
   }
 
@@ -668,7 +664,7 @@
   /* --- The Teal Indicator Bar --- */
   .active-bar {
     @apply absolute bottom-0 left-1 right-1 h-[2px] bg-[var(--color-primary)] 
-           shadow-[0_0_8px_rgba(43,118,246,0.35)] rd-t-1px;
+           shadow-[0_0_8px_color-mix(in_srgb,var(--accent)_35%,transparent)] rd-t-1px;
   }
 
   /* --- Technical Dividers --- */

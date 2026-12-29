@@ -158,8 +158,8 @@
   .gallery {
     width: 420px;
     padding: 12px;
-    background: #1f1f1f;
-    border: 1px solid #2b2b2b;
+    background: var(--ribbon);
+    border: 1px solid var(--line);
     border-radius: 12px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   }
@@ -168,7 +168,7 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: rgba(255, 255, 255, 0.4);
+    color: var(--muted);
     margin-bottom: 10px;
   }
 
@@ -176,7 +176,7 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.18em;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     margin-bottom: 6px;
   }
 
@@ -211,12 +211,12 @@
   }
 
   .card {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 8px;
     text-align: left;
-    color: #f2f2f2;
+    color: var(--text);
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -228,12 +228,12 @@
   }
 
   .card:hover {
-    border-color: rgba(88, 166, 255, 0.5);
-    box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.15);
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 15%, transparent);
   }
 
   .preview {
-    background: #121212;
+    background: var(--chrome);
     border-radius: 8px;
     padding: 6px 8px;
     min-height: 56px;
@@ -246,7 +246,7 @@
     margin: 0;
     padding-left: 18px;
     font-size: 10px;
-    color: #d2d2d2;
+    color: var(--text);
   }
 
   .preview[data-style='disc'] .preview-list {
@@ -304,13 +304,13 @@
   }
 
   .task-box.checked {
-    background: #4c9ffe;
-    border-color: #4c9ffe;
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .label {
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .actions {
@@ -323,10 +323,10 @@
   .action {
     padding: 6px 10px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
     font-size: 10px;
-    color: #d0d0d0;
+    color: var(--text);
     cursor: pointer;
   }
 </style>

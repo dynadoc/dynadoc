@@ -256,14 +256,7 @@
     const user = authState?.user
     if (!user) return ''
     const full = `${user.firstName || ''} ${user.lastName || ''}`.trim()
-    return (
-      user.displayName ||
-      user.name ||
-      full ||
-      user.username ||
-      user.email ||
-      ''
-    )
+    return user.displayName || user.name || full || user.username || user.email || ''
   }
 
   function currentAuthor() {
@@ -401,9 +394,9 @@
             </span>
             <div class="name-box">
               <span class="u-name">{item.author}</span>
-              <span class="u-time"
-                >{formatTimestamp(item.thread?.[0]?.createdAt || item.createdAt)}</span
-              >
+              <span class="u-time">
+                {formatTimestamp(item.thread?.[0]?.createdAt || item.createdAt)}
+              </span>
             </div>
           </div>
 
@@ -536,27 +529,27 @@
     @apply fill-none stroke-white/10 stroke-1 transition-all duration-300;
   }
   .bezier-line.active {
-    @apply stroke-[var(--color-base-300)] stroke-2 opacity-100;
+    @apply stroke-primary stroke-2 opacity-100;
   }
   .anchor-dot {
     @apply fill-white/20 transition-colors;
   }
   .bezier-line.active + .anchor-dot {
-    @apply fill-[var(--color-base-300)];
+    @apply fill-primary;
   }
 
   /* Card UI - Adobe meets MS Word */
   .ms-card {
-    @apply absolute right-0 w-[270px] bg-[var(--color-base-100)] border border-white/5 
+    @apply absolute right-0 w-[270px] bg-[var(--color-base-100)] border border-[var(--line)] 
            rd-6px flex overflow-hidden pointer-events-auto transition-all duration-200;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
 
   .ms-card.is-hovered {
-    @apply border-white/20 translate-x-[-2px] bg-[#222];
+    @apply border-[var(--line)] translate-x-[-2px] bg-base-200;
   }
   .ms-card.is-active {
-    @apply ring-1 ring-[var(--color-base-300)] bg-[var(--color-base-100)] shadow-2xl z-10;
+    @apply ring-1 ring-[var(--accent)] bg-[var(--color-base-100)] shadow-2xl z-10;
   }
   .ms-card.is-resolved {
     @apply opacity-50 grayscale;
@@ -583,10 +576,10 @@
     @apply flex flex-col leading-none;
   }
   .u-name {
-    @apply text-[11px] font-semibold text-[var(--color-base-content)]/90;
+    @apply text-[11px] font-semibold text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
   }
   .u-time {
-    @apply text-[8px] text-[var(--color-base-content)]/30 uppercase mt-0.5;
+    @apply text-[8px] text-[var(--muted)] uppercase mt-0.5;
   }
 
   .card-actions {
@@ -596,62 +589,62 @@
     @apply opacity-100;
   }
   .card-actions button {
-    @apply size-6 rd-4px flex items-center justify-center text-[10px] text-[var(--color-base-content)]/40 hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
+    @apply size-6 rd-4px flex items-center justify-center text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
   }
   .menu-btn {
-    @apply size-6 rd-4px flex items-center justify-center text-[10px] text-[var(--color-base-content)]/50 hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
+    @apply size-6 rd-4px flex items-center justify-center text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
   }
 
   .comment-menu {
-    @apply w-44 bg-[#171a22] border border-white/10 rd-8px p-1 flex flex-col gap-1 shadow-2xl;
+    @apply w-44 bg-base-200 border border-[var(--line)] rd-8px p-1 flex flex-col gap-1 shadow-2xl;
   }
   .comment-menu button {
-    @apply flex items-center gap-2 px-2 py-1.5 text-[11px] text-[var(--color-base-content)]/70 rd-6px hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]);
+    @apply flex items-center gap-2 px-2 py-1.5 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] rd-6px hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]);
   }
   .comment-menu button.danger {
     @apply text-red-300 hover:(bg-red-500/20 text-red-200);
   }
 
   .comment-content {
-    @apply text-[12px] text-[var(--color-base-content)]/70;
+    @apply text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .text-snippet {
     @apply line-clamp-2 transition-all;
   }
   .text-snippet.expanded {
-    @apply line-clamp-none text-[var(--color-base-content)]/90;
+    @apply line-clamp-none text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
   }
 
   /* Reply System */
   .full-thread {
-    @apply mt-3 pt-3 border-t border-white/5 flex flex-col gap-3;
+    @apply mt-3 pt-3 border-t border-[var(--line)] flex flex-col gap-3;
   }
   .reply-box {
     @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] p-2 rd-6px flex flex-col gap-2;
   }
   .reply-box.is-root {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border border-white/10;
+    @apply bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border border-[var(--line)];
   }
   .reply-meta {
-    @apply flex items-center gap-2 text-[9px] text-[var(--color-base-content)]/50 uppercase tracking-wider;
+    @apply flex items-center gap-2 text-[9px] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] uppercase tracking-wider;
   }
   .reply-author {
-    @apply text-primary/70 font-bold;
+    @apply text-[color-mix(in_srgb,var(--accent-text)_70%,transparent)] font-bold;
   }
   .reply-time {
-    @apply text-[var(--color-base-content)]/30;
+    @apply text-[var(--muted)];
   }
   .reply-chip {
-    @apply ml-auto text-[8px] px-1.5 py-0.5 rd-4px bg-emerald-400/10 text-emerald-300;
+    @apply ml-auto text-[8px] px-1.5 py-0.5 rd-4px bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] text-[var(--accent-text)];
   }
   .reply-body {
-    @apply text-[11px] leading-relaxed text-[var(--color-base-content)]/80;
+    @apply text-[11px] leading-relaxed text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
   .reply-body :global(p) {
     @apply m-0;
   }
   .reply-actions {
-    @apply flex gap-2 text-[9px] text-[var(--color-base-content)]/40;
+    @apply flex gap-2 text-[9px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .reply-actions button {
     @apply hover:text-[var(--color-base-content)] transition-colors;
@@ -662,10 +655,10 @@
 
   .reply-cta {
     @apply flex items-center gap-2 text-[10px] font-800 tracking-widest uppercase text-primary/70
-           hover:text-primary transition-colors;
+           hover:text-[var(--accent-text)] transition-colors;
   }
 
   .thread-count {
-    @apply mt-1 text-[10px] text-primary/60 font-medium flex items-center gap-1;
+    @apply mt-1 text-[10px] text-[color-mix(in_srgb,var(--accent-text)_60%,transparent)] font-medium flex items-center gap-1;
   }
 </style>

@@ -68,8 +68,7 @@
           oninput={(e) => {
             survey.description = e.currentTarget.value
             actions.scheduleSave()
-          }}
-        ></textarea>
+          }}></textarea>
 
         <div class="settings-row">
           <label class="spectrum-checkbox">
@@ -283,7 +282,7 @@
   }
 
   .master-settings {
-    @apply border-l-4 border-l-[var(--color-base-300)];
+    @apply border-l-4 border-l-[var(--accent)];
   }
 
   /* SECTION NAVIGATION TABS */
@@ -298,7 +297,7 @@
   }
 
   .nav-tab.is-active {
-    @apply text-[var(--color-base-300)] border border-[var(--color-base-300)] shadow-sm;
+    @apply text-[var(--accent-text)] border border-[var(--accent)] shadow-sm;
     @apply bg-[var(--theme-overlay-medium)];
   }
 
@@ -308,7 +307,7 @@
 
   .nav-add {
     @apply ml-1 size-8 flex items-center justify-center rd-8px transition-all;
-    @apply text-[var(--theme-text-muted)] hover:bg-[var(--theme-overlay-strong)] hover:text-[var(--color-base-300)];
+    @apply text-[var(--theme-text-muted)] hover:bg-[var(--theme-overlay-strong)] hover:text-[var(--accent-text)];
   }
 
   /* INPUTS & TEXT AREAS */
@@ -335,7 +334,7 @@
 
   .adv-input {
     @apply border rd-8px px-3 py-2.5 text-12px transition-all outline-none;
-    @apply bg-[var(--theme-surface-1)] text-[var(--theme-text-1)] border-[var(--theme-border-subtle)] focus:border-[var(--color-base-300)];
+    @apply bg-[var(--theme-surface-1)] text-[var(--theme-text-1)] border-[var(--theme-border-subtle)] focus:border-[var(--accent)];
   }
 
   /* BUTTONS */
@@ -348,8 +347,8 @@
 
   .add-main-btn {
     @apply flex items-center gap-3 px-6 py-3 rd-12px font-bold text-12px transition-all border;
-    @apply bg-[var(--theme-surface-1)] text-[var(--color-base-300)] border-[var(--color-base-300)];
-    @apply hover:bg-[var(--color-base-300)] hover:text-[var(--theme-elevated-text)] shadow-lg active:scale-95;
+    @apply bg-[var(--theme-surface-1)] text-[var(--accent-text)] border-[var(--accent)];
+    @apply hover:bg-[var(--accent)] hover:text-[var(--accent-on)] shadow-lg active:scale-95;
   }
 
   /* FLOATING RAIL */
@@ -364,7 +363,7 @@
 
   .rail-btn {
     @apply size-11 flex items-center justify-center rd-full transition-all;
-    @apply text-[var(--theme-text-muted)] hover:bg-[var(--color-base-300)] hover:text-[var(--theme-elevated-text)];
+    @apply text-[var(--theme-text-muted)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)];
     @apply active:scale-90 shadow-sm;
   }
 
@@ -380,7 +379,7 @@
 
   .spectrum-checkbox input {
     @apply appearance-none size-4 border-2 rd-5px transition-all cursor-pointer relative;
-    @apply border-[var(--theme-border-subtle)] checked:bg-[var(--color-base-300)] checked:border-[var(--color-base-300)];
+    @apply border-[var(--theme-border-subtle)] checked:bg-[var(--accent)] checked:border-[var(--accent)];
   }
 
   .spectrum-checkbox input:checked::after {

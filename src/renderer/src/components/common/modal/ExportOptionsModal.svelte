@@ -3,9 +3,12 @@
   import { isOverlayMode, sendOverlayAction } from '../../../utils/overlayBridge'
   import { _ } from 'svelte-i18n'
   import { get } from 'svelte/store'
+  import Platform from '../../../libs/platform'
 
   const modal = _$_exportOptionsModal
   const overlay = isOverlayMode()
+  // The browser's own dialog comes next, and only there can pages be chosen.
+  const isWeb = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web
 
   let preset = $state<'web' | 'print' | 'high'>('print')
   let selectionOnly = $state(false)
@@ -21,7 +24,9 @@
       pageRanges = ''
       watermarkEnabled = Boolean($modal.isSecured)
       const t = get(_)
-      watermarkText = $modal.documentName ? `${$modal.documentName} • ${t('Secured')}` : t('Secured')
+      watermarkText = $modal.documentName
+        ? `${$modal.documentName} • ${t('Secured')}`
+        : t('Secured')
       pictureFormat = 'png'
     }
   })
@@ -45,9 +50,11 @@
 </script>
 
 {#if $modal.open}
-  <div class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center">
+  <div
+    class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center"
+  >
     <div
-      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-white/10 shadow-2xl p-6"
+      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-[var(--line)] shadow-2xl p-6"
       role="dialog"
       aria-modal="true"
       aria-label={$modal.title || $_('Export Options')}
@@ -77,7 +84,9 @@
 
       <div class="space-y-4">
         <div>
-          <div class="text-[11px] uppercase tracking-widest text-base-content/40 mb-2">{$_('Preset')}</div>
+          <div class="text-[11px] uppercase tracking-widest text-base-content/40 mb-2">
+            {$_('Preset')}
+          </div>
           <div class="grid grid-cols-3 gap-2">
             <button
               class="btn btn-sm"
@@ -130,12 +139,18 @@
           <div class="grid grid-cols-2 gap-4">
             <div>
               <div class="text-[11px] text-base-content/50 mb-1">{$_('Page ranges')}</div>
-              <input
-                class="input input-sm input-bordered w-full bg-base-800 text-base-content"
-                placeholder={$_('1-3,5')}
-                bind:value={pageRanges}
-                disabled={selectionOnly}
-              />
+              {#if isWeb}
+                <p class="text-[11px] leading-8 text-base-content/70">
+                  {$_("Choose them in your browser's print dialog.")}
+                </p>
+              {:else}
+                <input
+                  class="input input-sm input-bordered w-full bg-base-800 text-base-content"
+                  placeholder={$_('1-3,5')}
+                  bind:value={pageRanges}
+                  disabled={selectionOnly}
+                />
+              {/if}
             </div>
             <div>
               <div class="text-[11px] text-base-content/50 mb-1">{$_('Watermark text')}</div>

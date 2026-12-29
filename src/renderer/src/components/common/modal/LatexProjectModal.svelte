@@ -348,12 +348,12 @@
     class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center"
   >
     <div
-      class="bg-base-100 modal-card w-[1100px] max-w-[95vw] h-[80vh] bg-base-100 text-base-content rounded-xl border border-white/10 shadow-2xl flex flex-col"
+      class="bg-base-100 modal-card w-[1100px] max-w-[95vw] h-[80vh] bg-base-100 text-base-content rounded-xl border border-[var(--line)] shadow-2xl flex flex-col"
       role="dialog"
       aria-modal="true"
       aria-label={$_('LaTeX Project')}
     >
-      <header class="px-5 py-3 border-b border-white/10 flex items-center justify-between">
+      <header class="px-5 py-3 border-b border-[var(--line)] flex items-center justify-between">
         <div>
           <div class="text-[13px] uppercase tracking-[0.2em] text-base-content/40">
             {$_('LaTeX Project')}
@@ -365,14 +365,14 @@
         <div class="flex items-center gap-2">
           <label
             class="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em]"
-            class:text-base-300={autoSaveEnabled}
+            class:text-[var(--accent-text)]={autoSaveEnabled}
             class:text-base-content={!autoSaveEnabled}
           >
             <input
               type="checkbox"
               class="toggle toggle-xs"
               bind:checked={autoSaveEnabled}
-              class:text-base-300={autoSaveEnabled}
+              class:text-[var(--accent-text)]={autoSaveEnabled}
               class:text-base-content={!autoSaveEnabled}
             />
             <span>{$_('Autosave')}</span>
@@ -404,7 +404,7 @@
       </header>
 
       <div class="flex-1 grid grid-cols-[260px_1fr_280px] gap-0 overflow-hidden">
-        <aside class="border-r border-white/10 p-3 overflow-auto">
+        <aside class="border-r border-[var(--line)] p-3 overflow-auto">
           <div class="text-[10px] uppercase tracking-widest text-base-content/40 mb-2">
             {$_('Files')}
           </div>
@@ -466,13 +466,13 @@
             </div>
           {/if}
         </section>
-        <aside class="border-l border-white/10 p-3 overflow-auto flex flex-col gap-4">
+        <aside class="border-l border-[var(--line)] p-3 overflow-auto flex flex-col gap-4">
           <div>
             <div class="text-[10px] uppercase tracking-widest text-base-content/40 mb-2">
               {$_('Live Math Preview')}
             </div>
             <div
-              class="max-h-[50px] max-w-[50px] text-[12px] text-base-content/70 bg-black/20 border border-white/10 rounded-md p-3 min-h-[120px]"
+              class="max-h-[50px] max-w-[50px] text-[12px] text-base-content/70 bg-black/20 border border-[var(--line)] rounded-md p-3 min-h-[120px]"
             >
               {@html previewHtml}
             </div>
@@ -496,7 +496,7 @@
         </aside>
       </div>
 
-      <footer class="px-5 py-3 border-t border-white/10 text-[10px] text-base-content/40">
+      <footer class="px-5 py-3 border-t border-[var(--line)] text-[10px] text-base-content/40">
         {$_(
           'Tip: keep this modal open while editing, and compile on demand to avoid file-lock conflicts.'
         )}

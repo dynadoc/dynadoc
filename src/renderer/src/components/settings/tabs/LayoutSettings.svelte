@@ -13,9 +13,15 @@
     <ToggleSwitch checked />
   </SettingRow>
   <SettingRow title={$_('Grid size')} description={$_('Sets the base spacing for snapping.')}>
-    <SelectField bind:value={defaultGrid} options={[ $_('4px'), $_('8px'), $_('12px'), $_('16px'), $_('24px') ]} />
+    <SelectField
+      bind:value={defaultGrid}
+      options={[$_('4px'), $_('8px'), $_('12px'), $_('16px'), $_('24px')]}
+    />
   </SettingRow>
-  <SettingRow title={$_('Smart guides')} description={$_('Show dynamic alignment guides while dragging.')}>
+  <SettingRow
+    title={$_('Smart guides')}
+    description={$_('Show dynamic alignment guides while dragging.')}
+  >
     <ToggleSwitch checked />
   </SettingRow>
 </section>
@@ -28,18 +34,24 @@
   >
     <ToggleSwitch />
   </SettingRow>
-  <SettingRow title={$_('Sticky toolbars')} description={$_('Keep top toolbars visible during scroll.')}>
+  <SettingRow
+    title={$_('Sticky toolbars')}
+    description={$_('Keep top toolbars visible during scroll.')}
+  >
     <ToggleSwitch checked />
   </SettingRow>
 </section>
 
 <section>
   <h3>{$_('Multi-Page Layout')}</h3>
-  <SettingRow title={$_('Continuous pages')} description={$_('Show continuous flow instead of page-by-page.')}>
+  <SettingRow
+    title={$_('Continuous pages')}
+    description={$_('Show continuous flow instead of page-by-page.')}
+  >
     <ToggleSwitch checked />
   </SettingRow>
   <SettingRow title={$_('Page gap')} description={$_('Space between pages in editing mode.')}>
-    <SelectField value={$_('Medium')} options={[ $_('Compact'), $_('Medium'), $_('Large') ]} />
+    <SelectField value={$_('Medium')} options={[$_('Compact'), $_('Medium'), $_('Large')]} />
   </SettingRow>
 </section>
 
@@ -52,7 +64,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

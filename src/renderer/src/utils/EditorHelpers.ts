@@ -50,6 +50,7 @@ import {
 } from '../models/Document'
 import Utils from './Utils'
 import { pickUniqueName } from './uniqueName'
+import { queueFileWrite } from './fileWriteQueue'
 import SecurityHelpers from './SecurityHelpers'
 // import { CustomProgrammingStyleCommentExtension } from '../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension';
 // import { CustomSecuredContentExtension } from '../extensions/tiptap/CustomSecuredContentExtension/CustomSecuredContentExtension';
@@ -2392,20 +2393,8 @@ export default class EditorHelpers {
     content: string | Buffer | Uint8Array = '',
     encoding?: string
   ) {
-    // public static writeFileEnsuringDir(filePath: string, content: string | Buffer | Uint8Array = "", encoding: string = "utf8") {
-    const safePath = EditorHelpers.normalizePathForPlatform(filePath)
-    if (!safePath) return
-    const parentDir = nodeApi.path.dirname(safePath)
-    void (async () => {
-      if (parentDir && parentDir !== '.') {
-        await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
-      }
-      if (encoding) {
-        await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-      } else {
-        await nodeApi.fsPromises.writeFile(safePath, content)
-      }
-    })().catch((error) => {
+    // Does not wait for the write; the ones of a same file still run in order.
+    EditorHelpers.writeFileEnsuringDirAsync(filePath, content, encoding).catch((error) => {
       console.error('writeFileEnsuringDir failed:', error)
     })
   }
@@ -2418,20 +2407,19 @@ export default class EditorHelpers {
     const safePath = EditorHelpers.normalizePathForPlatform(filePath)
     if (!safePath) return
     const parentDir = nodeApi.path.dirname(safePath)
-    if (parentDir && parentDir !== '.') {
-      try {
-        await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
-      } catch (error) {
-        // Not fatal: a file chosen in a dialog is granted without its folder,
-        // which exists anyway. When it does not, the write below fails and says so.
-        console.warn('writeFileEnsuringDirAsync: folder not created', error)
+    await queueFileWrite(safePath, async () => {
+      if (parentDir && parentDir !== '.') {
+        try {
+          await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
+        } catch (error) {
+          // Not fatal: a file chosen in a dialog is granted without its folder,
+          // which exists anyway. When it does not, the write below fails and says so.
+          console.warn('writeFileEnsuringDirAsync: folder not created', error)
+        }
       }
-    }
-    if (encoding) {
-      await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-      return
-    }
-    await nodeApi.fsPromises.writeFile(safePath, content)
+      if (encoding) await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+      else await nodeApi.fsPromises.writeFile(safePath, content)
+    })
   }
 
   /**

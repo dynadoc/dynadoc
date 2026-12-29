@@ -1,4 +1,5 @@
 {
+  "documentReplacedOutside": "“{name}” was changed outside Dynadoc, so the new file was loaded. Unsaved edits, if any, are kept in its versions.",
   "(truncated)": "(truncated)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "- Keep secure (.sddoc) copies for sensitive drafts",
   "- Restrict locale export for confidential documents": "- Restrict locale export for confidential documents",
@@ -1033,7 +1034,8 @@
   "Optional description": "Optional description",
   "HIDE_RESOLVED": "HIDE_RESOLVED",
   "Autosave": "Autosave",
-  "Expired documents are deleted on open; audit metadata is kept without content.": "Expired documents are deleted on open; audit metadata is kept without content.",
+  "Expired documents can no longer be opened. The file itself is not deleted.": "Expired documents can no longer be opened. The file itself is not deleted.",
+  "Without a password this is a visual effect only: the text stays readable inside the file.": "Without a password this is a visual effect only: the text stays readable inside the file.",
   "The audio file could not be found.": "The audio file could not be found.",
   "Apply now": "Apply now",
   "Compile": "Compile",
@@ -1077,6 +1079,7 @@
   "Sign in to share documents and manage access.": "Sign in to share documents and manage access.",
   "Select at least one worksheet to export.": "Select at least one worksheet to export.",
   "Baseline": "Baseline",
+  "Selected version": "Selected version",
   "Audit Trails": "Audit Trails",
   "Revoke": "Revoke",
   "End Meeting": "End Meeting",
@@ -1257,7 +1260,6 @@
   "Video missing": "Video missing",
   "Live Math Preview": "Live Math Preview",
   "Open file": "Open file",
-  "Delete file on expiration": "Delete file on expiration",
   "No spreadsheet selected": "No spreadsheet selected",
   "Document Security": "Document Security",
   "P": "P",
@@ -1808,5 +1810,15 @@
   "Fewer options": "Fewer options",
   "New variable…": "New variable…",
   "Please enter a variable name.": "Please enter a variable name.",
-  "Update and insert": "Update and insert"
+  "Update and insert": "Update and insert",
+  "Add a language": "Add a language",
+  "Add a language…": "Add a language…",
+  "Default value": "Default value",
+  "Document language": "Document language",
+  "Formulas and spreadsheet cells always use the default value.": "Formulas and spreadsheet cells always use the default value.",
+  "Languages of this document": "Languages of this document",
+  "Not set (default values)": "Not set (default values)",
+  "Remove the value in {language}": "Remove the value in {language}",
+  "Value in {language}": "Value in {language}",
+  "Values per language": "Values per language"
 }

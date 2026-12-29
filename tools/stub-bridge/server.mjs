@@ -42,8 +42,8 @@
  *                       call (default: <root>.failures)
  */
 
+import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
-import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -106,10 +106,7 @@ function localPath(remotePath) {
     // Logged like every other refusal, and more loudly than most: this is the
     // one refusal that protects something, so it must not be the quiet one.
     console.error(`refused  path escape: ${remotePath}`)
-    throw new StubError(
-      refusal(`path "${remotePath}" escapes the stub root and was refused`),
-      400
-    )
+    throw new StubError(refusal(`path "${remotePath}" escapes the stub root and was refused`), 400)
   }
   return resolved
 }
@@ -559,27 +556,99 @@ const channels = {
     return channels['fs:readdir']([payload.path ?? ''])
   },
 
-  /** Streams the file with a content type, for the client's asset loader. */
+  /**
+   * Sends the file with a content type, for the client's asset loader.
+   *
+   * The file is read whole before the headers go out. The app can write it at
+   * the same moment: a size read first, then a stream, could send more bytes
+   * than announced, and that broken answer stops the dev and preview servers
+   * that proxy this one.
+   */
   'fs:serveAsset': async (args, { response }) => {
     const target = localPath(requirePath(args))
     const stats = await fs.stat(target)
     if (stats.isDirectory()) {
       throw new StubError(refusal('fs:serveAsset was given a directory'), 400)
     }
+    const data = await fs.readFile(target)
     const type = MIME_TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream'
     response.writeHead(200, {
       ...corsHeaders(),
       'Content-Type': type,
-      'Content-Length': String(stats.size)
+      'Content-Length': data.length
     })
-    await new Promise((resolve, reject) => {
-      const stream = createReadStream(target)
-      stream.on('error', reject)
-      stream.on('end', resolve)
-      stream.pipe(response)
-    })
+    response.end(data)
     return { handled: true }
   }
+}
+
+// --- file history ---------------------------------------------------------
+// As the bridge keeps it: a marker `.<name>.<uuid>` beside the file, and under
+// home/.history/<uuid> a ledger and the content of each version.
+
+const RECORDED = new Set(['.html', '.htm', '.json', '.css', '.js', '.md', '.txt', '.csv', '.xml'])
+const historyOf = (uuid) => `home/.history/${requireSegment(uuid)}`
+const snapshotOf = (uuid, entry) => `${historyOf(uuid)}/${entry.timestamp}/snapshot/${entry.path}`
+
+function requireSegment(value) {
+  if (/^[\w.:-]+$/.test(String(value)) && !String(value).startsWith('.')) return value
+  throw new StubError('invalid uuid or timestamp', 400)
+}
+
+const readLedger = async (uuid) =>
+  JSON.parse(
+    await fs.readFile(localPath(`${historyOf(uuid)}/ledger.json`), 'utf8').catch(() => '[]')
+  )
+
+async function recordFile(uuid, remote) {
+  const ledger = await readLedger(uuid)
+  const data = await fs.readFile(localPath(remote))
+  const checksum = createHash('sha256').update(data).digest('hex')
+  if (ledger.at(-1)?.checksum === checksum) return false
+  const base_checksum = ledger.at(-1)?.checksum ?? ''
+  const timestamp = new Date().toISOString()
+  const entry = { timestamp, path: remote, checksum, base_checksum, size: data.length }
+  await channels['fs:writeFile']([snapshotOf(uuid, entry), data.toString('base64'), 'base64'])
+  const json = JSON.stringify([...ledger, entry], null, 2)
+  await channels['fs:writeFile']([`${historyOf(uuid)}/ledger.json`, json, 'utf-8'])
+  return true
+}
+
+channels['sync:commit'] = async (args) => {
+  const root = normalizeRemotePath(args[0]?.cachePath)
+  const names = await fs.readdir(localPath(root), { recursive: true }).catch(() => [])
+  if (!root || !names.includes('index.html')) {
+    throw new StubError('this folder does not hold a document', 400)
+  }
+  const files = names.filter((name) => !/(^|\/)\./.test(name) && RECORDED.has(path.extname(name)))
+  let synced = 0
+  for (const name of files) {
+    const prefix = path.join(path.dirname(name), `.${path.basename(name)}.`)
+    let uuid = names.find((other) => other.startsWith(prefix))?.slice(prefix.length)
+    if (!uuid) {
+      uuid = randomUUID()
+      await channels['fs:writeFile']([`${root}/${prefix}${uuid}`, uuid, 'utf-8'])
+    }
+    if (await recordFile(uuid, `${root}/${name}`)) synced++
+  }
+  return { ok: true, data: { synced, total: files.length } }
+}
+
+channels['sync:history'] = async (args) => {
+  const { uuid } = args[0] ?? {}
+  const items = await readLedger(uuid)
+  return { ok: true, items: items.map((e) => ({ ...e, snapshot: snapshotOf(uuid, e) })) }
+}
+
+channels['sync:rollback'] = async (args) => {
+  const { uuid, timestamp } = args[0] ?? {}
+  const remote = normalizeRemotePath(args[0]?.path)
+  const entry = (await readLedger(uuid)).find((e) => e.timestamp === timestamp)
+  if (!entry) throw new StubError('this version of the file was not found', 400)
+  const data = await fs.readFile(localPath(snapshotOf(uuid, entry)))
+  await recordFile(uuid, remote)
+  await fs.writeFile(localPath(remote), data)
+  return { ok: true }
 }
 
 // Aliases, exactly as the bridge groups them in one case each.

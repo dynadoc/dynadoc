@@ -1,10 +1,10 @@
 {
   "name": "dynadoc",
   "version": "1.5.1",
-  "description": "A dynamic document processor (An Electron application with Svelte and TypeScript)",
+  "description": "Open-source document editor and office suite: rich text, spreadsheets, slides, forms and design in one document",
   "main": "./out/main/index.js",
   "author": "Dashmake Inc.",
-  "homepage": "https://dashmake.com",
+  "homepage": "https://dynadoc.dashmake.com",
   "scripts": {
     "format": "prettier --plugin prettier-plugin-svelte --write .",
     "lint": "eslint \"**/*.{js,jsx,cjs,mjs,ts,tsx,cts,mts,svelte}\" --fix",
@@ -62,6 +62,7 @@
     "test:smoke:context-menu-callers": "node tests/smoke/context-menu-callers.test.mjs",
     "test:smoke:pagination": "node tests/smoke/pagination.test.mjs",
     "test:smoke:ddocify-save": "node tests/smoke/ddocify-save.test.mjs",
+    "test:smoke:document-safety": "node tests/smoke/document-safety.test.mjs",
     "test:smoke:save-shortcut": "node tests/smoke/save-shortcut.test.mjs",
     "test:smoke:boot-recovery": "node tests/smoke/boot-recovery.test.mjs",
     "test:smoke:open-local-files": "node tests/smoke/open-local-files.test.mjs",
@@ -75,8 +76,9 @@
     "test:smoke:history-shortcut": "node tests/smoke/history-shortcut.test.mjs",
     "test:smoke:find-replace": "node tests/smoke/find-replace.test.mjs",
     "test:smoke:variable-search": "node tests/smoke/variable-search.test.mjs",
+    "test:smoke:file-write-queue": "node tests/smoke/file-write-queue.test.mjs",
     "test:security:crypto": "node tests/security/chunked-crypto.test.mjs",
-    "test:ci": "npm run test:smoke:preload && npm run test:smoke:fs-policy && npm run test:smoke:asset-protocol && npm run test:smoke:sheet-variables && npm run test:smoke:variable-format && npm run test:smoke:sheet-ref-loading && npm run test:smoke:variable-menu && npm run test:smoke:variable-lookup-io && npm run test:smoke:editor-mode-bar && npm run test:smoke:slides && npm run test:smoke:pptx && npm run test:smoke:html-style-set-content && npm run test:smoke:design-canvas && npm run test:smoke:context-menu-callers && npm run test:smoke:pagination && npm run test:smoke:ddocify-save && npm run test:smoke:save-shortcut && npm run test:smoke:boot-recovery && npm run test:smoke:open-local-files && npm run test:smoke:xlsx-import-fidelity && npm run test:smoke:spreadsheet-import-plan && npm run test:smoke:slideshow-window && npm run test:smoke:asset-root && npm run test:smoke:sheet-save-guard && npm run test:smoke:sheet-initial-selection && npm run test:smoke:text-match && npm run test:smoke:history-shortcut && npm run test:smoke:find-replace && npm run test:smoke:variable-search && npm run test:security:crypto",
+    "test:ci": "npm run test:smoke:preload && npm run test:smoke:fs-policy && npm run test:smoke:asset-protocol && npm run test:smoke:sheet-variables && npm run test:smoke:variable-format && npm run test:smoke:sheet-ref-loading && npm run test:smoke:variable-menu && npm run test:smoke:variable-lookup-io && npm run test:smoke:editor-mode-bar && npm run test:smoke:slides && npm run test:smoke:pptx && npm run test:smoke:html-style-set-content && npm run test:smoke:design-canvas && npm run test:smoke:context-menu-callers && npm run test:smoke:pagination && npm run test:smoke:ddocify-save && npm run test:smoke:document-safety && npm run test:smoke:save-shortcut && npm run test:smoke:boot-recovery && npm run test:smoke:open-local-files && npm run test:smoke:xlsx-import-fidelity && npm run test:smoke:spreadsheet-import-plan && npm run test:smoke:slideshow-window && npm run test:smoke:asset-root && npm run test:smoke:sheet-save-guard && npm run test:smoke:sheet-initial-selection && npm run test:smoke:text-match && npm run test:smoke:history-shortcut && npm run test:smoke:find-replace && npm run test:smoke:variable-search && npm run test:smoke:file-write-queue && npm run test:security:crypto",
     "check:file-urls": "node scripts/find-file-url-sites.mjs",
     "ci:check": "npm run check:cycles && npm run typecheck",
     "prepare": "husky"
@@ -182,7 +184,7 @@
     "ai": "^7.0.52",
     "antd": "^6.5.3",
     "assert": "^2.1.0",
-    "axios": "^1.19.0",
+    "axios": "^1.22.0",
     "buffer": "^6.0.3",
     "canvas": "^3.2.3",
     "canvaskit-wasm": "^0.41.1",
@@ -190,7 +192,7 @@
     "cbor2": "^2.3.0",
     "chokidar": "^5.0.0",
     "crypto-js": "^4.2.0",
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.0",
     "dree": "^5.1.5",
     "echarts": "^6.1.0",
     "electron-store": "^11.0.2",
@@ -339,7 +341,19 @@
     "happy-dom": "^21.0.4",
     "@xmldom/xmldom@^0.9.0": "^0.9.12",
     "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+    "tar": "^8.0.2",
+    "node-gyp": "^13.2.0",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    },
+    "app-builder-lib": {
+      "semver@^7.0.0": "^7.8.6"
+    },
+    "monaco-editor": {
+      "dompurify": "$dompurify"
+    },
     "exceljs": {
+      "unzipper": "$unzipper",
       "uuid": "^11.1.1"
     },
     "@fortune-sheet/core": {

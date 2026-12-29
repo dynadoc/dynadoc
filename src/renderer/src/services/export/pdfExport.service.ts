@@ -6,6 +6,8 @@ import Platform from '../../libs/platform'
 import type { Editor } from '@tiptap/core'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 
+import { setUpPrint } from './printSetup'
+
 import { Previewer } from 'pagedjs'
 
 let _generator: UnoGenerator | null = null
@@ -28,6 +30,7 @@ interface ExportOptions {
   outputPath?: string
   fileName?: string
   title?: string
+  selectionOnly?: boolean
   watermarkText?: string
   watermarkOpacity?: number
   watermarkSize?: number
@@ -705,6 +708,37 @@ function collectCSSVariables(): string {
 }
 
 /**
+ * Opens the browser's print dialog, which saves a PDF, on the live document.
+ *
+ * The same page and the same print styles as on desktop. A server cannot do
+ * this: it does not have the page, and was sent its size alone.
+ */
+function printInBrowser(
+  size: { width: number; height: number },
+  margins: { top: number; bottom: number; left: number; right: number },
+  fileName: string,
+  onDone: () => void
+): void {
+  const style = document.createElement('style')
+  const { top, right, bottom, left } = margins
+  style.textContent = `@page { size: ${size.width}in ${size.height}in; margin: ${top}in ${right}in ${bottom}in ${left}in; }`
+  document.head.append(style)
+  // Browsers suggest the page's title as the file name.
+  const title = document.title
+  document.title = fileName.replace(/\.pdf$/i, '')
+  window.addEventListener(
+    'afterprint',
+    () => {
+      style.remove()
+      document.title = title
+      onDone()
+    },
+    { once: true }
+  )
+  window.print()
+}
+
+/**
  * High-Fidelity Tiptap to PDF Export
  *
  * Prints the LIVE rendered DOM directly via event.sender.printToPDF().
@@ -756,7 +790,8 @@ export async function exportTiptapToPdf(options: ExportOptions) {
       width: toInches(pageWpx),
       height: toInches(pageHpx)
     },
-    margins
+    margins,
+    pageRanges: options.printOptions?.pageRanges
   }
 
   if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop) {
@@ -775,20 +810,32 @@ export async function exportTiptapToPdf(options: ExportOptions) {
     }
     if (!outputPath) return null
 
-    await api.exportToPDF(
-      {
-        printFromSender: true,
-        pageWidth: pageWpx,
-        pageHeight: pageHpx,
-        printOptions,
-        fileName: suggestedName
-      },
-      outputPath
-    )
+    const restore = setUpPrint(options.editor, options)
+    try {
+      await api.exportToPDF(
+        {
+          printFromSender: true,
+          pageWidth: pageWpx,
+          pageHeight: pageHpx,
+          printOptions,
+          fileName: suggestedName
+        },
+        outputPath
+      )
+    } finally {
+      restore()
+    }
     return outputPath
   }
 
-  // Web / non-desktop fallback
+  if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+    const { width, height } = printOptions.pageSize
+    const size = printOptions.landscape ? { width: height, height: width } : { width, height }
+    printInBrowser(size, margins, suggestedName, setUpPrint(options.editor, options))
+    return suggestedName
+  }
+
+  // Mobile
   await api.exportToPDF({
     printFromSender: true,
     pageWidth: pageWpx,
@@ -847,7 +894,7 @@ function serializeEditorDom(
         if (selector) {
           // Process nodes backwards using Array.from to prevent live DOM collection updates from breaking the index
           Array.from(clone.querySelectorAll<HTMLElement>(selector)).forEach((nodeItem) => {
-            ext.config.toStaticHTML(nodeItem)
+            ext.config.toStaticHTML(nodeItem, ext.options)
           })
         }
       }

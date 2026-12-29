@@ -168,13 +168,12 @@
   }
 
   :global(.tippy-arrow) {
-    color: var(--bg-[var(--color-base-300)]) !important;
+    color: var(--panel) !important;
   }
 
   .command-palette-hud {
-    background: rgba(30, 30, 30, 0.85);
-    backdrop-filter: blur(40px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 16px;
     box-shadow:
       0 30px 60px -12px rgba(0, 0, 0, 0.5),

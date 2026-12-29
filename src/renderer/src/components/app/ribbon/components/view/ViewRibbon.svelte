@@ -3,7 +3,10 @@
 
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group } from '../utils/utils'
-  import { GenericFormattingComponentMap, GenericFormatingEditorCommands } from '../../../../common/actions/formatting'
+  import {
+    GenericFormattingComponentMap,
+    GenericFormatingEditorCommands
+  } from '../../../../common/actions/formatting'
   import { _$_ribbonContext } from '../../../../../stores/ribbon.store'
   import { createExcelItemSafe, createTableItem } from '../excel/utils/excelRibbonUtils'
 
@@ -21,7 +24,10 @@
     items: RibbonItem[]
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -128,11 +134,19 @@
         <div class="editor-group-body">
           <div class="editor-toggle">
             <label>
-              <input type="checkbox" bind:checked={showRuler} on:change={() => GenericFormatingEditorCommands.toggleRuler(showRuler)} />
+              <input
+                type="checkbox"
+                bind:checked={showRuler}
+                on:change={() => GenericFormatingEditorCommands.toggleRuler(showRuler)}
+              />
               <span>{_('Ruler')}</span>
             </label>
             <label>
-              <input type="checkbox" bind:checked={showMarkup} on:change={() => GenericFormatingEditorCommands.toggleMarkup(showMarkup)} />
+              <input
+                type="checkbox"
+                bind:checked={showMarkup}
+                on:change={() => GenericFormatingEditorCommands.toggleMarkup(showMarkup)}
+              />
               <span>{_('Markup')}</span>
             </label>
             <label>
@@ -144,11 +158,19 @@
               <span>{_('Table Gridlines')}</span>
             </label>
             <label>
-              <input type="checkbox" bind:checked={showTaskWindow} on:change={() => GenericFormatingEditorCommands.toggleTaskWindow()} />
+              <input
+                type="checkbox"
+                bind:checked={showTaskWindow}
+                on:change={() => GenericFormatingEditorCommands.toggleTaskWindow()}
+              />
               <span>{_('Task Window')}</span>
             </label>
             <label>
-              <input type="checkbox" bind:checked={showGridlines} on:change={() => GenericFormatingEditorCommands.toggleGridlines(showGridlines)} />
+              <input
+                type="checkbox"
+                bind:checked={showGridlines}
+                on:change={() => GenericFormatingEditorCommands.toggleGridlines(showGridlines)}
+              />
               <span>{_('Gridlines')}</span>
             </label>
           </div>
@@ -215,14 +237,14 @@
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     text-align: center;
   }
 
   .editor-separator {
     width: 1px;
     height: 46px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .editor-toggle {
@@ -230,7 +252,7 @@
     align-items: center;
     gap: 12px;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
+    color: var(--text);
   }
 
   .editor-toggle label {

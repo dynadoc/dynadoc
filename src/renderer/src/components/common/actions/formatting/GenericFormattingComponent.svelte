@@ -17,7 +17,6 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-
   import { onMount } from 'svelte'
   import type { ComponentType, SvelteComponent } from 'svelte'
 
@@ -206,7 +205,10 @@
 
       // 1. Check if the mark/node is active
       let active = false
-      if (name && ['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript'].includes(name)) {
+      if (
+        name &&
+        ['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript'].includes(name)
+      ) {
         active = resolveTextStyleActive(name)
       } else if (!name) {
         active = editor.isActive(attrs || {})
@@ -444,7 +446,7 @@
     if (!__disabled) __onClick(e)
   }}
   disabled={__disabled}
-  class:bg-blue-500={_isActive}
+  class:bg-primary={_isActive}
   class:text-base-content={_isActive}
   class:is-active={_isActive}
 

@@ -21,6 +21,7 @@
   //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
   // const fs = nodeApi?.fs
   // const path = nodeApi?.path
+  import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import { Editor, generateHTML } from '@tiptap/core'
   import Collaboration from '@tiptap/extension-collaboration'
@@ -819,37 +820,41 @@
   const pendingCount = $derived(Math.max(0, totalCount - translatedCount))
 </script>
 
-<div class="flex flex-col h-full bg-base-100 text-#f5f5f5 font-sans overflow-hidden">
-  <header class="h-10 px-5 flex items-center justify-between bg-#252525 border-b border-white/8">
-    <div class="flex items-center gap-3 text-[11px] tracking-[0.05em] uppercase text-#999">
+<div class="flex flex-col h-full bg-base-100 text-base-content font-sans overflow-hidden">
+  <header
+    class="app-component-no-print h-10 px-5 flex items-center justify-between bg-base-200 border-b border-[var(--line)]"
+  >
+    <div
+      class="flex items-center gap-3 text-[11px] tracking-[0.05em] uppercase text-[var(--muted)]"
+    >
       <div
         class="w-1.5 h-1.5 rounded-full shadow-[0_0_8px] transition-all duration-500"
         class:bg-green-400={!isSaving}
         class:shadow-green-400={!isSaving}
-        class:bg-blue-500={isSaving}
+        class:bg-primary={isSaving}
         class:shadow-blue-500={isSaving}
         class:animate-pulse={isSaving}
       ></div>
       <span>{lastSyncLabel}</span>
-      <span class="text-base-content/20">•</span>
+      <span class="text-[var(--muted)]">•</span>
       <span class="text-base-content/40">
         {progress}% {$_('Translated')}
       </span>
-      <span class="text-base-content/20">•</span>
+      <span class="text-[var(--muted)]">•</span>
       <span class="text-base-content/40">
         {translatedCount}/{totalCount}
         {$_('blocks')}
       </span>
       {#if pendingCount > 0}
-        <span class="text-base-content/20">•</span>
-        <span class="text-amber-300/80">{pendingCount} {$_('remaining')}</span>
+        <span class="text-[var(--muted)]">•</span>
+        <span class="text-amber-500">{pendingCount} {$_('remaining')}</span>
       {/if}
     </div>
 
     <div
       class="w-40 h-1 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-full overflow-hidden"
     >
-      <div class="h-full bg-blue-600 transition-all duration-500" style="width: {progress}%"></div>
+      <div class="h-full bg-primary transition-all duration-500" style="width: {progress}%"></div>
     </div>
   </header>
 
@@ -857,8 +862,8 @@
 
   {#if popupVisible}
     <div
-      class="fixed z-1000 pointer-events-none p-4 w-80 rounded-xl border border-white/10
-             bg-[rgba(45,45,45,0.85)] backdrop-blur-20px shadow-2xl transition-transform duration-200"
+      class="fixed z-1000 pointer-events-none p-4 w-80 rounded-xl border border-[var(--line)]
+             bg-[var(--panel)] shadow-2xl transition-transform duration-200"
       style="left: {popupPos.x}px; top: {popupPos.y}px; transform: translate(20px, 20px);"
     >
       <div class="flex justify-between items-center mb-2">
@@ -867,15 +872,15 @@
         >
           {$_('Source Text')}
         </span>
-        <span class="text-[10px] text-blue-400">{$_('⌘ Click to Copy')}</span>
+        <span class="text-[10px] text-[var(--accent-text)]">{$_('⌘ Click to Copy')}</span>
       </div>
 
       <div class="text-[13px] leading-relaxed text-base-content/80 max-h-40 overflow-y-auto">
-        {@html hoveredOriginal}
+        {@html sanitizeDocumentHtml(hoveredOriginal)}
       </div>
 
       <div
-        class="mt-3 pt-3 border-t border-white/5 flex items-center gap-2 text-[10px] text-base-content/30 italic"
+        class="mt-3 pt-3 border-t border-[var(--line)] flex items-center gap-2 text-[10px] text-[var(--muted)] italic"
       >
         <div class="i-ph-sparkle-fill w-3 h-3"></div>
         <span>{$_('Contextual AI ghostwriting active')}</span>
@@ -898,7 +903,7 @@
 
   /* Smooth transition when translation starts */
   :global(.ProseMirror [data-needs-translation='true']:focus-within) {
-    @apply border-l-blue-600 bg-transparent!;
+    @apply border-l-[var(--accent)] bg-transparent!;
     color: inherit;
   }
 

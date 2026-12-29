@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { createEventDispatcher, onMount } from 'svelte'
@@ -38,7 +36,7 @@
 
   const isDateFormat = (format: string) => /[ymdhHs]/.test(format)
   const isCurrencyFormat = (format: string): boolean =>
-  /\$|€|£|¥|₹|₩|₽|₺|฿|₫|Rp|C\$|A\$|CHF|\bAccounting\b|_\("\$"\)/.test(format);
+    /\$|€|£|¥|₹|₩|₽|₺|฿|₫|Rp|C\$|A\$|CHF|\bAccounting\b|_\("\$"\)/.test(format)
 
   const addLocaleTag = (format: string, code: string) => {
     if (!format || !code) return format
@@ -277,17 +275,19 @@
   <div class="adobe-modal-backdrop" onclick={() => (showModal = false)}>
     <div class="adobe-modal" onclick={(e) => e.stopPropagation()}>
       <header class="adobe-modal-header">
-        <span class="text-[11px] font-800 uppercase tracking-[0.2em] text-base-content/50"
-          >{$_('Format Cells')}</span
-        >
-        <button class="close-x" onclick={() => (showModal = false)}
-          ><i class="ph-light ph-x"></i></button
-        >
+        <span class="text-[11px] font-800 uppercase tracking-[0.2em] text-base-content/50">
+          {$_('Format Cells')}
+        </span>
+        <button class="close-x" onclick={() => (showModal = false)}>
+          <i class="ph-light ph-x"></i>
+        </button>
       </header>
 
       <div class="adobe-modal-content">
         <aside class="category-sidebar">
-          <div class="text-[9px] font-900 text-base-content/20 uppercase mb-2 px-2">{$_('Category')}</div>
+          <div class="text-[9px] font-900 text-[var(--muted)] uppercase mb-2 px-2">
+            {$_('Category')}
+          </div>
           <nav class="category-nav">
             {#each VariableManipulatorUtils.FORMAT_CATEGORIES as cat}
               <button
@@ -318,7 +318,9 @@
                     <option value={locale.code}>{locale.label}</option>
                   {/each}
                 </select>
-                <label class="flex items-center gap-2 cursor-pointer text-[11px] text-base-content/60">
+                <label
+                  class="flex items-center gap-2 cursor-pointer text-[11px] text-base-content/60"
+                >
                   <input type="checkbox" bind:checked={applyLocaleTag} class="adobe-checkbox" />
                   {$_('Apply locale tag to currency/accounting formats only')}
                 </label>
@@ -386,7 +388,9 @@
                   placeholder={$_('e.g. 0.0000;[Red](0.0000)')}
                   class="adobe-text-input"
                 />
-                <div class="custom-preview">{customFormat ? previewFor(customFormat, sampleValue) : 'Preview'}</div>
+                <div class="custom-preview">
+                  {customFormat ? previewFor(customFormat, sampleValue) : 'Preview'}
+                </div>
                 <button
                   class="adobe-btn-ghost w-full text-left"
                   onclick={() => {
@@ -403,7 +407,7 @@
       </div>
 
       <footer class="adobe-modal-footer">
-        <div class="flex-1 text-[10px] text-base-content/30 italic">
+        <div class="flex-1 text-[10px] text-[var(--muted)] italic">
           {activeCategory === 'number' ? 'Number is used for general display of numbers.' : ''}
         </div>
         <button class="adobe-btn-ghost" onclick={() => (showModal = false)}>Cancel</button>
@@ -419,7 +423,7 @@
     --adobe-bg: #1e1e1e;
     --adobe-canvas: #141414;
     --adobe-border: rgba(255, 255, 255, 0.08);
-    --ddoc-teal: var(--color-base-300);
+    --ddoc-teal: var(--accent);
   }
 
   .adobe-modal-backdrop {
@@ -448,10 +452,10 @@
   }
 
   .category-btn {
-    @apply w-full text-left px-3 py-1.5 rd-[4px] text-[12px] text-[var(--color-base-content)]/50 transition-all;
+    @apply w-full text-left px-3 py-1.5 rd-[4px] text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] transition-all;
   }
   .category-btn:hover {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]/80;
+    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
   .category-btn.active {
     @apply bg-[var(--ddoc-teal)] text-black font-700;
@@ -463,7 +467,7 @@
   }
 
   .section-label {
-    @apply text-[10px] font-800 uppercase tracking-widest text-[var(--color-base-content)]/30 mb-2;
+    @apply text-[10px] font-800 uppercase tracking-widest text-[var(--muted)] mb-2;
   }
 
   .sample-display {
@@ -475,7 +479,7 @@
   }
 
   .property-row {
-    @apply flex items-center justify-between text-[12px] text-[var(--color-base-content)]/70;
+    @apply flex items-center justify-between text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
 
   .adobe-number-input {
@@ -492,7 +496,7 @@
   }
 
   .type-item {
-    @apply w-full text-left px-3 py-2 text-[12px] border-b border-white/5 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] tabular-nums;
+    @apply w-full text-left px-3 py-2 text-[12px] border-b border-[var(--line)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] tabular-nums;
   }
 
   /* Negative Numbers Picker */
@@ -501,28 +505,28 @@
   }
 
   .negative-option {
-    @apply w-full text-left px-3 py-1.5 bg-[var(--adobe-canvas)] text-[11px] border-b border-white/5 last:border-0;
+    @apply w-full text-left px-3 py-1.5 bg-[var(--adobe-canvas)] text-[11px] border-b border-[var(--line)] last:border-0;
   }
   .negative-option.active {
-    @apply bg-[var(--ddoc-teal)]/10;
+    @apply bg-[color-mix(in_srgb,var(--ddoc-teal)_10%,transparent)];
   }
   .adobe-select {
-    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[12px] text-[var(--color-base-content)]/80;
+    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
   .adobe-search {
-    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[11px] text-[var(--color-base-content)]/80 mb-2;
+    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] mb-2;
   }
   .adobe-text-input {
-    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[11px] text-[var(--color-base-content)]/80;
+    @apply w-full bg-black/40 border border-[var(--adobe-border)] rd-[4px] px-2 py-1 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
   }
   .custom-format {
     @apply mt-3 flex flex-col gap-2;
   }
   .custom-preview {
-    @apply text-[11px] text-[var(--color-base-content)]/40 bg-black/20 rd-[4px] px-2 py-1;
+    @apply text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] bg-black/20 rd-[4px] px-2 py-1;
   }
   .empty-state {
-    @apply px-3 py-2 text-[11px] text-[var(--color-base-content)]/40;
+    @apply px-3 py-2 text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
 
   /* Footer */
@@ -535,11 +539,11 @@
   }
 
   .adobe-btn-ghost {
-    @apply text-[var(--color-base-content)]/50 px-6 py-1.5 rd-[4px] text-[12px] font-600 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] px-6 py-1.5 rd-[4px] text-[12px] font-600 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
   }
 
   .adobe-checkbox {
-    @apply appearance-none size-4 border border-white/20 rd-[2px] checked:bg-[var(--ddoc-teal)] relative transition-all;
+    @apply appearance-none size-4 border border-[var(--line)] rd-[2px] checked:bg-[var(--ddoc-teal)] relative transition-all;
   }
 
   .adobe-format-picker {
@@ -549,26 +553,26 @@
   /* --- Trigger Styles --- */
   .format-trigger {
     @apply w-full flex items-center justify-between gap-3 px-3 py-1.5 
-           bg-[var(--color-base-100)] border border-white/5 rd-[4px] transition-all
-           hover:border-white/20 active:bg-[#2a2a2a];
+           bg-[var(--color-base-100)] border border-[var(--line)] rd-[4px] transition-all
+           hover:border-[var(--fieldline)] active:bg-[var(--hover)];
   }
   .format-trigger.active {
-    @apply border-[var(--color-base-300)]/50 ring-1 ring-[var(--color-base-300)]/20 bg-[var(--color-base-100)];
+    @apply border-[color-mix(in_srgb,var(--accent)_50%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_20%,transparent)] bg-[var(--color-base-100)];
   }
 
   .eyebrow {
-    @apply text-[9px] font-900 uppercase tracking-[0.12em] text-[var(--color-base-content)]/30 mb-0.5;
+    @apply text-[9px] font-900 uppercase tracking-[0.12em] text-[var(--muted)] mb-0.5;
   }
 
   .current-value {
-    @apply text-[12px] font-600 text-[var(--color-base-content)]/90 truncate tabular-nums;
+    @apply text-[12px] font-600 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] truncate tabular-nums;
   }
 
   .trigger-icon {
-    @apply text-[var(--color-base-content)]/20 text-[12px] transition-transform duration-200;
+    @apply text-[var(--muted)] text-[12px] transition-transform duration-200;
   }
   .format-trigger.active .trigger-icon {
-    @apply rotate-180 text-[var(--color-base-300)];
+    @apply rotate-180 text-[var(--accent-text)];
   }
 
   /* --- Popover / Menu Styles --- */
@@ -583,7 +587,7 @@
   }
 
   .menu-label {
-    @apply px-3 py-1 text-[8px] font-900 uppercase tracking-widest text-[var(--color-base-content)]/20;
+    @apply px-3 py-1 text-[8px] font-900 uppercase tracking-widest text-[var(--muted)];
   }
 
   .menu-item {
@@ -593,15 +597,15 @@
 
   /* Checkmark Gutter */
   .selection-gutter {
-    @apply w-3 flex justify-center text-[var(--color-base-300)] group-hover:text-[var(--color-base-content)];
+    @apply w-3 flex justify-center text-[var(--accent-text)] group-hover:text-[var(--color-base-content)];
   }
 
   .item-label {
-    @apply text-[11px] font-500 text-[var(--color-base-content)]/80 group-hover:text-[var(--color-base-content)] truncate;
+    @apply text-[11px] font-500 text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] group-hover:text-[var(--color-base-content)] truncate;
   }
 
   .item-preview {
-    @apply text-[10px] font-400 text-[var(--color-base-content)]/30 group-hover:text-[var(--color-base-content)]/70 tabular-nums pl-4;
+    @apply text-[10px] font-400 text-[var(--muted)] group-hover:text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] tabular-nums pl-4;
   }
 
   .menu-divider {
@@ -609,12 +613,12 @@
   }
 
   .menu-footer {
-    @apply bg-black/10 border-t border-white/5 p-1;
+    @apply bg-black/10 border-t border-[var(--line)] p-1;
   }
 
   .more-btn {
     @apply w-full flex items-center gap-2 px-2 py-1.5 rd-[4px]
-           text-[11px] font-600 text-[var(--color-base-content)]/50 hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-300)]) transition-all;
+           text-[11px] font-600 text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--accent-text)]) transition-all;
   }
 
   .menu-backdrop {
