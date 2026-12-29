@@ -1,0 +1,124 @@
+name: Daily release
+
+# Merges the Release Please pull request once a day, when everything is green.
+#
+# Nothing to release, nothing happens. A red or missing check stops the run and
+# the release waits for the next day. After the merge, release-please.yml tags
+# the version and web-image.yml publishes the image. Nothing is deployed here.
+#
+# The merge uses the token of a GitHub App that may skip the review of `main`,
+# so this job only accepts a pull request written entirely by Release Please
+# and limited to the version files. The key of the app lives in the `release`
+# environment, which only `main` can use.
+
+on:
+  schedule:
+    # Not on the hour: scheduled runs are delayed or dropped at busy times.
+    - cron: '7 18 * * *'
+      timezone: 'Europe/Zurich'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check everything, merge nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: daily-release
+
+jobs:
+  merge:
+    name: Merge the release pull request
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 120
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check and merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_BOT: ${{ steps.app.outputs.app-slug }}[bot]
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          REPO: ${{ github.repository }}
+          BRANCH: release-please--branches--main--components--dynadoc
+        run: |
+          set -euo pipefail
+          stop() { echo "::error::$1"; exit 1; }
+
+          # Prints green, pending or missing for the required checks of a commit.
+          # web-image.yml runs the same suite as "e2e-web / e2e-web".
+          state() {
+            gh api "repos/$REPO/commits/$1/check-runs?per_page=100" | jq -r '
+              [.check_runs[] | select(.app.slug == "github-actions")] as $all
+              | [("checks", "e2e-web") as $n
+                 | [$all[] | select(.name == $n or .name == "\($n) / \($n)")]
+                 | if length == 0 then "missing"
+                   elif any(.status == "completed" and .conclusion != "success") then "red"
+                   elif any(.status != "completed") then "pending"
+                   else "green" end]
+              | if any(. == "red") then "red"
+                elif any(. == "missing") then "missing"
+                elif any(. == "pending") then "pending"
+                else "green" end'
+          }
+
+          wait_green() {
+            local s=missing
+            for _ in $(seq 50); do
+              s="$(state "$2")" || s=unknown
+              echo "$1: $s"
+              case "$s" in
+                green) return ;;
+                red) stop "$1: a required check is red" ;;
+              esac
+              if [ "$DRY_RUN" = true ]; then return; fi
+              sleep 60
+            done
+            stop "$1: required checks still $s after 50 minutes"
+          }
+
+          pr="$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then echo "::notice::Nothing to release"; exit 0; fi
+
+          data="$(gh api "repos/$REPO/pulls/$pr")"
+          head="$(jq -r .head.sha <<<"$data")"
+          title="$(jq -r .title <<<"$data")"
+          [[ "$title" =~ release\ [0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "unexpected title"
+          [ "$(jq -r .draft <<<"$data")" = false ] || stop "#$pr is a draft"
+
+          # Signed by GitHub for the bot itself: an author name alone can be forged.
+          foreign="$(gh api --paginate "repos/$REPO/pulls/$pr/commits" | jq -s --arg app "$APP_BOT" '
+            [add[] | select((.commit.verification.verified and
+              (.author.login == "github-actions[bot]" or .author.login == $app)) | not)] | length')"
+          [ "$foreign" = 0 ] || stop "#$pr has commits that Release Please did not write"
+
+          extra="$(gh api --paginate "repos/$REPO/pulls/$pr/files" --jq '.[].filename' |
+            grep -vxE '\.release-please-manifest\.json|CHANGELOG\.md|package\.json|package-lock\.json' || true)"
+          [ -z "$extra" ] || stop "#$pr changes more than the version files"
+
+          main="$(gh api "repos/$REPO/commits/main" --jq .sha)"
+          wait_green main "$main"
+          wait_green "#$pr" "$head"
+
+          if [ "$DRY_RUN" = true ]; then echo "::notice::Dry run: $title (#$pr) was not merged"; exit 0; fi
+
+          [ "$(gh api "repos/$REPO/commits/main" --jq .sha)" = "$main" ] ||
+            stop "main moved during the checks, the release waits for the next run"
+
+          # --match-head-commit: only the commit that was checked can be merged.
+          GH_TOKEN="$APP_TOKEN" gh pr merge "$pr" -R "$REPO" --squash --admin \
+            --match-head-commit "$head" --subject "$title (#$pr)"
+          echo "::notice::Merged $title (#$pr)"
