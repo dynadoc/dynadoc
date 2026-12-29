@@ -18,9 +18,9 @@ name: Release
 # built-in GITHUB_TOKEN, and `push: true` with the released version as its tag.
 
 #
-# Once a day the release pull request is merged, when everything is green (job
+# At noon and at 18:00 the release pull request is merged, when all is green (job
 # `merge`). Nothing to release, nothing happens. A red check stops the run and
-# the release waits for the next day. Nothing is deployed here.
+# the release waits for the next run. Nothing is deployed here.
 #
 # Both jobs act as the GitHub App `dynadoc-release`. No key is stored: the app
 # has a workload federation policy that trusts this file, on `main`, in the
@@ -31,7 +31,7 @@ on:
     branches: ['main']
   schedule:
     # Not on the hour: scheduled runs are delayed or dropped at busy times.
-    - cron: '7 18 * * *'
+    - cron: '7 12,18 * * *'
       timezone: 'Europe/Zurich'
   workflow_dispatch:
     inputs:
