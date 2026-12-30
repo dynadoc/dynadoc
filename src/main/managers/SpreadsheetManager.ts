@@ -1,6 +1,5 @@
 import fs from 'fs/promises'
 import fsSync from 'fs'
-import path from 'path'
 import chokidar from 'chokidar'
 import * as Y from 'yjs'
 import type { WebContents } from 'electron'
@@ -125,15 +124,6 @@ export class SpreadsheetManager {
     return results
   }
 
-  async atomicWrite(targetPath: string, data: string | Buffer) {
-    const dir = path.dirname(targetPath)
-    if (!fsSync.existsSync(dir)) fsSync.mkdirSync(dir, { recursive: true })
-    const tempPath = `${targetPath}.tmp-${Date.now()}`
-    await fs.writeFile(tempPath, data)
-    await fs.rename(tempPath, targetPath)
-    return { ok: true }
-  }
-
   watch(filePath: string, sender: WebContents) {
     if (!filePath) return
     const id = sender.id
@@ -206,10 +196,7 @@ export class SpreadsheetManager {
   private resolveSheet(sheets: any[], sheetName?: string) {
     if (!sheets?.length) return null
     if (!sheetName) return sheets[0]
-    return (
-      sheets.find((s) => s?.name === sheetName || s?.id === sheetName) ||
-      sheets[0]
-    )
+    return sheets.find((s) => s?.name === sheetName || s?.id === sheetName) || sheets[0]
   }
 
   private parseCellRef(cellRef: string) {

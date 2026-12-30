@@ -214,6 +214,7 @@ try {
       'utils/Utils': `export default { MAIN_DOCUMENT_FILE: 'index.html',
         DYNADOC_EXTENSIONS: { default: '.xddoc', secured: '.sddoc' },
         DYNADOC_EXTENSIONS_FORMAT: { default: 'xddoc', secured: 'sddoc' },
+        extensionOf: (name) => /\\.[^.]*$/.exec(name.toLowerCase())?.[0] ?? '',
         flushPendingWrites: async () => {} }`,
       'stores/editor.store': `import { writable } from 'svelte/store'
         export const _$_documentEditorsList = {
@@ -328,32 +329,25 @@ try {
   check('an untouched file is the same', await local.compareArchive(docPath, docCache), 'same')
   check('but not for another folder', await local.compareArchive(docPath, at('x')), 'unknown')
 
-  // "Report.xddoc", "Report.sddoc" and "Report.docx" lead to one folder. The
-  // text of the sealed one was then saved, readable, into the plain one.
-  const [plain, sealed, usual] = [at('Report.xddoc'), at('Report.sddoc'), at('cache/Report')]
-  const apart = at('cache/55555555-5555-4555-8555-555555555555/Report')
+  // After Save As, the editor goes on in the folder of the first file. That
+  // file must not find it again: it would show and save the text of the other.
+  const [plain, sealed] = [at('Report.xddoc'), at('Report.sddoc')]
+  const usual = at('cache/55555555-5555-4555-8555-555555555555/Report')
   write(sealed, 'sealed')
-  const folderOf = (file) => local.workingFolderFor(file, usual, apart)
-  check('the first file gets the usual folder', folderOf(plain), usual)
+  const folderOf = (file, name = 'Report') => local.knownWorkingFolder(file, name)
+  check('a file never opened has no folder', folderOf(plain), '')
   await local.rememberArchive(plain, usual)
   check(
-    'and finds it again',
+    'it finds its folder again',
     [folderOf(plain), await local.compareArchive(plain, usual)],
     [usual, 'same']
   )
-  check('a sealed file of the same name gets its own', folderOf(sealed), apart)
-  check('so does an Office file', folderOf(at('Report.docx')), apart)
-  await local.rememberArchive(sealed, apart)
-  check('and keeps it', local.workingFolderFor(sealed, usual, at('other/Report')), apart)
-  check('the plain one is still the same', await local.compareArchive(plain, usual), 'same')
+  check('another file does not', folderOf(sealed), '')
+  check('nor does another title', folderOf(plain, 'Renamed'), '')
   await local.rememberArchive(sealed, usual)
   check('Save As takes the folder', await local.compareArchive(plain, usual), 'unknown')
-  check('and the first file moves out of it', folderOf(plain), apart)
-  check(
-    'upper and lower case are one folder',
-    local.workingFolderFor(plain, at('CACHE/report').replace(at('CACHE'), at('cache')), apart),
-    apart
-  )
+  check('and the first file moves out of it', folderOf(plain), '')
+  check('the new one has it', folderOf(sealed), usual)
 
   const [shared, fresh] = ['66666666-6666-4666-8666-666666666666', 'fresh-uuid']
   const uuidOf = async (file, next = fresh) => {
@@ -374,12 +368,8 @@ try {
   globalThis.localStorage.setItem = () => {
     throw new Error('full')
   }
-  local.claimFolder(sealed, at('cache/Full'))
-  check(
-    'a full storage mixes nothing',
-    local.workingFolderFor(plain, at('cache/Full'), apart),
-    apart
-  )
+  local.claimFolder(plain, usual)
+  check('a full storage mixes nothing', folderOf(sealed), '')
   globalThis.localStorage.setItem = store
 
   globalThis.__opened = []

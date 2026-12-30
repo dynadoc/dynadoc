@@ -517,7 +517,7 @@
       { name: t('Dynadoc'), extensions: ddocExtensionsWithDot.map((ext) => ext.replace('.', '')) },
       {
         name: t('Documents'),
-        extensions: ['docx', Utils.FILE_TYPES.pdf, 'pptx', 'xlsx', 'html', 'htm', 'txt']
+        extensions: ['docx', 'odt', Utils.FILE_TYPES.pdf, 'pptx', 'xlsx', 'html', 'htm', 'txt']
       },
       { name: t('All Files'), extensions: ['*'] }
     ])

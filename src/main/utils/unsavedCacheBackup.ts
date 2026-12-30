@@ -58,7 +58,9 @@ export async function backupUnsavedCache(folder: string, cacheRoot: string): Pro
   if (latest && Date.parse(latest.createdAt) >= (await newestChange(folder))) return
 
   const createdAt = new Date().toISOString()
-  const fileName = `${path.basename(folder)}-${createdAt.replace(/[:.]/g, '-')}.xddoc`
+  // Cut: with the date, a long name would be longer than a disk accepts.
+  const name = [...path.basename(folder)].slice(0, 50).join('')
+  const fileName = `${name}-${createdAt.replace(/[:.]/g, '-')}.xddoc`
   const target = path.join(versionsDir, fileName)
   await fsp.mkdir(versionsDir, { recursive: true })
   await Utils.ddocify(promisify(pipeline), folder, target)

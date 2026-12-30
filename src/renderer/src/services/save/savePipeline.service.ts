@@ -199,6 +199,10 @@ const scanSnapshotFiles = async (rootDir: string, previous: Record<string, numbe
   return { changedFiles, fileMtimes, latestMtime }
 }
 
+/** Cut: with the date, a long name would be longer than a disk accepts. */
+const versionName = (doc: { name?: string }): string =>
+  [...(doc.name || 'Untitled')].slice(0, 50).join('')
+
 const packSnapshotFolder = (
   folderPath: string,
   outputFile: string,
@@ -239,6 +243,13 @@ async function runSaveActiveDocument(options?: {
     await notifySecureLeaseRequired(
       'Secure saving is currently unavailable. Please renew your secure writing license.'
     )
+    return false
+  }
+  if (await isWorkingCopyLost(active.document)) {
+    // Nothing is left to save from. The editor keeps its text elsewhere too, and
+    // shows it again on top of the file.
+    await reopenIfReplaced(active)
+    toast(get(_)('workingCopyRemade', { values: { name: active.document.name } }))
     return false
   }
   return EditorHelpers.saveDocumentEditor(active, options || false)
@@ -391,7 +402,7 @@ async function writeSnapshot(
       : Utils.DYNADOC_EXTENSIONS.default
   const snapshotPath = nodeApi.path.join(
     snapshotRoot,
-    `${doc.name || 'Untitled'}-${timestamp.replace(/[:.]/g, '-')}${ext}`
+    `${versionName(doc)}-${timestamp.replace(/[:.]/g, '-')}${ext}`
   )
   await packSnapshotFolder(sourceRoot, snapshotPath, doc.isSecured)
 
@@ -423,7 +434,7 @@ export function saveTextVersion(
   const run = snapshotQueue.then(async () => {
     const snapshotRoot = await getSnapshotRoot({ document: doc } as DocumentEditorModel)
     const createdAt = new Date().toISOString()
-    const name = `${doc.name || 'Untitled'}-${createdAt.replace(/[:.]/g, '-')}.html`
+    const name = `${versionName(doc)}-${createdAt.replace(/[:.]/g, '-')}.html`
     const path = nodeApi.path.join(snapshotRoot, name)
     await nodeApi.fsPromises.mkdir(snapshotRoot, { recursive: true })
     await nodeApi.fsPromises.writeFile(path, html, 'utf-8')
@@ -621,6 +632,16 @@ export async function restoreSnapshot(documentEditor: DocumentEditorModel, snaps
 }
 
 const reopening = new Map<string, Promise<boolean>>()
+const canOpenAgain = (filePath?: string): boolean =>
+  Object.values(Utils.DYNADOC_EXTENSIONS).includes(Utils.extensionOf(filePath || ''))
+
+/** Its working copy was deleted, and the file has everything to make it again. */
+async function isWorkingCopyLost(doc?: DocumentEditorModel['document']): Promise<boolean> {
+  if (!isDesktopPlatform() || !doc?.cachePath || !canOpenAgain(doc.path)) return false
+  const { exists } = nodeApi.fsPromises
+  const mainFile = nodeApi.path.join(doc.cachePath, Utils.MAIN_DOCUMENT_FILE)
+  return !(await exists(mainFile)) && (await exists(doc.path))
+}
 
 /**
  * Loads an open document again when its file was replaced from outside (a newer
@@ -630,18 +651,20 @@ const reopening = new Map<string, Promise<boolean>>()
  */
 export function reopenIfReplaced(documentEditor: DocumentEditorModel): Promise<boolean> {
   const doc = documentEditor?.document
-  if (!isDesktopPlatform() || !doc?.path || !doc.path.endsWith(Utils.DYNADOC_EXTENSIONS.default)) {
-    return Promise.resolve(false)
-  }
+  if (!isDesktopPlatform() || !canOpenAgain(doc?.path)) return Promise.resolve(false)
   const pending = reopening.get(doc.path)
   if (pending) return pending
 
   const run = (async () => {
-    if ((await compareArchive(doc.path, doc.cacheDirPath)) !== 'changed') return false
-    await Utils.flushPendingWrites()
+    const isLost = await isWorkingCopyLost(doc)
+    const isPlain = Utils.extensionOf(doc.path) === Utils.DYNADOC_EXTENSIONS.default
+    const isReplaced =
+      !isLost && isPlain && (await compareArchive(doc.path, doc.cacheDirPath)) === 'changed'
+    if (!isLost && !isReplaced) return false
+    if (isReplaced) await Utils.flushPendingWrites()
     _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
     await EditorCommonUtils.addNewDocumentEditor(doc.path, doc.parentPath || null)
-    toast(get(_)('documentReplacedOutside', { values: { name: doc.name } }))
+    if (isReplaced) toast(get(_)('documentReplacedOutside', { values: { name: doc.name } }))
     return true
   })().finally(() => reopening.delete(doc.path))
   reopening.set(doc.path, run)
@@ -655,8 +678,7 @@ export async function reopenReplacedDocuments(): Promise<void> {
   let reopened = false
   const editors = get(_$_documentEditorsList) || []
   for (const { document: doc } of isDesktopPlatform() ? editors : []) {
-    const isPacked = Object.values(Utils.DYNADOC_EXTENSIONS).some((ext) => doc?.path?.endsWith(ext))
-    if (isPacked && doc.cachePath) claimFolderIfFree(doc.path, doc.cachePath)
+    if (canOpenAgain(doc?.path) && doc.cachePath) claimFolderIfFree(doc.path, doc.cachePath)
   }
   for (const editor of editors) {
     try {
@@ -668,6 +690,19 @@ export async function reopenReplacedDocuments(): Promise<void> {
   if (!reopened) return
   if (active) _$_documentEditorsList.setActive(active.uuid || active.document?.uuid || active.id)
   _$_currentView.set(view)
+}
+
+const CLEAN_AFTER_MS = 60_000
+
+/** Frees the working copies that are not needed, once the start is over. */
+export function cleanWorkingStorageWhenIdle(): void {
+  if (!isDesktopPlatform()) return
+  setTimeout(() => {
+    const open = (get(_$_documentEditorsList) || []).map((editor) => editor?.document?.cachePath)
+    window.api
+      .cleanWorkingStorage(open.filter(Boolean))
+      .catch((error) => console.warn('Failed to clean the working storage', error))
+  }, CLEAN_AFTER_MS)
 }
 
 export async function openSnapshotForCompare(snapshotPath: string, parentPath?: string | null) {

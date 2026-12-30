@@ -279,6 +279,8 @@ export default class Utils {
     excel: `.${Utils.OFFICE_EXTENSIONS_FORMAT.excel}`,
     powerpoint: `.${Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint}`
   }
+  /** Imported like a Word file. Not in OFFICE_EXTENSIONS: it is not saved back. */
+  static ODT_EXTENSION = '.odt'
   static LOCK_FILE_EXTENSION = '.lock'
   static PDF_EXTENSION = '.pdf'
 
@@ -288,13 +290,23 @@ export default class Utils {
 
   static CONVERTIBLE_EXTENSIONS = [
     ...Object.values(Utils.OFFICE_EXTENSIONS),
+    Utils.ODT_EXTENSION,
     ...Utils.CONVERTIBLE_TEXT_LIKE_EXTENSIONS,
     ...Utils.CONVERTIBLE_HTML_LIKE_EXTENSIONS
   ]
   static WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Object.values(Utils.DYNADOC_EXTENSIONS),
-    ...Object.values(Utils.OFFICE_EXTENSIONS)
+    ...Object.values(Utils.OFFICE_EXTENSIONS),
+    Utils.ODT_EXTENSION
   ]
+
+  /** The ending of a file. "REPORT.DOCX" is a Word file like "report.docx". */
+  static extensionOf(filePath: string): string {
+    const extension = nodeApi.path.extname(filePath || '')
+    const lower = extension.toLowerCase()
+    return Utils.WYSIWYG_FILE_EXTENSIONS_LIST.includes(lower) ? lower : extension
+  }
+
   static NON_WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST /* Add more later */,
     ...Object.values(Utils.PREVIEWABLE_FILE_EXTENSIONS)

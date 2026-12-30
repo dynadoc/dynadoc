@@ -1,7 +1,12 @@
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
-import { FilesystemPathPolicy, type FsError, type PathGrant } from '../utils/FilesystemPathPolicy'
+import {
+  FilesystemPathPolicy,
+  isInside,
+  type FsError,
+  type PathGrant
+} from '../utils/FilesystemPathPolicy'
 
 /**
  * Holds the one FilesystemPathPolicy the main process uses, and the grants
@@ -18,6 +23,21 @@ const MAX_GRANTS = 200
 
 let policy: FilesystemPathPolicy | null = null
 
+/** Where the working copies of the documents are. */
+export function workingStorageRoot(): string {
+  return path.join(app.getPath('userData'), app.getName())
+}
+
+/** That folder when `resolved`, a path `requirePath` returned, is in it. */
+export function workingStorageRootOf(resolved: string): string {
+  try {
+    const root = fs.realpathSync(workingStorageRoot())
+    return isInside(resolved, root) ? root : ''
+  } catch {
+    return ''
+  }
+}
+
 /**
  * The directories the application owns.
  *
@@ -27,10 +47,9 @@ let policy: FilesystemPathPolicy | null = null
  * grantsFilePath below.
  */
 function ownedRoots(): string[] {
-  const userData = app.getPath('userData')
   return [
-    path.join(userData, 'storage'),
-    path.join(userData, app.getName()),
+    path.join(app.getPath('userData'), 'storage'),
+    workingStorageRoot(),
     path.join(app.getPath('temp'), app.getName())
   ]
 }

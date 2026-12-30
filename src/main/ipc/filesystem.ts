@@ -2,7 +2,8 @@ import { ipcMain } from 'electron'
 import fs from 'fs'
 import fsp from 'fs/promises'
 import { FS_CHANNELS, type FsDirEntry, type FsStat, type FsSyncResult } from './filesystemContract'
-import { FsAccessError, requirePath } from './filesystemPolicyHost'
+import { FsAccessError, requirePath, workingStorageRootOf } from './filesystemPolicyHost'
+import { writeWorkingFile } from '../utils/workingStorage'
 import type { FsError } from '../utils/FilesystemPathPolicy'
 
 /**
@@ -65,6 +66,21 @@ function handleSync<T>(channel: string, run: (resolved: string) => T, onDenied?:
   })
 }
 
+/**
+ * Writes to a path that `requirePath` returned. A file of a working copy is
+ * replaced in one step. One of the user's own is written into, which keeps its
+ * rights and its links.
+ */
+export async function writeUserFile(
+  resolved: string,
+  data: string | Uint8Array,
+  encoding?: BufferEncoding
+): Promise<void> {
+  const root = workingStorageRootOf(resolved)
+  if (root) await writeWorkingFile(root, resolved, data, encoding)
+  else await fsp.writeFile(resolved, data, encoding)
+}
+
 export function registerFilesystemIpc(): void {
   // --- metadata, synchronous -------------------------------------------------
   // These two keep their synchronous signature so their callers, and their
@@ -96,19 +112,13 @@ export function registerFilesystemIpc(): void {
 
   ipcMain.handle(
     FS_CHANNELS.writeFile,
-    async (
-      _event,
-      filePath: string,
-      data: string | Uint8Array,
-      encoding?: 'utf-8' | 'base64'
-    ) => {
-      const resolved = requirePath(filePath)
+    async (_event, filePath: string, data: string | Uint8Array, encoding?: 'utf-8' | 'base64') => {
       // The parent has to exist for a write; creating it silently would make
       // mkdir meaningless and hide a wrong path.
-      await fsp.writeFile(
-        resolved,
+      await writeUserFile(
+        requirePath(filePath),
         typeof data === 'string' ? data : Buffer.from(data),
-        encoding ? { encoding } : undefined
+        encoding
       )
     }
   )

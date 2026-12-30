@@ -15,8 +15,15 @@ import {
   WebContentsView
 } from 'electron'
 import { backupUnsavedCache } from './utils/unsavedCacheBackup'
-import { grantDialogResult, grantUserChosenPath, requirePath } from './ipc/filesystemPolicyHost'
-import { registerFilesystemIpc } from './ipc/filesystem'
+import {
+  grantDialogResult,
+  grantUserChosenPath,
+  requirePath,
+  workingStorageRoot
+} from './ipc/filesystemPolicyHost'
+import { cleanWorkingStorage, ensurePrivateFolder, isDocumentId } from './utils/workingStorage'
+import { openDocument } from './documentFormat/read'
+import { registerFilesystemIpc, writeUserFile } from './ipc/filesystem'
 import { handleDocumentAssetProtocol, registerDocumentAssetScheme } from './protocol/documentAssets'
 import { bundleUrl } from './protocol/documentAssetRequest'
 import { pathToFileURL } from 'url'
@@ -2267,28 +2274,28 @@ app.whenReady().then(async () => {
   )
 
   function getCacheDirPath(file: string = '') {
-    return path.join(app.getPath('userData'), app.getName(), file || '')
+    return path.join(workingStorageRoot(), file || '')
   }
   function getTempDirPath(file: string = '') {
     return path.join(app.getPath('temp'), app.getName(), file || '')
   }
 
-  ipcMain.handle('get-cache-dir', () => {
+  ipcMain.handle('get-cache-dir', async () => {
     console.log('getCacheDir enter')
     // const cacheDir = path.join(app.getPath('userData'), app.getName())
     const cacheDir = getCacheDirPath()
     console.log('getCacheDir cacheDir', { cacheDir })
 
     // const cacheDir = Utils.getCacheDirPath()
-    fs.mkdirSync(cacheDir, { recursive: true })
+    await ensurePrivateFolder(cacheDir)
     return cacheDir
   })
 
-  ipcMain.handle('get-temp-dir', () => {
+  ipcMain.handle('get-temp-dir', async () => {
     // const cacheDir = path.join(app.getPath('temp'), app.getName())
     const cacheDir = getTempDirPath()
     // const cacheDir = Utils.getTempDirPath()
-    fs.mkdirSync(cacheDir, { recursive: true })
+    await ensurePrivateFolder(cacheDir)
     return cacheDir
   })
 
@@ -2371,6 +2378,26 @@ app.whenReady().then(async () => {
       return written
     }
   )
+
+  // The ID a document has in its file: its working copy goes in a folder of that
+  // name. '' for a file that cannot be read, which opening it then explains.
+  ipcMain.handle('document-id', async (_event, filePath: string) => {
+    try {
+      const { zip, manifest } = await openDocument(requirePath(filePath))
+      await zip.close()
+      // It becomes the name of a folder.
+      return isDocumentId(manifest.id) ? manifest.id : ''
+    } catch {
+      return ''
+    }
+  })
+
+  // `openFolders`: the working copies of the open tabs.
+  ipcMain.handle('clean-working-storage', async (_event, openFolders: string[]) => {
+    const open = new Set(openFolders.map((folder) => path.resolve(folder)))
+    const root = workingStorageRoot()
+    return (await cleanWorkingStorage(root, (folder) => open.has(path.resolve(folder)))).length
+  })
 
   ipcMain.handle(
     'unddocify',
@@ -6132,8 +6159,8 @@ Hello from Dynadoc \\LaTeX!
   ipcMain.handle(
     'latex:project:init',
     async (_event, payload: { projectDir: string; title?: string }) => {
-      const projectDir = payload?.projectDir
-      if (!projectDir) return null
+      if (!payload?.projectDir) return null
+      const projectDir = requirePath(payload.projectDir)
       fs.mkdirSync(projectDir, { recursive: true })
       const mainFilePath = path.join(projectDir, 'main.tex')
       if (!fs.existsSync(mainFilePath)) {
@@ -6148,19 +6175,22 @@ Hello from Dynadoc \\LaTeX!
   )
 
   ipcMain.handle('latex:project:list', async (_event, projectDir: string) => {
-    if (!projectDir || !fs.existsSync(projectDir)) return []
-    return listFilesRecursive(projectDir, projectDir)
+    if (!projectDir) return []
+    const folder = requirePath(projectDir)
+    return fs.existsSync(folder) ? listFilesRecursive(folder, folder) : []
   })
 
   ipcMain.handle('latex:project:read', async (_event, filePath: string) => {
-    if (!filePath || !fs.existsSync(filePath)) return ''
-    return fs.readFileSync(filePath, 'utf-8')
+    if (!filePath) return ''
+    const source = requirePath(filePath)
+    return fs.existsSync(source) ? fs.readFileSync(source, 'utf-8') : ''
   })
 
   ipcMain.handle('latex:project:write', async (_event, filePath: string, content: string) => {
     if (!filePath) return false
-    fs.mkdirSync(path.dirname(filePath), { recursive: true })
-    fs.writeFileSync(filePath, content ?? '', 'utf-8')
+    const target = requirePath(filePath)
+    await fsp.mkdir(path.dirname(target), { recursive: true })
+    await writeUserFile(target, content ?? '', 'utf-8')
     return true
   })
 
@@ -6272,7 +6302,10 @@ Hello from Dynadoc \\LaTeX!
   ipcMain.handle(
     'spreadsheet:atomic-write',
     async (_event, payload: { path: string; data: string | Buffer }) => {
-      return _spreadsheetManager.atomicWrite(payload.path, payload.data)
+      const target = requirePath(payload.path)
+      await fsp.mkdir(path.dirname(target), { recursive: true })
+      await writeUserFile(target, payload.data)
+      return { ok: true }
     }
   )
 

@@ -85,11 +85,11 @@ function extractPageFormatFromHtml(html: string): {
   footerRight?: string
 } | null {
   if (!html) return null
-  const pageBlockMatch = html.match(/@page\\s*[^\\{]*\\{[^}]*\\}/i)
+  const pageBlockMatch = html.match(/@page\s*[^\{]*\{[^}]*\}/i)
   const pageBlock = pageBlockMatch?.[0] || ''
   if (!pageBlock) return null
 
-  const sizeMatch = pageBlock.match(/size\\s*:\\s*([^;}]*)/i)
+  const sizeMatch = pageBlock.match(/size\s*:\s*([^;}]*)/i)
   const sizeValue = sizeMatch?.[1]?.trim() || ''
 
   let pageWidth: number | undefined
@@ -104,7 +104,7 @@ function extractPageFormatFromHtml(html: string): {
   }
 
   if (sizeValue) {
-    const tokens = sizeValue.split(/\\s+/).filter(Boolean)
+    const tokens = sizeValue.split(/\s+/).filter(Boolean)
     const nameToken = tokens.find((t) => /^[a-z]+$/i.test(t) && namedSizes[t.toLowerCase()])
     if (nameToken) {
       const base = namedSizes[nameToken.toLowerCase()]
@@ -119,7 +119,7 @@ function extractPageFormatFromHtml(html: string): {
     }
   }
 
-  const marginMatch = pageBlock.match(/margin\\s*:\\s*([^;}]*)/i)
+  const marginMatch = pageBlock.match(/margin\s*:\s*([^;}]*)/i)
   const marginValue = marginMatch?.[1]?.trim() || ''
   let marginTop: number | undefined
   let marginBottom: number | undefined
@@ -127,7 +127,7 @@ function extractPageFormatFromHtml(html: string): {
   let marginRight: number | undefined
 
   if (marginValue) {
-    const tokens = marginValue.split(/\\s+/).filter(Boolean)
+    const tokens = marginValue.split(/\s+/).filter(Boolean)
     if (tokens.length === 1) {
       const px = toPxFromCss(tokens[0])
       marginTop = px
@@ -355,6 +355,104 @@ ${body}
   return xhtml
 }
 
+type PageFormat = NonNullable<ReturnType<typeof extractPageFormatFromHtml>>
+
+const WORD = Utils.OFFICE_EXTENSIONS_FORMAT.word
+const nameOfFile = (filePath: string): string =>
+  nodeApi.path.basename(filePath, nodeApi.path.extname(filePath))
+
+/** Gives an imported document the page size and the margins of its file. */
+async function writeImportedPage(
+  folder: string,
+  name: string,
+  format: PageFormat,
+  sourceType: string
+): Promise<void> {
+  const infoPath = nodeApi.path.join(
+    folder,
+    `${Utils.MAIN_DOCUMENT_FILE_NAME}.${Utils.DOCUMENT_INFO_FILE_NAME}${Utils.DOCUMENT_INFO_FILE_EXTENSION}`
+  )
+  const configPath = nodeApi.path.join(
+    folder,
+    `${Utils.MAIN_DOCUMENT_FILE_NAME}.${Utils.DOCUMENT_CONFIG_FILE_NAME}${Utils.DOCUMENT_CONFIG_FILE_EXTENSION}`
+  )
+  let infoData: Record<string, any> = {}
+  if (await nodeApi.fsPromises.exists(infoPath)) {
+    try {
+      infoData = JSON.parse((await nodeApi.fsPromises.readFile(infoPath, 'utf-8')) || '{}') || {}
+    } catch {
+      infoData = {}
+    }
+  }
+  const mergedInfo = {
+    ...infoData,
+    name: infoData.name || name,
+    pageWidth: format.pageWidth,
+    pageHeight: format.pageHeight,
+    marginTop: format.marginTop ?? infoData.marginTop,
+    marginBottom: format.marginBottom ?? infoData.marginBottom,
+    marginLeft: format.marginLeft ?? infoData.marginLeft,
+    marginRight: format.marginRight ?? infoData.marginRight,
+    pageKind: infoData.pageKind ?? 'document',
+    sourceType: infoData.sourceType ?? sourceType
+  }
+  await writeFileEnsuringDirAsync(infoPath, JSON.stringify(mergedInfo, null, 2), 'utf-8')
+
+  let configData: Record<string, any> = {}
+  if (await nodeApi.fsPromises.exists(configPath)) {
+    try {
+      configData =
+        JSON.parse((await nodeApi.fsPromises.readFile(configPath, 'utf-8')) || '{}') || {}
+    } catch {
+      configData = {}
+    }
+  }
+  const pagination = {
+    enabled: true,
+    pageWidth: format.pageWidth,
+    pageHeight: format.pageHeight,
+    pageGap: 0,
+    pageGapBorderSize: 0,
+    pageGapBorderColor: '',
+    pageBreakBackground: '',
+    footerRight: format.footerRight ?? '',
+    footerLeft: format.footerLeft ?? '',
+    headerRight: format.headerRight ?? '',
+    headerLeft: format.headerLeft ?? '',
+    marginTop: format.marginTop ?? 0,
+    marginBottom: format.marginBottom ?? 0,
+    marginLeft: format.marginLeft ?? 0,
+    marginRight: format.marginRight ?? 0,
+    contentMarginTop: 0,
+    contentMarginBottom: 0,
+    customHeader: {},
+    customFooter: {},
+    hiddenPages: [],
+    pageOrder: [],
+    maxPageCount: defaultPaginationOptions.maxPageCount ?? 600,
+    minPageContentHeight: defaultPaginationOptions.minPageContentHeight ?? 120
+  }
+  const mergedConfig = {
+    ...configData,
+    pagination
+  }
+  await writeFileEnsuringDirAsync(configPath, JSON.stringify(mergedConfig, null, 2), 'utf-8')
+}
+
+/** Word and OpenDocument files are read here, in every build and on the web. */
+async function importText(filePath: string, folder: string, type: 'docx' | 'odt'): Promise<string> {
+  const { importTextFile } = await import('../services/conversion/textImport')
+  const { htmlPath, page } = await importTextFile(filePath, folder, type)
+  if (page.pageWidth && page.pageHeight) {
+    await writeImportedPage(folder, nameOfFile(filePath), page, type)
+  }
+  return htmlPath
+}
+
+export async function convertOdtToHtml(filePath: string, folder: string): Promise<string> {
+  return importText(normalizePathForPlatform(filePath), normalizePathForPlatform(folder), 'odt')
+}
+
 export async function convertDocxToHtml(
   filePath: string,
   outputPath: string,
@@ -376,8 +474,16 @@ export async function convertDocxToHtml(
   }
 
   try {
-    let htmlPath = await convertDocxFileToHtml(safeFilePath, resolvedOutput, true)
-    
+    let htmlPath: string
+    try {
+      htmlPath = await convertDocxFileToHtml(safeFilePath, resolvedOutput, true)
+    } catch (error) {
+      // Not every build has the converter. It keeps more of the layout.
+      if (!/converter was not found/.test(String(error))) throw error
+      htmlPath = await importText(safeFilePath, resolvedOutput, 'docx')
+      return returnFilePath ? htmlPath : await nodeApi.fsPromises.readFile(htmlPath, 'utf-8')
+    }
+
     // If htmlPath is a directory, look for the first .html file
     const stat = await nodeApi.fsPromises.lstat(htmlPath).catch(() => null)
     if (stat?.isDirectory?.()) {
@@ -393,7 +499,7 @@ export async function convertDocxToHtml(
     }
 
     const actualOutputDir = nodeApi.path.dirname(htmlPath)
-    
+
     // Ensure the main file is named 'index.html' for standard structure
     const currentBaseName = nodeApi.path.basename(htmlPath, nodeApi.path.extname(htmlPath))
     if (currentBaseName !== Utils.MAIN_DOCUMENT_FILE_NAME) {
@@ -405,81 +511,10 @@ export async function convertDocxToHtml(
       htmlPath = newHtmlPath
     }
 
-    const generatedBaseName = Utils.MAIN_DOCUMENT_FILE_NAME
     const res = await window.api.readFileContent(htmlPath)
     const format = extractPageFormatFromHtml(res)
     if (format?.pageWidth && format?.pageHeight) {
-      const infoPath = nodeApi.path.join(
-        actualOutputDir,
-        `${generatedBaseName}.${Utils.DOCUMENT_INFO_FILE_NAME}${Utils.DOCUMENT_INFO_FILE_EXTENSION}`
-      )
-      const configPath = nodeApi.path.join(
-        actualOutputDir,
-        `${generatedBaseName}.${Utils.DOCUMENT_CONFIG_FILE_NAME}${Utils.DOCUMENT_CONFIG_FILE_EXTENSION}`
-      )
-      let infoData: Record<string, any> = {}
-      if (await nodeApi.fsPromises.exists(infoPath)) {
-        try {
-          infoData =
-            JSON.parse((await nodeApi.fsPromises.readFile(infoPath, 'utf-8')) || '{}') || {}
-        } catch {
-          infoData = {}
-        }
-      }
-      const originalBaseName = nodeApi.path.basename(safeFilePath, nodeApi.path.extname(safeFilePath))
-      const mergedInfo = {
-        ...infoData,
-        name: infoData.name || originalBaseName,
-        pageWidth: format.pageWidth,
-        pageHeight: format.pageHeight,
-        marginTop: format.marginTop ?? infoData.marginTop,
-        marginBottom: format.marginBottom ?? infoData.marginBottom,
-        marginLeft: format.marginLeft ?? infoData.marginLeft,
-        marginRight: format.marginRight ?? infoData.marginRight,
-        pageKind: infoData.pageKind ?? 'document',
-        sourceType: infoData.sourceType ?? Utils.OFFICE_EXTENSIONS_FORMAT.word
-      }
-      await writeFileEnsuringDirAsync(infoPath, JSON.stringify(mergedInfo, null, 2), 'utf-8')
-
-      let configData: Record<string, any> = {}
-      if (await nodeApi.fsPromises.exists(configPath)) {
-        try {
-          configData =
-            JSON.parse((await nodeApi.fsPromises.readFile(configPath, 'utf-8')) || '{}') || {}
-        } catch {
-          configData = {}
-        }
-      }
-      const pagination = {
-        enabled: true,
-        pageWidth: format.pageWidth,
-        pageHeight: format.pageHeight,
-        pageGap: 0,
-        pageGapBorderSize: 0,
-        pageGapBorderColor: '',
-        pageBreakBackground: '',
-        footerRight: format.footerRight ?? '',
-        footerLeft: format.footerLeft ?? '',
-        headerRight: format.headerRight ?? '',
-        headerLeft: format.headerLeft ?? '',
-        marginTop: format.marginTop ?? 0,
-        marginBottom: format.marginBottom ?? 0,
-        marginLeft: format.marginLeft ?? 0,
-        marginRight: format.marginRight ?? 0,
-        contentMarginTop: 0,
-        contentMarginBottom: 0,
-        customHeader: {},
-        customFooter: {},
-        hiddenPages: [],
-        pageOrder: [],
-        maxPageCount: defaultPaginationOptions.maxPageCount ?? 600,
-        minPageContentHeight: defaultPaginationOptions.minPageContentHeight ?? 120
-      }
-      const mergedConfig = {
-        ...configData,
-        pagination
-      }
-      await writeFileEnsuringDirAsync(configPath, JSON.stringify(mergedConfig, null, 2), 'utf-8')
+      await writeImportedPage(actualOutputDir, nameOfFile(safeFilePath), format, WORD)
     }
     return returnFilePath ? htmlPath : res
   } catch (e) {

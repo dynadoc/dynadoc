@@ -662,6 +662,7 @@
         name: 'Documents',
         extensions: [
           'docx',
+          'odt',
           Utils.FILE_TYPES.pdf,
           'pptx',
           'xlsx',

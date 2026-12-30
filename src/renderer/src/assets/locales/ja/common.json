@@ -1,4 +1,5 @@
 {
+  "workingCopyRemade": "「{name}」の作業用コピーが削除されていたため、ファイルから作り直し、入力した文章を戻しました。確認してから、もう一度保存してください。",
   "documentReplacedOutside": "「{name}」は Dynadoc の外部で変更されたため、新しいファイルを読み込みました。未保存の編集があった場合は、バージョンに保存されています。",
   "(truncated)": "(省略)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "機密な下書きには安全な(.sddoc)コピーを保持",

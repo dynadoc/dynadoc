@@ -166,6 +166,9 @@ const api = {
     require2fa?: boolean
   ): Promise<string> =>
     ipcRenderer.invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa),
+  getDocumentId: (filePath: string): Promise<string> => ipcRenderer.invoke('document-id', filePath),
+  cleanWorkingStorage: (openFolders: string[]): Promise<number> =>
+    ipcRenderer.invoke('clean-working-storage', openFolders),
   unddocify: (
     zipFilePath: string,
     outputDir: string,
