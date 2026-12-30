@@ -18,6 +18,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { strToU8, unzipSync, zipSync } from 'fflate'
+import Utils from '../../src/main/utils/Utils'
 import { SETTINGS_FILE, STUB_ROOT } from './support/env'
 import { test, expect } from './support/fixtures'
 import { dashboardHeading, textEditor, uniqueToken } from './support/app'
@@ -54,7 +55,7 @@ function filesIn(folder: string): string[] {
 
 /**
  * The stub does not pack documents, the full bridge does. This stands in for
- * it: a zip of the folder, and its files written over a folder.
+ * it, with the application's own code for the file.
  */
 async function packLikeTheBridge(context: BrowserContext): Promise<void> {
   await context.route(/\/api\/ipc\/watch\?/, (route) => route.abort('aborted'))
@@ -67,19 +68,10 @@ async function packLikeTheBridge(context: BrowserContext): Promise<void> {
     }
     const [from, to] = call.args ?? []
     if (call.channel === 'ddocify') {
-      const entries = filesIn(from).map((file) => [
-        path.relative(onDrive(from), file),
-        new Uint8Array(readFileSync(file))
-      ])
       mkdirSync(path.dirname(onDrive(to)), { recursive: true })
-      writeFileSync(onDrive(to), zipSync(Object.fromEntries(entries)))
+      await Utils.ddocify(null, onDrive(from), onDrive(to), false)
     } else if (call.channel === 'unddocify') {
-      const entries = unzipSync(new Uint8Array(readFileSync(onDrive(from))))
-      for (const [name, bytes] of Object.entries(entries)) {
-        const file = path.join(onDrive(to), name)
-        mkdirSync(path.dirname(file), { recursive: true })
-        writeFileSync(file, bytes)
-      }
+      await Utils.unddocify(null, onDrive(from), onDrive(to))
     } else {
       await route.fallback()
       return
@@ -235,9 +227,13 @@ test('a version holds the whole document and can be restored', async ({ context 
   const restore = page.locator('#versionControl-pane').getByRole('button', { name: 'Restore' })
   await expect(restore).toHaveCount(1)
   const [archive] = filesIn(`cache/snapshots/${uuid}`).filter((file) => file.endsWith('.xddoc'))
-  const packed = unzipSync(new Uint8Array(readFileSync(archive)))
-  expect(Object.keys(packed)).toEqual(expect.arrayContaining(['index.html', 'projects/a.html']))
-  expect(Buffer.from(packed['image.png']).equals(image)).toBe(true)
+  const names = Object.keys(unzipSync(new Uint8Array(readFileSync(archive))))
+  expect(names).toEqual(expect.arrayContaining(['manifest.json', 'tree.json']))
+  expect(names.some((name) => name.startsWith('content/'))).toBe(true)
+  const unpacked = `cache/check/${uuid}`
+  await Utils.unddocify(null, archive, onDrive(unpacked))
+  expect(readFileSync(path.join(onDrive(unpacked), 'projects/a.html'), 'utf8')).toContain('chapter')
+  expect(readFileSync(path.join(onDrive(unpacked), 'image.png')).equals(image)).toBe(true)
 
   await appendText(textEditor(page), ' with a mistake')
   await expect.poll(() => savedText(folder), { timeout: 30_000 }).toContain('mistake')

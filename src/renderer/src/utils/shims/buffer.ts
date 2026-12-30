@@ -27,12 +27,9 @@
 //     sites, all in SecurityHelpers: encryptName/decryptName (no callers) and
 //     encryptNameToSafe/decryptNameFromSafe, which ARE called -- by
 //     encrypt/decryptDirectoryRecursiveStream, whose `encryptNames` parameter
-//     defaults to `true`, from Utils.saveEncryptedDdoc/loadEncryptedSddoc1.
-//     `crypto` does not shield them: the base64url decode runs before the
-//     first `crypto` call. What makes this latent rather than live is only
-//     that those two Utils methods have no callers yet -- the encrypted
-//     .sddoc path is not wired up. Wiring it up under contextIsolation
-//     breaks encrypted save and load, so this is a prerequisite, not a note.
+//     defaults to `true`. `crypto` does not shield them: the base64url decode
+//     runs before the first `crypto` call. This is latent rather than live
+//     only because those two have no callers.
 //   - `Buffer.isBuffer()` is false across realms, so a real Node Buffer handed
 //     over by the preload is not recognised as one. This one is reachable:
 //     `toBuffer` in ReactSpreadsheetFileViewer tests it, with no `crypto` in

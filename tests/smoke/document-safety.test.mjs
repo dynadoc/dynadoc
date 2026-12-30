@@ -92,11 +92,15 @@ try {
     const out = at('listing')
     fs.rmSync(out, { recursive: true, force: true })
     await Utils.unddocify(null, archive, out)
-    return fs
-      .readdirSync(out, { recursive: true })
-      .filter((f) => fs.statSync(path.join(out, f)).isFile())
-      .map((f) => f.split(path.sep).join('/'))
-      .sort()
+    return (
+      fs
+        .readdirSync(out, { recursive: true })
+        .filter((f) => fs.statSync(path.join(out, f)).isFile())
+        .map((f) => f.split(path.sep).join('/'))
+        // The working copy's own notes, not a part of the document.
+        .filter((f) => !f.startsWith('.dynadoc/'))
+        .sort()
+    )
   }
 
   // --- What goes into the file -------------------------------------------
@@ -178,6 +182,7 @@ try {
 
   const { ZipFile } = require('yazl')
   const twice = new ZipFile()
+  twice.addBuffer(Buffer.from('{"format":"dynadoc","version":"1.0"}'), 'manifest.json')
   twice.addBuffer(Buffer.from('1'), 'index.html')
   twice.addBuffer(Buffer.from('2'), 'index.html')
   twice.end()

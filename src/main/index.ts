@@ -174,22 +174,6 @@ const requestMainWindowClose = (reason: 'window-close' | 'app-quit' = 'app-quit'
   _mainWindow.webContents.send('app:close-requested', { reason })
 }
 
-const normalizeExtractedDocumentRoot = async (targetPath: string) => {
-  try {
-    const stats = await fsp.stat(targetPath)
-    if (!stats.isDirectory()) return targetPath
-    const entries = await fsp.readdir(targetPath, { withFileTypes: true })
-    const dirs = entries.filter((entry) => entry.isDirectory())
-    const files = entries.filter((entry) => entry.isFile())
-    if (dirs.length === 1 && files.length === 0) {
-      return path.join(targetPath, dirs[0].name)
-    }
-  } catch {
-    // keep the original target when normalization is not possible
-  }
-  return targetPath
-}
-
 const buildAppMenu = () => {
   const isMac = process.platform === 'darwin'
   const template: any[] = [
@@ -2376,7 +2360,9 @@ app.whenReady().then(async () => {
       }
 
       const pipelineAsync = promisify(pipeline)
-      const written = await Utils.ddocify(pipelineAsync, folderPath, outputFile, shouldSecured)
+      const written = await Utils.ddocify(pipelineAsync, folderPath, outputFile, shouldSecured, {
+        savedBy: `Dynadoc ${app.getVersion()}`
+      })
       // ddocify adds the document extension when the chosen name lacks one
       // ("Report" becomes "Report.xddoc"). That file is the one the user asked
       // for, and the renderer reads and saves it from now on, so it carries
@@ -2417,7 +2403,7 @@ app.whenReady().then(async () => {
         if (parsed?.debug) {
           console.log('sddoc:unpack debug', parsed.debug)
         }
-        return await normalizeExtractedDocumentRoot(parsed?.output_path || outputDir)
+        return parsed?.output_path || outputDir
       }
 
       const pipelineAsync = promisify(pipeline)

@@ -162,7 +162,7 @@ const scanSnapshotFiles = async (rootDir: string, previous: Record<string, numbe
   if (!nodeApi.fsPromises || !nodeApi.path) {
     return { changedFiles: [], fileMtimes: {}, latestMtime: 0 }
   }
-  const ignoreDirs = new Set(['.ddoc-history', '.history', '.git', 'snapshots'])
+  const ignoreDirs = new Set(['.ddoc-history', '.history', '.git', '.dynadoc', 'snapshots'])
   const fileMtimes: Record<string, number> = {}
   const changedFiles: { fullPath: string; relPath: string; mtimeMs: number }[] = []
   let latestMtime = 0
@@ -199,12 +199,11 @@ const scanSnapshotFiles = async (rootDir: string, previous: Record<string, numbe
   return { changedFiles, fileMtimes, latestMtime }
 }
 
-const packSnapshotFolder = async (folderPath: string, outputFile: string, isSecured: boolean) => {
-  if ((window as any)?.api?.ddocify) {
-    return (window as any).api.ddocify(folderPath, outputFile, isSecured)
-  }
-  return Utils.ddocify(null, folderPath, outputFile, isSecured)
-}
+const packSnapshotFolder = (
+  folderPath: string,
+  outputFile: string,
+  isSecured: boolean
+): Promise<string> => window.api.ddocify(folderPath, outputFile, isSecured)
 
 let saveInFlight: Promise<unknown> | null = null
 

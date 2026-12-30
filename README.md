@@ -46,7 +46,7 @@ There are no ready-made installers yet: see [Build](#build) to make one.
 ## About this repository
 
 Two file types exist: `.xddoc` for ordinary documents and `.sddoc` for sealed
-documents.
+documents. Both are described in [docs/FILE_FORMAT.md](docs/FILE_FORMAT.md).
 
 This repository contains the **client**: an Electron desktop application and a
 web build, both written in Svelte 5 and TypeScript, plus Capacitor scaffolding

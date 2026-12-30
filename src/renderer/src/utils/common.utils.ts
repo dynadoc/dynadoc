@@ -1744,6 +1744,26 @@ export default class EditorCommonUtils {
         return _$_documentEditorsList.getList()
       }
 
+      // Electron puts its own words before the message of the main process.
+      const formatError = /DOCUMENT_(UNKNOWN|TOO_NEW|DAMAGED): ([\s\S]*)/.exec(message)
+      if (formatError) {
+        const [, kind, detail] = formatError
+        _$_lastOpenError.set({ type: 'error', path: documentPath || '', message })
+        const [title, advice] = {
+          UNKNOWN: ['This file cannot be opened', ''],
+          TOO_NEW: ['Please update Dynadoc', 'Update Dynadoc to open it. '],
+          DAMAGED: [
+            'This document is damaged',
+            'File > Restore Previous Version may have an earlier copy. '
+          ]
+        }[kind]!
+        await openAlertModal({
+          title,
+          message: `${detail}\n${advice}The file was not changed.\n\n${documentPath || ''}`
+        })
+        return _$_documentEditorsList.getList()
+      }
+
       if (message.startsWith('EPHEMERAL_EXPIRED::')) {
         const expiredPath = message.replace('EPHEMERAL_EXPIRED::', '')
         _$_lastOpenError.set({ type: 'expired', path: expiredPath })
