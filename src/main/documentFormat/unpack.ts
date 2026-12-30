@@ -44,7 +44,8 @@ async function* readPart(document: OpenedDocument, name: string): AsyncGenerator
     }
   } catch (error) {
     if (error instanceof DocumentFormatError) throw error
-    throw new DocumentFormatError('DOCUMENT_DAMAGED', `${name}: ${(error as Error).message}`)
+    console.warn(`[document format] ${name}: ${(error as Error).message}`)
+    throw new DocumentFormatError('DOCUMENT_DAMAGED', `The part ${name} is damaged.`)
   }
   if (size !== entry.uncompressedSize || crc !== entry.crc32) {
     throw new DocumentFormatError('DOCUMENT_DAMAGED', `The part ${name} is damaged.`)
