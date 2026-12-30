@@ -1,4 +1,5 @@
 {
+  "workingCopyRemade": "La copie de travail de « {name} » avait été supprimée : elle a été refaite à partir du fichier et votre texte a été remis. Vérifiez-le, puis enregistrez à nouveau.",
   "documentReplacedOutside": "« {name} » a été modifié en dehors de Dynadoc : le nouveau fichier a été chargé. Les modifications non enregistrées, s’il y en avait, sont conservées dans ses versions.",
   "(truncated)": "(tronqué)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "Conservez des copies sécurisées (.sddoc) pour les brouillons sensibles",

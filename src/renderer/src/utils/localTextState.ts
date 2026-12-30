@@ -31,8 +31,7 @@ async function signature(filePath: string): Promise<string> {
 /**
  * Which file a working folder, or a document uuid, belongs to.
  *
- * "Report.xddoc", "Report.sddoc" and "Report.docx" all lead to one folder, and
- * after Save As the editor goes on in the folder of the first file. Using what
+ * After Save As the editor goes on in the folder of the first file. Using what
  * is in there for the wrong file wrote the text of a sealed document, readable,
  * into the plain one. A copy of a document also has its uuid, which names its
  * tab, its versions and the text kept in IndexedDB.
@@ -69,16 +68,13 @@ export function claimFolderIfFree(filePath: string, folder: string): void {
 }
 
 /**
- * The folder to unpack `filePath` into: `usual`, unless it holds another file.
- * A separate one keeps the name, which the document's title comes from.
+ * The folder this computer has for `filePath`, or ''. Its name has to be `name`:
+ * the document's title comes from it.
  */
-export function workingFolderFor(filePath: string, usual: string, separate: string): string {
-  const { basename } = nodeApi.path
+export function knownWorkingFolder(filePath: string, name: string): string {
   const { folder } = readKnownArchive(filePath)
   const isOwn = folder && ownerOf(folderKey(folder)) === filePath
-  if (isOwn && basename(folder) === basename(usual)) return folder
-  const owner = ownerOf(folderKey(usual))
-  return !owner || owner === filePath ? usual : separate
+  return isOwn && nodeApi.path.basename(folder) === name ? folder : ''
 }
 
 async function isGone(filePath: string): Promise<boolean> {

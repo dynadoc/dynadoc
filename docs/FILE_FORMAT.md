@@ -209,7 +209,15 @@ Dynadoc works on an unpacked copy of the document, in its private storage. On th
 
 Without this folder a document still opens and saves. Its items then get new IDs.
 
-The private storage keeps each working copy in a folder named by the ID of the document. Two documents with the same name stay apart, and sharing, access rules, live editing and versions follow the ID when a document is renamed.
+The private storage keeps each working copy in `<ID of the document>/<its name>/`, whether the document was made in Dynadoc or opened from a disk. Two documents with the same name stay apart, and sharing, access rules, live editing and versions follow the ID when a document is renamed. A second file with the same ID (a copy made in the file manager) gets a folder and an ID of its own.
+
+On a computer:
+
+- only the user's account can enter the storage;
+- a file is written beside the old one, then takes its place. A crash or a full disk leaves the old content or the new one, never a part;
+- a document is unpacked beside its folder, then moved into place. A damaged file changes nothing;
+- a copy not used for 30 days is removed when it is the same as its file. A document that was never saved, or has changes its file does not have, is always kept;
+- a working copy that was deleted is made again from the file.
 
 ## Other programs
 

@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import fsp from 'fs/promises'
 import path from 'path'
 import { HISTORY_FOLDER, STATE_FOLDER } from '../documentFormat/format'
@@ -67,6 +68,9 @@ function isNotDocumentContent(name: string): boolean {
   return DOCUMENT_MARKER.test(name) || APPLICATION_FILE.test(name)
 }
 
+const temporaryBeside = (target: string, kind: string): string =>
+  path.join(path.dirname(target), `.${process.pid}-${randomBytes(6).toString('hex')}.${kind}`)
+
 export default class Utils {
   static DDOC_EXTENSIONS = {
     default: '.xddoc',
@@ -113,7 +117,8 @@ export default class Utils {
     // rename stays on one filesystem, and it is written by this process only:
     // the renderer never sees or names it.
     const resolvedFinal = path.resolve(finalOutput)
-    const partial = `${resolvedFinal}.${process.pid}-${Date.now().toString(36)}.partial`
+    // Its name does not repeat the document's, which may be as long as a name can be.
+    const partial = temporaryBeside(resolvedFinal, 'partial')
     try {
       await this.assertReplaceable(resolvedFinal)
       await fsp.mkdir(path.dirname(resolvedFinal), { recursive: true })
@@ -177,7 +182,7 @@ export default class Utils {
     options: UnpackOptions = {}
   ): Promise<string> {
     const destDir = path.resolve(outputDir)
-    const staging = `${destDir}.${process.pid}-${Date.now().toString(36)}.unpack`
+    const staging = temporaryBeside(destDir, 'unpack')
     const archive = path.resolve(inputFile)
     const limits = options.limits ?? DOCUMENT_UNPACK_LIMITS
     let document: OpenedDocument | null = null
@@ -189,17 +194,30 @@ export default class Utils {
         document = await openDocument(archive)
         state = await unpackDocument(document, staging, destDir, limits)
       }
-      await fsp.mkdir(destDir, { recursive: true })
-      if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
-        await options.onBeforeReplace(destDir)
+      if (!(await this.takesEmptyPlace(staging, destDir))) {
+        if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
+          await options.onBeforeReplace(destDir)
+        }
+        await this.matchFolder(staging, destDir, archive)
       }
-      await this.matchFolder(staging, destDir, archive)
       if (document && state) await rememberUnpacked(document, destDir, state)
       return destDir
     } finally {
       await document?.zip.close()
       await fsp.rm(staging, { recursive: true, force: true }).catch(() => {})
     }
+  }
+
+  /** The usual case, a document opened for the first time: all of it at once. */
+  private static async takesEmptyPlace(staging: string, dest: string): Promise<boolean> {
+    try {
+      // Fails, and removes nothing, when there is something in it.
+      await fsp.rmdir(dest)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+    }
+    await fsp.rename(staging, dest)
+    return true
   }
 
   /** Whether `current` holds document content that `next` does not. */

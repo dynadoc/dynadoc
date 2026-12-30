@@ -111,35 +111,43 @@ export const resolveShareMetaForPath = async (doc: any, filePath: string) => {
 export const buildCollabDocId = async (doc: any, filePath: string, fallbackId?: string) => {
   const shareMeta = await resolveShareMetaForPath(doc, filePath)
   const shareContext = resolveShareContext(doc)
-  
+
   const normalizedFilePath = String(filePath || '').replace(/\\/g, '/')
-  
+
   // 1. Resolve baseId (Project UUID)
   const uuidRegex = /[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab0123][a-f0-9]{3}-[a-f0-9]{12}/i
   const uuidMatch = normalizedFilePath.match(uuidRegex)
-  const detectedUuid = uuidMatch ? uuidMatch[0] : ''
+  // A document opened from its file has its working copy in a folder of this
+  // computer. Its own ID and the place in the document are the same everywhere.
+  const isOpenedFile =
+    Boolean(doc?.uuid && doc.cacheDirPath) &&
+    doc.cacheDirPath === doc.cachePath &&
+    /\.[xs]ddoc$/i.test(doc.path || '')
+  const detectedUuid = uuidMatch && !isOpenedFile ? uuidMatch[0] : ''
 
   const baseId =
-    shareContext?.docUuid || 
-    shareMeta?.meta?.docUuid || 
+    shareContext?.docUuid ||
+    shareMeta?.meta?.docUuid ||
     detectedUuid ||
-    doc?.uuid || 
-    doc?.id || 
-    fallbackId || 
+    doc?.uuid ||
+    doc?.id ||
+    fallbackId ||
     'default'
 
   // 2. Resolve pathKey (Relative path within project)
   const pathKey = String(
     (() => {
       if (!normalizedFilePath) return ''
-      
+
       // A. Try relative to share-cache
       if (shareContext?.docUuid && nodeApi.path) {
         const baseRoot = `share-cache/${shareContext.docUuid}`
         if (normalizedFilePath.startsWith(baseRoot)) {
           try {
             return normalizeHashPath(nodeApi.path.relative(baseRoot, normalizedFilePath))
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
         }
       }
 
@@ -152,7 +160,9 @@ export const buildCollabDocId = async (doc: any, filePath: string, fallbackId?: 
           if (rel && !rel.startsWith('..') && !nodeApi.path.isAbsolute(rel)) {
             return normalizeHashPath(rel)
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
 
       // C. Try relative to cacheDirPath
@@ -162,7 +172,9 @@ export const buildCollabDocId = async (doc: any, filePath: string, fallbackId?: 
           if (rel && !rel.startsWith('..') && !nodeApi.path.isAbsolute(rel)) {
             return normalizeHashPath(rel)
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
 
       // D. Try relative to cachePath
@@ -172,7 +184,9 @@ export const buildCollabDocId = async (doc: any, filePath: string, fallbackId?: 
           if (rel && !rel.startsWith('..') && !nodeApi.path.isAbsolute(rel)) {
             return normalizeHashPath(rel)
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
 
       // E. Fallback to full normalized path
@@ -183,8 +197,7 @@ export const buildCollabDocId = async (doc: any, filePath: string, fallbackId?: 
   )
 
   if (!pathKey || pathKey === '.' || pathKey === '/') return String(baseId)
-  
+
   // Combine baseId and hashed relative path for a globally unique room ID
   return `${baseId}:${hashString(pathKey)}`
 }
-

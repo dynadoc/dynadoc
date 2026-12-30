@@ -63,7 +63,8 @@ import {
   generateUniqueNameAsync,
   getFileRootFromBaseDir,
   convertDocxToHtml,
-  convertHtmlToDocx
+  convertHtmlToDocx,
+  convertOdtToHtml
 } from '../utils/documentFileUtils'
 import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
 import { assetFilePaths } from '../utils/assetFiles'
@@ -96,13 +97,13 @@ import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
 import {
+  knownWorkingFolder,
   claimFolder,
   compareArchive,
   forgetLocalText,
   moveUuidTo,
   rememberArchive,
-  uuidForFile,
-  workingFolderFor
+  uuidForFile
 } from '../utils/localTextState'
 import { CustomSurveyExtensionProps } from '../extensions/tiptap/CustomSurveyExtension/utils/common.utils'
 const t = (key: string) => get(base_)(key)
@@ -320,6 +321,20 @@ function notifyRenewRequired(): void {
   } catch {
     // ignore
   }
+}
+
+const hasMainFile = (folder: string): Promise<boolean> =>
+  nodeApi.fsPromises.exists(nodeApi.path.join(folder, Utils.MAIN_DOCUMENT_FILE))
+
+/** Windows drops dots and spaces at the end of the name of a folder. */
+const workingFolderName = (name: string): string => name.replace(/[. ]+$/, '') || 'Document'
+
+/** An imported document has the ID that its folder is named with. */
+async function giveImportItsUuid(folder: string, uuid: string): Promise<void> {
+  const name = `${Utils.MAIN_DOCUMENT_FILE_NAME}.${Utils.DOCUMENT_INFO_FILE}`
+  const infoPath = nodeApi.path.join(folder, name)
+  const info = JSON.parse((await nodeApi.fsPromises.readFile(infoPath, 'utf-8')) || '{}')
+  await writeFileEnsuringDirAsync(infoPath, JSON.stringify({ ...info, uuid }, null, 2), 'utf-8')
 }
 
 /** Gives a document that gets a uuid of its own the versions made so far. */
@@ -737,7 +752,7 @@ export class DocumentModel {
     this.openMode = params.openMode
     this.name = this.extractName(this.cachePath || params.path)
     // this.name = this.extractName(params.path)
-    this.extension = `.${this.extractExtension(params.path) as string}`
+    this.extension = Utils.extensionOf(params.path) || `.${this.extractExtension(params.path)}`
     this.isSecured = params.isSecured || this.isSecuredFile()
     this.documentMainFileTranslations = this.getDocumentTranslations(
       this.getMainFilePath() || this.cachePath
@@ -3510,7 +3525,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       }
       return baseDocDir
     })()
-    const documentExtension = nodeApi.path.extname(documentPath)
+    const documentExtension = Utils.extensionOf(documentPath)
     const openAsFile = options?.openAsFile === true
     // const sharedBaseOverride =
     //   isSharedDrivePath && normalizedDocPath?.endsWith(`/${Utils.MAIN_DOCUMENT_FILE}`)
@@ -3539,22 +3554,12 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     const cacheKeyPath = (() => {
       // if (sharedBaseOverride) return sharedBaseOverride
       if (baseDocDir) return normalizedBasePath
-      if (
-        documentExtension === Utils.OFFICE_EXTENSIONS.word ||
-        documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-        documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
-      ) {
-        const lowered = documentExtension.toLowerCase()
-        return normalizedDocPath.replace(new RegExp(`${lowered}$`, 'i'), '')
-      }
-      if (
-        documentExtension === Utils.DYNADOC_EXTENSIONS.default ||
-        documentExtension === Utils.DYNADOC_EXTENSIONS.secured
-      ) {
-        return normalizedDocPath.replace(new RegExp(`${documentExtension}$`, 'i'), '')
+      if (Utils.WYSIWYG_FILE_EXTENSIONS_LIST.includes(documentExtension)) {
+        return normalizedDocPath.slice(0, -documentExtension.length)
       }
       return normalizedDocPath
     })()
+    const documentName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
     let cacheDir = isShareCachePath
       ? nodeApi.path.dirname(documentPath)
       : nodeApi.path.join(appCacheDir, cacheKeyPath)
@@ -3578,27 +3583,43 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
     const isConverted =
       documentExtension === Utils.OFFICE_EXTENSIONS.word ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint ||
+      documentExtension === Utils.ODT_EXTENSION
     if (!isDesktopPlatform && !isShareCachePath && isConverted) {
       cacheDir = await newFolderForImport(documentPath)
     }
+    // The ID an imported document gets, and whether its import is still there.
+    let importUuid = ''
+    let isAlreadyImported = false
+    // The file has the ID of one that is gone: renamed, moved or deleted.
+    let isInherited = false
     if (isDesktopPlatform && !baseDocDir && (isPackedDynadoc || isConverted)) {
-      const separate = nodeApi.path.join(appCacheDir, uuidv4(), nodeApi.path.basename(cacheDir))
-      cacheDir = workingFolderFor(documentPath, cacheDir, separate)
-      // Before anything is written: a conversion or an opening that stops
-      // halfway leaves this file's content in there.
-      if (isConverted) await rememberArchive(documentPath, cacheDir)
-      else claimFolder(documentPath, cacheDir)
+      const folderName = workingFolderName(documentName)
+      const known = knownWorkingFolder(documentPath, folderName)
+      const isUsable = Boolean(known) && (await hasMainFile(known))
+      isAlreadyImported =
+        isUsable && isConverted && (await compareArchive(documentPath, known)) === 'same'
+      if (isAlreadyImported || (isUsable && isPackedDynadoc)) {
+        cacheDir = known
+      } else {
+        // <ID of the document>/<name>, as for a document made here. The folder
+        // used to repeat the path of the file on this computer.
+        const id = isConverted ? '' : await window.api.getDocumentId(documentPath)
+        const own = id ? await uuidForFile(documentPath, id, uuidv4()) : null
+        isInherited = Boolean(own?.isInherited)
+        importUuid = own ? '' : uuidv4()
+        cacheDir = nodeApi.path.join(appCacheDir, own?.uuid || importUuid, folderName)
+      }
+      // Before anything is written: an opening that stops halfway leaves this
+      // file's content in there.
+      claimFolder(documentPath, cacheDir)
     }
+    const importedFrom = documentPath
     const tempDir = cacheDir
     let cachePath = ''
     let packedDocPath = ''
     let shouldDeletePackedDoc = false
-    const documentName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
-    const isOfficeDoc =
-      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+    const isOfficeDoc = isConverted || documentExtension === Utils.OFFICE_EXTENSIONS.excel
     const tempDocumentFilePath = nodeApi.path.join(
       nodeApi.path.dirname(tempDir),
       `${isOfficeDoc ? Utils.MAIN_DOCUMENT_FILE_NAME : documentName}_${uuidv4()}_temp_pack`
@@ -3629,7 +3650,23 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       documentExtension !== Utils.DYNADOC_EXTENSIONS.secured
     ) {
       var tempFilePath = documentPath
-      switch (documentExtension) {
+      switch (isAlreadyImported ? '' : documentExtension) {
+        case '':
+          // Opened again with its import still there: it may have changes that
+          // were not saved, which importing once more would replace.
+          if (isAlreadyImported) {
+            tempFilePath = nodeApi.path.join(tempDir, Utils.MAIN_DOCUMENT_FILE)
+            break
+          }
+          return null
+        case Utils.ODT_EXTENSION:
+          try {
+            tempFilePath = await convertOdtToHtml(documentPath, tempDir)
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error)
+            throw new Error(`CONVERSION_FAILED::${documentPath}::${reason}`)
+          }
+          break
         case Utils.OFFICE_EXTENSIONS.word:
           // Convert to HTML first, then ddocify
           // const tempFilePath = nodeApi.path.join(cacheDir, `${documentName}.html`)
@@ -3643,9 +3680,6 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             // load, which stayed on "Preparing editor" for good. The open now
             // fails, and says why (see EditorCommonUtils.addNewDocumentEditor).
             const reason = error instanceof Error ? error.message : String(error)
-            if (/DocxToHtml/.test(reason) && /ENOENT|not found|no such file/i.test(reason)) {
-              throw new Error(`CONVERTER_MISSING::Word (.docx)::DocxToHtml::${documentPath}`)
-            }
             throw new Error(`CONVERSION_FAILED::${documentPath}::${reason}`)
           }
           // Conversion is centralized through documentFileUtils/officeConversion.service.
@@ -3751,6 +3785,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             // opens as code, and the Word converter does not always give one.
             await this._getConfigurationFilePathAsync(cacheDir, true)
             await this._getInfoFilePathAsync(cacheDir, true)
+            if (importUuid) await giveImportItsUuid(cacheDir, importUuid)
+            if (isDesktopPlatform && isConverted) await rememberArchive(importedFrom, cacheDir)
             // Cleanup temp ddoc and lock files if they exist
             /* if (tempDocumentFilePath) {
               const xddocPath = tempDocumentFilePath.endsWith('.xddoc') ? tempDocumentFilePath : `${tempDocumentFilePath}.xddoc`
@@ -4149,7 +4185,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             'utf-8'
           )
         }
-        if (known.isInherited || archiveState === 'changed') {
+        if (isInherited || known.isInherited || archiveState === 'changed') {
           await forgetLocalText(infoData.uuid, ddocCacheDir)
         }
       }

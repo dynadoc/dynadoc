@@ -32,8 +32,9 @@ under the GPLv3.
 - **Design canvas and forms**: draw, and build forms, next to the text they
   belong to.
 - **Variables**: define a value once and reuse it across the document.
-- **File formats**: open `.xddoc`, `.xlsx`, `.pptx` and `.pdf`, and export to
-  PDF. `.docx` needs a converter that is not in this repository.
+- **File formats**: open `.xddoc`, `.docx`, `.odt`, `.xlsx`, `.pptx` and `.pdf`, and
+  export to PDF. Headers, footers, comments and charts of a Word file need a
+  converter that is not in this repository.
 - **Sealed documents**: `.sddoc` files are encrypted, with access per
   recipient. This needs a Dynadoc account.
 

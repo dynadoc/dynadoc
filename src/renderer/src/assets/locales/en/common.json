@@ -1,4 +1,5 @@
 {
+  "workingCopyRemade": "The working copy of “{name}” had been deleted, so it was made again from the file and your text was put back. Check it, then save again.",
   "documentReplacedOutside": "“{name}” was changed outside Dynadoc, so the new file was loaded. Unsaved edits, if any, are kept in its versions.",
   "(truncated)": "(truncated)",
   "- Keep secure (.sddoc) copies for sensitive drafts": "- Keep secure (.sddoc) copies for sensitive drafts",

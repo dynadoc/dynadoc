@@ -25,6 +25,7 @@
   import { openConfirmModal } from '../../../../../stores/confirmModal.store'
   import {
     convertDocxToHtml,
+    convertOdtToHtml,
     toCompleteHTML,
     writeFileEnsuringDir
   } from '../../../../../utils/documentFileUtils'
@@ -136,6 +137,8 @@
           DocumentModel.getAssetFilePathFromDocument,
           DocumentModel.AssetType.SLIDE
         )
+      } else if (ext === Utils.ODT_EXTENSION) {
+        htmlPath = await convertOdtToHtml(sourcePath, scratchDir)
       } else if (
         ext === Utils.OFFICE_EXTENSIONS.word ||
         ext === Utils.OFFICE_EXTENSIONS.excel ||
