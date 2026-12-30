@@ -1745,21 +1745,22 @@ export default class EditorCommonUtils {
       }
 
       // Electron puts its own words before the message of the main process.
-      const formatError = /DOCUMENT_(TOO_NEW|DAMAGED): ([\s\S]*)/.exec(message)
+      const formatError = /DOCUMENT_(UNKNOWN|TOO_NEW|DAMAGED): ([\s\S]*)/.exec(message)
       if (formatError) {
         const [, kind, detail] = formatError
         _$_lastOpenError.set({ type: 'error', path: documentPath || '', message })
-        await openAlertModal(
-          kind === 'TOO_NEW'
-            ? {
-                title: 'Please update Dynadoc',
-                message: `${detail}\nUpdate Dynadoc to open it. The file was not changed.\n\n${documentPath || ''}`
-              }
-            : {
-                title: 'This document is damaged',
-                message: `${detail}\nThe file was not changed. File > Restore Previous Version may have an earlier copy.\n\n${documentPath || ''}`
-              }
-        )
+        const [title, advice] = {
+          UNKNOWN: ['This file cannot be opened', ''],
+          TOO_NEW: ['Please update Dynadoc', 'Update Dynadoc to open it. '],
+          DAMAGED: [
+            'This document is damaged',
+            'File > Restore Previous Version may have an earlier copy. '
+          ]
+        }[kind]!
+        await openAlertModal({
+          title,
+          message: `${detail}\n${advice}The file was not changed.\n\n${documentPath || ''}`
+        })
         return _$_documentEditorsList.getList()
       }
 

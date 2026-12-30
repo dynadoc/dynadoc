@@ -23,7 +23,6 @@
   import { get } from 'svelte/store'
   import { onDestroy, onMount } from 'svelte'
   import { _$_fileBackstageOpen, closeFileBackstage } from '../../../stores/fileBackstage.store'
-  import { _$_useNewFormat } from '../../../stores/documentFormat.store'
   import { openAlertModal } from '../../../stores/alertModal.store'
   import { openSealOptionsModal } from '../../../stores/sealOptionsModal.store'
   import { openConfirmModal } from '../../../stores/confirmModal.store'
@@ -94,7 +93,6 @@
     submenu?: MenuItem[]
     badge?: string
     tooltip?: string
-    isOn?: boolean
   }
 
   type RecentFile = {
@@ -385,17 +383,6 @@
                 icon: 'i-carbon-presentation-file',
                 disabled: !canSaveDeck,
                 action: handleExportToPowerPoint
-              },
-              { id: 'save-to-separator', type: 'separator' },
-              {
-                id: 'save-to-new-format',
-                label: t('Use the new file format'),
-                isOn: $_$_useNewFormat,
-                icon: $_$_useNewFormat ? 'i-carbon-check-square' : 'i-carbon-square',
-                tooltip: t(
-                  'Faster saving. The people you send the file to need this version of Dynadoc or a later one.'
-                ),
-                action: () => _$_useNewFormat.update((isOn) => !isOn)
               }
             ]
           }

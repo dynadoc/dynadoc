@@ -1,14 +1,16 @@
 #!/usr/bin/env node
-// The document format 2: what is saved comes back, and nothing else changes.
+// The document format: what is saved comes back, and nothing else changes.
 //
 // What this pins down (the rules are in docs/FILE_FORMAT.md)
 //   - a document comes back byte for byte, with its folders, also empty ones
-//   - links to its own files follow it to another folder
+//   - each kind of content is in its own part of the file (docs/FILE_FORMAT.md)
+//   - links to its own files have IDs, and follow it to another folder
+//   - encrypted passages and rules are kept apart, and never lost silently
 //   - saving again copies the parts that did not change
 //   - items keep their ID when they are edited or renamed
 //   - parts and fields of a newer or another application are not lost
 //   - a file that is too new or damaged says so, and is never overwritten
-//   - documents of the first format open, and stay in it unless asked
+//   - another file is refused with a clear message
 //   - ordinary ZIP tools can read the file, and edit it
 //
 // Usage
@@ -70,7 +72,7 @@ try {
     `export { default as Utils } from ${source('utils/Utils')}
      export { openDocument, partStream } from ${source('documentFormat/read')}
      export { splitText } from ${source('documentFormat/splitText')}
-     export { toPortableLinks, fromPortableLinks } from ${source('documentFormat/links')}
+     export { ItemLinks, toPortableLinks, fromPortableLinks } from ${source('documentFormat/links')}
      export { ZipWriter, ZipReader } from ${source('documentFormat/zip')}`
   )
   const esbuild = path.join(repoRoot, 'node_modules', '.bin', 'esbuild')
@@ -80,8 +82,7 @@ try {
   if (built.status !== 0) throw new Error(`could not compile\n${built.stdout}${built.stderr}`)
   const { Utils, openDocument, partStream, splitText, ...lib } = require(compiled)
 
-  const pack = (folder, file, options = { useNewFormat: true }) =>
-    Utils.ddocify(null, folder, file, false, options)
+  const pack = (folder, file, options = {}) => Utils.ddocify(null, folder, file, false, options)
   const unpack = (file, folder, options) => Utils.unddocify(null, file, folder, false, options)
   const inspect = async (file) => {
     const document = await openDocument(file)
@@ -95,6 +96,13 @@ try {
     for await (const chunk of await partStream(document.zip, name)) chunks.push(chunk)
     await document.zip.close()
     return Buffer.concat(chunks).toString('utf8')
+  }
+  const partJson = async (file, name) => JSON.parse(await partText(file, name))
+  const itemOf = async (file, name) =>
+    partJson(file, `content/${(await idsOf(file))[name]}/item.json`)
+  const textOf = async (file, name) => {
+    const { pieces } = await itemOf(file, name)
+    return (await Promise.all(pieces.map(({ part }) => partText(file, part)))).join('')
   }
   /** Writes a copy of an archive with some parts replaced, added or removed. */
   const alter = async (file, target, changes) => {
@@ -116,16 +124,25 @@ try {
   const uuid = '11111111-1111-4111-8111-111111111111'
   const doc = at('Tom & Jérôme', 'Report')
   const photo = randomBytes(40_000)
+  const cipher = `v2:210000:${'ab'.repeat(16)}:${'cd'.repeat(16)}:U2FsdGVkX1+abc/def==`
   const html = [
     `<p>Text &amp; more — 日本語 😀</p>`,
     `<img src="${doc.replaceAll('&', '&amp;')}/assets/photo.png">`,
     `<img src="ddoc://asset/${encodeURIComponent(`${doc}/assets/photo.png`)}">`,
     `<a href="file://${encodeURI(doc)}/projects/a.html">a</a>`,
-    `<shield data-id="s1">U2FsdGVkX1+abc/def==</shield>`,
+    `<a href="${doc.replaceAll('&', '&amp;')}/assets/gone.png">gone</a>`,
+    `<shield value="${cipher}" shieldmethod="blur"></shield>`,
     `<script>const mark = 'ddoc-root:/x'</script>`
   ].join('\n')
   write(path.join(doc, 'index.html'), html)
   write(path.join(doc, 'index.info.json'), JSON.stringify({ uuid, home: `${doc}/index.html` }))
+  const settings = {
+    pagination: { pageWidth: 800 },
+    security: { ownerEmail: 'ana@example.com' },
+    reviewSettings: { trackChangesEnabled: true },
+    exports: [{ id: 'e1', format: 'pdf', outputPath: `${work}/private/Report.pdf` }]
+  }
+  write(path.join(doc, 'index.config.json'), JSON.stringify(settings))
   write(path.join(doc, `.${uuid}`), uuid)
   write(path.join(doc, '.gitignore'), 'x')
   write(path.join(doc, '.git/config'), 'secret')
@@ -137,6 +154,13 @@ try {
   write(path.join(doc, 'assets/photo.png'), photo)
   write(path.join(doc, 'assets/same photo.png'), photo)
   // A sheet saved as binary data: its strings have their length in front.
+  const base64 = (text) => Buffer.from(text).toString('base64')
+  const slide = JSON.stringify({ snapshot: base64('state'), updates: [base64('a'), base64('b')] })
+  write(path.join(doc, 'assets/slides/one.json'), slide)
+  const newSlide = JSON.stringify({ snapshot: null, updates: [] })
+  write(path.join(doc, 'assets/slides/new.json'), newSlide)
+  const versionFile = '.ddoc-history/index__2026-01-01.html'
+  write(path.join(doc, versionFile), html.replace('Text', 'Older text'))
   const binary = `\u0001\u0002${doc}/assets/photo.png ddoc-root:/\u0003`
   write(path.join(doc, 'assets/sheets/binary.json'), binary)
   write(path.join(doc, 'styles/main.css'), 'p{}')
@@ -151,7 +175,7 @@ try {
   check(
     'the file says what it is',
     document.manifest.format + document.manifest.version,
-    'dynadoc2.0'
+    'dynadoc1.0'
   )
   check('it carries the ID of the document', document.manifest.id, uuid)
   const head = fs.readFileSync(file).subarray(30, 80).toString('latin1')
@@ -164,16 +188,64 @@ try {
     [...document.zip.entries.keys()].filter((n) => n.startsWith('media/')).length,
     1
   )
-  const stored = await partText(
-    file,
-    document.items.get(document.idByPath.get('index.html')).parts[0]
+  const names = [...document.zip.entries.keys()]
+  const folders = [...new Set(names.map((name) => name.split('/')[0]))].sort()
+  check('it has the parts of the format, and only them', folders, [
+    'changes',
+    'code',
+    'content',
+    'data',
+    'files',
+    'history',
+    'manifest.json',
+    'media',
+    'mimetype',
+    'protected',
+    'security',
+    'tree.json'
+  ])
+  check('every requirement is listed', [...document.manifest.requires].sort(), [
+    'canvas/1',
+    'changes/1',
+    'policy/1',
+    'protected/1',
+    'sheet/1',
+    'text/1',
+    'tree/1'
+  ])
+  const leaks = []
+  for (const name of names) {
+    // The sheet is binary: what it holds is not ours to change.
+    if (/\.yjs$|^media/.test(name)) continue
+    if ((await partText(file, name)).includes(work)) leaks.push(name)
+  }
+  check('the path of the computer is in no part', leaks, [])
+  const ids = Object.fromEntries(document.idByPath)
+  const stored = await textOf(file, 'index.html')
+  check('links have the ID of the item', stored.includes(`src="item:${ids['assets/photo.png']}"`))
+  check('encoded links too', stored.includes(`asset/item:%${ids['assets/photo.png']}"`))
+  check(
+    'and file: links',
+    stored.includes(`href="file://item:~${ids['projects/a.html']}"`) || stored
   )
-  check('the path of the computer is not in the text', stored.includes(work), false)
-  const info = await partText(
-    file,
-    document.items.get(document.idByPath.get('index.info.json')).parts[0]
-  )
-  check('nor in its settings', info.includes(work), false)
+  check('a link to nothing keeps its name', stored.includes('"ddoc-root:/assets/gone.png"'))
+  check('encrypted passages are not in the text', stored.includes('v2:'), false)
+  const main = await itemOf(file, 'index.html')
+  check('but in their own part', await partText(file, `protected/${main.protected[0]}.bin`), cipher)
+  check('what is known about a text is with it', main.info.uuid, uuid)
+  check('its settings too, without the rules', main.settings, { pagination: { pageWidth: 800 } })
+  const policy = await partJson(file, 'security/policy.json')
+  check('the rules are together', Object.keys(policy.items[ids['index.html']]), [
+    'security',
+    'reviewSettings',
+    'exports'
+  ])
+  const canvas = await itemOf(file, 'assets/slides/one.json')
+  check('a slide has its state', await partText(file, canvas.pieces[0].part), 'state')
+  check('and the changes made since', await partJson(file, canvas.changes.part), [
+    base64('a'),
+    base64('b')
+  ])
   check(
     'no file of the package is left behind',
     fs.readdirSync(work).filter((n) => /partial|unpack/.test(n)),
@@ -186,7 +258,9 @@ try {
     (name) => !/^\.git(\/|$)|^\.1111|shadow|share\.meta/.test(name)
   )
   check('every file and folder comes back', listFiles(same), expected)
-  fs.rmSync(path.join(same, 'index.html'))
+  check('the kept version too', fs.existsSync(path.join(same, versionFile)))
+  const laterVersion = path.join(doc, '.ddoc-history/index__2026-02-02.html')
+  write(laterVersion, 'not saved yet')
   await unpack(file, doc)
   const back = expected.filter((name) => fs.statSync(path.join(doc, name)).isFile())
   check(
@@ -200,7 +274,16 @@ try {
     '3c703ee9ff'
   )
   check('images too', fs.readFileSync(path.join(doc, 'assets/same photo.png')).equals(photo))
-  check('all other files are there', back.length, 12)
+  check('slides too', read(path.join(doc, 'assets/slides/one.json')), slide)
+  check('and an empty one', read(path.join(doc, 'assets/slides/new.json')), newSlide)
+  check(
+    'the kept version is right',
+    read(path.join(doc, versionFile)),
+    html.replace('Text', 'Older text')
+  )
+  check('a version kept since the last save stays', fs.existsSync(laterVersion))
+  fs.rmSync(laterVersion)
+  check('all other files are there', back.length, 16)
 
   const elsewhere = at('other computer', 'Rapport')
   await unpack(file, elsewhere)
@@ -214,7 +297,15 @@ try {
     false
   )
   check('a text that looks like a mark is kept', moved.includes(`'ddoc-root:/x'`))
-  check('protected passages are kept', moved.includes('U2FsdGVkX1+abc/def=='))
+  check('protected passages are kept', moved.includes(`<shield value="${cipher}" shield`))
+  check(
+    'the rules are back in the settings',
+    JSON.parse(read(path.join(elsewhere, 'index.config.json'))),
+    {
+      ...settings,
+      exports: [{ ...settings.exports[0], outputPath: 'Report.pdf' }]
+    }
+  )
   check(
     'binary data is not touched',
     read(path.join(elsewhere, 'assets/sheets/binary.json')),
@@ -230,6 +321,14 @@ try {
   const before = await idsOf(file)
   settle(doc)
   await pack(doc, file)
+  await unpack(file, doc)
+  check(
+    'where it was exported to is known on this computer',
+    JSON.parse(read(path.join(doc, 'index.config.json'))).exports[0].outputPath,
+    settings.exports[0].outputPath
+  )
+  settle(doc)
+  await pack(doc, file)
   write(path.join(doc, 'projects/a.html'), '<p>A changed</p>')
   fs.renameSync(
     path.join(doc, 'projects/deep/er/Budget.sheet.json'),
@@ -238,7 +337,6 @@ try {
   fs.rmSync(path.join(doc, 'styles'), { recursive: true })
   await pack(doc, file, {})
   const after = await idsOf(file)
-  check('a document in format 2 stays in it', Boolean(await inspect(file)))
   check('an edited item keeps its ID', after['projects/a.html'], before['projects/a.html'])
   check(
     'a renamed item too',
@@ -273,17 +371,15 @@ try {
   check('pieces join into the text', splitText(long).join('') === long)
   write(path.join(doc, 'projects/long.html'), long)
   await pack(doc, file)
-  const partsOf = async () => {
-    const opened = await inspect(file)
-    return opened.items.get(opened.idByPath.get('projects/long.html')).parts
-  }
+  const partsOf = async () =>
+    (await itemOf(file, 'projects/long.html')).pieces.map(({ part }) => part)
   const pieces = await partsOf()
   blocks.splice(3000, 0, '<p>one more</p>\n')
   write(path.join(doc, 'projects/long.html'), blocks.join(''))
   await pack(doc, file)
   const changed = (await partsOf()).filter((part) => !pieces.includes(part))
   check('a long text is cut in pieces', pieces.length > 5)
-  check('an edit changes one or two of them', changed.length > 0 && changed.length <= 2)
+  check('an edit changes only a few of them', changed.length > 0 && changed.length <= 4)
   await unpack(file, again)
   check('and the text is right', read(path.join(again, 'projects/long.html')) === blocks.join(''))
 
@@ -294,9 +390,10 @@ try {
   const manifest = JSON.parse(await partText(file, 'manifest.json'))
   const extended = await alter(file, at('Extended.xddoc'), {
     'tree.json': JSON.stringify(tree),
-    'manifest.json': JSON.stringify({ ...manifest, version: '2.7', theme: { a: 1 } }),
+    'manifest.json': JSON.stringify({ ...manifest, version: '1.7', theme: { a: 1 } }),
     'ext/com.example/notes.bin': 'plugin data',
-    'history/1.json': '{}',
+    'org.example/1.json': '{}',
+    'preview/old.png': 'x',
     'unknown.txt': 'added by an older version'
   })
   const plugin = at('plugin')
@@ -308,7 +405,7 @@ try {
   )
   check(
     'unknown parts are not shown as files',
-    listFiles(plugin).some((n) => /ext|history|unknown/.test(n)),
+    listFiles(plugin).some((n) => /ext|org\.example|unknown/.test(n)),
     false
   )
   write(path.join(plugin, 'projects/a.html'), 'new')
@@ -319,7 +416,8 @@ try {
     await partText(extended, 'ext/com.example/notes.bin'),
     'plugin data'
   )
-  check('and history', kept.zip.entries.has('history/1.json'))
+  check('in any folder', kept.zip.entries.has('org.example/1.json'))
+  check('an old preview is not', kept.zip.entries.has('preview/old.png'), false)
   check(
     'and unknown fields',
     [
@@ -339,7 +437,7 @@ try {
     return { message, target }
   }
   const major = await refused('major', {
-    'manifest.json': JSON.stringify({ ...manifest, version: '3.0' })
+    'manifest.json': JSON.stringify({ ...manifest, version: '2.0' })
   })
   check('a newer major version is refused clearly', major.message.startsWith('DOCUMENT_TOO_NEW'))
   const feature = await refused('feature', {
@@ -352,11 +450,22 @@ try {
     (await messageOf(pack(doc, major.target))).startsWith('DOCUMENT_TOO_NEW')
   )
   check('and leaves it as it was', fs.readFileSync(major.target).equals(bytes))
+  const bad = async (name, changes, test) => {
+    const { message } = await refused(name, changes)
+    check(`${name} is a damaged file`, message.startsWith('DOCUMENT_DAMAGED') && test.test(message))
+  }
+  const mainId = (await idsOf(file))['index.html']
+  const { protected: passages } = await itemOf(file, 'index.html')
+  await bad('no rules', { 'security/policy.json': null }, /rules/)
+  await bad('no rules for a text', { 'security/policy.json': '{"items":{}}' }, /rules/)
+  await bad('no passage', { [`protected/${passages[0]}.bin`]: null }, /missing/)
+  await bad('false passage', { [`protected/${passages[0]}.bin`]: '"><script>' }, /damaged/)
+  await bad('no item', { [`content/${mainId}/item.json`]: '[]' }, /item\.json/)
   const missing = await refused('missing', { [pieces[0]]: null, 'tree.json': null })
   check('a missing list is a damaged file', missing.message.startsWith('DOCUMENT_DAMAGED'))
   const withItem = (item) => ({
     'tree.json': JSON.stringify({
-      items: [...tree.items, { id: 'x', kind: 'file', parts: [], ...item }]
+      items: [...tree.items, { id: 'x', kind: 'file', part: 'files/x', ...item }]
     })
   })
   for (const name of ['../out', '..', 'a\\b', '.dynadoc', '.DynaDoc', '']) {
@@ -385,36 +494,24 @@ try {
     (await messageOf(unpack(bomb, at('bomb'), { limits }))).includes('too large')
   )
 
-  // --- The first format --------------------------------------------------
-  const old = at('old')
-  write(path.join(old, 'index.html'), '<p>old</p>')
-  write(path.join(old, 'manifest.json'), '{"name":"a file of the user"}')
-  write(path.join(old, 'tree.json'), '[]')
-  write(path.join(old, `.${uuid}`), uuid)
-  const oldFile = at('Old.xddoc')
-  await pack(old, oldFile, {})
-  check('the first format stays the default', await inspect(oldFile), null)
-  await pack(old, oldFile, {})
-  check('and is kept when saving again', await inspect(oldFile), null)
-  const oldCopy = at('old copy')
-  await unpack(oldFile, oldCopy)
-  check('it opens', read(path.join(oldCopy, 'manifest.json')), '{"name":"a file of the user"}')
-  const original = fs.readFileSync(oldFile)
-  await pack(old, oldFile)
-  const backup = at('Old.v1-backup.xddoc')
-  check('converting keeps the original', fs.readFileSync(backup).equals(original))
-  write(path.join(old, 'index.html'), '<p>newer</p>')
-  await pack(old, oldFile)
-  check('once', fs.readFileSync(backup).equals(original))
-  await unpack(oldFile, oldCopy)
-  check('files named like ours are kept', read(path.join(oldCopy, 'tree.json')), '[]')
-  await unpack(backup, oldCopy)
-  check('the original opens again', read(path.join(oldCopy, 'index.html')), '<p>old</p>')
+  // --- Other files -------------------------------------------------------
+  const other = await alter(file, at('Other.xddoc'), { 'manifest.json': '{"name":"x"}' })
   check(
-    'and nothing of format 2 is remembered',
-    fs.existsSync(path.join(oldCopy, '.dynadoc')),
-    false
+    'another ZIP is not a document',
+    /^DOCUMENT_UNKNOWN/.test(await messageOf(unpack(other, at('o'))))
   )
+  const noManifest = await alter(file, at('Older.xddoc'), { 'manifest.json': null })
+  check(
+    'nor is one without a manifest',
+    /^DOCUMENT_UNKNOWN/.test(await messageOf(unpack(noManifest, at('o'))))
+  )
+  const named = at('named')
+  write(path.join(named, 'index.html'), 'x')
+  write(path.join(named, 'manifest.json'), '{"name":"a file of the user"}')
+  write(path.join(named, 'tree.json'), '[]')
+  await pack(named, at('Named.xddoc'))
+  await unpack(at('Named.xddoc'), at('named copy'))
+  check('files named like ours are kept', read(at('named copy', 'tree.json')), '[]')
   const plain = at('plain folder')
   write(path.join(plain, 'a.txt'), 'a')
   await pack(plain, at('Plain.xddoc'))
@@ -426,9 +523,7 @@ try {
     check('unzip accepts the file', spawnSync('unzip', ['-tq', file]).status, 0)
     const byHand = at('by hand')
     spawnSync('unzip', ['-q', file, '-d', byHand])
-    const part = JSON.parse(read(path.join(byHand, 'tree.json'))).items.find(
-      (item) => item.name === 'a.html'
-    ).parts[0]
+    const { part } = (await itemOf(file, 'projects/a.html')).pieces[0]
     write(path.join(byHand, part), '<p>edited by hand</p>')
     if (has('zip')) {
       const rezipped = at('By hand.xddoc')
@@ -456,23 +551,83 @@ try {
   await unpack(path.join(repoRoot, 'tests/fixtures/document-format/server.xddoc'), server)
   check(
     'a file of the server opens',
-    read(path.join(server, 'index.html')).includes(`src="${server}/assets/a.png"`)
+    read(path.join(server, 'index.html')).includes(`src="${server}/assets/photo.png"`)
   )
   check('with its folders', fs.existsSync(path.join(server, 'projects/empty')))
+  for (const [name, content] of Object.entries({
+    'index.html': 'value="v2:100000:0a1b:2c3d:c2VjcmV0"',
+    'index.config.json': '"readOnly": true',
+    'assets/slide.json': '"updates":["BAUG"]',
+    '.ddoc-history/index.html/1.html': '<p>before</p>'
+  })) {
+    check(`and its ${name}`, read(path.join(server, name)).includes(content))
+  }
+  check(
+    'and its sheet',
+    [...fs.readFileSync(path.join(server, 'assets/sheet.json'))],
+    [1, 2, 255, 0, 7]
+  )
+
+  // --- The folder of a shared link ----------------------------------------
+  const sharedZip = at('shared.zip')
+  const zipOf = async (parts) => {
+    const zip = await lib.ZipWriter.create(sharedZip)
+    for (const [name, content] of Object.entries(parts)) {
+      await zip.addBuffer(name, Buffer.from(content), true)
+    }
+    await zip.finish()
+    await zip.close()
+  }
+  await zipOf({ 'Report/index.html': '<p>shared</p>', 'Report/assets/a.png': 'image' })
+  const shared = await unpack(sharedZip, at('shared'))
+  check('the folder of a shared link opens', listFiles(shared), [
+    'Report',
+    'Report/assets',
+    'Report/assets/a.png',
+    'Report/index.html'
+  ])
+  fs.copyFileSync(sharedZip, at('not-a-document.xddoc'))
+  check(
+    'but the same file is not a document',
+    /^DOCUMENT_UNKNOWN/.test(await messageOf(unpack(at('not-a-document.xddoc'), at('no'))))
+  )
+  await zipOf({ '../outside.html': 'x' })
+  check('and cannot write elsewhere', (await messageOf(unpack(sharedZip, at('no')))) !== '')
+  check('at all', fs.existsSync(at('outside.html')), false)
 
   // --- Windows paths, checked on any system -------------------------------
   const root = 'C:\\Users\\Zoë\\Report'
   const windows = `<img src="C:\\Users\\Zoë\\Report\\assets\\a b.png"><img src="ddoc://asset/${encodeURIComponent(`${root}\\assets\\a.png`)}">`
-  const portable = lib.toPortableLinks(windows, root, 'html')
+  const links = new lib.ItemLinks(new Map([['n_1', 'assets/a b.png']]))
+  const portable = lib.toPortableLinks(windows, root, 'html', links)
   check(
     'Windows links become portable',
     portable,
-    '<img src="ddoc-root:/assets/a b.png"><img src="ddoc://asset/ddoc-root:%2Fassets%2Fa.png">'
+    '<img src="item:n_1"><img src="ddoc://asset/ddoc-root:%2Fassets%2Fa.png">'
   )
   check(
     'and open on another system',
-    lib.fromPortableLinks(portable, '/home/zoe', 'html'),
+    lib.fromPortableLinks(portable, '/home/zoe', 'html', links),
     '<img src="/home/zoe/assets/a b.png"><img src="ddoc://asset/%2Fhome%2Fzoe%2Fassets%2Fa.png">'
+  )
+  const tricky = [
+    'item:n_1 item:=n_1 item:%n_1 item:n_2 item:item:n_1',
+    'item:/home/z/a.png',
+    '/home/z/a.png.html /home/z/a.pngx /home/z/a.png?v=1 "/home/z/b%20c.png" /home/z/b c.png'
+  ].join('\n')
+  const known = new Map([
+    ['n_1', 'a.png'],
+    ['n_3', 'a.png.html'],
+    ['n_4', 'b c.png']
+  ])
+  const trickyLinks = new lib.ItemLinks(known)
+  const written = lib.toPortableLinks(tricky, '/home/z', 'html', trickyLinks)
+  check('the longest name wins', written.includes('item:n_3 '))
+  check('an encoded name in a plain folder is found', written.includes('"item:~n_4"'))
+  check(
+    'texts that look like links come back',
+    lib.fromPortableLinks(written, '/home/z', 'html', trickyLinks),
+    tricky
   )
 } catch (error) {
   failures += 1

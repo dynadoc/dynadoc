@@ -145,16 +145,16 @@ try {
   //    archive used to declare each file's size at stat time and then fail on
   //    the mismatch with an uncaught exception, and the save never returned.
   const nodeFs = createRequire(import.meta.url)('node:fs')
-  const realCreateReadStream = nodeFs.createReadStream
+  const realReadFile = nodeFs.promises.readFile
   const withTimeout = (promise, ms) =>
     Promise.race([
       promise,
       new Promise((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms))
     ])
   const growing = path.join(source, 'index.html')
-  nodeFs.createReadStream = function (file, ...rest) {
+  nodeFs.promises.readFile = function (file, ...rest) {
     if (file === growing) nodeFs.appendFileSync(growing, '<p>written during the save</p>')
-    return realCreateReadStream.call(this, file, ...rest)
+    return realReadFile.call(this, file, ...rest)
   }
   let grewOk = false
   try {
@@ -163,19 +163,16 @@ try {
   } catch (error) {
     console.error('          ', error.message)
   } finally {
-    nodeFs.createReadStream = realCreateReadStream
+    nodeFs.promises.readFile = realReadFile
   }
   check('a file written during the save does not fail the save', grewOk, true)
 
   // 6. A file that cannot be read fails the save, and says so, instead of
   //    leaving it waiting forever.
   const failing = path.join(source, 'assets', 'note.txt')
-  nodeFs.createReadStream = function (file, ...rest) {
-    const stream = realCreateReadStream.call(this, file, ...rest)
-    if (file === failing) {
-      process.nextTick(() => stream.destroy(new Error('EIO: simulated read failure')))
-    }
-    return stream
+  nodeFs.promises.readFile = function (file, ...rest) {
+    if (file === failing) return Promise.reject(new Error('EIO: simulated read failure'))
+    return realReadFile.call(this, file, ...rest)
   }
   let readFailure = ''
   try {
@@ -183,7 +180,7 @@ try {
   } catch (error) {
     readFailure = error.message
   } finally {
-    nodeFs.createReadStream = realCreateReadStream
+    nodeFs.promises.readFile = realReadFile
   }
   check('an unreadable file rejects the save', readFailure.includes('simulated read failure'), true)
   check(

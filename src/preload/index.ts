@@ -163,10 +163,9 @@ const api = {
     folderPath: string,
     outputFile: string,
     shouldSecured?: boolean,
-    require2fa?: boolean,
-    useNewFormat?: boolean
+    require2fa?: boolean
   ): Promise<string> =>
-    ipcRenderer.invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa, useNewFormat),
+    ipcRenderer.invoke('ddocify', folderPath, outputFile, shouldSecured, require2fa),
   unddocify: (
     zipFilePath: string,
     outputDir: string,

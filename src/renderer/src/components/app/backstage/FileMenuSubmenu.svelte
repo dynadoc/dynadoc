@@ -13,8 +13,6 @@
     submenu?: MenuItem[]
     badge?: string
     tooltip?: string
-    /** Set for an entry that turns something on or off. */
-    isOn?: boolean
   }
 </script>
 
@@ -54,7 +52,6 @@
         <button
           disabled={item.disabled}
           title={item.tooltip}
-          aria-pressed={item.isOn}
           onclick={() => runAction(item)}
           class="w-full flex items-center px-3 py-2 text-[12px] transition-all
             {item.disabled

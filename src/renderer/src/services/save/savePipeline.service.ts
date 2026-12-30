@@ -199,12 +199,11 @@ const scanSnapshotFiles = async (rootDir: string, previous: Record<string, numbe
   return { changedFiles, fileMtimes, latestMtime }
 }
 
-const packSnapshotFolder = async (folderPath: string, outputFile: string, isSecured: boolean) => {
-  if ((window as any)?.api?.ddocify) {
-    return (window as any).api.ddocify(folderPath, outputFile, isSecured)
-  }
-  return Utils.ddocify(null, folderPath, outputFile, isSecured)
-}
+const packSnapshotFolder = (
+  folderPath: string,
+  outputFile: string,
+  isSecured: boolean
+): Promise<string> => window.api.ddocify(folderPath, outputFile, isSecured)
 
 let saveInFlight: Promise<unknown> | null = null
 

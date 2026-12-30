@@ -5,16 +5,16 @@
  */
 import fsp from 'fs/promises'
 import path from 'path'
-import { STATE_FOLDER, type TreeItem } from './format'
+import { STATE_FOLDER, type ContentItem, type TreeItem } from './format'
 
 export type KnownFile = {
   id: string
   size: number
   mtimeMs: number
-  /** Hash of the content in the archive (links made portable). */
-  hash: string
   /** Fields of the item this version does not know. */
   other?: Record<string, unknown>
+  /** The same, in its `item.json`. */
+  content?: Record<string, unknown>
 }
 
 export type WorkingState = {
@@ -23,18 +23,26 @@ export type WorkingState = {
   archive: string
   /** Its size and date then. When they differ, another program changed it. */
   archiveStamp?: string
+  /** Changes with the paths of the items: texts have their IDs in links. */
+  links?: string
+  /** Where the user exported the document to, by record. */
+  exportPaths?: Record<string, string>
   files: Record<string, KnownFile>
   folders: Record<string, { id: string; other?: Record<string, unknown> }>
   manifest?: Record<string, unknown>
   tree?: Record<string, unknown>
+  policy?: Record<string, unknown>
 }
 
-/** IDs and hashes: nothing about the computer, so it may follow the folder. */
+/** IDs: nothing about the computer, so it may follow the folder. */
 const SHARED = 'state.json'
 /** Paths and dates of this computer. Useless, and private, anywhere else. */
 const LOCAL = 'local.json'
 
-type LocalState = Pick<WorkingState, 'root' | 'archive' | 'archiveStamp'> & {
+type LocalState = Pick<
+  WorkingState,
+  'root' | 'archive' | 'archiveStamp' | 'links' | 'exportPaths'
+> & {
   files: Record<string, [size: number, mtimeMs: number]>
 }
 
@@ -69,19 +77,21 @@ export async function readState(folder: string): Promise<WorkingState | null> {
     root: local?.root ?? '',
     archive: local?.archive ?? '',
     archiveStamp: local?.archiveStamp,
+    links: local?.links,
+    exportPaths: local?.exportPaths,
     files: Object.fromEntries(files)
   }
 }
 
 export async function writeState(folder: string, state: WorkingState): Promise<void> {
-  const { root, archive, archiveStamp, files, ...rest } = state
-  const ids: Record<string, Pick<KnownFile, 'id' | 'hash' | 'other'>> = {}
-  const local: LocalState = { root, archive, archiveStamp, files: {} }
+  const { root, archive, archiveStamp, links, exportPaths, files, ...rest } = state
+  const ids: Record<string, Pick<KnownFile, 'id' | 'other' | 'content'>> = {}
+  const local: LocalState = { root, archive, archiveStamp, links, exportPaths, files: {} }
   for (const [name, { size, mtimeMs, ...file }] of Object.entries(files)) {
     ids[name] = file
     local.files[name] = [size, mtimeMs]
   }
-  // Removed first: dates that go with older hashes would hide a change.
+  // Removed first: dates that go with another file would hide a change.
   await fsp.rm(inState(folder, LOCAL), { force: true })
   await writeJson(inState(folder, SHARED), { ...rest, files: ids })
   await writeJson(inState(folder, LOCAL), local)
@@ -99,9 +109,17 @@ async function writeJson(target: string, value: unknown): Promise<void> {
   }
 }
 
-const KNOWN_FIELDS = new Set(['id', 'name', 'kind', 'parent', 'parts', 'size', 'hash'])
+const ITEM_FIELDS = ['id', 'name', 'kind', 'parent', 'part', 'size', 'hash']
+const CONTENT_FIELDS = 'type pieces protected changes data info settings policy'.split(' ')
 
-export function otherFields(item: TreeItem): { other?: Record<string, unknown> } {
-  const other = Object.entries(item).filter(([key]) => !KNOWN_FIELDS.has(key))
-  return other.length > 0 ? { other: Object.fromEntries(other) } : {}
+function otherThan(
+  fields: Record<string, unknown>,
+  known: string[]
+): Record<string, unknown> | undefined {
+  const other = Object.entries(fields).filter(([key]) => !known.includes(key))
+  return other.length > 0 ? Object.fromEntries(other) : undefined
 }
+
+export const otherFields = (item: TreeItem): KnownFile['other'] => otherThan(item, ITEM_FIELDS)
+export const otherContentFields = (content: ContentItem): KnownFile['content'] =>
+  otherThan(content, CONTENT_FIELDS)

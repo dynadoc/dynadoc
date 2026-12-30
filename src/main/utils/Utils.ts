@@ -1,28 +1,17 @@
-import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
-import { ZipFile } from 'yazl'
-import * as yauzl from 'yauzl'
-import { pipeline as pipelineCb } from 'stream'
-import { promisify } from 'util'
-import { STATE_FOLDER } from '../documentFormat/format'
+import { HISTORY_FOLDER, STATE_FOLDER } from '../documentFormat/format'
 import { packDocument } from '../documentFormat/pack'
 import { openDocument, type OpenedDocument } from '../documentFormat/read'
-import { readState, stampOf, writeState } from '../documentFormat/state'
-import { rememberUnpacked, unpackDocument, unpackedBytes } from '../documentFormat/unpack'
+import { stampOf, writeState, type WorkingState } from '../documentFormat/state'
+import {
+  rememberUnpacked,
+  unpackDocument,
+  unpackFolder,
+  type UnpackLimits
+} from '../documentFormat/unpack'
 
-const pipeline = promisify(pipelineCb)
-
-/** Limits for unpacking a document, so a small file cannot fill the disk. */
-export type UnpackLimits = {
-  maxEntries: number
-  /** Total uncompressed bytes. */
-  maxTotalBytes: number
-  /** Uncompressed size over archive size, applied above `ratioFloorBytes`. */
-  maxRatio: number
-  ratioFloorBytes: number
-}
-
+/** So that a small file cannot fill the disk. */
 export const DOCUMENT_UNPACK_LIMITS: UnpackLimits = {
   maxEntries: 200_000,
   maxTotalBytes: 20 * 1024 * 1024 * 1024,
@@ -69,8 +58,7 @@ const APPLICATION_FILE =
   /^\.(history|ddoc-history|dynadoc-shadow|.*\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i
 
 export type PackOptions = {
-  /** Use format 2 for a new file, and convert one of the first format. */
-  useNewFormat?: boolean
+  /** The program and its version, noted in the file. */
   savedBy?: string
 }
 
@@ -88,7 +76,7 @@ export default class Utils {
   static MAIN_DOCUMENT_FILE = 'index.html'
 
   static async ddocify(
-    _pipelineStream: typeof pipeline,
+    _pipelineStream: unknown,
     folderPath: string,
     outputFile: string,
     shouldSecured?: boolean,
@@ -127,14 +115,9 @@ export default class Utils {
     const resolvedFinal = path.resolve(finalOutput)
     const partial = `${resolvedFinal}.${process.pid}-${Date.now().toString(36)}.partial`
     try {
-      const current = await this.formatOf(resolvedFinal)
-      const isNew = current === 2 || Boolean(await readState(sourcePath))
-      if (isNew || options.useNewFormat) {
-        await this.packNewFormat(sourcePath, partial, resolvedFinal, options, current === 1)
-      } else {
-        await this.zipDirectory(sourcePath, partial, [resolvedFinal])
-        await fsp.rename(partial, resolvedFinal)
-      }
+      await this.assertReplaceable(resolvedFinal)
+      await fsp.mkdir(path.dirname(resolvedFinal), { recursive: true })
+      await this.pack(sourcePath, partial, resolvedFinal, options)
     } catch (error) {
       await fsp.rm(partial, { force: true }).catch(() => {})
       throw error
@@ -142,34 +125,26 @@ export default class Utils {
     return finalOutput
   }
 
-  /** 0 when there is no document at this path yet, or not one that can be read. */
-  private static async formatOf(filePath: string): Promise<0 | 1 | 2> {
-    const { size } = await fsp.stat(filePath).catch(() => ({ size: 0 }))
-    if (!size) return 0
+  /** Saving over a file this version cannot read would lose what is in it. */
+  private static async assertReplaceable(filePath: string): Promise<void> {
     try {
-      const document = await openDocument(filePath)
-      await document?.zip.close()
-      return document ? 2 : 1
+      await (await openDocument(filePath)).zip.close()
     } catch (error) {
-      // Saving over a file this version cannot read would lose what is in it.
       if (/^DOCUMENT_TOO_NEW/.test((error as Error).message)) throw error
-      return 0
     }
   }
 
-  private static async packNewFormat(
+  private static async pack(
     folder: string,
     partial: string,
     target: string,
-    { savedBy }: PackOptions,
-    isConversion: boolean
+    { savedBy }: PackOptions
   ): Promise<void> {
     const state = await packDocument(folder, partial, target, {
       isExcluded: isNotDocumentContent,
       isCompressed: (extension) => COMPRESSED_EXTENSIONS.has(extension),
       savedBy
     })
-    if (isConversion) await this.keepOriginal(target)
     await fsp.rename(partial, target)
     // A folder of the user's own that is only being packed is left as it is.
     const names = await fsp.readdir(folder)
@@ -184,15 +159,6 @@ export default class Utils {
     })
   }
 
-  /** The file as it was before its first save in the new format. */
-  private static async keepOriginal(target: string): Promise<void> {
-    const { dir, name, ext } = path.parse(target)
-    const backup = path.join(dir, `${name}.v1-backup${ext}`)
-    await fsp.copyFile(target, backup, fs.constants.COPYFILE_EXCL).catch((error) => {
-      if (error.code !== 'EEXIST') throw error
-    })
-  }
-
   /**
    * Unpacks a document into `outputDir` and makes that folder match it.
    *
@@ -200,9 +166,11 @@ export default class Utils {
    * refused file leaves `outputDir` untouched. Files the document no longer
    * has are then removed: unpacking over the old folder brought them back,
    * and the next save packed them again.
+   *
+   * A `.zip` is the folder of a shared link, not a document.
    */
   static async unddocify(
-    _pipelineStream: typeof pipeline,
+    _pipelineStream: unknown,
     inputFile: string,
     outputDir: string,
     _isSecured?: boolean,
@@ -210,50 +178,27 @@ export default class Utils {
   ): Promise<string> {
     const destDir = path.resolve(outputDir)
     const staging = `${destDir}.${process.pid}-${Date.now().toString(36)}.unpack`
+    const archive = path.resolve(inputFile)
+    const limits = options.limits ?? DOCUMENT_UNPACK_LIMITS
     let document: OpenedDocument | null = null
+    let state: WorkingState | null = null
     try {
-      document = await openDocument(inputFile)
-      if (document) {
-        const limits = options.limits ?? DOCUMENT_UNPACK_LIMITS
-        this.assertWithinLimits(document, limits)
-        const archive = path.resolve(inputFile)
-        const state = await unpackDocument(document, archive, staging, destDir)
-        await fsp.mkdir(destDir, { recursive: true })
-        if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
-          await options.onBeforeReplace(destDir)
-        }
-        await this.matchFolder(staging, destDir, archive)
-        await rememberUnpacked(document, destDir, state)
-        return destDir
+      if (path.extname(archive).toLowerCase() === '.zip') {
+        await unpackFolder(archive, staging, limits)
+      } else {
+        document = await openDocument(archive)
+        state = await unpackDocument(document, staging, destDir, limits)
       }
-      const { topLevelEntries, topLevelFiles } = await this.unzipToDir(
-        inputFile,
-        staging,
-        options.limits ?? DOCUMENT_UNPACK_LIMITS
-      )
       await fsp.mkdir(destDir, { recursive: true })
       if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
         await options.onBeforeReplace(destDir)
       }
-      await this.matchFolder(staging, destDir, path.resolve(inputFile))
-      // What the folder remembered was about another file.
-      await fsp.rm(path.join(destDir, STATE_FOLDER), { recursive: true, force: true })
-      return this.resolveExtractedRoot(destDir, topLevelEntries, topLevelFiles)
+      await this.matchFolder(staging, destDir, archive)
+      if (document && state) await rememberUnpacked(document, destDir, state)
+      return destDir
     } finally {
       await document?.zip.close()
       await fsp.rm(staging, { recursive: true, force: true }).catch(() => {})
-    }
-  }
-
-  private static assertWithinLimits(document: OpenedDocument, limits: UnpackLimits): void {
-    if (Math.max(document.zip.entries.size, document.items.size) > limits.maxEntries) {
-      throw new Error('This document has too many files to be opened safely.')
-    }
-    const total = unpackedBytes(document)
-    const isTooLarge = total > limits.maxTotalBytes
-    const isBomb = total > limits.ratioFloorBytes && total > document.zip.bytes * limits.maxRatio
-    if (isTooLarge || isBomb) {
-      throw new Error('This document is too large to be opened safely once unpacked.')
     }
   }
 
@@ -283,7 +228,12 @@ export default class Utils {
   }
 
   /** Moves the content of `source` into `dest` and removes what is left over. */
-  private static async matchFolder(source: string, dest: string, archive: string): Promise<void> {
+  private static async matchFolder(
+    source: string,
+    dest: string,
+    archive: string,
+    root = dest
+  ): Promise<void> {
     const wanted = await fsp.readdir(source, { withFileTypes: true })
     for (const item of wanted) {
       const from = path.join(source, item.name)
@@ -294,7 +244,7 @@ export default class Utils {
       }
       if (item.isDirectory()) {
         await fsp.mkdir(to, { recursive: true })
-        await this.matchFolder(from, to, archive)
+        await this.matchFolder(from, to, archive, root)
       } else {
         await fsp.rename(from, to)
       }
@@ -302,6 +252,8 @@ export default class Utils {
 
     // Compared without case: on a case-insensitive disk "Notes" and "notes"
     // are one file, and it has just been written.
+    // Versions kept since the last save are not in the file yet.
+    if (path.relative(root, dest).split(path.sep)[0] === HISTORY_FOLDER) return
     const names = new Set(wanted.map((item) => item.name.toLowerCase()))
     for (const item of await fsp.readdir(dest, { withFileTypes: true })) {
       const { name } = item
@@ -325,155 +277,5 @@ export default class Utils {
       }
     }
     return false
-  }
-
-  private static resolveExtractedRoot(
-    destDir: string,
-    topLevelEntries: Set<string>,
-    topLevelFiles: Set<string>
-  ) {
-    if (topLevelEntries.size === 1 && topLevelFiles.size === 0) {
-      return path.join(destDir, Array.from(topLevelEntries)[0])
-    }
-    return destDir
-  }
-
-  private static async zipDirectory(
-    sourceDir: string,
-    outputFile: string,
-    alsoExclude: readonly string[] = []
-  ) {
-    const resolvedOutputFile = path.resolve(outputFile)
-    const excluded = new Set([resolvedOutputFile, ...alsoExclude.map((p) => path.resolve(p))])
-    await fsp.mkdir(path.dirname(resolvedOutputFile), { recursive: true })
-    const zipfile = new ZipFile()
-    const out = fs.createWriteStream(resolvedOutputFile)
-
-    const done = new Promise<void>((resolve, reject) => {
-      const fail = (error: Error): void => {
-        out.destroy()
-        reject(error)
-      }
-      out.on('close', () => resolve())
-      out.on('error', fail)
-      zipfile.outputStream.on('error', fail)
-      // yazl reports a file it cannot read on the ZipFile itself. Unheard,
-      // that was an uncaught exception in the main process (an error dialog)
-      // and a save that never returned.
-      zipfile.on('error', fail)
-    })
-
-    zipfile.outputStream.pipe(out)
-
-    const addFolder = async (currentPath: string, basePath = ''): Promise<void> => {
-      const items = await fsp.readdir(currentPath, { withFileTypes: true })
-      for (const item of items) {
-        const fullPath = path.join(currentPath, item.name)
-        const relPath = path.join(basePath, item.name)
-
-        // Skip the output file if it's inside the source directory
-        if (excluded.has(path.resolve(fullPath))) {
-          continue
-        }
-        if (PRIVATE_NAMES.has(item.name.toLowerCase())) continue
-        if (item.name === SHARE_META_FILE) continue
-
-        if (item.isDirectory()) {
-          await addFolder(fullPath, relPath)
-        } else if (item.isFile()) {
-          // Streamed without a declared size. addFile() records the size at
-          // stat time and fails the whole archive when the file changes before
-          // it is read, which is what an editor writing its debounced content
-          // during a save did.
-          const stats = await fsp.stat(fullPath)
-          const compress = !COMPRESSED_EXTENSIONS.has(path.extname(item.name).toLowerCase())
-          const options = { mtime: stats.mtime, mode: stats.mode, compress }
-          zipfile.addReadStreamLazy(relPath, options, (cb) => {
-            const stream = fs.createReadStream(fullPath)
-            stream.on('error', (error) => zipfile.emit('error', error))
-            cb(null, stream)
-          })
-        }
-      }
-    }
-
-    await addFolder(sourceDir)
-    zipfile.end()
-    await done
-  }
-
-  private static async unzipToDir(
-    zipPath: string,
-    destDir: string,
-    limits: UnpackLimits
-  ): Promise<{ topLevelEntries: Set<string>; topLevelFiles: Set<string> }> {
-    const archiveBytes = (await fsp.stat(zipPath)).size
-    await fsp.mkdir(destDir, { recursive: true })
-    const topLevelEntries = new Set<string>()
-    const topLevelFiles = new Set<string>()
-    const seen = new Set<string>()
-    let totalBytes = 0
-
-    await new Promise<void>((resolve, reject) => {
-      yauzl.open(zipPath, { lazyEntries: true }, (err, zip) => {
-        if (err || !zip) return reject(err || new Error('Unable to open archive'))
-        const refuse = (message: string): void => {
-          zip.close()
-          reject(new Error(message))
-        }
-        if (zip.entryCount > limits.maxEntries) {
-          return refuse('This document has too many files to be opened safely.')
-        }
-        zip.readEntry()
-        zip.on('entry', (entry) => {
-          const fileName = entry.fileName
-          const normalizedName = fileName.replace(/\\/g, '/').replace(/^\/+/, '')
-          if (seen.has(normalizedName)) {
-            return refuse(`This document lists the same file twice: ${normalizedName}`)
-          }
-          seen.add(normalizedName)
-          // Declared sizes are enough: yauzl fails an entry whose real size
-          // differs from the declared one.
-          totalBytes += entry.uncompressedSize
-          if (
-            totalBytes > limits.maxTotalBytes ||
-            (totalBytes > limits.ratioFloorBytes && totalBytes > archiveBytes * limits.maxRatio)
-          ) {
-            return refuse('This document is too large to be opened safely once unpacked.')
-          }
-          const [firstSegment] = normalizedName.split('/').filter(Boolean)
-          if (firstSegment) {
-            topLevelEntries.add(firstSegment)
-            if (!normalizedName.includes('/')) {
-              topLevelFiles.add(firstSegment)
-            }
-          }
-          const destPath = path.join(destDir, fileName)
-          if (/\/$/.test(fileName)) {
-            fsp
-              .mkdir(destPath, { recursive: true })
-              .then(() => zip.readEntry())
-              .catch(reject)
-            return
-          }
-          fsp
-            .mkdir(path.dirname(destPath), { recursive: true })
-            .then(() => {
-              zip.openReadStream(entry, (err2, readStream) => {
-                if (err2 || !readStream) return reject(err2 || new Error('Missing stream'))
-                const writeStream = fs.createWriteStream(destPath)
-                pipeline(readStream, writeStream)
-                  .then(() => zip.readEntry())
-                  .catch(reject)
-              })
-            })
-            .catch(reject)
-        })
-        zip.on('end', () => resolve())
-        zip.on('error', reject)
-      })
-    })
-
-    return { topLevelEntries, topLevelFiles }
   }
 }

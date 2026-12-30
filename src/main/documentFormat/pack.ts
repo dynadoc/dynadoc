@@ -1,31 +1,50 @@
 import { createHash, randomBytes } from 'crypto'
+import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
 import { crc32 } from 'zlib'
 import {
-  FEATURES,
   FORMAT_NAME,
   FORMAT_VERSION,
+  HISTORY_FOLDER,
+  HISTORY_PART,
   MANIFEST_PART,
   MIMETYPE,
-  NOTICE_HTML,
-  NOTICE_PART,
   PART_FOLDERS,
+  POLICY_PART,
   STATE_FOLDER,
   TREE_PART,
   extensionOf,
+  isSimple,
   kindOf,
   partExtension,
   pathsOf,
+  type ContentItem,
   type ItemKind,
+  type KeptVersion,
   type Manifest,
+  type Piece,
+  type Policy,
+  type SimpleKind,
   type Tree,
   type TreeItem
 } from './format'
-import { convertibleText, toPortableLinks } from './links'
-import { splitText } from './splitText'
+import {
+  parseFields,
+  protectedPart,
+  readJsonFile,
+  requirementOf,
+  sha256,
+  sideFile,
+  splitSettings,
+  toPieces,
+  toPortableJson,
+  without,
+  type Place
+} from './content'
+import { convertibleText, ItemLinks, toPortableLinks } from './links'
+import { contentPart, openDocument, readContentItem, type OpenedDocument } from './read'
 import { extraFolder, readState, stampOf, type KnownFile, type WorkingState } from './state'
-import { openDocument, type OpenedDocument } from './read'
 import { ZipWriter } from './zip'
 
 export type PackRules = {
@@ -36,7 +55,15 @@ export type PackRules = {
   savedBy?: string
 }
 
-type Source = { full: string; path: string; name: string; parent: string }
+type Source = {
+  full: string
+  path: string
+  name: string
+  parent: string
+  size: number
+  mtimeMs: number
+}
+type Sides = Partial<Record<'info' | 'settings', string>>
 
 /** Read whole below this. Larger ones (videos) are streamed. */
 const IN_MEMORY = 64 * 1024 * 1024
@@ -46,7 +73,7 @@ const LARGEST_TEXT = 256 * 1024 * 1024
 const SETTLED_AFTER_MS = 2000
 
 const newId = (): string => `n_${randomBytes(8).toString('hex')}`
-const sha256 = (data: Buffer): string => createHash('sha256').update(data).digest('hex')
+const json = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value, null, 1)}\n`)
 
 async function listFolder(
   root: string,
@@ -61,12 +88,13 @@ async function listFolder(
       const full = path.join(folder, item.name)
       if (isLeftOut(full, item.name)) continue
       const relative = parent ? `${parent}/${item.name}` : item.name
-      const source = { full, path: relative, name: item.name, parent }
+      const source = { full, path: relative, name: item.name, parent, size: 0, mtimeMs: 0 }
       if (item.isDirectory()) {
         folders.push(source)
         await walk(full, relative)
       } else if (item.isFile()) {
-        files.push(source)
+        const { size, mtimeMs } = await fsp.stat(full)
+        files.push({ ...source, size, mtimeMs })
       }
     }
   }
@@ -74,17 +102,8 @@ async function listFolder(
   return { files, folders }
 }
 
-const isText = (kind: ItemKind): boolean => kind === 'text' || kind === 'data'
-
-/** The pieces of a text as they go in the file, or null for any other content. */
-function portableText(kind: ItemKind, data: Buffer, root: string): string[] | null {
-  if (!isText(kind)) return null
-  const linkKind = kind === 'data' ? 'json' : 'html'
-  const text = convertibleText(data, linkKind)
-  if (text === null) return null
-  const portable = toPortableLinks(text, root, linkKind)
-  return kind === 'text' ? splitText(portable) : [portable]
-}
+const listIfThere = async (folder: string): Promise<Source[]> =>
+  (await listFolder(folder, () => false).catch(() => ({ files: [] }))).files
 
 /** Archives whose parts can be copied: the one being replaced, then the last one. */
 async function openPrevious(paths: string[]): Promise<OpenedDocument[]> {
@@ -96,30 +115,16 @@ async function openPrevious(paths: string[]): Promise<OpenedDocument[]> {
   return opened
 }
 
-/** Finds the item that has this content in a previous archive. */
-function findUnchanged(
-  previous: OpenedDocument[],
-  id: string,
-  hash: string,
-  kind: ItemKind
-): { from: OpenedDocument; item: TreeItem } | null {
-  for (const from of previous) {
-    const item = from.items.get(id)
-    if (
-      item?.hash === hash &&
-      item.kind === kind &&
-      item.parts?.every((part) => from.zip.entries.has(part))
-    ) {
-      return { from, item }
-    }
-  }
-  return null
-}
-
 /** Whether a part really has this content: another tool may have edited it. */
 function hasContent(document: OpenedDocument, part: string, content: Buffer): boolean {
   const entry = document.zip.entries.get(part)
   return entry?.uncompressedSize === content.length && entry.crc32 === crc32(content)
+}
+
+async function hashOfFile(full: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of fs.createReadStream(full)) hash.update(chunk)
+  return hash.digest('hex')
 }
 
 async function documentId(root: string, state: WorkingState | null): Promise<string> {
@@ -135,6 +140,194 @@ async function documentId(root: string, state: WorkingState | null): Promise<str
 }
 
 /**
+ * Takes the "Report.info.json" and "Report.config.json" of each text out of
+ * `files`: they go in the item of the text. Others stay ordinary files.
+ */
+async function takeSideFiles(
+  files: Source[]
+): Promise<{ rest: Source[]; sides: Map<string, Sides> }> {
+  const texts = new Set(
+    files
+      .filter(({ name, size }) => kindOf(name) === 'text' && size <= LARGEST_TEXT)
+      .map((f) => f.path)
+  )
+  const sides = new Map<string, Sides>()
+  const rest: Source[] = []
+  for (const source of files) {
+    const found = sideFile(source.name)
+    const base = found && (source.parent ? `${source.parent}/${found.base}` : found.base)
+    const owner = [`${base}.html`, `${base}.htm`].find((name) => texts.has(name))
+    const text = found && owner ? convertibleText(await fsp.readFile(source.full), 'json') : null
+    if (found && owner && text && parseFields(text)) {
+      sides.set(owner, { ...sides.get(owner), [found.side]: text })
+    } else rest.push(source)
+  }
+  return { rest, sides }
+}
+
+/** Gives each folder and file its ID: the one it had, also when it was renamed. */
+function giveIds(
+  files: Source[],
+  folders: Source[],
+  saved: WorkingState | null,
+  inTarget: ReadonlyMap<string, string>
+): Map<string, string> {
+  const used = new Set<string>()
+  const ids = new Map<string, string>()
+  const give = (source: Source, id: string | undefined): void => {
+    const chosen = id && !used.has(id) ? id : newId()
+    used.add(chosen)
+    ids.set(source.path, chosen)
+  }
+  for (const folder of folders) {
+    give(folder, saved?.folders[folder.path]?.id ?? inTarget.get(folder.path))
+  }
+  const added: Source[] = []
+  for (const file of files) {
+    const id = saved?.files[file.path]?.id ?? inTarget.get(file.path)
+    if (id) give(file, id)
+    else added.push(file)
+  }
+  const present = new Set(files.map((file) => file.path))
+  const gone = Object.entries(saved?.files ?? {}).filter(([name]) => !present.has(name))
+  for (const file of added) {
+    // Renaming changes neither the size nor the date.
+    const at = gone.findIndex(
+      ([name, known]) =>
+        known.mtimeMs === file.mtimeMs &&
+        known.size === file.size &&
+        extensionOf(name) === extensionOf(file.name)
+    )
+    give(file, at < 0 ? undefined : gone.splice(at, 1)[0][1].id)
+  }
+  return ids
+}
+
+/** Writes the parts, copying from the previous archives what did not change. */
+class PartWriter {
+  constructor(
+    readonly zip: ZipWriter,
+    private readonly previous: OpenedDocument[],
+    private readonly rules: PackRules
+  ) {}
+
+  async add(part: string, content: Buffer): Promise<Piece> {
+    if (!this.zip.has(part)) {
+      const from = this.previous.find((document) => hasContent(document, part, content))
+      if (from) await this.zip.addFrom(from.zip, part)
+      else await this.zip.addBuffer(part, content, !this.rules.isCompressed(extensionOf(part)))
+    }
+    return { part, size: content.length, hash: sha256(content) }
+  }
+
+  /** Named by content, so that the pieces that did not change are copied. */
+  addNamed(folder: string, content: Buffer, extension: string): Promise<Piece> {
+    return this.add(`${folder}/${sha256(content).slice(0, 24)}${extension}`, content)
+  }
+
+  async addFile(part: string, full: string): Promise<Piece> {
+    const compress = !this.rules.isCompressed(extensionOf(part))
+    return { part, ...(await this.zip.addFile(part, full, compress)) }
+  }
+
+  /** False when one of them is not in `from`: nothing was written then. */
+  async copy(from: OpenedDocument, parts: string[]): Promise<boolean> {
+    if (!parts.every((part) => from.zip.entries.has(part))) return false
+    for (const part of parts) if (!this.zip.has(part)) await this.zip.addFrom(from.zip, part)
+    return true
+  }
+}
+
+const partsOf = ({ pieces, changes, protected: passages = [] }: ContentItem): string[] => [
+  ...pieces.map(({ part }) => part),
+  ...(changes ? [changes.part] : []),
+  ...passages.map(protectedPart)
+]
+
+/** What a text, a sheet or a canvas is made of, without its settings. */
+async function packContent(
+  writer: PartWriter,
+  id: string,
+  source: Source,
+  data: Buffer,
+  place: Place
+): Promise<ContentItem | null> {
+  const folder = `content/${id}`
+  if (kindOf(source.name) === 'text') {
+    const { pieces, passages } = toPieces(data, place)
+    const content: ContentItem = { type: 'text', pieces: [] }
+    for (const piece of pieces) {
+      content.pieces.push(await writer.addNamed(folder, piece, partExtension(source.name)))
+    }
+    for (const [passage, value] of passages) await writer.add(protectedPart(passage), value)
+    if (passages.size > 0) content.protected = [...passages.keys()]
+    return content
+  }
+  const { kind, canvas } = readJsonFile(data)
+  if (kind === 'sheet') {
+    return { type: 'sheet', pieces: [await writer.addNamed(folder, data, '.yjs')] }
+  }
+  if (!canvas) return null
+  const { state, changes, data: other } = canvas
+  return {
+    type: 'canvas',
+    pieces: state ? [await writer.addNamed(folder, state, '.yjs')] : [],
+    ...(changes.length > 0 && {
+      changes: await writer.add(`changes/${id}.json`, Buffer.from(JSON.stringify(changes)))
+    }),
+    ...(Object.keys(other).length > 0 && { data: other })
+  }
+}
+
+async function packSimple(
+  writer: PartWriter,
+  id: string,
+  source: Source,
+  kind: SimpleKind,
+  data: Buffer | null,
+  place: Place
+): Promise<Piece> {
+  const extension = partExtension(source.name)
+  if (!data) return writer.addFile(`${PART_FOLDERS[kind]}/${id}${extension}`, source.full)
+  // The same image used twice is stored once.
+  if (kind === 'media') {
+    return writer.add(`${PART_FOLDERS.media}/${sha256(data).slice(0, 32)}${extension}`, data)
+  }
+  const content = kind === 'data' ? toPortableJson(data, place) : data
+  return writer.add(`${PART_FOLDERS[kind]}/${id}${extension}`, content)
+}
+
+/** The versions the user chose to keep. Null when there are none. */
+async function packHistory(writer: PartWriter, root: string, place: Place): Promise<KeptVersion[]> {
+  const versions: KeptVersion[] = []
+  for (const source of await listIfThere(path.join(root, HISTORY_FOLDER))) {
+    const extension = partExtension(source.name)
+    if (source.size > IN_MEMORY) {
+      const part = `history/${(await hashOfFile(source.full)).slice(0, 24)}${extension}`
+      if (writer.zip.has(part)) continue
+      const piece = await writer.addFile(part, source.full)
+      versions.push({ path: source.path, kind: 'file', pieces: [piece] })
+      continue
+    }
+    const data = await fsp.readFile(source.full)
+    if (kindOf(source.name) !== 'text') {
+      const piece = await writer.addNamed('history', data, extension)
+      versions.push({ path: source.path, kind: 'file', pieces: [piece] })
+      continue
+    }
+    const { pieces, passages } = toPieces(data, place)
+    const version: KeptVersion = { path: source.path, kind: 'text', pieces: [] }
+    for (const piece of pieces) {
+      version.pieces.push(await writer.addNamed('history', piece, extension))
+    }
+    for (const [passage, value] of passages) await writer.add(protectedPart(passage), value)
+    if (passages.size > 0) version.protected = [...passages.keys()]
+    versions.push(version)
+  }
+  return versions
+}
+
+/**
  * Writes the document in `root` to `partial`. `target` is the user's file, only
  * read here: the caller renames `partial` over it, then keeps the state returned.
  */
@@ -147,168 +340,167 @@ export async function packDocument(
   const startedAt = Date.now()
   const folder = path.resolve(root)
   const outputs = new Set([path.resolve(partial), path.resolve(target)])
-  const { files, folders } = await listFolder(
+  const listed = await listFolder(
     folder,
-    (full, name) => name === STATE_FOLDER || outputs.has(full) || rules.isExcluded(name)
+    (full, name) =>
+      name === STATE_FOLDER ||
+      name === HISTORY_FOLDER ||
+      outputs.has(full) ||
+      rules.isExcluded(name)
   )
+  const { rest: files, sides } = await takeSideFiles(listed.files)
+  const { folders } = listed
   const saved = await readState(folder)
-  // Links are written with the path of the folder: a moved folder is read again.
-  const isSameRoot = saved?.root === folder
   const previous = await openPrevious([target, saved?.archive ?? ''])
-  // Only the archive this folder was last read from or written to can be
-  // copied without looking at the content again.
-  const isKnownArchive =
-    Boolean(saved?.archiveStamp) && (await stampOf(saved!.archive)) === saved!.archiveStamp
-  const trusted = isKnownArchive
-    ? previous.filter((document) => document.filePath === saved!.archive)
-    : []
-  const next: WorkingState = { ...saved, root: folder, archive: target, files: {}, folders: {} }
-  const usedIds = new Set<string>()
-  const claim = (id: string | undefined): string => {
-    const chosen = id && !usedIds.has(id) ? id : newId()
-    usedIds.add(chosen)
-    return chosen
-  }
   // Without a state (a document packed by another tool), IDs come from the file.
   const inTarget = saved || !previous[0] ? new Map<string, string>() : previous[0].idByPath
+  const ids = giveIds(files, folders, saved, inTarget)
 
+  const pathById = new Map(files.map((source) => [ids.get(source.path)!, source.path]))
+  const place: Place = { root: folder, links: new ItemLinks(pathById) }
+  const links = linksKey(pathById)
+  // Only the archive this folder was last read from or written to can be copied
+  // without looking at the content again, and only if links are still the same.
+  const isKnownArchive =
+    saved?.root === folder &&
+    saved.links === links &&
+    Boolean(saved.archiveStamp) &&
+    (await stampOf(saved.archive)) === saved.archiveStamp
+  const trusted = isKnownArchive
+    ? previous.find((document) => document.filePath === saved.archive)
+    : undefined
+
+  const next: WorkingState = {
+    ...saved,
+    root: folder,
+    archive: target,
+    links,
+    exportPaths: {},
+    files: {},
+    folders: {}
+  }
   const zip = await ZipWriter.create(partial)
   try {
     await zip.addBuffer('mimetype', Buffer.from(MIMETYPE), false)
+    const writer = new PartWriter(zip, previous, rules)
+    const requires = new Set(['tree/1'])
+    const policy: Policy = { ...saved?.policy, items: {} }
     const items: TreeItem[] = []
-    const folderIds = new Map<string, string>()
-    for (const source of folders) {
-      const known = saved?.folders[source.path]
-      const id = claim(known?.id ?? inTarget.get(source.path))
-      folderIds.set(source.path, id)
-      next.folders[source.path] = { ...known, id }
-      const parent = folderIds.get(source.parent)
-      items.push({
-        ...known?.other,
-        id,
+
+    const describe = (source: Source, kind: ItemKind, other?: KnownFile['other']): TreeItem => {
+      const parent = ids.get(source.parent)
+      return {
+        ...other,
+        id: ids.get(source.path)!,
         name: source.name,
-        kind: 'folder',
+        kind,
         ...(parent && { parent })
-      })
+      }
     }
 
-    // A renamed file keeps its ID: it has the content of one that disappeared.
-    const present = new Set(files.map((source) => source.path))
-    const gone = Object.entries(saved?.files ?? {}).filter(([known]) => !present.has(known))
-    const renamedFrom = (hash: string): KnownFile | undefined => {
-      const at = gone.findIndex(([, file]) => file.hash === hash)
-      return at < 0 ? undefined : gone.splice(at, 1)[0][1]
+    for (const source of folders) {
+      const { other } = saved?.folders[source.path] ?? {}
+      items.push(describe(source, 'folder', other))
+      next.folders[source.path] = { id: ids.get(source.path)!, ...(other && { other }) }
     }
 
     for (const source of files) {
-      const stats = await fsp.stat(source.full)
+      const id = ids.get(source.path)!
       const known = saved?.files[source.path]
+      const { other, content: otherContent } = known ?? {}
+      next.files[source.path] = {
+        id,
+        size: source.size,
+        // Not trusted next time when the file may still be changing.
+        mtimeMs: source.mtimeMs < startedAt - SETTLED_AFTER_MS ? source.mtimeMs : -1,
+        ...(other && { other }),
+        ...(otherContent && { content: otherContent })
+      }
+
+      const before =
+        trusted && known?.size === source.size && known.mtimeMs === source.mtimeMs
+          ? trusted.items.get(id)
+          : undefined
+      let content: ContentItem | null = null
+      if (trusted && before && isSimple(before.kind)) {
+        const { kind, part, size, hash } = before
+        if (await writer.copy(trusted, [part!])) {
+          items.push({ ...describe(source, kind, other), part, size, hash })
+          continue
+        }
+      } else if (trusted && before) {
+        content = await readContentItem(trusted.zip, before).catch(() => null)
+        if (content && !(await writer.copy(trusted, partsOf(content)))) content = null
+      }
+
       const named = kindOf(source.name)
-      const kind = isText(named) && stats.size > LARGEST_TEXT ? 'file' : named
-      const isUntouched =
-        isSameRoot && known && known.size === stats.size && known.mtimeMs === stats.mtimeMs
-      let file = known
-      let parts: string[] = []
-      let size = 0
-      let hash = isUntouched ? known.hash : ''
-      const unchanged = hash ? findUnchanged(trusted, known!.id, hash, kind) : null
-
-      const copyParts = async (found: NonNullable<typeof unchanged>): Promise<void> => {
-        parts = found.item.parts!
-        size = found.item.size ?? 0
-        for (const part of parts) if (!zip.has(part)) await zip.addFrom(found.from.zip, part)
+      const mayBeContent = named === 'text' || named === 'data'
+      const isStreamed = source.size > (mayBeContent ? LARGEST_TEXT : IN_MEMORY)
+      const data = content || isStreamed ? null : await fsp.readFile(source.full)
+      if (!content && mayBeContent && data) {
+        content = await packContent(writer, id, source, data, place)
       }
-      const finishItem = (id: string): void => {
-        const parent = folderIds.get(source.parent)
-        items.push({
-          ...file?.other,
-          id,
-          name: source.name,
-          kind,
-          ...(parent && { parent }),
-          parts,
-          size,
-          hash
-        })
-        next.files[source.path] = {
-          id,
-          size: stats.size,
-          // Not trusted next time when the file may still be changing.
-          mtimeMs: stats.mtimeMs < startedAt - SETTLED_AFTER_MS ? stats.mtimeMs : -1,
-          hash,
-          ...(file?.other && { other: file.other })
-        }
-      }
-
-      if (unchanged) {
-        await copyParts(unchanged)
-        finishItem(claim(known!.id))
+      if (!content) {
+        const kind = !isSimple(named) || (isStreamed && mayBeContent) ? 'file' : named
+        const piece = await packSimple(writer, id, source, kind, data, place)
+        items.push({ ...describe(source, kind, other), ...piece })
         continue
       }
 
-      const extension = partExtension(source.name)
-      const compress = !rules.isCompressed(extensionOf(source.name))
-      if (stats.size > IN_MEMORY && !isText(kind)) {
-        const id = claim(file?.id ?? inTarget.get(source.path))
-        const part = `${PART_FOLDERS[kind]}/${id}${extension}`
-        ;({ size, hash } = await zip.addFile(part, source.full, compress))
-        parts = [part]
-        finishItem(id)
-        continue
+      requires.add(requirementOf(content.type))
+      if (content.changes) requires.add('changes/1')
+      if (content.protected) requires.add('protected/1')
+      const { type, pieces, protected: passages, changes, data: canvasData } = content
+      const item: ContentItem = {
+        ...otherContent,
+        type,
+        pieces,
+        ...(passages && { protected: passages }),
+        ...(changes && { changes }),
+        ...(canvasData && { data: canvasData })
       }
-
-      const data = await fsp.readFile(source.full)
-      const pieces = portableText(kind, data, folder)
-      const contents = pieces ? pieces.map((piece) => Buffer.from(piece, 'utf-8')) : [data]
-      size = contents.reduce((total, content) => total + content.length, 0)
-      hash = sha256(contents.length > 1 ? Buffer.concat(contents) : contents[0])
-      file ??= renamedFrom(hash)
-      const id = claim(file?.id ?? inTarget.get(source.path))
-      const same = findUnchanged(previous, id, hash, kind)
-      const isSame =
-        same?.item.parts?.length === contents.length &&
-        same.item.parts.every((part, index) => hasContent(same.from, part, contents[index]))
-      if (same && isSame) {
-        await copyParts(same)
-      } else if (contents.length > 1) {
-        // Named by content, so that the pieces that did not change are copied.
-        for (const content of contents) {
-          const part = `${PART_FOLDERS[kind]}/${id}/${sha256(content).slice(0, 24)}${extension}`
-          parts.push(part)
-          if (zip.has(part)) continue
-          const from = previous.find((document) => hasContent(document, part, content))
-          if (from) await zip.addFrom(from.zip, part)
-          else await zip.addBuffer(part, content, compress)
-        }
-      } else {
-        // The same image used twice is stored once.
-        const name = kind === 'media' ? hash.slice(0, 32) : id
-        parts = [`${PART_FOLDERS[kind]}/${name}${extension}`]
-        if (!zip.has(parts[0])) await zip.addBuffer(parts[0], contents[0], compress)
+      const { info, settings } = sides.get(source.path) ?? {}
+      const readSide = (text: string): Record<string, unknown> =>
+        parseFields(toPortableLinks(text, folder, 'json', place.links))!
+      if (info) item.info = readSide(info)
+      if (settings) {
+        // Before the links: these paths are taken out, and kept on this computer.
+        Object.assign(next.exportPaths!, splitSettings(parseFields(settings)!).exportPaths)
+        const split = splitSettings(readSide(settings))
+        item.settings = split.settings
+        item.policy = true
+        policy.items[id] = split.policy
+        requires.add('policy/1')
       }
-      finishItem(id)
+      await writer.add(contentPart(id), json(item))
+      items.push(describe(source, type, other))
     }
 
-    await addExtraParts(zip, extraFolder(folder), rules)
+    const versions = await packHistory(writer, folder, place)
+    if (versions.length > 0) await writer.add(HISTORY_PART, json({ versions }))
+    if (requires.has('policy/1')) await writer.add(POLICY_PART, json(policy))
+    for (const { full, path: name } of await listIfThere(extraFolder(folder))) {
+      if (!zip.has(name)) await writer.addFile(name, full)
+    }
 
     const tree: Tree = { ...saved?.tree, items }
     pathsOf(tree) // Never write a file this version would refuse.
     const main = items.find((item) => !item.parent && item.name === 'index.html')
+    const known = without(saved?.manifest ?? {}, 'uses')
     const manifest: Manifest = {
-      ...saved?.manifest,
+      ...known,
       format: FORMAT_NAME,
       version: FORMAT_VERSION,
       id: await documentId(folder, saved),
-      requires: FEATURES,
+      requires: [...requires],
+      ...(versions.length > 0 && { uses: ['history/1'] }),
       ...(main && { main: main.id }),
       ...(rules.savedBy && { savedBy: rules.savedBy })
     }
-    const json = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value, null, 1)}\n`)
-    await zip.addBuffer(TREE_PART, json(tree), true)
-    await zip.addBuffer(MANIFEST_PART, json(manifest), true)
-    await zip.addBuffer(NOTICE_PART, Buffer.from(NOTICE_HTML), true)
+    await writer.add(TREE_PART, json(tree))
+    await writer.add(MANIFEST_PART, json(manifest))
     await zip.finish()
-    next.manifest = { ...saved?.manifest, id: manifest.id }
+    next.manifest = { ...known, id: manifest.id }
   } finally {
     await zip.close()
     for (const document of previous) await document.zip.close()
@@ -316,9 +508,6 @@ export async function packDocument(
   return next
 }
 
-async function addExtraParts(zip: ZipWriter, folder: string, rules: PackRules): Promise<void> {
-  const { files } = await listFolder(folder, () => false).catch(() => ({ files: [] as Source[] }))
-  for (const { full, path: name } of files) {
-    if (!zip.has(name)) await zip.addFile(name, full, !rules.isCompressed(extensionOf(name)))
-  }
-}
+/** Two documents with the same key have the same links for the same text. */
+export const linksKey = (pathById: ReadonlyMap<string, string>): string =>
+  sha256(Buffer.from(JSON.stringify([...pathById].sort(([a], [b]) => (a < b ? -1 : 1)))))

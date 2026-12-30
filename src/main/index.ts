@@ -174,22 +174,6 @@ const requestMainWindowClose = (reason: 'window-close' | 'app-quit' = 'app-quit'
   _mainWindow.webContents.send('app:close-requested', { reason })
 }
 
-const normalizeExtractedDocumentRoot = async (targetPath: string) => {
-  try {
-    const stats = await fsp.stat(targetPath)
-    if (!stats.isDirectory()) return targetPath
-    const entries = await fsp.readdir(targetPath, { withFileTypes: true })
-    const dirs = entries.filter((entry) => entry.isDirectory())
-    const files = entries.filter((entry) => entry.isFile())
-    if (dirs.length === 1 && files.length === 0) {
-      return path.join(targetPath, dirs[0].name)
-    }
-  } catch {
-    // keep the original target when normalization is not possible
-  }
-  return targetPath
-}
-
 const buildAppMenu = () => {
   const isMac = process.platform === 'darwin'
   const template: any[] = [
@@ -2341,8 +2325,7 @@ app.whenReady().then(async () => {
       folderPath: string,
       outputFile: string,
       shouldSecured?: boolean,
-      require2fa?: boolean,
-      useNewFormat?: boolean
+      require2fa?: boolean
     ) => {
       console.log('ddocifying', folderPath, 'to', outputFile)
       // This handler writes a file wherever the renderer says, so it answers
@@ -2378,7 +2361,6 @@ app.whenReady().then(async () => {
 
       const pipelineAsync = promisify(pipeline)
       const written = await Utils.ddocify(pipelineAsync, folderPath, outputFile, shouldSecured, {
-        useNewFormat: useNewFormat === true,
         savedBy: `Dynadoc ${app.getVersion()}`
       })
       // ddocify adds the document extension when the chosen name lacks one
@@ -2421,7 +2403,7 @@ app.whenReady().then(async () => {
         if (parsed?.debug) {
           console.log('sddoc:unpack debug', parsed.debug)
         }
-        return await normalizeExtractedDocumentRoot(parsed?.output_path || outputDir)
+        return parsed?.output_path || outputDir
       }
 
       const pipelineAsync = promisify(pipeline)

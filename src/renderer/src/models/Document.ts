@@ -73,7 +73,6 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { _ as base_, isLoading } from 'svelte-i18n'
 import { get } from 'svelte/store'
-import { usesNewFormat } from '../stores/documentFormat.store'
 import { markSecureLeaseUnavailable, notifySecureLeaseRequired } from '../stores/secureLease.store'
 import { openAlertModal } from '../stores/alertModal.store'
 import { openStepUpModal } from '../stores/stepUpModal.store'
@@ -4365,13 +4364,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // sibling ".tmp" file from here instead was refused by the
           // filesystem policy for every folder the user picked in Save As:
           // the dialog grants the chosen file, not its neighbours.
-          const written = await window.api.ddocify(
-            cacheDir,
-            outputPath,
-            shouldSecured,
-            require2fa,
-            usesNewFormat()
-          )
+          const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
           await rememberArchive(written || outputPath, cacheDir)
           moveUuidTo(written || outputPath, this.uuid)
           return written || outputPath
@@ -4381,13 +4374,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           parsed.dir,
           `${parsed.name}.tmp${parsed.ext || Utils.DYNADOC_EXTENSIONS.default}`
         )
-        finalDdocPath = await window.api.ddocify(
-          cacheDir,
-          tempPath,
-          shouldSecured,
-          require2fa,
-          usesNewFormat()
-        )
+        finalDdocPath = await window.api.ddocify(cacheDir, tempPath, shouldSecured, require2fa)
         if (await nodeApi.fsPromises.exists(outputPath)) {
           if (window.api?.deleteFile) {
             await window.api.deleteFile(outputPath)
@@ -4468,13 +4455,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
 
         console.warn('Unknown extension for saveTo(). Saving DDOC instead.')
         try {
-          finalDdocPath = await window.api.ddocify(
-            cacheDir,
-            outputPath,
-            false,
-            false,
-            usesNewFormat()
-          )
+          finalDdocPath = await window.api.ddocify(cacheDir, outputPath)
         } catch (err) {
           if (isRenewRequiredError(err)) {
             notifyRenewRequired()
