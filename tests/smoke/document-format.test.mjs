@@ -118,7 +118,7 @@ try {
   const photo = randomBytes(40_000)
   const html = [
     `<p>Text &amp; more — 日本語 😀</p>`,
-    `<img src="${doc.replace('&', '&amp;')}/assets/photo.png">`,
+    `<img src="${doc.replaceAll('&', '&amp;')}/assets/photo.png">`,
     `<img src="ddoc://asset/${encodeURIComponent(`${doc}/assets/photo.png`)}">`,
     `<a href="file://${encodeURI(doc)}/projects/a.html">a</a>`,
     `<shield data-id="s1">U2FsdGVkX1+abc/def==</shield>`,
