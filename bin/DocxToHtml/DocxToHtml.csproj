@@ -13,4 +13,8 @@
     <PackageReference Include="Open-Xml-PowerTools" Version="4.4.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DocxToHtml.Tests" />
+  </ItemGroup>
+
 </Project>
