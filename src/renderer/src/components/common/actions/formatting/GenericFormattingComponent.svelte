@@ -22,6 +22,7 @@
   import { _ } from 'svelte-i18n'
   import Layout from '../../layout/layout'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../stores/editor.store'
+  import { _$_edgeTextEditor } from '../../../../stores/headersFooters.store'
   import { get } from 'svelte/store'
   import LayoutSelect from '../../layout/LayoutSelect.svelte'
   import type { GenericFormattingProps } from './types'
@@ -243,7 +244,7 @@
   }}
   class:is-active={nodeOrMarkStatus.active}
   use:editorStatus={{
-    editor: _wysiwygEditor?.editor,
+    editor: $_$_edgeTextEditor ?? _wysiwygEditor?.editor,
     name: __nodeOrMarkName,
     attrs: __nodeOrMarkAttributes,
     delay: 150, // Waits for 150ms of "silence" before checking

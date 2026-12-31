@@ -2721,8 +2721,10 @@ html[data-viewport='sm'] body {
     padding: 0 !important;
     transform: none !important;
   }
+  /* A layer of its own: what is behind the text is still over the paper. */
   .print-pages :has(> .print-sheets) {
     position: relative !important;
+    isolation: isolate;
   }
   .print-pages :has(> .print-sheets) > .ProseMirror {
     padding-top: var(--print-header) !important;
@@ -2735,7 +2737,13 @@ html[data-viewport='sm'] body {
   .print-page-start {
     break-before: page !important;
   }
+  span.print-page-start {
+    display: block !important;
+  }
   .print-sheets {
+    display: block !important;
+  }
+  .print-sheets .ProseMirror-widget {
     display: block !important;
   }
   .print-sheets > div {

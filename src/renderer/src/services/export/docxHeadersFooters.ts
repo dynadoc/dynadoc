@@ -1,10 +1,20 @@
 /**
- * Page numbers in an exported Word file, as fields: Word counts the pages again
- * when the text changes. The converter gets the text only, and knows nothing of them.
+ * The headers, footers and page numbers of an exported Word file. The numbers are
+ * fields: Word counts the pages again when the text changes. The converter gets
+ * the text only, and knows nothing of them.
  *
- * A Word file made from HTML has one section. So it has the number of the first
- * page, when that one is different, and the number of the pages after it.
+ * A Word file made from HTML has one section. So it has what is on the first page,
+ * when that one is different, and what is on the pages after it.
  */
+import {
+  hasHeadersFooters,
+  isEmptyPart,
+  NO_HEADERS_FOOTERS,
+  partKey,
+  sectionsOf,
+  type EdgePart,
+  type HeadersFooters
+} from '../../extensions/tiptap/CustomPaginationExtension/headersFooters'
 import {
   FIRST_SECTION,
   formatOf,
@@ -16,10 +26,18 @@ import {
   type PageNumberLook,
   type PageNumbers
 } from '../../extensions/tiptap/CustomPaginationExtension/pageNumbers'
+import { EDGE_NAMESPACES, edgeXml, escapeXml } from './docxEdges'
 
 type HeaderType = 'first' | 'default' | 'even'
 
+export interface WordEdges {
+  settings: HeadersFooters
+  /** From the edges of the page, in pixels. */
+  distances: Record<PageEdge, number>
+}
+
 const EDGES: PageEdge[] = ['header', 'footer']
+const TWIPS_PER_PIXEL = 15
 const TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml'
 const RELATION = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 const MAIN = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -43,14 +61,11 @@ const WORD_FORMATS: Record<string, string> = {
   'ordinal-words': 'ordinalText'
 }
 
-const escape = (text: string): string =>
-  text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)
-
 function runStyle({ font, size, color, bold, italic }: PageNumberLook): string {
   const name = font?.split(',')[0].replace(/["']/g, '').trim()
   const hex = /^#([0-9a-f]{6})$/i.exec(color ?? '')?.[1]
   return [
-    name && `<w:rFonts w:ascii="${escape(name)}" w:hAnsi="${escape(name)}"/>`,
+    name && `<w:rFonts w:ascii="${escapeXml(name)}" w:hAnsi="${escapeXml(name)}"/>`,
     bold && '<w:b/>',
     italic && '<w:i/>',
     hex && `<w:color w:val="${hex.toUpperCase()}"/>`,
@@ -64,7 +79,7 @@ function paragraph(look: PageNumberLook | null, page: number): string {
   if (!look) return '<w:p/>'
   const style = `<w:rPr>${runStyle(look)}</w:rPr>`
   const run = (text: string): string =>
-    `<w:r>${style}<w:t xml:space="preserve">${escape(text)}</w:t></w:r>`
+    `<w:r>${style}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`
   const field = (name: string): string =>
     `<w:fldSimple w:instr=" ${name} ">${run('1')}</w:fldSimple>`
   const runs = (look.text ?? formatOf(look.format).text)
@@ -81,22 +96,36 @@ const isMirrored = (look: PageNumberLook | null): boolean =>
 const LATER_SETTINGS =
   /<w:(?:bookFold|drawingGrid|doNot|noPunctuation|characterSpacing|printTwo|strictFirst|noLineBreaks|savePreview|hdrShape|footnotePr|endnotePr|compat|docVars|rsids|themeFontLang|clrScheme|shapeDefaults|decimalSymbol|listSeparator)|<m:mathPr|<\/w:settings>/
 
-export async function addPageNumbersToDocx(
+export async function addHeadersFootersToDocx(
   file: Uint8Array,
   numbers: PageNumbers,
-  pages: PageInfo[]
+  pages: PageInfo[],
+  { settings, distances }: Partial<WordEdges> = {}
 ): Promise<Uint8Array> {
-  if (!numbers.looks.some(({ look }) => look)) return file
+  const edgesOf = settings ?? NO_HEADERS_FOOTERS
+  if (!numbers.looks.some(({ look }) => look) && !hasHeadersFooters(edgesOf)) return file
 
   const info = (page: number): PageInfo => pages[page - 1] ?? { section: FIRST_SECTION }
   const usual = Math.min(2, Math.max(1, pages.length))
-  const looks = EDGES.map((edge) => ({
-    edge,
-    first: lookAt(numbers, edge, 1, info(1)),
-    other: lookAt(numbers, edge, usual, info(usual))
-  }))
-  const hasFirst = looks.some(({ first, other }) => JSON.stringify(first) !== JSON.stringify(other))
-  const hasEven = looks.some(({ other }) => isMirrored(other))
+  const [section1] = sectionsOf(pages)
+  const partFor = (edge: PageEdge, type: HeaderType): EdgePart | null => {
+    const isOwn =
+      type === 'first' ? edgesOf.isFirstDifferent : type === 'even' ? edgesOf.isEvenDifferent : true
+    const part = edgesOf.parts[partKey(section1, edge, isOwn ? type : 'default')]
+    return isEmptyPart(part) ? null : part
+  }
+  const looks = EDGES.map((edge) => {
+    const first = lookAt(numbers, edge, 1, info(1))
+    const other = lookAt(numbers, edge, usual, info(usual))
+    const types: HeaderType[] = ['default', 'first', 'even']
+    return { edge, first, other, isUsed: !!first || !!other || types.some((t) => partFor(edge, t)) }
+  })
+  const hasFirst =
+    (!!edgesOf.isFirstDifferent && hasHeadersFooters(edgesOf)) ||
+    looks.some(({ first, other }) => JSON.stringify(first) !== JSON.stringify(other))
+  const hasEven =
+    (!!edgesOf.isEvenDifferent && hasHeadersFooters(edgesOf)) ||
+    looks.some(({ other }) => isMirrored(other))
 
   const { default: JSZip } = await import('jszip')
   const zip = await JSZip.loadAsync(file)
@@ -108,7 +137,7 @@ export async function addPageNumbersToDocx(
   if (!body || !types || !relations) return file
 
   const addPart = (name: string, kind: string, xml: string): string => {
-    const id = `rIdPageNumber${name.replace(/\W/g, '')}`
+    const id = `rIdDynadoc${name.replace(/\W/g, '')}`
     zip.file(`word/${name}`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${xml}`)
     types = types.replace(
       '</Types>',
@@ -122,19 +151,54 @@ export async function addPageNumbersToDocx(
   }
 
   // ── The headers and footers ──
+  let pictures = 0
+  let objects = 9001
+  const draw = (
+    edge: PageEdge,
+    name: string,
+    part: EdgePart | null,
+    look: PageNumberLook | null,
+    page: number
+  ): string => {
+    let own = ''
+    const text = part
+      ? edgeXml(part, edge, objects, (bytes, extension) => {
+          const id = `rId${++pictures}`
+          const target = `media/edge-${pictures}.${extension}`
+          zip.file(`word/${target}`, bytes)
+          own += `<Relationship Id="${id}" Type="${RELATION}/image" Target="${target}"/>`
+          if (!new RegExp(`Extension="${extension}"`, 'i').test(types)) {
+            types = types.replace(
+              /<Types[^>]*>/,
+              (tag) => `${tag}<Default Extension="${extension}" ContentType="image/${extension}"/>`
+            )
+          }
+          return id
+        })
+      : ''
+    objects += part?.objects?.length ?? 0
+    if (own) {
+      zip.file(
+        `word/_rels/${name}.rels`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${own}</Relationships>`
+      )
+    }
+    if (!look && text) return text
+    // The number is at the side of the edge of the page, and the line at that of the text.
+    const number = paragraph(look, page)
+    return edge === 'header' ? number + text : text + number
+  }
   const references = looks
-    .filter(({ first, other }) => first || other)
+    .filter(({ isUsed }) => isUsed)
     .flatMap(({ edge, first, other }) => {
       const variants: [HeaderType, PageNumberLook | null, number][] = [['default', other, 1]]
       if (hasFirst) variants.push(['first', first, 1])
       if (hasEven) variants.push(['even', other, 2])
       return variants.map(([type, look, page]) => {
         const tag = edge === 'header' ? 'w:hdr' : 'w:ftr'
-        const id = addPart(
-          `page-number-${edge}-${type}.xml`,
-          edge,
-          `<${tag} xmlns:w="${MAIN}">${paragraph(look, page)}</${tag}>`
-        )
+        const name = `${edge}-${type}.xml`
+        const xml = draw(edge, name, partFor(edge, type), look, page)
+        const id = addPart(name, edge, `<${tag} ${EDGE_NAMESPACES}>${xml}</${tag}>`)
         return `<w:${edge}Reference xmlns:r="${RELATION}" w:type="${type}" r:id="${id}"/>`
       })
     })
@@ -155,12 +219,24 @@ export async function addPageNumbersToDocx(
   const end = section.indexOf('</w:sectPr>')
   const after = section.slice(end)
   section = section.slice(0, end)
-  for (const { edge, first, other } of looks) {
-    if (first || other) {
+  for (const { edge, isUsed } of looks) {
+    if (isUsed) {
       section = section.replace(new RegExp(`<w:${edge}Reference[^>]*/>`, 'g'), '')
     }
   }
   section = section.replace(/^<w:sectPr[^>]*>/, (tag) => tag + references.join(''))
+  if (distances && hasHeadersFooters(edgesOf)) {
+    section = section.replace(/<w:pgMar\b[^>]*>/, (tag) =>
+      EDGES.reduce(
+        (margins, edge) =>
+          margins.replace(
+            new RegExp(` w:${edge}="[^"]*"|(?=\\s*/?>)`),
+            ` w:${edge}="${Math.round(distances[edge] * TWIPS_PER_PIXEL)}"`
+          ),
+        tag
+      )
+    )
+  }
   if (count) {
     section = section.replace(/<w:pgNumType[^>]*\/>/g, '')
     const next = section.search(

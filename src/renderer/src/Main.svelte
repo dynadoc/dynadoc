@@ -134,6 +134,7 @@
   import StepUpModal from './components/common/modal/StepUpModal.svelte'
   import SealOptionsModal from './components/common/modal/SealOptionsModal.svelte'
   import { _$_listDialog } from './stores/listDialog.store'
+  import { _$_edgeDialog } from './stores/headersFooters.store'
   import { _$_pageNumberDialog } from './stores/pageNumbers.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
@@ -1349,6 +1350,11 @@
 />
 <UpgradePlanModal />
 <TextInputModal />
+{#if $_$_edgeDialog}
+  {#await import('./components/common/actions/formatting/headerFooter/HeaderFooterDialog.svelte') then { default: HeaderFooterDialog }}
+    <HeaderFooterDialog />
+  {/await}
+{/if}
 {#if $_$_pageNumberDialog}
   {#await import('./components/common/actions/formatting/pageNumber/PageNumberDialog.svelte') then { default: PageNumberDialog }}
     <PageNumberDialog {...$_$_pageNumberDialog} />

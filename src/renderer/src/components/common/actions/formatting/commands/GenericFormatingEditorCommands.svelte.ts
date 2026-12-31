@@ -89,6 +89,7 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 
 // import {  defaultPaginationOptions } from '../../../../../extensions/tiptap/utils/common.utils'
+import { _$_edgeEdit, _$_edgeTextEditor } from '../../../../../stores/headersFooters.store'
 import { PAGE_SIZES } from 'tiptap-pagination-plus'
 import { notifyAiFreePlanNotice } from '../../../../../utils/ai/aiFreePlanNotice'
 import { GenericFormattingComponentMap } from '../GenericFormatingComponentMap'
@@ -356,6 +357,14 @@ function walkSelectData(
  * Execute a TipTap command on the currently active editor.
  */
 export function executeEditorCommand(commandName: string, ...args: any): boolean {
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) {
+    const chain = edgeText.chain().focus()
+    if (typeof chain[commandName] === 'function') return chain[commandName](...args).run()
+    // A header has no such thing: it is for the text of the page, which comes back.
+    _$_edgeEdit.set(null)
+  }
+
   // getActiveEntry() resolves via document store, no editor focus required
   let activeWysiwyg =
     _$_wysiwygEditorsList.getActiveEntry() ??
@@ -451,7 +460,16 @@ function applyCommandToSelectedShapes(
   return true
 }
 
+/** The text of a header, a footer or a shape, which has the tools while it is written. */
+function getEdgeTextEditor(): Editor | undefined {
+  const editor = get(_$_edgeTextEditor)
+  return editor && !editor.isDestroyed ? editor : undefined
+}
+
 function getActiveEditorInstance(): Editor | undefined {
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) return edgeText
+
   const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
   if (activeEntry?.editor) return activeEntry.editor
 
@@ -679,12 +697,6 @@ const updatePaginationOptionsInStores = (patch: Partial<PaginationPlusOptions>) 
   } else if (activeEditor?.view) {
     activeEditor.view.dispatch(activeEditor.state.tr)
   } */
-}
-
-function emitEditorUiEvent(name: string, detail: Record<string, any> = {}) {
-  if (typeof window === 'undefined') return false
-  window.dispatchEvent(new CustomEvent(name, { detail }))
-  return true
 }
 
 async function insertImageFromDeviceInternal(options: InsertImageOptions = { src: '' }) {
@@ -3170,6 +3182,8 @@ function getActiveEditorContext() {
   }
 
   if (!editor || !activeWysiwyg) return null
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) return { editor: edgeText, activeWysiwyg, activeNodeview: null }
   const activeNodeview = _$_wysiwygEditorsList.getActiveNodeview(activeWysiwyg.id)
   return { editor, activeWysiwyg, activeNodeview }
 }
@@ -3874,7 +3888,7 @@ function runHistoryCommand(action: 'undo' | 'redo'): boolean {
   const runFor = action === 'undo' ? undoFor : redoFor
   runFor(entry.id.toString(), nodeview?.id)
   // The button took the focus: give it back so typing can go on.
-  if (!nodeview) entry.editor.commands.focus()
+  if (!nodeview) (getEdgeTextEditor() ?? entry.editor).commands.focus()
   return true
 }
 
@@ -4257,31 +4271,6 @@ const EditorFormattingCommands = {
       </div>
     `
     return editor.chain().focus().insertContent(coverHtml).run()
-  },
-  openHeaderOverlay: () => emitEditorUiEvent('ddoc-open-header'),
-  openFooterOverlay: () => emitEditorUiEvent('ddoc-open-footer'),
-  openHeaderFooterOverlay: () => emitEditorUiEvent('ddoc-open-header-footer'),
-  clearHeaderContent: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const right = pagination?.headerRight || ''
-    const success = editor.chain().focus().updateHeaderContent('', right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ headerLeft: '' })
-    }
-    return success
-  },
-  clearFooterContent: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const right = pagination?.footerRight || ''
-    const success = editor.chain().focus().updateFooterContent('', right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ footerLeft: '' })
-    }
-    return success
   },
   insertScreenshot: async () => insertImageFromDeviceInternal(),
   insertTextBox: () =>

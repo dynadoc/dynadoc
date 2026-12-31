@@ -1,3 +1,5 @@
+import { edgeDistance } from '../../extensions/tiptap/CustomPaginationExtension/edgeDrawing'
+import { bandOf } from '../../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
 import Utils from '../../utils/Utils'
 import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
@@ -105,32 +107,39 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   const json = withPlainNumbers(editor.state.doc).toJSON()
   const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
   // The number of a page is known on the screen only.
-  const shown = editor.view.dom.querySelectorAll('[data-page-field]')
+  const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
+    (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
+  )
   doc.querySelectorAll('[data-page-field]').forEach((field, i) => {
     field.textContent = shown[i]?.textContent ?? ''
   })
   return doc.body.innerHTML
 }
 
-/** Word gets the page numbers as fields. Without them the export is still good. */
-async function addPageNumbers(filePath: string, context: ActiveEditorContext): Promise<string> {
-  const { numbers, pages } = (context.activeEntry.editor as Editor).storage.pageNumbers
-  if (!filePath || !numbers.looks.length) return filePath
+/** Word gets its headers, footers and page numbers. Without them the export is still good. */
+async function addHeadersFooters(filePath: string, context: ActiveEditorContext): Promise<string> {
+  const { storage } = context.activeEntry.editor as Editor
+  const { numbers, pages } = storage.pageNumbers
+  const { settings } = storage.headersFooters
+  if (!filePath || (!numbers.looks.length && !Object.keys(settings.parts).length)) return filePath
   try {
-    const { addPageNumbersToDocx } = await import('./docxPageNumbers')
+    const { addHeadersFootersToDocx } = await import('./docxHeadersFooters')
+    const box = storage.PaginationPlus as unknown as Parameters<typeof bandOf>[0]
+    const distances = {
+      header: edgeDistance(settings, 'header', bandOf(box, 'header')),
+      footer: edgeDistance(settings, 'footer', bandOf(box, 'footer'))
+    }
+    const add = (file: ArrayBuffer): Promise<Uint8Array> =>
+      addHeadersFootersToDocx(new Uint8Array(file), numbers, pages, { settings, distances })
     if (filePath.startsWith('blob:')) {
-      const file = new Uint8Array(await (await fetch(filePath)).arrayBuffer())
-      const next = await addPageNumbersToDocx(file, numbers, pages)
+      const next = await add(await (await fetch(filePath)).arrayBuffer())
       URL.revokeObjectURL(filePath)
       return URL.createObjectURL(new Blob([next as BlobPart], { type: DOCX_TYPE }))
     }
     const file = await nodeApi.fsPromises.readFile(filePath)
-    await nodeApi.fsPromises.writeFile(
-      filePath,
-      await addPageNumbersToDocx(new Uint8Array(file as ArrayBuffer), numbers, pages)
-    )
+    await nodeApi.fsPromises.writeFile(filePath, await add(file as ArrayBuffer))
   } catch (error) {
-    console.warn('Word export: the page numbers were not added', error)
+    console.warn('Word export: the headers, footers and page numbers were not added', error)
   }
   return filePath
 }
@@ -495,7 +504,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
 
       if (format === 'docx') {
         resultPath = await convertHtmlFileToDocx(tempFilePath, finalOutputPath, conversionOptions)
-        if (!selectionOnly) resultPath = await addPageNumbers(resultPath, context)
+        if (!selectionOnly) resultPath = await addHeadersFooters(resultPath, context)
       } else if (format === 'odt') {
         resultPath = await convertHtmlFileToOdt(tempFilePath, finalOutputPath, conversionOptions)
       } else if (format === 'odp') {

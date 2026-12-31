@@ -3,12 +3,9 @@
  * their settings: in the state of the editor, so that undo follows, in the Yjs
  * document for the editors of other people, and through `onChange` in the file.
  */
-import { Extension, type Editor } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Extension } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
-import { closeHistory } from '@tiptap/pm/history'
-import { ySyncPluginKey } from '@tiptap/y-tiptap'
-import type { Map as YMap } from 'yjs'
 import { fitPageBreaks, pageEdges, pageFinder, readPages } from './pageLayout'
 import {
   labelPages,
@@ -22,7 +19,7 @@ import {
   type PageNumberLook,
   type PageNumbers
 } from './pageNumbers'
-import { PageNumbersStep } from './pageNumbersStep'
+import { createPageSetting } from './pageSetting'
 
 export interface PageNumbersStorage {
   numbers: PageNumbers
@@ -44,14 +41,7 @@ declare module '@tiptap/core' {
 }
 
 const EDGES: PageEdge[] = ['header', 'footer']
-const MAP_NAME = 'pageSettings'
-const ENTRY = 'pageNumbers'
-/** Marks what this editor writes in the Yjs document, and what it reads from there. */
-const OWN = 'page-numbers'
-const pluginKey = new PluginKey<PageNumbers>('pageNumbers')
-
-const sharedMap = (editor: Editor): YMap<unknown> | null =>
-  ySyncPluginKey.getState(editor.state)?.doc?.getMap(MAP_NAME) ?? null
+const setting = createPageSetting('pageNumbers', readPageNumbers)
 
 function styleOf(look: PageNumberLook, page: number): string {
   return [
@@ -101,8 +91,13 @@ function paintFields(dom: HTMLElement, labels: PageLabel[]): void {
   const fields = dom.querySelectorAll<HTMLElement>('[data-page-field]')
   if (!fields.length) return
   const pageAt = pageFinder(dom)
+  const footers = pageEdges(dom).map(({ footer }) => footer)
   for (const field of fields) {
-    const page = pageAt(field.getBoundingClientRect().top + 1)
+    // A footer is below the end of the text of its page.
+    const footer = field.closest<HTMLElement>('.rm-page-footer')
+    const page = footer
+      ? footers.indexOf(footer) + 1
+      : pageAt(field.getBoundingClientRect().top + 1)
     const value =
       field.dataset.pageField === 'pages' ? labels.length : (labels[page - 1]?.value ?? 1)
     const look: PageNumberLook = { align: 'left', format: field.dataset.format ?? 'decimal' }
@@ -139,8 +134,7 @@ export const PageNumbersExtension = Extension.create<
         (numbers) =>
         ({ editor, tr, dispatch }) => {
           if (!editor.isEditable) return false
-          // Undone on its own, not with the last word typed.
-          if (dispatch) closeHistory(tr.step(new PageNumbersStep(this.storage.numbers, numbers)))
+          if (dispatch) setting.change(tr, this.storage.numbers, numbers)
           return true
         }
     }
@@ -166,55 +160,28 @@ export const PageNumbersExtension = Extension.create<
       paintFields(dom, storage.labels)
     }
 
+    let frame = 0
+    const later = (view: EditorView): void => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => draw(view))
+    }
+
     return [
       new Plugin({
-        key: pluginKey,
-        state: {
-          init: () => initial,
-          apply: (tr, numbers) =>
-            tr.steps.reduce(
-              (last, step) => (step instanceof PageNumbersStep ? step.after : last),
-              numbers
-            )
-        },
-        view: (view) => {
-          let frame = 0
-          const later = (): void => {
-            cancelAnimationFrame(frame)
-            frame = requestAnimationFrame(() => draw(view))
-          }
-
-          const map = sharedMap(editor)
-          const read = (_event?: unknown, transaction?: { origin: unknown }): void => {
-            if (!map?.has(ENTRY) || transaction?.origin === OWN || view.isDestroyed) return
-            const step = new PageNumbersStep(storage.numbers, readPageNumbers(map.get(ENTRY)))
-            view.dispatch(view.state.tr.step(step).setMeta('addToHistory', false))
-          }
-          map?.observe(read)
-          // Not while the view is being made.
-          queueMicrotask(read)
-          later()
-
-          return {
-            update: (_view, before) => {
-              const dom = view.dom as HTMLElement
-              const numbers = pluginKey.getState(view.state)!
-              if (numbers !== pluginKey.getState(before)) {
-                storage.numbers = numbers
-                if (map && JSON.stringify(map.get(ENTRY)) !== JSON.stringify(numbers)) {
-                  map.doc?.transact(() => map.set(ENTRY, numbers), OWN)
-                }
-                storage.onChange?.(numbers)
-              }
-              if (hasLostNumbers(dom, storage.labels)) paint(dom, storage.labels)
-              later()
-            },
-            destroy: () => {
-              cancelAnimationFrame(frame)
-              map?.unobserve(read)
-            }
-          }
-        },
+        ...setting.plugin(editor, {
+          initial,
+          onChange: (numbers) => {
+            storage.numbers = numbers
+            storage.onChange?.(numbers)
+          },
+          onStart: later,
+          onUpdate: (view) => {
+            const dom = view.dom as HTMLElement
+            if (hasLostNumbers(dom, storage.labels)) paint(dom, storage.labels)
+            later(view)
+          },
+          onEnd: () => cancelAnimationFrame(frame)
+        }),
         props: {
           handleDOMEvents: {
             dblclick: (view, event) => {
@@ -222,7 +189,8 @@ export const PageNumbersExtension = Extension.create<
               const host = (event.target as HTMLElement).closest<HTMLElement>(
                 '.rm-page-header, .rm-page-footer'
               )
-              if (!host?.querySelector(':scope > .page-number')) return false
+              // Beside the number is the header or the footer (HeadersFootersExtension).
+              if (!host || !(event.target as HTMLElement).closest('.page-number')) return false
               const edge: PageEdge = host.matches('.rm-page-footer') ? 'footer' : 'header'
               const page = pageEdges(view.dom as HTMLElement).findIndex(
                 (edges) => edges[edge] === host

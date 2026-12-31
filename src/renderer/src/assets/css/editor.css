@@ -724,6 +724,110 @@ page-break[orientation='landscape'] {
   background: var(--page-bg, white);
 }
 
+/* ── Headers and footers ─────────────────────────────────────────────────
+   Each page has a copy (see edgeDrawing.ts), placed from the edges of the page.
+   What is behind the text is under it: the page is a layer of its own. */
+.tiptap.rm-with-pagination {
+  isolation: isolate;
+}
+.rm-with-pagination [data-rm-pagination] .breaker {
+  z-index: auto !important;
+}
+.rm-with-pagination .rm-pagination-gap {
+  z-index: 2;
+}
+.rm-with-pagination :is(.rm-page-header, .rm-page-footer) {
+  overflow: visible !important;
+}
+.edge-part {
+  position: absolute;
+  left: 0;
+  width: var(--rm-page-width);
+  height: 0;
+  pointer-events: none;
+}
+.rm-first-page-header > .edge-part {
+  left: calc(-1 * var(--rm-margin-left));
+}
+.edge-part.is-header {
+  top: 0;
+}
+.edge-part.is-footer {
+  bottom: 0;
+}
+.is-live > .edge-part {
+  visibility: hidden;
+}
+.edge-part > .edge-text {
+  position: absolute;
+  right: var(--rm-margin-right);
+  left: var(--rm-margin-left);
+}
+.edge-part.is-header > .edge-text {
+  top: var(--edge-header);
+}
+.edge-part.is-footer > .edge-text {
+  bottom: var(--edge-footer);
+}
+.edge-text {
+  color: #000;
+}
+.edge-objects {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.is-footer > .edge-objects {
+  top: calc(-1 * var(--rm-page-height));
+}
+.edge-objects.is-behind {
+  z-index: -1;
+}
+.edge-objects.is-front {
+  z-index: 1;
+}
+.edge-object {
+  position: absolute;
+}
+.edge-object svg {
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+.edge-object img {
+  display: block;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  max-height: none !important;
+  margin: 0 !important;
+  object-fit: fill !important;
+}
+.edge-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3px 6px;
+  color: #000;
+  overflow: hidden;
+}
+.edge-line {
+  margin: 2px 0;
+}
+/* The editor of a header or a text box: a text in the page, not a page. */
+[data-role='header-footer-editor'] .tiptap.ProseMirror {
+  width: auto;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
 /* ── Page numbers ─────────────────────────────────────────────────────────
    In the header and the footer of a page, half an inch from its edge as in
    Word, or in the middle of a margin that is smaller. */
@@ -758,8 +862,11 @@ page-break[orientation='landscape'] {
     outline: 1px dashed var(--color-primary);
     outline-offset: 3px;
   }
+  .is-editing-edges .custom-drag-handle {
+    visibility: hidden;
+  }
   /* The text fades while a header or a footer is changed. */
-  .is-editing-edges .tiptap > :not([data-rm-pagination], .rm-first-page-header) {
+  .is-editing-edges .rm-with-pagination > :not([data-rm-pagination], .rm-first-page-header) {
     opacity: 0.45;
   }
 }

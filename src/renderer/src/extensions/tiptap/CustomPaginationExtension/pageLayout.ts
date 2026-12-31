@@ -56,7 +56,11 @@ export function readPages(dom: HTMLElement, levels: Set<number>): PageInfo[] {
 
   for (const level of levels) {
     const starts = [...dom.querySelectorAll(`h${level}`)]
-      .filter((heading) => heading.textContent?.trim())
+      .filter(
+        (heading) =>
+          heading.textContent?.trim() &&
+          !heading.closest('[data-rm-pagination], .rm-first-page-header')
+      )
       .map((heading) => pageAt(ends, top(heading) + 1))
     pages.forEach((page, i) => {
       // The first heading of the page, else the last one before it.

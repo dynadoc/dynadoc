@@ -46,6 +46,7 @@ export const RibbonType = {
   table_style: 'table_style',
   picture_tools: 'picture_tools',
   drawing_tools: 'drawing_tools',
+  header_footer: 'header_footer',
   formulas: 'formulas'
 } as const
 
