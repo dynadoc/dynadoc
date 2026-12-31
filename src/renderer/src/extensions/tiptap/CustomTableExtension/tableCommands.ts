@@ -558,21 +558,57 @@ export interface SortKey {
   type: 'text' | 'number' | 'date'
 }
 
+const DATE = /^(\d{1,4})([-/.])(\d{1,2})\2(\d{1,4})(?:[\sT,]+(\d{1,2}):(\d{2}))?$/
+
+/**
+ * Reads the dates of one column. `03/02` alone is the second or the third month: another
+ * date of the column can tell, such as `15/01`. Else it is as `isDayFirst` says.
+ */
+export function dateReader(texts: string[], isDayFirst: boolean): (text: string) => number {
+  const parts = texts.map((text) => DATE.exec(text)).filter((part) => part && part[1].length < 3)
+  const isDay = parts.some((part) => Number(part![1]) > 12)
+  const isMonth = parts.some((part) => Number(part![3]) > 12)
+  const dayFirst = isDay === isMonth ? isDayFirst : isDay
+  return (text) => {
+    const part = DATE.exec(text)
+    if (!part) return /\d/.test(text) ? Date.parse(text) : NaN
+    const [one, two, three, hours, minutes] = [1, 3, 4, 5, 6].map((i) => Number(part[i] ?? 0))
+    const isYearFirst = part[1].length > 2
+    const [day, month] = isYearFirst ? [three, two] : dayFirst ? [one, two] : [two, one]
+    const year = isYearFirst ? one : part[4].length > 2 ? three : 2000 + three
+    const date = new Date(year, month - 1, day, hours, minutes)
+    // The 31st of a month that has 30 days is not a date.
+    return date.getMonth() === month - 1 && date.getDate() === day ? date.getTime() : NaN
+  }
+}
+
 export const numberIn = (text: string): number => {
+  // A date or a time is not one number.
+  if (/\d[/:]\d/.test(text)) return NaN
   const isNegative = /^\s*\(.*\)\s*$/.test(text)
   const digits = text.replace(/[^\d.,-]/g, '')
   if (!/\d/.test(digits)) return NaN
   // The last of the two marks is the one before the decimals.
   const decimal = digits.lastIndexOf(',') > digits.lastIndexOf('.') ? ',' : '.'
-  const isGroup = decimal === ',' && /^-?\d{1,3}(,\d{3})+$/.test(digits)
+  // `1,200` is in thousands, and `1.200.000`. `1.200` is not: it has decimals.
+  const isGroup = /^-?\d{1,3}(?:(?:,\d{3})+|(?:\.\d{3}){2,})$/.test(digits)
   const plain = isGroup
-    ? digits.replace(/,/g, '')
+    ? digits.replace(/[.,]/g, '')
     : digits.replace(decimal === ',' ? /\./g : /,/g, '').replace(',', '.')
   const value = Number(plain)
   return isNegative ? -value : value
 }
 
-export const sortRows = (keys: SortKey[], hasHeader: boolean): Command =>
+const CURRENCY = '(?:\\p{Sc}|円|元|EUR|USD|GBP|CHF|JPY|CNY|CAD|AUD|XOF|XAF|F?CFA)'
+/** A number, with its currency or a short unit: `10 kg`. A title such as `Sales 2026` is a text. */
+const AMOUNT = new RegExp(
+  `^[\\s(+-]*${CURRENCY}?[\\s(+-]*[\\d.,'’][\\d\\s.,'’]*(?:${CURRENCY}|\\p{L}{1,3}[²³]?)?\\s*%?\\s*\\)?$`,
+  'u'
+)
+const amountIn = (text: string): number => (AMOUNT.test(text) ? numberIn(text) : NaN)
+
+/** `isDayFirst`: how a date is read when its column does not tell. */
+export const sortRows = (keys: SortKey[], hasHeader: boolean, isDayFirst = true): Command =>
   onTable((place, tr) => {
     const { table, pos } = place
     // A cell over two rows cannot follow both.
@@ -590,16 +626,24 @@ export const sortRows = (keys: SortKey[], hasHeader: boolean): Command =>
     const map = TableMap.get(table)
     const textAt = (index: number, column: number): string =>
       table.nodeAt(map.map[index * map.width + column])?.textContent.trim() ?? ''
+    const sortedRows = rows.slice(first, last)
+    const readers = keys.map(({ column, type }) =>
+      type === 'date'
+        ? dateReader(
+            sortedRows.map(({ index }) => textAt(index, column)),
+            isDayFirst
+          )
+        : numberIn
+    )
     const compare = (a: number, b: number): number => {
-      for (const { column, isDescending, type } of keys) {
+      for (const [i, { column, isDescending, type }] of keys.entries()) {
         const [one, two] = [textAt(a, column), textAt(b, column)]
         // Empty cells stay below.
         if (!one || !two) {
           if (one || two) return one ? -1 : 1
           continue
         }
-        const value = type === 'date' ? Date.parse : numberIn
-        const [x, y] = [value(one), value(two)]
+        const [x, y] = [readers[i](one), readers[i](two)]
         const order =
           type !== 'text' && !Number.isNaN(x) && !Number.isNaN(y)
             ? x - y
@@ -610,7 +654,7 @@ export const sortRows = (keys: SortKey[], hasHeader: boolean): Command =>
     }
     const sorted = [
       ...rows.slice(0, first),
-      ...rows.slice(first, last).sort((a, b) => compare(a.index, b.index)),
+      ...sortedRows.sort((a, b) => compare(a.index, b.index)),
       ...rows.slice(last)
     ].map(({ row }) => row)
     const next = table.type.create(table.attrs, sorted, table.marks)
@@ -658,7 +702,7 @@ export const calculate = (what: Calculation): Command =>
       if (values.length) writeCell(tr, pos + 1 + at(x, y), asText(CALCULATE[what](values)))
     }
     const numbers = (texts: string[]): number[] =>
-      texts.map(numberIn).filter((value) => !Number.isNaN(value))
+      texts.map(amountIn).filter((value) => !Number.isNaN(value))
     const range = (from: number, to: number): number[] =>
       Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i)
 
@@ -710,7 +754,12 @@ export const tableToText = (separator: string): Command =>
       const inline: DocNode[] = []
       row.forEach((cell, _offset, index) => {
         if (index) inline.push(schema.text(separator))
+        const start = inline.length
         cell.descendants((node) => {
+          // The lines of a cell go on one line.
+          if (node.isTextblock && node.childCount && inline.length > start) {
+            inline.push(schema.text(' '))
+          }
           if (node.isInline) inline.push(node)
           return !node.isInline
         })
