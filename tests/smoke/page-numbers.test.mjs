@@ -56,7 +56,7 @@ const load = async (file) => {
 }
 
 const m = await load('extensions/tiptap/CustomPaginationExtension/pageNumbers.ts')
-const { addPageNumbersToDocx } = await load('services/export/docxPageNumbers.ts')
+const { addHeadersFootersToDocx } = await load('services/export/docxHeadersFooters.ts')
 
 const pagesOf = (count, sections = {}) => {
   let section = m.FIRST_SECTION
@@ -300,7 +300,7 @@ const docx = async () => {
   return zip.generateAsync({ type: 'uint8array' })
 }
 const inWord = async (numbers, layout) => {
-  const zip = await JSZip.loadAsync(await addPageNumbersToDocx(await docx(), numbers, layout))
+  const zip = await JSZip.loadAsync(await addHeadersFootersToDocx(await docx(), numbers, layout))
   const read = (name) => zip.file(name)?.async('string') ?? null
   return {
     read,
@@ -368,7 +368,7 @@ check(
 const none = await docx()
 check(
   'Word: nothing to add, the same file',
-  (await addPageNumbersToDocx(none, m.NO_PAGE_NUMBERS, pages)) === none,
+  (await addHeadersFootersToDocx(none, m.NO_PAGE_NUMBERS, pages)) === none,
   true
 )
 

@@ -132,6 +132,7 @@ import {
 // from 'tiptap-pagination-plus'
 import CustomPageBreakExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageBreakExtension'
 import { PageFieldExtension } from '../extensions/tiptap/CustomPaginationExtension/PageFieldExtension'
+import { HeadersFootersExtension } from '../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
 import { PageNumbersExtension } from '../extensions/tiptap/CustomPaginationExtension/PageNumbersExtension'
 import CustomPageSpacerExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageSpacerExtension'
 import CustomLinkExtension from '../extensions/tiptap/CustomLinkExtension/CustomLinkExtension'
@@ -504,6 +505,7 @@ export default class EditorExtensionHelpers {
       CustomPageBreakExtension,
       PageFieldExtension,
       PageNumbersExtension.configure({ initial: _paginationOptions?.pageNumbers ?? null }),
+      HeadersFootersExtension.configure({ initial: _paginationOptions?.headersFooters ?? null }),
 
       /*PaginationPlus.configure(
         _paginationOptions

@@ -53,6 +53,8 @@
   import ViewRibbon from './components/view/ViewRibbon.svelte'
   import AnimationsRibbon from './components/animations/AnimationsRibbon.svelte'
   import TransitionsRibbon from './components/transitions/TransitionsRibbon.svelte'
+  import HeaderFooterRibbon from './components/headerFooter/HeaderFooterRibbon.svelte'
+  import { _$_edgeEdit } from '../../../stores/headersFooters.store'
   import TableToolsRibbon from './components/table/TableToolsRibbon.svelte'
   import TableStyleRibbon from './components/table/TableStyleRibbon.svelte'
   import PictureToolsRibbon from './components/media/PictureToolsRibbon.svelte'
@@ -108,6 +110,7 @@
     { id: 'table_style', label: $_('Table style'), body: TableStyleRibbon },
     { id: 'picture_tools', label: $_('Picture tools'), body: PictureToolsRibbon },
     { id: 'drawing_tools', label: $_('Drawing tools'), body: DrawingToolsRibbon },
+    { id: 'header_footer', label: $_('Header & Footer'), body: HeaderFooterRibbon },
     { id: 'formulas', label: $_('Formulas'), body: ExcelFormulasRibbon }
   ]
   const sheetOnlyTabs = new Set<keyof typeof RibbonType>([
@@ -167,6 +170,7 @@
         (tab.id !== RibbonType.table_style || $_$_ribbonContext.inTable) &&
         (tab.id !== RibbonType.picture_tools || $_$_ribbonContext.inImage) &&
         (tab.id !== RibbonType.drawing_tools || drawingToolsAllowed) &&
+        (tab.id !== RibbonType.header_footer || $_$_edgeEdit) &&
         isTabAllowedForKind(tab.id)
     )
   )

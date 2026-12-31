@@ -2,7 +2,7 @@
  * Export to PDF on the web prints the live document with the desktop's print
  * styles. It used to send a server the page size and no page.
  */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { test, expect } from './support/fixtures'
 import { newTextDocument, uniqueToken } from './support/app'
@@ -120,6 +120,23 @@ test('a PDF with a watermark has it on every page', async ({ page }) => {
   await expect(page.locator('.print-watermark')).toHaveCount(0)
 })
 
+/** The lines that start on each page. */
+const linesOnScreen = (editor: Locator): Promise<string[][]> =>
+  editor.evaluate((element) => {
+    const ends = [...element.querySelectorAll('.rm-page-break > .breaker')].map(
+      (end) => end.getBoundingClientRect().top
+    )
+    const pages: string[][] = ends.map(() => [])
+    for (const line of element.querySelectorAll('p')) {
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      const top = range.getClientRects()[0]?.top
+      const name = /^line\d+/.exec(line.textContent ?? '')?.[0]
+      if (name) pages[ends.filter((end) => end < top).length].push(name)
+    }
+    return pages
+  })
+
 test('a PDF has the pages of the screen, with their numbers', async ({ page }) => {
   const editor = await newTextDocument(page)
   const count = 260
@@ -145,21 +162,7 @@ test('a PDF has the pages of the screen, with their numbers', async ({ page }) =
   await controls.getByRole('button', { name: 'OK' }).click()
   await expect(editor.locator('.page-number').first()).toHaveText(/^Page 1 of \d+$/)
 
-  /** The lines that start on each page. */
-  const onScreen = await editor.evaluate((element) => {
-    const ends = [...element.querySelectorAll('.rm-page-break > .breaker')].map(
-      (end) => end.getBoundingClientRect().top
-    )
-    const pages: string[][] = ends.map(() => [])
-    for (const line of element.querySelectorAll('p')) {
-      const range = document.createRange()
-      range.selectNodeContents(line)
-      const top = range.getClientRects()[0]?.top
-      const name = /^line\d+/.exec(line.textContent ?? '')?.[0]
-      if (name) pages[ends.filter((end) => end < top).length].push(name)
-    }
-    return pages
-  })
+  const onScreen = await linesOnScreen(editor)
   expect(onScreen[0]).toHaveLength(11)
   expect(onScreen.flat()).toHaveLength(count)
 
@@ -169,6 +172,48 @@ test('a PDF has the pages of the screen, with their numbers', async ({ page }) =
   pages.forEach((text, i) => {
     expect(text).toContain(`Page ${i + 1} of ${pages.length}`)
     expect(text).not.toContain('Renumber')
+  })
+  await finishPrinting(page)
+  await expect(page.locator('.print-sheets, .print-page-start')).toHaveCount(0)
+})
+
+test('a PDF has the headers of the screen, of different heights', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element) => {
+    const data = new DataTransfer()
+    const lines = Array.from({ length: 110 }, (_, i) =>
+      i === 30 ? `<p>line${i} ${'and more words '.repeat(300)}</p>` : `<p>line${i}</p>`
+    )
+    data.setData('text/html', lines.join(''))
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  await expect(editor).toContainText('line109')
+  await editor.locator('.rm-first-page-header').scrollIntoViewIfNeeded()
+  const box = (await editor.locator('.rm-first-page-header').boundingBox())!
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
+  const live = page.locator('[data-role="header-footer-editor"]')
+  await expect(live.locator('.text .ProseMirror')).toBeFocused()
+  await page.keyboard.type('Usual')
+  const ribbon = page.locator('.ribbon-body-wrapper')
+  await ribbon.getByLabel('Different First Page').check()
+  await live.locator('.text .ProseMirror').click()
+  for (const word of ['Cover', 'of', 'the', 'report']) {
+    await page.keyboard.type(word)
+    await page.keyboard.press('Enter')
+  }
+  await expect
+    .poll(async () => (await editor.locator('.rm-first-page-header').boundingBox())!.height)
+    .toBeGreaterThan(100)
+  await page.waitForTimeout(500)
+  const onScreen = await linesOnScreen(editor)
+
+  // Printed while the header is changed: it is in the PDF as well.
+  const { pages } = await exportPdf(page)
+  expect(pages.map((text) => text.match(/line\d+/g))).toEqual(onScreen)
+  pages.forEach((text, i) => {
+    expect(text.includes('Cover')).toBe(i === 0)
+    expect(text.includes('Usual')).toBe(i > 0)
+    expect(text).not.toContain('First Page Header')
   })
   await finishPrinting(page)
   await expect(page.locator('.print-sheets, .print-page-start')).toHaveCount(0)

@@ -988,8 +988,6 @@ function serializeEditorDom(
     canvas.replaceWith(img)
   })
 
-  applyPaginationHeaderFooter(clone, paginationOptions)
-
   // Ensure pagination header/footer layout survives PDF export.
   const copyComputedStyles = (selector: string, properties: string[]) => {
     const originalNodes = Array.from(original.querySelectorAll<HTMLElement>(selector))
@@ -1285,89 +1283,4 @@ function buildExportFontCss(root?: HTMLElement): string {
   }
 
   return parts.join('\n')
-}
-
-function applyPaginationHeaderFooter(root: HTMLElement, options?: PaginationPlusOptions) {
-  if (!root || !options) return
-  const commonHeaderLeft = options.headerLeft ?? ''
-  const commonHeaderRight = options.headerRight ?? ''
-  const commonFooterLeft = options.footerLeft ?? ''
-  const commonFooterRight = options.footerRight ?? ''
-  const customHeader = options.customHeader ?? {}
-  const customFooter = options.customFooter ?? {}
-
-  const resolveCustom = (map: Record<string, any>, key: number) => {
-    return map?.[key] ?? map?.[String(key)] ?? null
-  }
-
-  const replaceHeaderPage = (value: string) =>
-    String(value ?? '').replace('{page}', '<span class="rm-page-number-plus"></span>')
-  const replaceFooterPage = (value: string) =>
-    String(value ?? '').replace('{page}', '<span class="rm-page-number"></span>')
-
-  const updateHeaderNodes = (
-    headerEl: HTMLElement | null,
-    headerLeft: string,
-    headerRight: string
-  ) => {
-    if (!headerEl) return
-    const left = headerEl.querySelector<HTMLElement>('.rm-page-header-left')
-    const right = headerEl.querySelector<HTMLElement>('.rm-page-header-right')
-    if (left) left.innerHTML = replaceHeaderPage(headerLeft)
-    if (right) right.innerHTML = replaceHeaderPage(headerRight)
-  }
-
-  const updateFooterNodes = (
-    footerEl: HTMLElement | null,
-    footerLeft: string,
-    footerRight: string
-  ) => {
-    if (!footerEl) return
-    const left = footerEl.querySelector<HTMLElement>('.rm-page-footer-left')
-    const right = footerEl.querySelector<HTMLElement>('.rm-page-footer-right')
-    if (left) left.innerHTML = replaceFooterPage(footerLeft)
-    if (right) right.innerHTML = replaceFooterPage(footerRight)
-  }
-
-  const injectPageNumbers = (
-    rootEl: HTMLElement | null,
-    pageNumber: number,
-    headerPageNumber?: number
-  ) => {
-    if (!rootEl) return
-    const headerNumber = headerPageNumber ?? pageNumber
-    rootEl
-      .querySelectorAll<HTMLElement>('.rm-page-number-plus')
-      .forEach((el) => (el.textContent = String(headerNumber)))
-    rootEl
-      .querySelectorAll<HTMLElement>('.rm-page-number')
-      .forEach((el) => (el.textContent = String(pageNumber)))
-  }
-
-  const pageBreaks = Array.from(root.querySelectorAll<HTMLElement>('.rm-page-break'))
-  pageBreaks.forEach((pageBreak, index) => {
-    const pageNumber = index + 1
-    const headerPageNumber = index + 2
-    const customHeaderOptions = resolveCustom(customHeader as any, headerPageNumber)
-    const customFooterOptions = resolveCustom(customFooter as any, pageNumber)
-    const headerLeft = customHeaderOptions?.headerLeft ?? commonHeaderLeft
-    const headerRight = customHeaderOptions?.headerRight ?? commonHeaderRight
-    const footerLeft = customFooterOptions?.footerLeft ?? commonFooterLeft
-    const footerRight = customFooterOptions?.footerRight ?? commonFooterRight
-
-    const headerEl = pageBreak.querySelector<HTMLElement>('.rm-page-header')
-    const footerEl = pageBreak.querySelector<HTMLElement>('.rm-page-footer')
-    updateHeaderNodes(headerEl, headerLeft, headerRight)
-    updateFooterNodes(footerEl, footerLeft, footerRight)
-    injectPageNumbers(pageBreak, pageNumber, headerPageNumber)
-  })
-
-  const firstHeader = root.querySelector<HTMLElement>('.rm-first-page-header')
-  const firstHeaderOptions = resolveCustom(customHeader as any, 1)
-  updateHeaderNodes(
-    firstHeader,
-    firstHeaderOptions?.headerLeft ?? commonHeaderLeft,
-    firstHeaderOptions?.headerRight ?? commonHeaderRight
-  )
-  injectPageNumbers(firstHeader, 1, 1)
 }

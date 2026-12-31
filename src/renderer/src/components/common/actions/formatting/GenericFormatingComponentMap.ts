@@ -50,6 +50,8 @@ import {
 } from './commands/GenericFormatingEditorCommands.svelte'
 import type { GenericFormattingComponentType } from './types'
 import ListStyleGallery from './list/ListStyleGallery.svelte'
+import { hasEdge, openEdge, removeEdge } from './headerFooter/headerFooterActions'
+import { _$_edgeDialog } from '../../../../stores/headersFooters.store'
 import PageNumberGallery from './pageNumber/PageNumberGallery.svelte'
 import { clickList } from './list/listActions'
 import {
@@ -1397,26 +1399,23 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectDataProps: {
         __items: [
+          { __label: _('Edit Header'), __onClick: () => openEdge('header') },
+          { __label: _('Edit Footer'), __onClick: () => openEdge('footer') },
+          { __type: 'separator' },
           {
-            __label: _('Edit Header'),
-            __onClick: () => GenericFormatingEditorCommands.openHeaderOverlay()
+            __label: _('Header and Footer Options'),
+            __onClick: () => _$_edgeDialog.set(true)
           },
-          {
-            __label: _('Edit Footer'),
-            __onClick: () => GenericFormatingEditorCommands.openFooterOverlay()
-          },
-          {
-            __label: _('Open Header & Footer'),
-            __onClick: () => GenericFormatingEditorCommands.openHeaderFooterOverlay()
-          },
-          { __separator: true },
+          { __type: 'separator' },
           {
             __label: _('Remove Header'),
-            __onClick: () => GenericFormatingEditorCommands.clearHeaderContent()
+            __disabled: () => !hasEdge('header'),
+            __onClick: () => removeEdge('header')
           },
           {
             __label: _('Remove Footer'),
-            __onClick: () => GenericFormatingEditorCommands.clearFooterContent()
+            __disabled: () => !hasEdge('footer'),
+            __onClick: () => removeEdge('footer')
           }
         ]
       }

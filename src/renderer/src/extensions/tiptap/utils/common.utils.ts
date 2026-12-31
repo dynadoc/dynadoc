@@ -1,3 +1,4 @@
+import type { HeadersFooters } from '../CustomPaginationExtension/headersFooters'
 import type { PageNumbers } from '../CustomPaginationExtension/pageNumbers'
 import type {
   FooterClickEvent,
@@ -76,6 +77,7 @@ export interface PaginationPlusOptions extends _PaginationPlusOptions {
   minPageContentHeight?: number
   /** Where the pages have a number, and how it looks. */
   pageNumbers?: PageNumbers
+  headersFooters?: HeadersFooters
 }
 
 /* export const defaultPaginationOptions: PaginationPlusOptions = {
@@ -244,7 +246,7 @@ export function getPaginationImpactedExtensionOptions(
         _paginationOptions.contentMarginBottom +
         // _paginationOptions.pageHeight * (2 / 100)
         _paginationOptions.pageHeight * (5 / 100)),
-      // _paginationOptions.pageHeight * (20 / 100) // Max Height of a file render viewport in pixels
+    // _paginationOptions.pageHeight * (20 / 100) // Max Height of a file render viewport in pixels
     // 120), // Max Height of a file render viewport in pixels
     maxPageWidth:
       _paginationOptions.pageWidth -
