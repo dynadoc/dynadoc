@@ -1,3 +1,25 @@
+<script module lang="ts">
+  /** The open menus, the last one opened at the end. */
+  const open: (() => void)[] = []
+
+  // The text keeps the focus while a menu is open, so the key arrives there.
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || open.length === 0) return
+    // A field in a menu has its own use for the key as well.
+    if (!(event.target as Element).closest?.('input, textarea')) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    open[open.length - 1]()
+  }
+  window.addEventListener('keydown', onKeydown, true)
+
+  const forget = (close: () => void): void => {
+    const at = open.lastIndexOf(close)
+    if (at >= 0) open.splice(at, 1)
+  }
+</script>
+
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy, mount, unmount, flushSync } from 'svelte'
@@ -84,10 +106,13 @@
       onShow() {
         build()
         isOpen = true
+        forget(close)
+        open.push(close)
         document.body.classList.add('command-center-active')
       },
       onHide() {
         isOpen = false
+        forget(close)
       },
       onHidden() {
         destroy()
@@ -97,6 +122,7 @@
   })
 
   onDestroy(() => {
+    forget(close)
     destroy()
     tippyInstance?.destroy()
   })

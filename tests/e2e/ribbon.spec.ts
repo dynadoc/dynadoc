@@ -98,6 +98,11 @@ test('the color menu gives a color, a custom one, and takes it away', async ({ p
   picker = await openTextColors(page)
   await picker.getByText('Automatic').click()
   await expect.poll(color).toBe(before)
+
+  picker = await openTextColors(page)
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(page.locator('.tiptap.ProseMirror').first()).toBeFocused()
 })
 
 test('a font is found by its name and set with the keyboard', async ({ page }) => {

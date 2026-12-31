@@ -179,24 +179,6 @@
       if (hasSelection) proximityOpacity = 1
     }
 
-    // Handle Right-Click Event to close the Bubble Menu
-    const handleContextMenu = (event: MouseEvent) => {
-      if (!nextEditor) return
-
-      // Clear text selection by collapsing it to a single cursor point
-      // at the position where the right-click occurred
-      const pos = nextEditor.view.posAtCoords({ x: event.clientX, y: event.clientY })
-      if (pos) {
-        nextEditor.commands.setTextSelection(pos.inside >= 0 ? pos.inside : pos.pos)
-      } else {
-        // Fallback safety baseline: completely blur/empty selection if coordinate mapping fails
-        nextEditor.commands.blur()
-      }
-
-      // Update local state variables immediately so the DOM reacts without lag
-      computeContext(nextEditor)
-    }
-
     const show = () => {
       isDismissed = false
     }
@@ -207,8 +189,8 @@
     nextEditor.on('focus', update)
     nextEditor.on('blur', update)
 
-    // Append standard DOM listener to the editor wrapper element container
-    nextEditor.view.dom.addEventListener('contextmenu', handleContextMenu)
+    // The right-click menu takes its place, for the same selection.
+    nextEditor.view.dom.addEventListener('contextmenu', dismiss)
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
     window.addEventListener('scroll', handleScroll, { passive: true, capture: true })
 
@@ -221,8 +203,7 @@
       nextEditor.off('focus', update)
       nextEditor.off('blur', update)
 
-      // Clean up the DOM event listener to prevent structural memory leaks
-      nextEditor.view.dom.removeEventListener('contextmenu', handleContextMenu)
+      nextEditor.view.dom.removeEventListener('contextmenu', dismiss)
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('scroll', handleScroll, { capture: true })
     }
