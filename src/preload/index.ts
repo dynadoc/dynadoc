@@ -7,16 +7,7 @@ import fs from 'fs'
 import path, { relative } from 'path'
 import os from 'os'
 import * as electronProcess from 'process'
-import {
-  IPC_PRESENTATION_DATA,
-  IPC_PRESENTATION_NAVIGATE,
-  IPC_PRESENTATION_START,
-  IPC_PRESENTATION_UPDATE,
-  IPC_PRESENTATION_WINDOW_FOCUS,
-  IPC_PRESENTATION_STOP,
-  IPC_MEETING_START,
-  PresentationPayload
-} from '../renderer/src/shared/ipc'
+import { IPC_MEETING_START, IPC_SHOW_ARRANGE } from '../renderer/src/shared/ipc'
 
 // require('../renderer/src/assets/js/ui/i18n') // Import translation
 
@@ -341,8 +332,7 @@ const api = {
       filePath: string,
       data: string | Uint8Array,
       encoding?: 'utf-8' | 'base64'
-    ): Promise<void> =>
-      ipcRenderer.invoke('fs:writeFile', filePath, data, encoding),
+    ): Promise<void> => ipcRenderer.invoke('fs:writeFile', filePath, data, encoding),
     readDir: (dirPath: string): Promise<unknown[]> => ipcRenderer.invoke('fs:readDir', dirPath),
     mkdir: (dirPath: string, options?: { recursive?: boolean }): Promise<void> =>
       ipcRenderer.invoke('fs:mkdir', dirPath, options),
@@ -840,38 +830,9 @@ const terminal = {
 }
 
 const presentationAPI = {
-  getInitialData: () => {
-    return ipcRenderer.invoke('presentation:get-initial-data')
-  },
-  sendData: (ipcKey: string, payload: string, cb?: (payload: PresentationPayload) => void) => {
-    ipcRenderer.send(ipcKey, payload)
-    // => cb(payload);
-  },
-  onData: (cb: (payload: PresentationPayload) => void) => {
-    ipcRenderer.on(IPC_PRESENTATION_DATA, (_, payload) => cb(payload))
-  },
-
-  /** listen for updates from main */
-  onUpdate: (cb: (payload: PresentationPayload) => void) => {
-    ipcRenderer.on(IPC_PRESENTATION_UPDATE, (_, payload) => cb(payload))
-  },
-
-  navigate: (index: number) => {
-    ipcRenderer.send(IPC_PRESENTATION_NAVIGATE, index)
-  },
-
-  focusOnPresentationWindow: () => {
-    ipcRenderer.send(IPC_PRESENTATION_WINDOW_FOCUS)
-  },
-
-  stop: (scope: 'presenter' | 'all' = 'presenter') => {
-    ipcRenderer.send(IPC_PRESENTATION_STOP, scope)
-  },
-
-  /** The presentation window closed (Esc, End Show, or its close button). */
-  onStop: (cb: () => void) => {
-    ipcRenderer.on(IPC_PRESENTATION_STOP, () => cb())
-  }
+  /** Moves and enlarges the windows of the slide show. */
+  arrange: (place: 'presenter' | 'audience' | 'fullscreen' | 'swap'): void =>
+    ipcRenderer.send(IPC_SHOW_ARRANGE, place)
 }
 
 const meetingAPI = {

@@ -81,17 +81,8 @@ import {
   isExecutablePath,
   parseUrl
 } from './utils/ExternalOpenPolicy'
-import {
-  IPC_MEETING_DATA,
-  IPC_MEETING_START,
-  IPC_PRESENTATION_DATA,
-  IPC_PRESENTATION_NAVIGATE,
-  IPC_PRESENTATION_START,
-  IPC_PRESENTATION_STOP,
-  IPC_PRESENTATION_UPDATE,
-  IPC_PRESENTATION_WINDOW_FOCUS,
-  PresentationPayload
-} from '../renderer/src/shared/ipc'
+import { IPC_MEETING_DATA, IPC_MEETING_START } from '../renderer/src/shared/ipc'
+import { setupShowWindow } from './showWindow'
 import { createTextMatcher, replaceMatches } from '../renderer/src/shared/textMatch'
 // import setupWSConnection from "y-websocket/bin/utils.js"
 
@@ -125,9 +116,6 @@ let _laserCursorInterval: ReturnType<typeof setInterval> | null = null
 let _meetingSharingToolbar: BrowserWindow | null = null
 let _meetingWindow: BrowserWindow | null = null
 const _spreadsheetManager = new SpreadsheetManager()
-let _presentationWindow: BrowserWindow | null = null
-let _presenterWindow: BrowserWindow | null = null
-let _cachedPayload: PresentationPayload | null = null
 let _recentMenuEntries: { label: string; path: string; parentPath?: string | null }[] = []
 let _allowWindowClose = false
 let _closeRequestInFlight = false
@@ -1511,10 +1499,7 @@ console.log(store.get('unicorn')) */
     app.quit()
   })
 
-  _mainWindow.webContents.setWindowOpenHandler((details) => {
-    openExternalIfAllowed(details.url)
-    return { action: 'deny' }
-  })
+  _mainWindow.webContents.setWindowOpenHandler(setupShowWindow(_mainWindow, openExternalIfAllowed))
 
   _mainWindow.webContents.once('did-finish-load', () => {
     // console.log("render-complete ",Date.now() - startLoading)
@@ -1899,11 +1884,6 @@ function getWindowOptions(
     // fullscreen: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      // Used by the presentation window (createPresentationWindow below). Its
-      // payload is the editor root's outerHTML, injected with {@html} by
-      // CustomPresentationExtension/components/SlideViewport.svelte:128, so a
-      // document embedding a service carries the serialized <webview> element
-      // into this window. Kept until the presentation payload is sanitized.
       webviewTag: true,
       sandbox: false,
       contextIsolation: true,
@@ -1923,41 +1903,13 @@ function getWindowOptions(
 
 function loadWindow(
   win: BrowserWindow,
-  route:
-    'presentation' | 'presenter' | 'meeting' | 'meeting-sharing-toolbar' | 'meeting-laser-pointer'
+  route: 'meeting' | 'meeting-sharing-toolbar' | 'meeting-laser-pointer'
 ) {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${route}`)
   } else {
     win.loadURL(bundleUrl(`#${route}`))
   }
-}
-
-function createPresentationWindow(payload: PresentationPayload) {
-  if (_presentationWindow) {
-    _presentationWindow.focus()
-    _presentationWindow.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-    return
-  }
-
-  const win = new BrowserWindow(getWindowOptions(payload.pageWidth, payload.pageHeight))
-  _presentationWindow = win
-
-  loadWindow(win, 'presentation')
-
-  win.once('ready-to-show', () => {
-    win.show()
-    if (payload.fullscreen) win.setFullScreen(true)
-    win.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-  })
-  win.on('closed', () => {
-    // A newer show may already be open: leave it alone. (Stopping the show
-    // clears the reference before this event arrives, so null still ends it.)
-    if (_presentationWindow && _presentationWindow !== win) return
-    _presentationWindow = null
-    // Lets the presenter view in the main window close with the show.
-    _mainWindow?.webContents.send(IPC_PRESENTATION_STOP)
-  })
 }
 
 function createSharingToolbar() {
@@ -6437,238 +6389,6 @@ Hello from Dynadoc \\LaTeX!
     return fontData
     // return CanvasKit.Typeface.MakeFreeTypeFaceFromData(fontData)
     // }
-  })
-
-  // Presentation
-
-  ipcMain.on(IPC_PRESENTATION_UPDATE, (_, payload: PresentationPayload) => {
-    if (!_presentationWindow) return
-    // Navigation reads the cached payload; keep it the one on screen.
-    _cachedPayload = payload
-    console.log('IPC_PRESENTATION_UPDATE', { payload })
-    _presentationWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-    _mainWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-    // _presenterWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-  })
-
-  ipcMain.on(IPC_PRESENTATION_WINDOW_FOCUS, () => {
-    console.log('IPC_PRESENTATION_WINDOW_FOCUS')
-    _presentationWindow?.focus()
-  })
-
-  ipcMain.on(IPC_PRESENTATION_STOP, (_event, scope: 'presenter' | 'all' = 'presenter') => {
-    console.log('IPC_PRESENTATION_STOP', scope)
-    if (scope === 'all') {
-      _presentationWindow?.close()
-      _presenterWindow?.close()
-      _presentationWindow = null
-      _presenterWindow = null
-      _cachedPayload = null as any
-      return
-    }
-    _presenterWindow?.close()
-    _presenterWindow = null
-  })
-
-  ipcMain.on(IPC_PRESENTATION_NAVIGATE, (_, index: number) => {
-    console.log('IPC_PRESENTATION_NAVIGATE', index)
-
-    if (!_cachedPayload) return
-
-    // _cachedPayload.currentIndex = index;
-    const max = _cachedPayload.pageCount - 1
-    const nextIndex = Math.max(0, Math.min(index, max))
-
-    _cachedPayload.currentIndex = nextIndex
-
-    console.log('IPC_PRESENTATION_NAVIGATE final', nextIndex)
-
-    _presentationWindow?.webContents.send(IPC_PRESENTATION_UPDATE, _cachedPayload)
-    _mainWindow?.webContents.send(
-      // _presenterWindow?.webContents.send(
-      IPC_PRESENTATION_UPDATE,
-      _cachedPayload
-    )
-  })
-  /* 
-  ipcMain.on(IPC_PRESENTATION_START, (_, payload: PresentationPayload) => {
-    console.log("IPC_PRESENTATION_START")
-
-    _cachedPayload = payload;
-
-    if (!_presentationWindow) {
-      _presentationWindow = new BrowserWindow({
-        width: payload.pageWidth,
-        height: payload.pageHeight,
-
-        ...(process.platform === 'linux' ? { icon } : {}),
-        webPreferences: {
-          preload: join(__dirname, '../preload/index.js'),
-          webviewTag: true,          // 🔴 REQUIRED
-          sandbox: false,
-          // Same correction as the main window: a preload loads fine under
-          // contextIsolation, and document content reaching require() is the
-          // hole this spec closes.
-          contextIsolation: true,
-          nodeIntegration: false,
-          additionalArguments: [`--disable-features=SecurityByDefaultWithCSP`],
-
-          webSecurity: false, // Disables web security
-
-
-          // For seecurity
-          /* nodeIntegration: false,           // essential
-          contextIsolation: true,           // essential
-          sandbox: true,                    // strongly recommended
-          // enableRemoteModule: false,
-          webviewTag: false,
-          // worldSafeExecuteJavaScript: true, +/
-        },
-        // fullscreen: true,
-        /* webPreferences: {
-          // preload: __dirname + '/preload.js',
-          // preload: join(__dirname, '../preload/presentation.js'),
-          preload: join(__dirname, '../preload/index.js'),
-
-        }, +/
-      });
-
-      /* if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        presentationWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-      } else {
-        presentationWindow.loadFile(join(__dirname, '../renderer/src/components/presentation/index.html'))
-      } +/
-
-      if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        // DEV: load Vite dev server route
-        _presentationWindow.loadURL(
-          `${process.env.ELECTRON_RENDERER_URL}/presentation`
-        )
-      } else {
-        // PROD: load built HTML
-        _presentationWindow.loadFile(
-          join(__dirname, '../renderer/index.html'),
-          { hash: 'presentation' }
-        )
-
-        // presentationWindow.loadFile(join(__dirname, '../renderer/src/components/presentation/index.html'))
-
-      }
-
-      // presentationWindow.loadURL(
-      //   `file://${__dirname}/presentation/index.html`
-      // );
-
-      _presentationWindow.on('closed', () => {
-        _presentationWindow = null;
-      });
-
-      _presentationWindow.webContents.once('did-finish-load', () => {
-        _presentationWindow?.webContents.send(
-          IPC_PRESENTATION_DATA,
-          _cachedPayload
-        );
-      });
-    } else if (!_presenterWindow) {
-      _presenterWindow = new BrowserWindow({
-        width: payload.pageWidth,
-        height: payload.pageHeight,
-
-        ...(process.platform === 'linux' ? { icon } : {}),
-        webPreferences: {
-          preload: join(__dirname, '../preload/index.js'),
-          webviewTag: true,          // 🔴 REQUIRED
-          sandbox: false,
-          // Same correction as the main window: a preload loads fine under
-          // contextIsolation, and document content reaching require() is the
-          // hole this spec closes.
-          contextIsolation: true,
-          nodeIntegration: false,
-          additionalArguments: [`--disable-features=SecurityByDefaultWithCSP`],
-
-          webSecurity: false, // Disables web security
-
-
-          // For seecurity
-          /* nodeIntegration: false,           // essential
-          contextIsolation: true,           // essential
-          sandbox: true,                    // strongly recommended
-          // enableRemoteModule: false,
-          webviewTag: false,
-          // worldSafeExecuteJavaScript: true, +/
-        },
-        // fullscreen: true,
-        /* webPreferences: {
-          // preload: __dirname + '/preload.js',
-          // preload: join(__dirname, '../preload/presenter.js'),
-          preload: join(__dirname, '../preload/index.js'),
-
-        }, +/
-      });
-
-      /* if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        presenterWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-      } else {
-        presenterWindow.loadFile(join(__dirname, '../renderer/src/components/presenter/index.html'))
-      } +/
-
-      if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        // DEV: load Vite dev server route
-        _presenterWindow.loadURL(
-          `${process.env.ELECTRON_RENDERER_URL}/presenter`
-        )
-      } else {
-        // PROD: load built HTML
-        _presenterWindow.loadFile(
-          join(__dirname, '../renderer/index.html'),
-          { hash: 'presenter' }
-        )
-
-        // presenterWindow.loadFile(join(__dirname, '../renderer/src/components/presenter/index.html'))
-
-      }
-
-      // presenterWindow.loadURL(
-      //   `file://${__dirname}/presenter/index.html`
-      // );
-
-      _presenterWindow.on('closed', () => {
-        _presenterWindow = null;
-      });
-
-      _presenterWindow.webContents.once('did-finish-load', () => {
-        _presenterWindow?.webContents.send(
-          IPC_PRESENTATION_DATA,
-          _cachedPayload
-        );
-      });
-    } else {
-      _presentationWindow.webContents.send(
-        IPC_PRESENTATION_DATA,
-        _cachedPayload
-      );
-      _presenterWindow.webContents.send(
-        IPC_PRESENTATION_DATA,
-        _cachedPayload
-      );
-    }
-  }); */
-
-  ipcMain.on(IPC_PRESENTATION_START, (_, payload: PresentationPayload) => {
-    console.log('IPC_PRESENTATION_START', { payload })
-
-    _cachedPayload = payload
-
-    createPresentationWindow(payload)
-
-    _mainWindow?.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-
-    // createPresenterWindow(payload)
-  })
-
-  ipcMain.handle('presentation:get-initial-data', () => {
-    console.log('presentation:get-initial-data requested, returning:', _cachedPayload)
-    return _cachedPayload
   })
 
   /*  ipcMain.handle('meeting:open', (event, url) => {

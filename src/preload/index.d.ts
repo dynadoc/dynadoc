@@ -259,15 +259,9 @@ declare global {
       [key: string]: any
     }
     terminal: object
-    presentationAPI: {
-      getInitialData: () => Promise<any>
-      sendData: (ipcKey: string, payload: any) => void
-      onData: (cb: (payload: any) => void) => void
-      onUpdate: (cb: (payload: any) => void) => void
-      navigate: (index: number) => void
-      focusOnPresentationWindow: () => void
-      stop: (scope?: 'presenter' | 'all') => void
-      onStop: (cb: () => void) => void
+    /** Only on the desktop: a browser places its own windows. */
+    presentationAPI?: {
+      arrange: (place: 'presenter' | 'audience' | 'fullscreen' | 'swap') => void
     }
     meetingAPI: object
     process: object

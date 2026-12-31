@@ -84,16 +84,16 @@ The main process has full Node.js access:
   this repository; the features that call it fail on their own)
 - **Terminal**: integrated terminal via `node-pty`
 - **Workers**: LaTeX compilation (`src/main/workers/latexCompile.worker.ts`)
-- **App lifecycle**: windows (including the `/presentation` slideshow window),
-  auto-update, deep links (`dynadoc://`)
+- **App lifecycle**: windows (`showWindow.ts` gives the window of a slide show its
+  screen), auto-update, deep links (`dynadoc://`)
 
 ### Preload (`src/preload/`)
 
 The preload scripts are the security boundary:
 
 - `index.ts` exposes a **minimal API surface** via `contextBridge.exposeInMainWorld()`
-- `presentation.ts` serves the slideshow window; `browser.ts`, `webview-var.ts`
-  and `embedded-var.ts` serve embedded browser and webview content
+- `browser.ts`, `webview-var.ts` and `embedded-var.ts` serve embedded browser and
+  webview content
 - The renderer can only call functions explicitly exposed here
 - No direct `require()` or Node.js access leaks to the renderer
 
@@ -184,11 +184,15 @@ narrow or touch screens it becomes a pill and a bottom sheet.
               ┌─────────────────┬───────────┴──────┬───────────────────┐
               ▼                 ▼                  ▼                   ▼
           Editor           Slideshow          Presenter view      pptxExport.ts
-     SlideDeck, Konva    /presentation       notes, next slide,  variables written
-     canvas, TextShape   window              timer               at their current
-     with the @ menu     (preload/                               value ──► .pptx
-                          presentation.ts)
+     SlideDeck, Konva    blank window        notes, next slide,  variables written
+     canvas, TextShape   drawn by the        timer, pen          at their current
+     with the @ menu     editor's renderer   (main window)       value ──► .pptx
 ```
+
+The slideshow and the presenter view are two views of one store
+(`store/show.store.ts`) in one renderer: nothing is loaded or sent between them,
+so they cannot show different pages. `show/pages.ts` cuts a document into pages
+from the blocks laid out in the editor.
 
 Slides are rendered to HTML by `utils/slideContent.ts` and
 `utils/slideRender.ts`, with attribute values escaped and CSS values checked

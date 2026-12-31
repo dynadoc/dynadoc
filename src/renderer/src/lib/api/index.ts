@@ -108,7 +108,6 @@ function applyLegacyPatches(driver: any, apiDriver: any) {
 
   if (!anyWindow.server) anyWindow.server = (driver as any).server
   if (!anyWindow.terminal) anyWindow.terminal = (driver as any).terminal
-  if (!anyWindow.presentationAPI) anyWindow.presentationAPI = (driver as any).presentationAPI
   if (!anyWindow.meetingAPI) anyWindow.meetingAPI = (driver as any).meetingAPI
   if (!anyWindow.platformApi) anyWindow.platformApi = apiDriver
 }

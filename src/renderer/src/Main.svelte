@@ -9,7 +9,6 @@
   // import './assets/js/vendor/tailwindcss.js'
   import './assets/css/vendor/themes.css'
   import { _, locale as svelteLocale } from 'svelte-i18n'
-  import './utils/canvasPresentationBridge'
 
   import {
     _$_leftSidebarVisible,
@@ -126,7 +125,7 @@
   import TabList from './components/app/navigation/TabList.svelte'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
   import { DocumentModel } from './models/Document'
-  import PresenterWindowModal from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindowModal.svelte'
+  import ShowRoot from './extensions/tiptap/CustomPresentationExtension/components/ShowRoot.svelte'
   import { meetingStore } from './extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import MeetingWindowWidget from './components/sideBar/secondarySideBar/components/MeetingWindowWidget.svelte'
   import SplitPane from './components/common/layout/splitPane/SplitPane.svelte'
@@ -1304,10 +1303,10 @@
 
   <!-- {/if} -->
 
-  <!-- Presentation presenter view window -->
+  <!-- The slide show: presenter view -->
   <!-- {#if !_isMobileScreen} -->
   <div id="presenter-view-window" class="">
-    <PresenterWindowModal />
+    <ShowRoot />
   </div>
 
   <!-- Global meeting window -->
