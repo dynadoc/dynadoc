@@ -436,19 +436,21 @@ const syncPageBreakComponents = (
     mountedComponents.set(container, { instance, container, props })
   }
 
-  headers.forEach((header) => {
-    const pageBreak = header.closest<HTMLElement>('.rm-page-break')
-    const footer = pageBreak?.querySelector<HTMLElement>('.rm-page-footer')
-    const headerHeight = header?.clientHeight || 0
-    const footerHeight = footer?.clientHeight || 0
-    const container = getOrCreateContainer(header)
-
-    mountComponent(container, {
+  // Every height is read before anything is mounted: a read after a change
+  // lays out the whole document again, once for each page.
+  const heights = headers.map((header) => ({
+    header: header.clientHeight || 0,
+    footer:
+      header.closest('.rm-page-break')?.querySelector<HTMLElement>('.rm-page-footer')
+        ?.clientHeight || 0
+  }))
+  headers.forEach((header, index) => {
+    mountComponent(getOrCreateContainer(header), {
       __editor: editor,
       __pageHeight: options.pageHeight,
       __pageWidth: options.pageWidth,
-      __headerHeight: headerHeight,
-      __footerHeight: footerHeight,
+      __headerHeight: heights[index].header,
+      __footerHeight: heights[index].footer,
       __gap: options.pageGap
     })
   })

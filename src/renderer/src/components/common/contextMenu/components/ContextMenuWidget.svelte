@@ -13,9 +13,11 @@
   } from '../../actions/formatting'
   import {
     merge,
+    openSheets,
     openTableDialog,
     setVerticalAlign,
-    tableStatus
+    tableStatus,
+    toggleSheet
   } from '../../actions/formatting/table/tableActions'
   import {
     deleteItems,
@@ -125,7 +127,8 @@
   type Run = (action: () => unknown) => void
   /** The actions of a table, in the order of the right-click menu of WPS and Word. */
   function tableItems(run: Run): ContextMenuItem[] {
-    const isMany = !!tableStatus()?.canMerge
+    const status = tableStatus()
+    const isMany = !!status?.canMerge
     const list = (items: DropdownItem[]): ContextMenuItem[] =>
       items
         .filter((item) => item.__type !== 'separator')
@@ -192,6 +195,28 @@
         group: 1.03,
         children: list(directionItems())
       },
+      {
+        icon: icon('calculator'),
+        label: 'Formula',
+        group: 1.04,
+        action: dialog('formula')
+      },
+      ...(status?.canBeSheet
+        ? [
+            {
+              icon: icon(status.isSheet ? 'check' : 'function'),
+              label: 'Calculate in Table',
+              group: 1.04,
+              action: () => run(toggleSheet)
+            },
+            {
+              icon: icon('grid-nine'),
+              label: 'Table Sheets',
+              group: 1.04,
+              action: () => run(openSheets)
+            }
+          ]
+        : []),
       {
         icon: icon('table'),
         label: 'Table Properties...',

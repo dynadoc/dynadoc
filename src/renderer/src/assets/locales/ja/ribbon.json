@@ -424,5 +424,15 @@
   "AutoFit Table to Contents": "文字列の幅に自動調整",
   "AutoFit Table to Window": "ウィンドウ幅に自動調整",
   "Clear Table Style": "表のスタイルをクリア",
-  "Insert Object": "オブジェクトの挿入"
+  "Insert Object": "オブジェクトの挿入",
+  "Calculate in Table": "表内で計算",
+  "Cells can have formulas, such as =SUM(B2:B5)": "セルに =SUM(B2:B5) のような数式を入力できます",
+  "Table Sheets": "表のシート",
+  "Edit the tables as a spreadsheet": "表をスプレッドシートとして編集",
+  "Name of the table": "表の名前",
+  "Name of the cell": "セルの名前",
+  "Name this cell to use its value anywhere, or go to a cell": "セルに名前を付けて値をどこでも使用、またはセルへ移動",
+  "Value or =formula": "値または =数式",
+  "This name is already used.": "この名前は既に使用されています。",
+  "This name cannot be given to a table.": "この名前は表に使用できません。"
 }

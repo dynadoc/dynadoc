@@ -234,6 +234,8 @@ export function cellView(node: DocNode): NodeView {
     dom.rowSpan = attrs.rowspan || 1
     if (attrs.diagonal) dom.dataset.diagonal = attrs.diagonal
     else delete dom.dataset.diagonal
+    // The text is what the formula gives.
+    dom.toggleAttribute('data-formula', !!attrs['data-excel-table-raw'])
   }
   draw(node)
   return {

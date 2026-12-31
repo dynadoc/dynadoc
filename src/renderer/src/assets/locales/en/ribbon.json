@@ -424,5 +424,15 @@
   "AutoFit Table to Contents": "AutoFit Table to Contents",
   "AutoFit Table to Window": "AutoFit Table to Window",
   "Clear Table Style": "Clear Table Style",
-  "Insert Object": "Insert Object"
+  "Insert Object": "Insert Object",
+  "Calculate in Table": "Calculate in Table",
+  "Cells can have formulas, such as =SUM(B2:B5)": "Cells can have formulas, such as =SUM(B2:B5)",
+  "Table Sheets": "Table Sheets",
+  "Edit the tables as a spreadsheet": "Edit the tables as a spreadsheet",
+  "Name of the table": "Name of the table",
+  "Name of the cell": "Name of the cell",
+  "Name this cell to use its value anywhere, or go to a cell": "Name this cell to use its value anywhere, or go to a cell",
+  "Value or =formula": "Value or =formula",
+  "This name is already used.": "This name is already used.",
+  "This name cannot be given to a table.": "This name cannot be given to a table."
 }

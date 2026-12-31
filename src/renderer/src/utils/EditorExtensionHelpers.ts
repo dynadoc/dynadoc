@@ -53,7 +53,8 @@ import {
   CustomBibliographyExtension,
   CustomCitationExtension
 } from '../extensions/tiptap/CustomCitationExtension/CustomCitationExtension'
-import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension.svelte'
+import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension'
+import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
 import { CustomDocumentRestrictionExtension } from '../extensions/tiptap/CustomDocumentRestrictionExtension/CustomDocumentRestrictionExtension.svelte'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
@@ -616,7 +617,7 @@ export default class EditorExtensionHelpers {
       CustomLineParagraphSpacingExtension,
       CustomFormFieldExtension,
       CustomImageExtension,
-      // CustomExcelTableExtension.configure({ editorId: editorId }),
+      CustomExcelTableExtension.configure({ editorId, hostOf: tableHostOf }),
       CustomVarExtension.configure({ editorId: editorId, ..._paginationImpactedExtensionOptions }),
 
       // Heavy nodeviews injected below when needed.

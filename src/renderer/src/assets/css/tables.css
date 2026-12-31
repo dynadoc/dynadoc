@@ -364,7 +364,77 @@
   white-space: nowrap;
 }
 
+/* ---- A table that calculates, while the cursor is in it ---- */
+
+.sheet-columns {
+  position: absolute;
+  top: -17px;
+  left: 0;
+  display: grid;
+  grid-template-columns: var(--columns);
+  width: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.sheet-columns span,
+.doc-table[data-sheet-active] > .table-plus > tr::before {
+  color: #7a8494;
+  font: 500 10px/16px var(--brand-font-sans, system-ui, sans-serif);
+  text-align: center;
+}
+.sheet-columns .is-active {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.doc-table[data-sheet-active] > .table-plus {
+  counter-reset: sheet-row;
+}
+.doc-table[data-sheet-active] > .table-plus > tr {
+  counter-increment: sheet-row;
+}
+.doc-table[data-sheet-active] > .table-plus > tr::before {
+  content: counter(sheet-row);
+  position: absolute;
+  left: -20px;
+  align-self: center;
+  width: 18px;
+  pointer-events: none;
+}
+/* The mark of a cell with a formula. */
+.tiptap .doc-table[data-sheet-active] [data-formula] {
+  background-image: linear-gradient(225deg, var(--color-primary) 4px, transparent 4.5px);
+}
+.tiptap .doc-table [data-ref]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1.5px solid var(--ref);
+  background: color-mix(in srgb, var(--ref) 12%, transparent);
+  pointer-events: none;
+}
+[data-ref='0'] {
+  --ref: #2f6fed;
+}
+[data-ref='1'] {
+  --ref: #d9483b;
+}
+[data-ref='2'] {
+  --ref: #7b52c7;
+}
+[data-ref='3'] {
+  --ref: #1f8f4d;
+}
+
 @media print {
+  .sheet-columns,
+  .doc-table[data-sheet-active] > .table-plus > tr::before,
+  .tiptap .doc-table [data-ref]::after {
+    display: none !important;
+  }
+  .tiptap .doc-table[data-sheet-active] [data-formula] {
+    background-image: none;
+  }
   /* A cell that is larger than its row makes the row larger on a paper: the rows overlap instead. */
   .doc-table > .table-plus > tr:not(.is-exact),
   .doc-table-repeat > tr {

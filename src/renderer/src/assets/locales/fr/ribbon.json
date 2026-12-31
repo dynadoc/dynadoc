@@ -424,5 +424,15 @@
   "AutoFit Table to Contents": "Ajuster le tableau au contenu",
   "AutoFit Table to Window": "Ajuster le tableau à la fenêtre",
   "Clear Table Style": "Effacer le style du tableau",
-  "Insert Object": "Insérer un objet"
+  "Insert Object": "Insérer un objet",
+  "Calculate in Table": "Calculer dans le tableau",
+  "Cells can have formulas, such as =SUM(B2:B5)": "Les cellules peuvent avoir des formules, comme =SUM(B2:B5)",
+  "Table Sheets": "Feuilles des tableaux",
+  "Edit the tables as a spreadsheet": "Modifier les tableaux comme une feuille de calcul",
+  "Name of the table": "Nom du tableau",
+  "Name of the cell": "Nom de la cellule",
+  "Name this cell to use its value anywhere, or go to a cell": "Nommez cette cellule pour utiliser sa valeur partout, ou allez à une cellule",
+  "Value or =formula": "Valeur ou =formule",
+  "This name is already used.": "Ce nom est déjà utilisé.",
+  "This name cannot be given to a table.": "Ce nom ne peut pas être donné à un tableau."
 }

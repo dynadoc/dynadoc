@@ -12,8 +12,8 @@
  * the reload: the content must come from the saved file, as it does on another
  * device.
  */
-import type { Locator, Page } from '@playwright/test'
-import { test, expect, type Guard } from './support/fixtures'
+import type { Locator } from '@playwright/test'
+import { test, expect } from './support/fixtures'
 import {
   createVariableFromMenu,
   expectOpenDocumentPersisted,
@@ -24,6 +24,7 @@ import {
   uniqueToken,
   variableMenu
 } from './support/app'
+import { reloadWithoutLocalCopy, stubCallsSettled } from './support/reload'
 
 type JsonNode = {
   type: string
@@ -52,36 +53,6 @@ async function variables(editor: Locator): Promise<unknown[]> {
   }
   visit(doc)
   return found
-}
-
-/**
- * Waits until the app has stopped calling the stub. The guard reads the body of
- * each refused call to know whether it is expected, and a reload discards it.
- */
-async function stubCallsSettled(guard: Guard): Promise<void> {
-  let seen = -1
-  await expect
-    .poll(
-      () => {
-        const quiet = guard.stubCalls.length === seen
-        seen = guard.stubCalls.length
-        return quiet
-      },
-      { message: 'the app stops calling the stub', intervals: [1500], timeout: 30_000 }
-    )
-    .toBe(true)
-  await guard.settle()
-}
-
-/** Reloads as a browser that never opened the document would. */
-async function reloadWithoutLocalCopy(page: Page): Promise<void> {
-  const names = await page.evaluate(async () =>
-    (await indexedDB.databases()).map((database) => database.name ?? '')
-  )
-  expect(names.length, 'the editor keeps a local copy to drop').toBeGreaterThan(0)
-  // Before any script of the app: these requests go ahead of its own.
-  await page.addInitScript((list) => list.forEach((name) => indexedDB.deleteDatabase(name)), names)
-  await page.reload()
 }
 
 test('variable chips are the same after a reload', async ({ page, guard }) => {

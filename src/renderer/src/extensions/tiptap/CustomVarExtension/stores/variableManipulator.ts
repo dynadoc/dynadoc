@@ -626,6 +626,7 @@ export type VariableValue = {
   source?: 'user' | 'ai' | string // how the variable was created
   generatedAt?: string // for AI-generated vars
   sheetSource?: SheetCellSource // the value follows this spreadsheet cell
+  tableCell?: string // the value follows this cell of a table: `Table1!B2`
 }
 
 export type SheetCellSource = {
@@ -689,6 +690,29 @@ const resolveDocumentEditor = (
 const getDocumentId = (editor?: DocumentEditorModel | null): string => {
   if (!editor) return ''
   return editor.document?.uuid || editor.uuid || editor.id || ''
+}
+
+/** The document an editor belongs to: its id, the file of the editor, and the folder of all its files. */
+export function getDocumentPlace(
+  editorId: string
+): { id: string; file: string; folder: string } | null {
+  const own = get(_$_documentEditorsList.get(editorId)) as DocumentEditorModel | undefined
+  const main = resolveDocumentEditor(editorId)
+  const id = getDocumentId(main)
+  if (!id) return null
+  const pathOf = (editor?: DocumentEditorModel | null): string =>
+    (editor?.document?.getMainFilePath?.() || editor?.document?.path || '').replace(/\\/g, '/')
+  // Without its own entry it is a translation, that has its file as id.
+  const file = (own ? pathOf(own) : editorId).replace(/\\/g, '/')
+  const folderOf = (path: string): string => path.replace(/\/[^/]*$/, '')
+  if (main !== own) return { id, file, folder: folderOf(pathOf(main)) }
+  // The parent of a file is the main file, its folder, or the packed document.
+  const { parentPath = '', cachePath = '' } = own?.document ?? {}
+  const folder = [parentPath, cachePath]
+    .map((path) => (path || '').replace(/\\/g, '/').replace(/\/$/, ''))
+    .map((path) => (/\.html?$/i.test(path) ? folderOf(path) : path))
+    .find((path) => path && file.startsWith(`${path}/`))
+  return { id, file, folder: folder ?? folderOf(file) }
 }
 
 const getYjsVarStore = (editor?: DocumentEditorModel | null) => {
@@ -842,7 +866,8 @@ const normalizeVariableValue = (
       translations: normalizeTranslations(data.translations ?? existing?.translations, data.type),
       source: data.source ?? existing?.source,
       generatedAt: data.generatedAt ?? existing?.generatedAt,
-      sheetSource: data.sheetSource ?? existing?.sheetSource
+      sheetSource: data.sheetSource ?? existing?.sheetSource,
+      tableCell: data.tableCell ?? existing?.tableCell
     }
   }
   return {

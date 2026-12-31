@@ -1575,6 +1575,8 @@ export default class EditorCommonUtils {
       const editorIdentity = isAssetDocumentPath
         ? documentToOpen.path || documentToOpen.uuid
         : documentToOpen.getMainFilePath?.() || documentToOpen.path || documentToOpen.uuid
+      // As it is now: another one may have been opened while this one was read.
+      documentEditors = _$_documentEditorsList.getList()
       const existingByPath = documentEditors.find((editor) => {
         if (isAssetDocumentPath) {
           return editor?.document?.path === editorIdentity || editor?.id === editorIdentity
