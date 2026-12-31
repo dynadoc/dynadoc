@@ -2238,7 +2238,8 @@ export default class EditorHelpers {
       const savedExt = nodeApi.path.extname(savedDocPath || '')
       const currentExt = nodeApi.path.extname(document.path || '')
       if (!savedExt && currentExt) {
-        savedDocPath = document.path
+        // The folder is what was saved: the document stays where it is.
+        savedDocPath = (isChildFile && document.parentPath) || document.path
       }
       const newDir = nodeApi.path.dirname(savedDocPath)
       const newBase = nodeApi.path.basename(savedDocPath)
@@ -2251,12 +2252,13 @@ export default class EditorHelpers {
         document.name = newBase.replace(newExt, '')
         document.extension = newExt || document.extension
         document.isSecured = newExt === Utils.DYNADOC_EXTENSIONS.secured
-      } else {
+      } else if (savedDocPath !== document.parentPath) {
         const parentPath = document.parentPath || savedDocPath
         const list = _$_documentEditorsList.getList()
         const parentEditor = list.find((entry) => {
           const entryDoc = entry?.document
-          if (!entryDoc) return false
+          // Another file of the document has the same parent, but is not it.
+          if (!entryDoc || entryDoc.isFilePartOfAParentDocument()) return false
           if (entryDoc.path === parentPath || entryDoc.parentPath === parentPath) return true
           if (typeof entryDoc.getMainFilePath === 'function') {
             const mainPath = entryDoc.getMainFilePath(false)

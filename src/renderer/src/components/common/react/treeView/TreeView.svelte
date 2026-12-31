@@ -1340,6 +1340,7 @@
     }
   }
 
+  let isCommitting = false
   function handleInlineCommit(
     e: CustomEvent<{
       mode: InlineInputMode
@@ -1349,7 +1350,16 @@
       item?: FileNode
     }>
   ) {
-    runSafe(async () => applyInlineCommit(e.detail))
+    // `Enter`, then the field that goes away, give the same name twice.
+    if (isCommitting) return
+    isCommitting = true
+    runSafe(async () => {
+      try {
+        await applyInlineCommit(e.detail)
+      } finally {
+        isCommitting = false
+      }
+    })
   }
 
   function handleInlineCancel() {

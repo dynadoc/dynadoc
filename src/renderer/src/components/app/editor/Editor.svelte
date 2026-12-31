@@ -187,12 +187,13 @@
 
   const getEditorIdentity = () => {
     const editor = $activeDocStore
+    // The tab's own id first: the files of a document share the document's.
     return (
+      __wysiwygEditorId ||
       __documentToOpen?.uuid ||
-      editor?.document?.uuid ||
-      editor?.id ||
       editor?.uuid ||
-      __wysiwygEditorId
+      editor?.document?.uuid ||
+      editor?.id
     )
   }
 
