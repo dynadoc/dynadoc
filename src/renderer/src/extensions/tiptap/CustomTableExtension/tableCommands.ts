@@ -1,4 +1,9 @@
-/** What can be done with a table. Each command gives up when the cursor is not in one. */
+/**
+ * What can be done with a table. Each command gives up when the cursor is not in one.
+ *
+ * `closeHistory`: an undo takes the command back alone, not what was typed just before it.
+ */
+import { closeHistory } from '@tiptap/pm/history'
 import type { Attrs, Node as DocNode } from '@tiptap/pm/model'
 import {
   NodeSelection,
@@ -117,7 +122,7 @@ const onTable =
     if (!place) return false
     const { tr } = state
     if (change(place, tr, areaIn(place)) === false) return false
-    dispatch?.(tr.scrollIntoView())
+    dispatch?.(closeHistory(tr).scrollIntoView())
     return true
   }
 
@@ -332,7 +337,7 @@ function onCell(
     const changed = cell && change(grid, cell)
     if (!changed) return false
     replaceTable(tr, place, changed.grid, changed.cells.slice(0, 1))
-    dispatch?.(tr)
+    dispatch?.(closeHistory(tr))
     return true
   }
 }
@@ -433,7 +438,7 @@ export const setRowHeights = (pos: number, heights: Map<number, number>): Comman
       const height = heights.get(index)
       if (height) patch(tr, pos + 1 + offset, { height: Math.round(height) })
     })
-    dispatch?.(tr)
+    dispatch?.(closeHistory(tr))
     return true
   }
 }
@@ -749,6 +754,6 @@ export const textToTable =
     )
     tr.replaceWith(range.start, range.end, made)
     select(tr, range.start + 2)
-    dispatch?.(tr.scrollIntoView())
+    dispatch?.(closeHistory(tr).scrollIntoView())
     return true
   }
