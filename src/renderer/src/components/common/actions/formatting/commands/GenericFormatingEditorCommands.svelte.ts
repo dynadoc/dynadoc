@@ -93,6 +93,12 @@ import { _$_edgeEdit, _$_edgeTextEditor } from '../../../../../stores/headersFoo
 import { PAGE_SIZES } from 'tiptap-pagination-plus'
 import { notifyAiFreePlanNotice } from '../../../../../utils/ai/aiFreePlanNotice'
 import { GenericFormattingComponentMap } from '../GenericFormatingComponentMap'
+import * as tableActions from '../table/tableActions'
+import {
+  mergeEach,
+  selectPart,
+  tablePlace
+} from '../../../../../extensions/tiptap/CustomTableExtension/tableCommands'
 import { startEditorTour, startHomeTour } from '../../../../../lib/tourManager'
 import { toAssetUrl, toLocalPath } from '../../../../../utils/assetUrl'
 import {
@@ -837,15 +843,8 @@ function moveCursorOutsideSelection(editor: Editor) {
 }
 
 function findTableAtSelection(editor: Editor): { node: any; pos: number } | null {
-  const from = editor.state.selection.$from
-  for (let depth = from.depth; depth > 0; depth--) {
-    const node = from.node(depth)
-    if (node?.type?.name === 'table') {
-      const pos = from.before(depth)
-      return { node, pos }
-    }
-  }
-  return null
+  const place = tablePlace(editor.state)
+  return place && { node: place.table, pos: place.pos }
 }
 
 function findImageAtSelection(editor: Editor): { node: any; pos: number } | null {
@@ -3356,7 +3355,7 @@ async function pasteFromClipboardAsText(): Promise<boolean> {
 
 export const EditorTableCommands = {
   insertTable: (rows = 3, cols = 3) =>
-    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: true }),
+    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: false }),
 
   addColumnBefore: () =>
     withSheetMethods((methods) => {
@@ -3417,14 +3416,14 @@ export const EditorTableCommands = {
       if (!range || !methods.mergeCells) return null
       methods.mergeCells([range.range], 'mergeH')
       return true
-    }) || executeEditorCommand('mergeCells'),
+    }) || tableActions.onTable(mergeEach('x')),
   mergeCellsVertical: () =>
     withSheetMethods((methods) => {
       const range = getSheetRangeIndices(methods)
       if (!range || !methods.mergeCells) return null
       methods.mergeCells([range.range], 'mergeV')
       return true
-    }) || executeEditorCommand('mergeCells'),
+    }) || tableActions.onTable(mergeEach('y')),
   splitCell: () =>
     withSheetMethods((methods) => {
       const range = getSheetRangeIndices(methods)
@@ -3441,75 +3440,30 @@ export const EditorTableCommands = {
   setCellAttribute: (attribute: string, value: any) =>
     executeEditorCommand('setCellAttribute', attribute, value),
 
-  setCellBackground: (color: string) =>
-    executeEditorCommand('setCellAttribute', 'backgroundColor', color),
+  setCellBackground: (color: string) => tableActions.shadeCells(color),
 
   goToNextCell: () => executeEditorCommand('goToNextCell'),
   goToPreviousCell: () => executeEditorCommand('goToPreviousCell'),
   fixTables: () => executeEditorCommand('fixTables'),
-  openTableProperties: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    await openAlertModal({
-      title: t('Table Properties'),
-      message: t('Table properties dialog is coming soon.')
-    })
-    return true
-  },
-  toggleTableGridlines: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = editor.view?.dom
-    if (!root) return false
-    root.classList.toggle('table-gridlines')
-    return true
-  },
-  drawTableMode: async () => {
-    await openAlertModal({
-      title: t('Draw Table'),
-      message: t('Draw table mode is not available yet.')
-    })
-    return true
-  },
-  tableEraserMode: async () => {
-    await openAlertModal({
-      title: t('Table Eraser'),
-      message: t('Table eraser mode is not available yet.')
-    })
-    return true
-  },
-  splitTable: async () => {
-    await openAlertModal({
-      title: t('Split Table'),
-      message: t('Split table will be supported in a later update.')
-    })
-    return true
-  },
-  setTableRowHeight: async (value: number) => {
-    await openAlertModal({
-      title: t('Row Height'),
-      message: `${t('Set row height to')} ${value}`
-    })
-    return true
-  },
-  setTableColumnWidth: async (value: number) => {
-    await openAlertModal({
-      title: t('Column Width'),
-      message: `${t('Set column width to')} ${value}`
-    })
-    return true
-  },
+  openTableProperties: () => tableActions.openTableDialog('properties'),
+  toggleTableGridlines: () => tableActions.toggleGridlines(),
+  drawTableMode: () => tableActions.toggleMode('draw'),
+  tableEraserMode: () => tableActions.toggleMode('erase'),
+  splitTable: () => tableActions.splitTableBy('y'),
+  /** In inches. */
+  setTableRowHeight: (value: number) => tableActions.setHeight(value * tableActions.PX_PER_INCH),
+  setTableColumnWidth: (value: number) => tableActions.setWidth(value * tableActions.PX_PER_INCH),
   /** The table the caret is in, as it is styled. */
   getTableStyle: (): Record<string, any> | null => {
     const editor = getActiveEditorInstance()
     return (editor && findTableAtSelection(editor)?.node.attrs) || null
   },
-  setTableStylePreset: (preset: string) => updateTableAttrs({ stylePreset: preset }),
+  /** `withRows` also turns on what the styles of a color are made for. */
+  setTableStylePreset: (preset: string, withRows = false) =>
+    updateTableAttrs({
+      stylePreset: preset === 'plain' ? null : preset,
+      ...(withRows ? { headerRow: true, bandedRows: true } : {})
+    }),
   toggleTableStyleOption: (option: string) => {
     const editor = getActiveEditorInstance()
     if (!editor) return false
@@ -3525,84 +3479,14 @@ export const EditorTableCommands = {
   setTableBorderColor: (color: string) => updateTableAttrs({ borderColor: color }),
   setTableBorderWeight: (weight: number) => updateTableAttrs({ borderWidth: weight }),
   setTableShadingColor: (color: string) => updateTableAttrs({ shadingColor: color }),
-  clearTableStyle: () =>
-    updateTableAttrs({
-      stylePreset: 'plain',
-      headerRow: false,
-      totalRow: false,
-      firstColumn: false,
-      lastColumn: false,
-      bandedRows: false,
-      bandedColumns: false,
-      borderColor: null,
-      borderWidth: null,
-      shadingColor: null
-    }),
-  repeatHeaderRows: () => executeEditorCommand('toggleHeaderRow'),
-  convertTableToText: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    const rows: string[] = []
-    target.node.forEach((row) => {
-      const cells: string[] = []
-      row.forEach((cell) => {
-        const text = cell.textBetween(0, cell.content.size, ' ')
-        cells.push(text)
-      })
-      rows.push(cells.join('\t'))
-    })
-    const text = rows.join('\n')
-    const tr = editor.state.tr.delete(target.pos, target.pos + target.node.nodeSize)
-    const nextPos = Math.min(target.pos, tr.doc.content.size)
-    tr.setSelection(TextSelection.create(tr.doc, nextPos))
-    editor.view.dispatch(tr)
-    return editor.chain().focus().insertContent(text).run()
-  },
-  fastCalculation: async () => {
-    await openAlertModal({
-      title: t('Fast Calculation'),
-      message: t('Fast calculation tools will be available soon.')
-    })
-    return true
-  },
-  selectTable: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    const tr = editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, target.pos))
-    editor.view.dispatch(tr)
-    return editor.commands.scrollIntoView()
-  },
-  selectTableRow: async () => {
-    await openAlertModal({
-      title: t('Select Row'),
-      message: t('Row selection is coming soon.')
-    })
-    return true
-  },
-  selectTableColumn: async () => {
-    await openAlertModal({
-      title: t('Select Column'),
-      message: t('Column selection is coming soon.')
-    })
-    return true
-  },
-  selectTableCell: async () => {
-    await openAlertModal({
-      title: t('Select Cell'),
-      message: t('Cell selection helpers are coming soon.')
-    })
-    return true
-  },
+  clearTableStyle: () => tableActions.clearStyle(),
+  repeatHeaderRows: () => tableActions.repeatHeader(),
+  convertTableToText: () => tableActions.openTableDialog('toText'),
+  fastCalculation: () => tableActions.fastCalculate('sum'),
+  selectTable: () => tableActions.onTable(selectPart('table')),
+  selectTableRow: () => tableActions.onTable(selectPart('row')),
+  selectTableColumn: () => tableActions.onTable(selectPart('column')),
+  selectTableCell: () => tableActions.onTable(selectPart('cell')),
   setImageAlign: (align: 'left' | 'center' | 'right') => updateImageAttrs({ align }),
   setImageWrap: (wrap: 'inline' | 'square' | 'tight' | 'behind' | 'infront') =>
     updateImageAttrs({ wrap }),
@@ -4681,9 +4565,9 @@ const EditorFormattingCommands = {
   alignCenter: () => applySheetFormat('ht', 0) || executeEditorCommand('setTextAlign', 'center'),
   alignRight: () => applySheetFormat('ht', 2) || executeEditorCommand('setTextAlign', 'right'),
   alignJustify: () => executeEditorCommand('setTextAlign', 'justify'),
-  alignTop: () => setSheetVerticalAlign('top') || false,
-  alignMiddle: () => setSheetVerticalAlign('middle') || false,
-  alignBottom: () => setSheetVerticalAlign('bottom') || false,
+  alignTop: () => setSheetVerticalAlign('top') || tableActions.setVerticalAlign('top'),
+  alignMiddle: () => setSheetVerticalAlign('middle') || tableActions.setVerticalAlign('middle'),
+  alignBottom: () => setSheetVerticalAlign('bottom') || tableActions.setVerticalAlign('bottom'),
   highlight2: (color: string = '#FFFF00') => executeEditorCommand('toggleHighlight', { color }),
   highlight3: (color: string = '#FFFF00') => {
     if (!color || color === 'transparent') {
@@ -4762,7 +4646,7 @@ const EditorFormattingCommands = {
   blockquote: () => executeEditorCommand('toggleBlockquote'),
   horizontalRule: () => executeEditorCommand('setHorizontalRule'),
   insertTable: (rows, cols, withHeader) =>
-    executeEditorCommand('insertTable', { rows, cols, withHeader }),
+    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: !!withHeader }),
   setLineSpacing: (value: number) => executeEditorCommand('setLineSpacing', value),
   addSpaceBefore: (px = 16) => executeEditorCommand('setSpaceBefore', px),
   removeSpaceAfter: () => executeEditorCommand('setSpaceAfter', 0),

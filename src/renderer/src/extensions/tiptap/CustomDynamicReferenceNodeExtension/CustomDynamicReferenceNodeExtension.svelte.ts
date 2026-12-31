@@ -484,7 +484,8 @@ export const CustomDynamicReferenceNodeExtension = Node.create({
           const isReset = tr.getMeta('rebase') || tr.steps.length > 50 || forceReindex
 
           // 2. Short-circuit if nothing happened
-          if (!tr.docChanged && !forceReindex && !isRemote) return value
+          // The first change from elsewhere fills the index.
+          if (!tr.docChanged && !forceReindex && (!isRemote || value.size)) return value
 
           let nextIndex: Map<any, SuggestionItemsType>
 
@@ -558,9 +559,6 @@ export const CustomDynamicReferenceNodeExtension = Node.create({
             });
           }); */
 
-          // Track IDs currently in doc to handle "Ghost" deletions
-          const idsInDoc = new Set<string>()
-
           // Get the current cursor position
           // const selectionPos = newState.selection.from;
 
@@ -573,8 +571,6 @@ export const CustomDynamicReferenceNodeExtension = Node.create({
                 (node, pos) => {
                   const id = resolveReferenceId(node, _this.options.editorId)
                   if (!id) return true
-
-                  idsInDoc.add(id)
 
                   // Check if node is still valid (e.g. not empty)
                   // if (isNodeFineForDynamicReference(node)) {
@@ -603,31 +599,6 @@ export const CustomDynamicReferenceNodeExtension = Node.create({
               )
             })
           })
-
-          // Final Cleanup: Handle nodes completely deleted from the document
-          // We only do this if we suspect a deletion happened
-          if (tr.steps.some((step) => step.toJSON().stepType === 'replace')) {
-            nextIndex.forEach((_, id) => {
-              // Note: This is an optimization. For small docs, scanning is fine.
-              // For large docs, you might rely solely on the nodesBetween logic above.
-              if (!idsInDoc.has(id)) {
-                // Perform a quick specific check if node still exists globally
-                // if we didn't see it in nodesBetween
-                let exists = false
-                newState.doc.descendants((n) => {
-                  const candidateId = resolveReferenceId(n, _this.options.editorId)
-                  if (candidateId === id) {
-                    exists = true
-                    return false
-                  }
-                })
-                if (!exists) {
-                  nextIndex.delete(id)
-                  affectedIds.add(id)
-                }
-              }
-            })
-          }
 
           // Schedule the broadcast and global sync so the main thread (typing) is instant
           /* idleId = requestIdleCallback(() => {

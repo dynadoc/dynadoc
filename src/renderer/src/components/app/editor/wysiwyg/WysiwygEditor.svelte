@@ -136,7 +136,7 @@
 
     */
 
-  import { Editor } from '@tiptap/core'
+  import { Editor, getHTMLFromFragment } from '@tiptap/core'
   import Collaboration, { isChangeOrigin } from '@tiptap/extension-collaboration'
   import CollaborationCaret from '@tiptap/extension-collaboration-caret'
   import { registerEditorHistory } from '../../../../stores/history.store'
@@ -331,6 +331,7 @@
 
   const _currentPaperHeight = $derived(Math.round(mmToPixels(_currentPaperDimensions.height)))
   const _isReadOnly = $derived(!!__isReadOnly)
+  let _reindexTimer: ReturnType<typeof setTimeout> | undefined
   // Presentations (new, or imported from .pptx) get the slide sorter and notes.
   const _documentEditorStore = _$_documentEditorsList.get(__wysiwygEditorId)
   const _isSlideDeck = $derived(
@@ -447,8 +448,10 @@
       const coords = { left: event.clientX, top: event.clientY }
       const pos = _editor.view.posAtCoords(coords)
       if (pos?.pos != null) {
-        const { from, to } = _editor.view.state.selection
-        const isInsideSelection = pos.pos >= from && pos.pos <= to
+        // Selected cells are one range each.
+        const isInsideSelection = _editor.view.state.selection.ranges.some(
+          ({ $from, $to }) => pos.pos >= $from.pos && pos.pos <= $to.pos
+        )
         if (!isInsideSelection) {
           const selection = Selection.near(_editor.view.state.doc.resolve(pos.pos), 1)
           const tr = _editor.view.state.tr.setSelection(selection)
@@ -2242,18 +2245,23 @@ if (yXml.length === 0) {
       }, */
 
       onTransaction: ({ editor, transaction }) => {
-        // Force unique ID persistence on remote changes to ensure custom node views stay linked
+        // The index of the references leaves out the text at the cursor. It reads the whole
+        // document, so it waits for a pause.
         if (!isChangeOrigin(transaction) && transaction.docChanged) {
-          // Small delay to let the Yjs transaction settle into the Prosemirror state
-          requestAnimationFrame(() => {
+          clearTimeout(_reindexTimer)
+          _reindexTimer = setTimeout(() => {
             if (!editor.isDestroyed) editor.commands.reindexUUIDs?.()
-          })
+          }, 400)
         }
 
         if (_isReadOnly) return
         if (transaction.docChanged) {
-          // const fileContentToSave = editor.getHTML()
-          const fileContentToSave = decodeStyleBlocksInHtml(getHtmlWithComments(editor))
+          // The document of now, written down when it is saved.
+          const { doc, schema } = editor.state
+          const fileContentToSave = (): string =>
+            decodeStyleBlocksInHtml(
+              getHtmlWithComments({ getHTML: () => getHTMLFromFragment(doc.content, schema) })
+            )
 
           // INNOVATIVE FIX: Don't pass callback on autosave to prevent ribbon closure
           // The callback (handleWysiwygOnSave) should only be used for intentional saves, not background autosaves

@@ -138,11 +138,6 @@ import CustomPageSpacerExtension from '../extensions/tiptap/CustomPaginationExte
 import CustomLinkExtension from '../extensions/tiptap/CustomLinkExtension/CustomLinkExtension'
 
 import {
-  PaginationTable
-  // TablePlus
-} from '../extensions/tiptap/tiptap-table-plus/src/index'
-
-import {
   CustomTagExtension,
   CustomNodeManipulationCommand,
   CustomScriptTag,
@@ -162,8 +157,9 @@ import { CustomGrammarCheckExtension } from '../extensions/tiptap/CustomGrammarC
 import { CustomSurveyExtension } from '../extensions/tiptap/CustomSurveyExtension/CustomSurveyExtension'
 import { CustomGalleryExtension } from '../extensions/tiptap/CustomGalleryExtension/CustomGalleryExtension'
 import { TableCell, TableKit } from '@tiptap/extension-table'
-import { TableStyleExtension } from '../extensions/tiptap/CustomTableExtension/TableStyleExtension'
-import { CustomTableExtension } from '../extensions/tiptap/CustomTableExtension/CustomTableExtension'
+import { tableNodes } from '../extensions/tiptap/CustomTableExtension/tableNodes'
+import { TableControls } from '../extensions/tiptap/CustomTableExtension/TableControls'
+import { _$_tableDialog } from '../stores/tableDialog.store'
 import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension'
 import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension'
 import { CustomHtmlCommentExtension } from '../extensions/tiptap/CustomHtmlCommentExtension/CustomHtmlCommentExtension'
@@ -359,6 +355,18 @@ export default class EditorExtensionHelpers {
       }), */
 
       DragHandle.configure({
+        // A table has a handle of its own.
+        onNodeChange: ({ node, editor, pos }) => {
+          const $pos =
+            pos >= 0 && pos <= editor.state.doc.content.size && editor.state.doc.resolve(pos)
+          const isTable =
+            node?.type.name === 'table' ||
+            (!!$pos &&
+              Array.from({ length: $pos.depth }, (_, i) => $pos.node(i + 1)).some(
+                (parent) => parent.type.name === 'table'
+              ))
+          editor.view.dom.parentElement?.classList.toggle('has-table-under-mouse', isTable)
+        },
         // Optional: Customise the HTML node used as the handle
         render: () => {
           const handle = document.createElement('div')
@@ -573,22 +581,8 @@ export default class EditorExtensionHelpers {
       }), */
       // PaginationTable.TablePlus,
 
-      TableStyleExtension,
-      PaginationTable.TablePlus.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }),
-      /* CustomTableExtension.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }), */
-      PaginationTable.TableRowPlus,
-      PaginationTable.TableCellPlus,
-      PaginationTable.TableHeaderPlus,
-
-      // CustomTableExtension,
+      ...tableNodes(() => _$_tableDialog.set('deleteCells')),
+      TableControls,
 
       /*  CustomTranslationSyncExtension.configure({
         collaborationProvider: _collaborationExtensionProvider

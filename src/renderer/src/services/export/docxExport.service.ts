@@ -1,3 +1,4 @@
+import { writeTableLooks } from './tableLooks'
 import { edgeDistance } from '../../extensions/tiptap/CustomPaginationExtension/edgeDrawing'
 import { bandOf } from '../../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
 import Utils from '../../utils/Utils'
@@ -106,6 +107,7 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   // The converter counts lists itself: each one tells it where to start.
   const json = withPlainNumbers(editor.state.doc).toJSON()
   const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  writeTableLooks(doc, editor.view.dom)
   // The number of a page is known on the screen only.
   const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
     (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')

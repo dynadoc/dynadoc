@@ -505,13 +505,21 @@ export default class Utils {
    * the pending write of one file whenever another file was edited within the
    * same second (typing in one tab, then in another, or a translation pane
    * next to its document).
+   *
+   * A content that takes time to write down can be a function: it is asked for
+   * once, when the file is saved, and not for every key.
    */
-  public static saveToFileDebounced(filePath: string, content: string, onSave?: () => void): void {
+  public static saveToFileDebounced(
+    filePath: string,
+    content: string | (() => string),
+    onSave?: () => void
+  ): void {
     let writer = debouncedFileWriters.get(filePath)
     if (!writer) {
-      writer = debounce((latest: string, callback?: () => void) => {
+      writer = debounce((latest: string | (() => string), callback?: () => void) => {
         debouncedFileWriters.delete(filePath)
-        const saved = Utils.saveToFile(filePath, latest) // Save the content to the file
+        const text = typeof latest === 'function' ? latest() : latest
+        const saved = Utils.saveToFile(filePath, text) // Save the content to the file
         if (saved) {
           callback?.()
         }
