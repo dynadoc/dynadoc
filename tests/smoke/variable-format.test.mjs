@@ -291,6 +291,25 @@ check(
   [{ base: 'home/doc/index', locale: 'fr-FR' }, { base: 'C:/docs/note', locale: 'fr' }, null, null]
 )
 
+// --- dates in every time zone -----------------------------------------------
+// In 1899 the offset of these zones had seconds, which SSF loses. West of
+// Greenwich a date showed as the day before, and 14:30:00 as 14:29:52; in Seoul
+// it showed as 14:30:52. CI runs in UTC, where it never happens.
+for (const zone of ['Africa/Lome', 'Europe/Madrid', 'America/Sao_Paulo', 'Asia/Seoul']) {
+  process.env.TZ = zone
+  // SSF reads the zone when it loads: the query gives each zone its own copy.
+  const { formatDateTimeVariableValue: inZone } = await import(`file://${compiled}?zone=${zone}`)
+  check(
+    `the day and the time as typed in ${zone}`,
+    [
+      inZone('2026-03-05', 'yyyy-mm-dd'),
+      inZone('2026-03-05T14:30', 'hh:mm:ss'),
+      inZone('2026-03-05', 'General')
+    ],
+    ['2026-03-05', '14:30:00', '3/5/26']
+  )
+}
+
 rmSync(outDir, { recursive: true, force: true })
 
 if (failures > 0) {
