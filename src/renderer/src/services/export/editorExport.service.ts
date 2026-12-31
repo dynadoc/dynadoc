@@ -428,7 +428,7 @@ function tableToTexts(table: HTMLTableElement): string[][] {
 function tableToMarkdown(table: HTMLTableElement): string {
   const texts = tableToTexts(table)
   const lines = texts.map(
-    (row) => `| ${row.map((text) => text.replace(/\|/g, '\\|')).join(' | ')} |`
+    (row) => `| ${row.map((text) => text.replace(/[\\|]/g, '\\$&')).join(' | ')} |`
   )
   if (!lines.length) return ''
   const separator = `|${' --- |'.repeat(texts[0].length)}`

@@ -411,6 +411,13 @@ run(T.deleteRows)
 editor.commands.undo()
 check('undo gives it all back', shown(), PLAIN)
 
+// At once, as fast as a computer does it: typed in the last cell, and deleted.
+pick('b2')
+editor.view.dispatch(editor.state.tr.insertText('x'))
+run(T.deleteRows)
+editor.commands.undo()
+check('an undo of a command keeps what was typed before it', shown()[1].includes('x'), true)
+
 editor.destroy()
 rmSync(outDir, { recursive: true, force: true })
 if (failures) {
