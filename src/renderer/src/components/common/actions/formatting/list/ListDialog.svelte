@@ -32,9 +32,9 @@
 
   type Tab = 'bullets' | 'numbers' | 'outline' | 'custom'
   const TABS: [Tab, string][] = [
-    ['bullets', 'Bulleted'],
-    ['numbers', 'Numbered'],
-    ['outline', 'Multi-level Numbering'],
+    ['bullets', 'Bullet Library'],
+    ['numbers', 'Numbering Library'],
+    ['outline', 'Multilevel List'],
     ['custom', 'Custom List']
   ]
   const context = listContext()

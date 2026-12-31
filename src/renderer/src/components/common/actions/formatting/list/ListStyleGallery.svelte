@@ -70,11 +70,11 @@
 </script>
 
 {#snippet levels()}
-  <div class="menu-head">{$_('Multi-level Numbering')}</div>
+  <div class="menu-head">{$_('Multilevel List')}</div>
   <div class="boxes">
     <ListLibrary
       entries={templates}
-      title={$_('Multi-level Numbering')}
+      title={$_('Multilevel List')}
       active={activeLevels(templates)}
       onPick={(_entry, i) =>
         done(() => {
@@ -122,8 +122,9 @@
           onPick={({ style }) => done(() => pickStyle('orderedList', style ?? null))}
         />
       </div>
+    {:else}
+      {@render levels()}
     {/if}
-    {@render levels()}
     <div class="menu-line"></div>
     <DropdownRow item={changeLevel} onSelection={__closeContextMenu} />
     <DropdownRow

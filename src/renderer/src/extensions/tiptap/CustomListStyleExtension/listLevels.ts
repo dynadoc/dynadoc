@@ -176,17 +176,17 @@ export function defaultStyle(kind: ListKind, level: number): LevelStyle {
   return { format, text: `%${level + 1}${sign}`, ...place }
 }
 
-export const BULLETS = ['●', '■', '◆', '❑', '➢', '✓', '•']
+export const BULLETS = ['●', '■', '◆', '❖', '➢', '✓', '✧']
 
 /** `text` has `%` for the number of the level itself. */
 export const NUMBERS: { format: NumberFormat; text: string }[] = [
   { format: 'decimal', text: '%.' },
-  { format: 'circled', text: '%' },
+  { format: 'decimal', text: '%)' },
   { format: 'upper-roman', text: '%.' },
   { format: 'upper-alpha', text: '%.' },
   { format: 'lower-alpha', text: '%)' },
   { format: 'lower-alpha', text: '%.' },
-  { format: 'ideographic', text: '%．' }
+  { format: 'lower-roman', text: '%.' }
 ]
 
 export const ownNumber = (text: string, level: number): string => text.replace('%', `%${level + 1}`)

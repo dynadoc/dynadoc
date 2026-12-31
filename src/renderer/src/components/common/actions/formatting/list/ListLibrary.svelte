@@ -87,7 +87,6 @@
   onkeydown={moveFocus}
 >
   {#each entries as entry, i (i)}
-    {@const isBullet = !!entry.style && !entry.style.format}
     <button
       type="button"
       role="option"
@@ -100,9 +99,7 @@
       ondblclick={onOpen}
     >
       {#if !entry.style && !entry.levels}
-        <span class="none">{$_('None')}</span>
-      {:else if isBullet && !isLarge}
-        <span class="sign">{entry.style!.text}</span>
+        <i class="none ph-light ph-prohibit" aria-hidden="true"></i>
       {:else}
         <ListPreview lines={linesOf(entry)} {isLarge} />
       {/if}
@@ -150,10 +147,9 @@
     box-shadow: inset 0 0 0 1px var(--color-primary);
   }
   .none {
-    font-size: 12px;
+    font-size: 22px;
   }
-  .sign {
-    font-size: 24px;
-    line-height: 1;
+  .is-large .none {
+    font-size: 30px;
   }
 </style>
