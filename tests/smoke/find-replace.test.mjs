@@ -11,7 +11,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -38,20 +38,12 @@ const check = (what, got, expected) => {
 const outDir = mkdtempSync(path.join(tmpdir(), 'find-replace-'))
 const compiled = path.join(outDir, 'bundle.mjs')
 const ext = './src/renderer/src/extensions/tiptap/CustomFindReplaceExtension'
-const build = spawnSync(
-  process.execPath,
-  [
-    path.join(repoRoot, 'node_modules', 'esbuild', 'bin', 'esbuild'),
-    '--bundle',
-    '--platform=node',
-    '--format=esm',
-    '--log-level=error',
-    `--outfile=${compiled}`
-  ],
-  {
-    encoding: 'utf-8',
-    cwd: repoRoot,
-    input: [
+// The API, not the command: node_modules/esbuild/bin/esbuild is a script or a
+// native program depending on the platform and on --ignore-scripts.
+buildSync({
+  stdin: {
+    resolveDir: repoRoot,
+    contents: [
       `export { Editor, Node } from '@tiptap/core'`,
       `export { default as StarterKit } from '@tiptap/starter-kit'`,
       `export * from '${ext}/CustomFindReplaceExtension.ts'`,
@@ -59,13 +51,13 @@ const build = spawnSync(
       `export * from '${ext}/findBar.store.ts'`,
       `export * from '${ext}/monacoContentRegistry.ts'`
     ].join('\n')
-  }
-)
-if (build.status !== 0) {
-  console.error(`${TAG} FAIL: could not compile\n${build.stdout}${build.stderr}`)
-  rmSync(outDir, { recursive: true, force: true })
-  process.exit(1)
-}
+  },
+  outfile: compiled,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  logLevel: 'error'
+})
 const m = await import(pathToFileURL(compiled).href)
 
 const win = new Window({ url: 'http://localhost/' })
