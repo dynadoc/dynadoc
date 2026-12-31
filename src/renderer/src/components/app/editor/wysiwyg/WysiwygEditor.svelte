@@ -140,6 +140,7 @@
   import Collaboration, { isChangeOrigin } from '@tiptap/extension-collaboration'
   import CollaborationCaret from '@tiptap/extension-collaboration-caret'
   import { registerEditorHistory } from '../../../../stores/history.store'
+  import { _$_pageNumberEdit } from '../../../../stores/pageNumbers.store'
   import { Color } from '@tiptap/extension-color'
   import { ListItem } from '@tiptap/extension-list-item'
   import { TextStyle, FontSize, FontFamily, TextStyleKit } from '@tiptap/extension-text-style'
@@ -2476,6 +2477,19 @@ if (yXml.length === 0) {
       }
     })
 
+    _editor.storage.pageNumbers.onChange = (pageNumbers) => {
+      _paginationOptions.pageNumbers = pageNumbers
+      const current = _$_wysiwygEditorsList.getPaginationOptions(__wysiwygEditorId)
+      if (current) {
+        _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, { ...current, pageNumbers })
+      }
+      _$_documentEditorsList.updateDocumentConfig(__wysiwygEditorId, (doc) => {
+        doc.config.pagination = { ...doc.config.pagination, pageNumbers }
+      })
+    }
+    _editor.storage.pageNumbers.onOpen = (page, edge) =>
+      _$_pageNumberEdit.set({ editorId: __wysiwygEditorId, page, edge })
+
     paginationUnsubscribe = paginationStore?.subscribe((nextOptions) => {
       if (!nextOptions) return
       applyPaginationOptions(nextOptions)
@@ -3054,6 +3068,15 @@ if (yXml.length === 0) {
                 editor={_editor}
                 visible={_interactivePlaceholderVisible && !_isReadOnly}
               />
+              {#if $_$_pageNumberEdit?.editorId === __wysiwygEditorId}
+                {#await import('../../../common/actions/formatting/pageNumber/PageNumberEditor.svelte') then { default: PageNumberEditor }}
+                  <PageNumberEditor
+                    editor={_editor}
+                    page={$_$_pageNumberEdit.page}
+                    edge={$_$_pageNumberEdit.edge}
+                  />
+                {/await}
+              {/if}
             {/if}
           </div>
 

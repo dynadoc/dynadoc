@@ -22,6 +22,12 @@ export const CustomPageBreakExtension = Node.create({
       kind: {
         default: 'page',
         parseHTML: (element) => element.getAttribute('data-page-break') || 'page'
+      },
+      /** Name of the section that starts after the break, for its page numbers. */
+      section: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-section'),
+        renderHTML: ({ section }) => (section ? { 'data-section': section } : {})
       }
     }
   },
@@ -43,6 +49,19 @@ export const CustomPageBreakExtension = Node.create({
         style
       })
     ]
+  },
+
+  // The height follows the layout (see fitPageBreaks), without a change of the document.
+  addNodeView() {
+    return ({ HTMLAttributes }) => {
+      const dom = document.createElement('div')
+      const kind = HTMLAttributes.kind || 'page'
+      dom.className = `rm-manual-page-break rm-manual-page-break-${kind}`
+      dom.dataset.pageBreak = kind
+      if (HTMLAttributes['data-section']) dom.dataset.section = HTMLAttributes['data-section']
+      dom.style.height = `${Math.max(0, Number(HTMLAttributes.height) || 0)}px`
+      return { dom, ignoreMutation: () => true }
+    }
   }
 })
 

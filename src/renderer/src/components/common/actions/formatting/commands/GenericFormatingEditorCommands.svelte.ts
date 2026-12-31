@@ -4196,7 +4196,10 @@ const EditorFormattingCommands = {
     return editor
       .chain()
       .focus()
-      .insertContent({ type: 'pageBreak', attrs: { height, kind: 'section' } })
+      .insertContent({
+        type: 'pageBreak',
+        attrs: { height, kind: 'section', section: crypto.randomUUID() }
+      })
       .run()
   },
   insertBlankPage: () => {
@@ -4254,35 +4257,6 @@ const EditorFormattingCommands = {
       </div>
     `
     return editor.chain().focus().insertContent(coverHtml).run()
-  },
-  insertPageNumberAtCursor: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return editor.chain().focus().insertContent(`Page {page}`).run()
-  },
-  insertPageNumberHeader: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const left = pagination?.headerLeft || ''
-    const right = 'Page {page}'
-    const success = editor.chain().focus().updateHeaderContent(left, right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ headerLeft: left, headerRight: right })
-    }
-    return success
-  },
-  insertPageNumberFooter: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const left = pagination?.footerLeft || ''
-    const right = 'Page {page}'
-    const success = editor.chain().focus().updateFooterContent(left, right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ footerLeft: left, footerRight: right })
-    }
-    return success
   },
   openHeaderOverlay: () => emitEditorUiEvent('ddoc-open-header'),
   openFooterOverlay: () => emitEditorUiEvent('ddoc-open-footer'),

@@ -771,7 +771,8 @@ export async function exportTiptapToPdf(options: ExportOptions) {
   const suggestedName = options.fileName || 'export.pdf'
 
   // Compute margins from user's pagination options
-  let margins: any = { marginType: 'none', top: 0, bottom: 0, left: 0, right: 0 }
+  const noMargins = { marginType: 'none', top: 0, bottom: 0, left: 0, right: 0 }
+  let margins: any = noMargins
   if (options.paginationOptions?.enabled) {
     margins = {
       marginType: 'custom',
@@ -794,6 +795,19 @@ export async function exportTiptapToPdf(options: ExportOptions) {
     pageRanges: options.printOptions?.pageRanges
   }
 
+  // The pages of the screen bring their own margins.
+  const setUp = (): (() => void) => {
+    const { restore, isPaged } = setUpPrint(options.editor, {
+      ...options,
+      isPageSize: !printOptions.landscape
+    })
+    if (isPaged) {
+      printOptions.margins = noMargins
+      printOptions.preferCSSPageSize = true
+    }
+    return restore
+  }
+
   if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop) {
     if (!api?.saveDialogFile) {
       console.error('exportTiptapToPdf: saveDialogFile not available on desktop build')
@@ -810,7 +824,7 @@ export async function exportTiptapToPdf(options: ExportOptions) {
     }
     if (!outputPath) return null
 
-    const restore = setUpPrint(options.editor, options)
+    const restore = setUp()
     try {
       await api.exportToPDF(
         {
@@ -831,7 +845,8 @@ export async function exportTiptapToPdf(options: ExportOptions) {
   if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
     const { width, height } = printOptions.pageSize
     const size = printOptions.landscape ? { width: height, height: width } : { width, height }
-    printInBrowser(size, margins, suggestedName, setUpPrint(options.editor, options))
+    const restore = setUp()
+    printInBrowser(size, printOptions.margins, suggestedName, restore)
     return suggestedName
   }
 

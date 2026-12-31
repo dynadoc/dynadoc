@@ -31,9 +31,6 @@
 
 <section>
   <h3>{$_('Pagination')}</h3>
-  <SettingRow title={$_('Page numbers')} description={$_('Display page numbers in the footer.')}>
-    <ToggleSwitch checked />
-  </SettingRow>
   <SettingRow
     title={$_('Section breaks')}
     description={$_('Auto-insert section breaks between slides/pages.')}

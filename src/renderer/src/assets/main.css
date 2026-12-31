@@ -2610,6 +2610,7 @@ html[data-viewport='sm'] body {
   .ProseMirror-widget,
   .ProseMirror-gapcursor,
   .ProseMirror-trailingBreak,
+  .ProseMirror .handle,
   .collaboration-cursor__caret,
   .collaboration-cursor__label,
   .lt-error-underline,
@@ -2656,6 +2657,13 @@ html[data-viewport='sm'] body {
     background: transparent !important;
   }
 
+  /* Whatever holds the document: one that clips it cut a long one at its end. */
+  :has(.editor-content) {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   /* The sheet drawn on the screen: its height and the space around it are more
      than a page, and left a blank one at the end. */
   .ProseMirror,
@@ -2689,7 +2697,59 @@ html[data-viewport='sm'] body {
     page-break-before: always !important;
   }
 
+  /* A break is as high as the rest of its page on the screen. */
+  .rm-manual-page-break {
+    height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    break-after: page !important;
+  }
+  .rm-manual-page-break-blank {
+    height: 1px !important;
+    break-before: page !important;
+  }
+  .rm-manual-page-break::after {
+    content: none !important;
+  }
+
+  /* The pages as they are on the screen (see services/export/printPages.ts) */
+  .print-pages :has(.print-sheets) {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  .print-pages :has(> .print-sheets) {
+    position: relative !important;
+  }
+  .print-pages :has(> .print-sheets) > .ProseMirror {
+    padding-top: var(--print-header) !important;
+    padding-bottom: var(--print-footer) !important;
+    orphans: 1;
+    widows: 1;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .print-page-start {
+    break-before: page !important;
+  }
+  .print-sheets {
+    display: block !important;
+  }
+  .print-sheets > div {
+    position: absolute;
+    display: flex;
+    right: 0;
+    left: 0;
+  }
+
   /* ── 7. Export options (see services/export/printSetup.ts) ── */
+  .print-selection-only .rm-manual-page-break {
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .print-outside-selection {
     display: none !important;
   }
@@ -2714,7 +2774,8 @@ html[data-viewport='sm'] body {
   }
 }
 
-.print-watermark {
+.print-watermark,
+.print-sheets {
   display: none;
 }
 

@@ -131,6 +131,8 @@ import {
 } from '../extensions/tiptap/CustomPaginationExtension/CustomPaginationExtension'
 // from 'tiptap-pagination-plus'
 import CustomPageBreakExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageBreakExtension'
+import { PageFieldExtension } from '../extensions/tiptap/CustomPaginationExtension/PageFieldExtension'
+import { PageNumbersExtension } from '../extensions/tiptap/CustomPaginationExtension/PageNumbersExtension'
 import CustomPageSpacerExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageSpacerExtension'
 import CustomLinkExtension from '../extensions/tiptap/CustomLinkExtension/CustomLinkExtension'
 
@@ -497,9 +499,11 @@ export default class EditorExtensionHelpers {
         : []),
 
       // CustomPageSpacerExtension,
-      ...(_paginationOptions && _paginationOptions.enabled !== false
-        ? [CustomPageBreakExtension]
-        : []),
+      // Also without pages, as in a long document while it opens: a break the
+      // schema does not know would be lost.
+      CustomPageBreakExtension,
+      PageFieldExtension,
+      PageNumbersExtension.configure({ initial: _paginationOptions?.pageNumbers ?? null }),
 
       /*PaginationPlus.configure(
         _paginationOptions

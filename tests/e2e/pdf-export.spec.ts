@@ -119,3 +119,57 @@ test('a PDF with a watermark has it on every page', async ({ page }) => {
   await finishPrinting(page)
   await expect(page.locator('.print-watermark')).toHaveCount(0)
 })
+
+test('a PDF has the pages of the screen, with their numbers', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  const count = 260
+  await editor.evaluate((element, count) => {
+    const data = new DataTransfer()
+    const lines = Array.from({ length: count }, (_, i) =>
+      i === 60 ? `<p>line${i} ${'and more words '.repeat(300)}</p>` : `<p>line${i}</p>`
+    )
+    data.setData('text/html', lines.join(''))
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  }, count)
+  await editor.getByText('line10', { exact: true }).click()
+  await page.keyboard.press('End')
+  await page.getByText('Insert', { exact: true }).first().click()
+  const ribbon = page.locator('.ribbon-body-wrapper')
+  await ribbon.getByText('Breaks', { exact: true }).click()
+  await page.getByText('Page Break', { exact: true }).click()
+  await ribbon.getByText('Page Number', { exact: true }).click()
+  await page.getByRole('option', { name: 'Footer center' }).click()
+  const controls = page.locator('[data-role="page-number-editor"]')
+  await controls.getByRole('button', { name: 'Page number format' }).click()
+  await controls.getByLabel('Format', { exact: true }).selectOption('page-of')
+  await controls.getByRole('button', { name: 'OK' }).click()
+  await expect(editor.locator('.page-number').first()).toHaveText(/^Page 1 of \d+$/)
+
+  /** The lines that start on each page. */
+  const onScreen = await editor.evaluate((element) => {
+    const ends = [...element.querySelectorAll('.rm-page-break > .breaker')].map(
+      (end) => end.getBoundingClientRect().top
+    )
+    const pages: string[][] = ends.map(() => [])
+    for (const line of element.querySelectorAll('p')) {
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      const top = range.getClientRects()[0]?.top
+      const name = /^line\d+/.exec(line.textContent ?? '')?.[0]
+      if (name) pages[ends.filter((end) => end < top).length].push(name)
+    }
+    return pages
+  })
+  expect(onScreen[0]).toHaveLength(11)
+  expect(onScreen.flat()).toHaveLength(count)
+
+  // Printed while the controls are open: they stay on the screen.
+  const { pages } = await exportPdf(page)
+  expect(pages.map((text) => text.match(/line\d+/g))).toEqual(onScreen)
+  pages.forEach((text, i) => {
+    expect(text).toContain(`Page ${i + 1} of ${pages.length}`)
+    expect(text).not.toContain('Renumber')
+  })
+  await finishPrinting(page)
+  await expect(page.locator('.print-sheets, .print-page-start')).toHaveCount(0)
+})
