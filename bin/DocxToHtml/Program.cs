@@ -718,8 +718,14 @@ public static FileInfo ConvertToHtml(string file, string outputDirectory)
         throw new FileNotFoundException($"The source file could not be found: {file}");
     }
 
-    // 2. Open the document safely using standard FileStream access via OpenXml
-    using var wDoc = WordprocessingDocument.Open(fi.FullName, true);
+    // 2. Open a copy in memory: the conversion edits the document, and disposing
+    // it would write those edits into the user's file.
+    using var memoryStream = new MemoryStream();
+    using (var source = fi.OpenRead())
+    {
+        source.CopyTo(memoryStream);
+    }
+    using var wDoc = WordprocessingDocument.Open(memoryStream, true);
     
     // Crucial check: WmlToHtmlConverter requires MainDocumentPart to not be null.
     // If this throws, your input .docx file is corrupt or improperly formatted.
