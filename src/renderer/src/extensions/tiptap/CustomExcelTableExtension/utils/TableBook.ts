@@ -168,8 +168,9 @@ export class TableBook {
     const sheet = this.sheets.get(keyOf(file, table))
     if (!sheet) return null
     const value = this.hf.getCellValue({ sheet: sheet.id, col: x, row: y })
-    if (typeof value === 'number' || value === null) return value
-    return typeof value === 'object' ? String((value as { value: unknown }).value) : String(value)
+    if (typeof value === 'number') return value
+    if (value === null || value === undefined) return null
+    return typeof value === 'object' ? value.value : String(value)
   }
 
   /** What a formula would give in a cell, or an error. The cell stays as it is. */
