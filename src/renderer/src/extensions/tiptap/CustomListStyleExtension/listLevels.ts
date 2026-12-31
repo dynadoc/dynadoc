@@ -189,7 +189,7 @@ export const NUMBERS: { format: NumberFormat; text: string }[] = [
   { format: 'lower-roman', text: '%.' }
 ]
 
-export const ownNumber = (text: string, level: number): string => text.replace('%', `%${level + 1}`)
+export const ownNumber = (text: string, level: number): string => text.replaceAll('%', `%${level + 1}`)
 
 const twips = (values: number[]): number[] => values.map((value) => value / 20)
 const FLUSH = twips([425, 567, 709, 850, 991, 1134, 1275, 1418, 1558])
