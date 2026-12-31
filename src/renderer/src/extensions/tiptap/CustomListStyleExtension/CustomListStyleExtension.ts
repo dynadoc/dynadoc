@@ -11,7 +11,8 @@ import {
   type LevelStyle,
   type ListKind,
   type ListLevels,
-  type NumberFormat
+  type NumberFormat,
+  type NodeAttrs
 } from './listLevels'
 import { listNumberingPlugin, type ItemMark } from './listNumbering'
 import { autoNumbering } from './listPreferences'
@@ -61,7 +62,7 @@ declare module '@tiptap/core' {
  * Merges attributes into a clean HTML object.
  * Note: Svelte/Tiptap prefers data-attributes for custom state.
  */
-function normalizeListAttrs(attrs: Record<string, any>) {
+function normalizeListAttrs(attrs: NodeAttrs): NodeAttrs {
   const next = { ...attrs }
   const styles: string[] = []
 
@@ -114,7 +115,7 @@ const listAttributes = {
   levels: {
     default: null as ListLevels | null,
     parseHTML: (element: HTMLElement) => readLevels(element.getAttribute('data-list-levels')),
-    renderHTML: ({ levels }: Record<string, any>) =>
+    renderHTML: ({ levels }: NodeAttrs) =>
       levels ? { 'data-list-levels': JSON.stringify(levels) } : {}
   },
   stylePosition: {
@@ -143,7 +144,7 @@ const styleTypeAttribute = {
   parseHTML: (element: HTMLElement) => element.style.listStyleType || null
 }
 
-function normalizeListItemAttrs(attrs: Record<string, any>) {
+function normalizeListItemAttrs(attrs: NodeAttrs): NodeAttrs {
   const next = { ...attrs }
   const styles: string[] = []
 
@@ -276,7 +277,7 @@ export const CustomListItem = ListItem.extend({
         },
         view: (view) => {
           let lastListPos: number | null = null
-          const updateClasses = (listPos: number | null) => {
+          const updateClasses = (listPos: number | null): void => {
             if (lastListPos != null) {
               const prevDom = view.nodeDOM(lastListPos) as HTMLElement | null
               prevDom?.classList.remove(
@@ -392,7 +393,7 @@ export const CustomListItem = ListItem.extend({
       const content = document.createElement('div')
       content.className = 'li-content'
 
-      const applyAttrs = (attrs: Record<string, any>) => {
+      const applyAttrs = (attrs: NodeAttrs): void => {
         if (attrs.markerColor) {
           container.style.setProperty('--list-marker-color', attrs.markerColor)
         } else {
@@ -446,7 +447,7 @@ export const CustomListItem = ListItem.extend({
         }
       }
 
-      const applyMark = (marks: readonly { spec?: Record<string, any> }[]) => {
+      const applyMark = (marks: readonly { spec?: NodeAttrs }[]): void => {
         const mark = marks.find(({ spec }) => spec?.listItem)?.spec as ItemMark | undefined
         if (!mark) return
         label.textContent = mark.label

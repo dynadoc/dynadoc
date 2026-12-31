@@ -43,7 +43,6 @@ import { ShapeType } from '../../../../utils/canvas.utils'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
 import ListTranslation from '../../../../extensions/tiptap/CustomTranslationExtension/components/ListTranslation.svelte'
 import { openPrimarySearchPane } from '../../../../stores/search.store'
-import { openTextInputModal } from '../../../../stores/textInputModal.store'
 import { openAlertModal } from '../../../../stores/alertModal.store'
 import {
   executeEditorCommand,

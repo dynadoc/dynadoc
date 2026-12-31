@@ -7,6 +7,10 @@
  */
 import type { Node as PMNode } from '@tiptap/pm/model'
 
+/** The attributes of a node, which ProseMirror does not type either. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type NodeAttrs = Record<string, any>
+
 export const MAX_LEVELS = 9
 
 /** The default step between two levels, in points: 0.74 cm. */
@@ -334,6 +338,7 @@ function defined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each field is checked below
 function readStyle(value: any): LevelStyle | undefined {
   if (!value || typeof value !== 'object' || typeof value.text !== 'string') return undefined
   const font = value.font && {

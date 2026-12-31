@@ -13,10 +13,10 @@ import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './support/fixtures'
 import { expectSavedToDisk, newTextDocument, textEditor } from './support/app'
 
-/** Every item as "  a) Text", with two spaces for each level. */
+/** Every item with a number of its own, as "  a) Text", with two spaces for each level. */
 const items = (page: Page): Promise<string[]> =>
   textEditor(page).evaluate((editor) =>
-    [...editor.querySelectorAll('.ms-office-li')].map((item) => {
+    [...editor.querySelectorAll('.ms-office-li:not(.is-carrier)')].map((item) => {
       let level = -1
       for (let el = item.parentElement; el && el !== editor; el = el.parentElement) {
         if (el.matches('ol, ul')) level++
@@ -113,20 +113,21 @@ test('numbers of a third level restart, take a value, and go on', async ({ page 
   })
   await expectItems(page, changed)
 
-  await expectSavedToDisk('data-list-levels')
+  await expectSavedToDisk('data-list-continues')
   await page.reload()
   await expect(line(page, 'Deep')).toBeVisible({ timeout: 60_000 })
   await expectItems(page, changed)
 })
 
-test('the indent buttons and the level menu move an item with its own list', async ({ page }) => {
+test('the indent buttons and the level menu move one item', async ({ page }) => {
   await typeDeepList(page)
   await goTo(page, 'Five')
   await button(page, 'Indent Decrease').click()
   await expectItems(page, [
     ...DEEP.slice(0, 4),
     '  b) Five',
-    '    i. Deep',
+    // As in Word: only the item of the cursor moves.
+    '      1. Deep',
     '  c) Back',
     ...DEEP.slice(7)
   ])
@@ -142,8 +143,12 @@ test('the indent buttons and the level menu move an item with its own list', asy
 test('a style changes one level, and a multilevel list all of them', async ({ page }) => {
   await typeDeepList(page)
   await line(page, 'Again').dblclick()
-  await page.locator('[data-role="bubble-menu"] .rb-more[title^="Numbering"]').click()
-  await gallery(page).getByRole('option', { name: 'A. B. C.' }).click()
+  const numbers = page.locator('[data-role="bubble-menu"] .rb-more[title^="Numbering"]')
+  // The bar is placed first, then shown. A scroll before that closes it.
+  await expect(numbers).toBeVisible()
+  await page.waitForTimeout(500)
+  await numbers.click()
+  await gallery(page).getByRole('option', { name: 'A. B. C.', exact: true }).click()
   await expect
     .poll(async () => (await items(page)).slice(6, 9))
     .toEqual(['  b) Back', '    A. Again', '    B. More'])

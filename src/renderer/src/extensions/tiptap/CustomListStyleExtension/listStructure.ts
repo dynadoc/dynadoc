@@ -14,7 +14,8 @@ import {
   MAX_LEVELS,
   type LevelStyle,
   type ListKind,
-  type ListLevels
+  type ListLevels,
+  type NodeAttrs
 } from './listLevels'
 import { isCarrier, itemNumbers, type ItemNumber } from './listNumbering'
 
@@ -51,7 +52,7 @@ interface Change {
   chosen: Row[]
   isCursor: boolean
   /** Changes the attributes of the outermost lists of the chosen rows. */
-  editRoots: (edit: (attrs: Record<string, any>) => Record<string, any>) => void
+  editRoots: (edit: (attrs: NodeAttrs) => NodeAttrs) => void
 }
 
 const TEXT_BLOCKS = new Set(['paragraph', 'heading'])
@@ -204,7 +205,7 @@ interface OpenItem {
 }
 interface OpenList {
   kind: ListKind
-  attrs: Record<string, any> | null
+  attrs: NodeAttrs | null
   source: PMNode | null
   root: PMNode | null
   isSealed: boolean
@@ -214,7 +215,7 @@ interface OpenList {
 const listKind = (list: PMNode): ListKind => list.type.name as ListKind
 
 /** The attributes a list made from a part of another one starts with. */
-function partAttrs(source: PMNode, isStart: boolean): Record<string, any> {
+function partAttrs(source: PMNode, isStart: boolean): NodeAttrs {
   if (source.type.name !== 'orderedList' || isStart) return { ...source.attrs }
   return { ...source.attrs, start: null, continues: true, continueAuto: false }
 }
@@ -222,7 +223,7 @@ function partAttrs(source: PMNode, isStart: boolean): Record<string, any> {
 function buildNodes(
   rows: Row[],
   schema: Schema,
-  editRoot: (root: PMNode | null, attrs: Record<string, any>) => Record<string, any>
+  editRoot: (root: PMNode | null, attrs: NodeAttrs) => NodeAttrs
 ): PMNode[] {
   const out: (PMNode | OpenList)[] = []
   const stack: OpenList[] = []
@@ -230,7 +231,7 @@ function buildNodes(
   /** The lists that are built already: what is left of them goes on counting. */
   const started = new Set<PMNode>()
 
-  const attrsOf = (source: PMNode): Record<string, any> => {
+  const attrsOf = (source: PMNode): NodeAttrs => {
     const attrs = partAttrs(source, !started.has(source))
     started.add(source)
     return attrs
@@ -245,8 +246,7 @@ function buildNodes(
     const isTarget = level === row.level
     const source = isTarget && !row.hasMoved ? row.list : level === 0 ? row.root : null
     const kind = isTarget ? row.kind : level === 0 && row.root ? listKind(row.root) : row.kind
-    let attrs: Record<string, any> | null =
-      source && listKind(source) === kind ? attrsOf(source) : null
+    let attrs: NodeAttrs | null = source && listKind(source) === kind ? attrsOf(source) : null
     if (level === 0 && row.root) {
       const { levels, preset } = row.root.attrs
       attrs = { ...attrs, levels, ...(kind === 'taskList' ? {} : { preset }) }
@@ -357,7 +357,7 @@ function changeLists(
     const rows = readRows(range)
     const chosen = rows.filter((row) => blocks.some(({ pos }) => pos === row.pos))
     if (!chosen.length) continue
-    const edits: ((attrs: Record<string, any>) => Record<string, any>)[] = []
+    const edits: ((attrs: NodeAttrs) => NodeAttrs)[] = []
     const editRoots: Change['editRoots'] = (next) => edits.push(next)
     if (!edit({ rows, chosen, isCursor, editRoots })) continue
 
@@ -512,7 +512,7 @@ function withLevel(
 }
 
 /** Text that joins no list yet gets one of its own when it is to look different. */
-function setApart({ rows, chosen }: Change): void {
+function setApart({ chosen }: Change): void {
   if (chosen.some((row) => row.list)) return
   chosen[0].isApart = true
 }
