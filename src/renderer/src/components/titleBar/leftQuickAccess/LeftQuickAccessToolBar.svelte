@@ -463,13 +463,13 @@
         <button
           class="ribbon-option"
           role="menuitemcheckbox"
-          aria-checked={ribbonPreferences.showGroupNames}
+          aria-checked={ribbonPreferences.groupNames}
           onclick={() => {
-            updateRibbonPreference('showGroupNames', !ribbonPreferences.showGroupNames)
+            updateRibbonPreference('groupNames', !ribbonPreferences.groupNames)
             closeContextMenu()
           }}
         >
-          <i class="ph-bold {ribbonPreferences.showGroupNames ? 'ph-check' : 'ph-blank'}"></i>
+          <i class="ph-bold {ribbonPreferences.groupNames ? 'ph-check' : 'ph-blank'}"></i>
           <span>{$_('Show Ribbon Group Names')}</span>
         </button>
         <button

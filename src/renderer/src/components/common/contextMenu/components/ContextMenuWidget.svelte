@@ -6,7 +6,7 @@
   import { listMarkerSelectionKey } from '../../../../extensions/tiptap/CustomListStyleExtension/CustomListStyleExtension'
   import ContextMenuRow from './ContextMenuRow.svelte'
   import type { ContextMenuItem } from '../utils/utils'
-  import { _ as base_ } from 'svelte-i18n'
+  import { _, _ as base_ } from 'svelte-i18n'
   import {
     GenericFormatingEditorCommands,
     GenericFormattingComponentMap
@@ -90,7 +90,13 @@
   const rawMenuItems = $derived(
     usingExternalMenu ? (__menuItems as InternalContextMenuItem[]) : computedFallbackMenu
   )
-  const visibleMenuItems = $derived(pruneHiddenMenuItems(rawMenuItems))
+  // As in Word and WPS: cut, copy and paste come first, whatever else there is.
+  const visibleMenuItems = $derived(
+    pruneHiddenMenuItems(rawMenuItems).sort((a, b) => (a.group ?? 9) - (b.group ?? 9))
+  )
+
+  const _quick = $derived(visibleMenuItems.filter((item) => item.group === 0))
+  const _items = $derived(visibleMenuItems.filter((item) => item.group !== 0))
 
   // Position logic
   $effect(() => {
@@ -399,7 +405,7 @@
       {
         icon: 'ph-bold ph-plus-circle',
         label: 'Insert',
-        group: 0.8,
+        group: 1.1,
         hidden: ctx.hasSelection,
         children: [
           {
@@ -1134,31 +1140,6 @@
     ]
   }
 
-  async function updateMenuPositionOld() {
-    const virtualEl = {
-      getBoundingClientRect: () => ({
-        width: 0,
-        height: 0,
-        x: __x,
-        y: __y,
-        top: __y,
-        left: __x,
-        right: __x,
-        bottom: __y
-      })
-    }
-
-    const { x: finalX, y: finalY } = await computePosition(virtualEl, menuEl!, {
-      placement: 'bottom-start',
-      middleware: [offset(6), flip(), shift({ padding: 12 })]
-    })
-
-    if (menuEl) {
-      menuEl.style.left = `${finalX}px`
-      menuEl.style.top = `${finalY}px`
-    }
-  }
-
   function updateMenuPosition() {
     if (!menuEl) return
 
@@ -1270,66 +1251,66 @@
 
     <div
       bind:this={menuEl}
-      class="context-menu-root fixed z-[1001] bg-base-100 backdrop-blur-2xl border border-[var(--line)] rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-1.5 min-w-[220px] select-none"
+      class="context-menu-root menu-panel fixed z-[1001]"
+      data-role="context-menu"
     >
-      <div
-        bind:this={scrollEl}
-        class="context-menu-scroll flex flex-col max-h-[70vh] overflow-y-auto overflow-x-hidden pr-1"
-        onscroll={updateScrollState}
-        onmouseenter={updateScrollState}
-      >
-        {#if visibleMenuItems.some((i) => i.group === 0)}
-          <div
-            class="flex items-center justify-between p-1 mb-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-md border border-[var(--line)]"
-          >
-            {#each visibleMenuItems.filter((i) => i.group === 0) as item}
-              <button
-                class="flex-grow flex justify-center p-2 hover:bg-primary hover:text-[var(--accent-on)] rounded-[4px] transition-all text-base-content/40 disabled:opacity-40 disabled:cursor-not-allowed"
-                disabled={item.disabled}
-                onclick={() => {
-                  if (item.disabled) return
-                  item.action?.()
-                  close()
-                }}
-              >
-                <!-- <i class="{item.icon} text-[18px]"></i> -->
-                {#if item.iconHtml}
-                  {@html `<div class="w-[18px] max-w-[max-content]">${item.iconHtml}</div>`}
-                {:else if item.icon}
-                  <i class="{item.icon} text-[18px]"></i>
-                {/if}
-              </button>
-            {/each}
-          </div>
-        {/if}
-
-        <div class="flex flex-col">
-          {#each visibleMenuItems.filter((i) => i.group !== 0) as item, index (item.label)}
-            {@const listItems = visibleMenuItems.filter((i) => i.group !== 0)}
-            {#if index > 0 && item.group !== listItems[index - 1].group}
-              <div
-                class="h-px bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] mx-1 my-1.5"
-              ></div>
-            {/if}
-
-            <ContextMenuRow {item} onSelection={close} />
+      {#if _quick.length > 0}
+        <div class="quick">
+          {#each _quick as item (item.label)}
+            <button
+              type="button"
+              disabled={item.disabled}
+              class:is-active={item.active}
+              title={$_(item.label)}
+              aria-label={$_(item.label)}
+              onclick={() => {
+                item.action?.()
+                close()
+              }}
+            >
+              {#if item.iconHtml}
+                <span class="menu-icon">{@html item.iconHtml}</span>
+              {:else if item.icon}
+                <i class={item.icon}></i>
+              {/if}
+            </button>
           {/each}
         </div>
+      {/if}
+
+      <div
+        bind:this={scrollEl}
+        class="context-menu-scroll"
+        onscroll={updateScrollState}
+        onmouseenter={updateScrollState}
+        role="presentation"
+      >
+        {#each _items as item, index (`${index} ${item.label}`)}
+          {#if index > 0 && item.group !== _items[index - 1].group}
+            <div class="menu-line"></div>
+          {/if}
+          <ContextMenuRow {item} onSelection={close} />
+        {/each}
       </div>
 
       {#if canScrollUp}
         <button
-          class="context-menu-scroll-arrow top-2"
+          type="button"
+          class="context-menu-scroll-arrow"
+          aria-label={$_('Up')}
+          style:top="2px"
           onclick={() => scrollMenuBy(-160)}
           onmouseenter={() => scrollMenuBy(-120)}
         >
           <i class="ph-bold ph-caret-up"></i>
         </button>
       {/if}
-
       {#if canScrollDown}
         <button
-          class="context-menu-scroll-arrow bottom-2"
+          type="button"
+          class="context-menu-scroll-arrow"
+          aria-label={$_('Down')}
+          style:bottom="2px"
           onclick={() => scrollMenuBy(160)}
           onmouseenter={() => scrollMenuBy(120)}
         >
@@ -1340,22 +1321,54 @@
   </div>
 {/if}
 
-<style lang="postcss">
+<style>
+  .context-menu-root {
+    min-width: 216px;
+  }
+  .quick {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border-bottom: 1px solid var(--rb-line);
+  }
+  .quick button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+  }
+  .quick button:hover:enabled {
+    background: var(--rb-hover);
+  }
+  .quick .is-active {
+    background: var(--rb-press);
+  }
+  .quick button:disabled {
+    opacity: 0.4;
+  }
   .context-menu-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-  }
-  .context-menu-scroll::-webkit-scrollbar {
-    width: 6px;
-  }
-  .context-menu-scroll::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--text) 15%, transparent);
-    border-radius: 999px;
+    max-height: calc(100vh - 80px);
+    overflow: hidden auto;
+    padding: 4px;
+    scrollbar-width: none;
   }
   .context-menu-scroll-arrow {
-    @apply absolute left-2 right-2 z-10 flex items-center justify-center h-6 rounded-md 
-      bg-black/40 text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] backdrop-blur-md border border-[var(--line)] shadow-md 
-      transition-all hover:text-[var(--color-base-content)] hover:bg-black/70;
+    position: absolute;
+    right: 2px;
+    left: 2px;
+    z-index: 10;
+    height: 18px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--color-base-100);
+    color: inherit;
+    font-size: 11px;
   }
 
   @media (max-width: 768px) {
@@ -1363,11 +1376,10 @@
       min-width: min(86vw, 320px);
       max-width: 92vw;
     }
-    .context-menu-root .context-menu-scroll {
+    .context-menu-scroll {
       max-height: 60vh;
     }
-    .context-menu-root .context-menu-scroll button,
-    .context-menu-root .context-menu-scroll .menu-row {
+    .context-menu-root :global(.menu-row) {
       min-height: 40px;
     }
   }

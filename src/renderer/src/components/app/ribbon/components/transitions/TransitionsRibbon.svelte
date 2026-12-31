@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import { _ } from 'svelte-i18n'
   import { onDestroy, onMount } from 'svelte'
   import { NodeSelection } from 'prosemirror-state'
@@ -137,228 +139,83 @@
   ]
 </script>
 
-<div class="editor-transitions">
-  <div class="editor-ribbon">
-    <div class="editor-section editor-transition-gallery">
-      <div class="editor-transition-strip">
-        {#each transitions as transition}
-          <button
-            class="editor-transition-card"
-            class:active={_activeTransition === transition.id}
-            title={transition.label}
-            style={`--accent:${transition.swatch};`}
-            on:click={() => setTransition(transition.id)}
-          >
-            <div class="editor-transition-preview"></div>
-            <div class="editor-transition-label">{transition.label}</div>
-          </button>
-        {/each}
-      </div>
+<RibbonScroller>
+  <RibbonGroup label="Transitions">
+    <div class="rb-gallery">
+      {#each transitions as transition (transition.id)}
+        <button
+          type="button"
+          class:active={_activeTransition === transition.id}
+          title={transition.label}
+          on:click={() => setTransition(transition.id)}
+        >
+          <span
+            class="sample"
+            style={`background:linear-gradient(100deg, var(--color-base-300) 45%, ${transition.swatch} 55%)`}
+          ></span>
+          <span>{transition.label}</span>
+        </button>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#if section.id === 'timing'}
-          <div class="editor-timing">
-            <div class="editor-timing-row">
-              <label>{$_('Speed')}:</label>
-              <input type="number" step="0.01" min="0" bind:value={_speed} on:change={applySpeed} />
-            </div>
-            <div class="editor-timing-row">
-              <label>{$_('Sound')}:</label>
-              {#each section.items as item}
-                <div class="editor-item">
-                  <svelte:component this={item.component} {...item.props} {compact} />
-                </div>
-              {/each}
-            </div>
-          </div>
-        {:else if section.id === 'advance'}
-          <div class="editor-timing editor-advance">
-            <label class="editor-check">
-              <input
-                type="checkbox"
-                bind:checked={_clickToChange}
-                on:change={() => {
-                  if (_clickToChange) {
-                    GenericFormatingEditorCommands.setSlideAdvance('click')
-                  }
-                }}
-              />
-              <span>{$_('Click to change slides')}</span>
-            </label>
-            <label class="editor-check">
+  </RibbonGroup>
+  {#each sections as section (section.id)}
+    {#if section.id === 'timing'}
+      <RibbonGroup items={section.items} {compact}>
+        <div class="rb-fields">
+          <label class="rb-field">
+            <span>{$_('Speed')}</span>
+            <input type="number" step="0.01" min="0" bind:value={_speed} on:change={applySpeed} />
+            <span class="rb-unit">s</span>
+          </label>
+        </div>
+      </RibbonGroup>
+    {:else if section.id === 'advance'}
+      <RibbonGroup items={[GenericFormattingComponentMap.TransitionApplyAll]} {compact}>
+        <div class="rb-fields">
+          <label>
+            <input
+              type="checkbox"
+              bind:checked={_clickToChange}
+              on:change={() => {
+                if (_clickToChange) GenericFormatingEditorCommands.setSlideAdvance('click')
+              }}
+            />
+            <span>{$_('Click to change slides')}</span>
+          </label>
+          <div class="rb-field">
+            <label>
               <input
                 type="checkbox"
                 bind:checked={_autoEnabled}
                 on:change={() => {
-                  if (_autoEnabled) {
-                    applyAutoInterval()
-                  }
+                  if (_autoEnabled) applyAutoInterval()
                 }}
               />
-              <span>{$_('Auto interval')}:</span>
+              <span>{$_('Auto interval')}</span>
             </label>
             <input
               type="number"
               step="0.1"
               min="0"
+              aria-label={$_('Auto interval')}
               bind:value={_autoInterval}
               on:change={applyAutoInterval}
-              class="editor-interval"
             />
-            <div class="editor-item">
-              <svelte:component
-                this={GenericFormattingComponentMap.TransitionApplyAll.component}
-                {...GenericFormattingComponentMap.TransitionApplyAll.props}
-                {compact}
-              />
-            </div>
+            <span class="rb-unit">s</span>
           </div>
-        {:else}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {/if}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
+        </div>
+      </RibbonGroup>
+    {:else}
+      <RibbonGroup items={section.items} {compact} />
+    {/if}
+  {/each}
+</RibbonScroller>
 
 <style>
-  .editor-transitions {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-transition-gallery {
-    flex: 1 1 auto;
-  }
-
-  .editor-transition-strip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-transition-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 72px;
-    padding: 6px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    transition:
-      border-color 0.2s ease,
-      background 0.2s ease;
-  }
-
-  .editor-transition-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-
-  .editor-transition-card.active {
-    border-color: color-mix(in srgb, var(--accent) 85%, transparent);
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-
-  .editor-transition-preview {
-    height: 18px;
-    border-radius: 4px;
-    background: linear-gradient(
-      120deg,
-      color-mix(in srgb, var(--text) 8%, transparent),
-      var(--accent)
-    );
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-
-  .editor-transition-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--inert);
-  }
-
-  .editor-timing {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 11px;
-    color: var(--text);
-  }
-
-  .editor-timing-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-timing input {
-    width: 64px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--field);
-    color: var(--text);
-    padding: 2px 6px;
-  }
-
-  .editor-advance {
-    gap: 12px;
-  }
-
-  .editor-interval {
-    width: 70px;
-  }
-
-  .editor-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-check input {
-    width: 14px;
-    height: 14px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
+  .sample {
+    width: 38px;
+    height: 22px;
+    border: 1px solid var(--rb-line);
+    border-radius: 3px;
   }
 </style>

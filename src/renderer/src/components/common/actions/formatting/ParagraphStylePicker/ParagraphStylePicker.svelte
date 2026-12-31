@@ -16,670 +16,274 @@
  You should have received a copy of the GNU General Public License
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
+
 <script lang="ts">
-  import { _ } from 'svelte-i18n'
   import type { Editor } from '@tiptap/core'
-  import { onDestroy, onMount } from 'svelte'
-  import ContextMenu from '../../../contextMenu/ContextMenu.svelte'
-  import Layout from '../../../layout/layout'
-  import { GenericFormatingEditorCommands } from '../index'
+  import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
+  import ContextMenu from '../../../contextMenu/ContextMenu.svelte'
+  import { GenericFormatingEditorCommands as commands } from '../index'
 
-  let { layout = Layout.LAYOUT.COLUMN, displayFontSizePicker = true } = $props()
+  type StyleId =
+    'normal' | 'noSpacing' | 'heading1' | 'heading2' | 'heading3' | 'title' | 'subtitle' | 'quote'
 
-  type StyleTab = 'styles' | 'paragraph' | 'lists'
-  type StylePresetId =
-    'normal' | 'noSpacing' | 'title' | 'subtitle' | 'heading1' | 'heading2' | 'heading3' | 'quote'
-
-  type StylePreset = {
-    id: StylePresetId
-    label: string
-    preview: string
-    className: string
-    apply: () => void
-    isActive: () => boolean
-  }
-
-  let activeTab: StyleTab = 'styles'
-  let activeEditor: Editor | null = null
-  let currentStyleLabel = 'Normal'
-  let currentContextHint = 'Paragraph'
-  let inTable = false
-  let inList = false
-  let hasEditor = false
-  let lineSpacing = 1.15
-  let recentStyles: StylePresetId[] = []
-
-  let detachEditorListeners: (() => void) | null = null
-  let unsubscribeActiveEditor: (() => void) | null = null
-
-  function run(action: () => unknown) {
-    try {
-      action()
-      queueMicrotask(syncFromEditor)
-    } catch (error) {
-      console.error('[ParagraphStylePicker] action failed', error)
-    }
-  }
-
-  function detectCurrentStyle(): StylePresetId {
-    if (!activeEditor) return 'normal'
-    if (activeEditor.isActive('heading', { level: 1 })) return 'heading1'
-    if (activeEditor.isActive('heading', { level: 2 })) return 'heading2'
-    if (activeEditor.isActive('heading', { level: 3 })) return 'heading3'
-    if (activeEditor.isActive('blockquote')) return 'quote'
-    if (activeEditor.isActive('paragraph') && Math.abs(lineSpacing - 1) < 0.01) {
-      return 'noSpacing'
-    }
-    return 'normal'
-  }
-
-  function updateRecentStyles(id: StylePresetId) {
-    recentStyles = [id, ...recentStyles.filter((v) => v !== id)].slice(0, 4)
-  }
-
-  function applyStylePreset(id: StylePresetId) {
-    const preset = stylePresets.find((item) => item.id === id)
-    if (!preset) return
-    run(() => preset.apply())
-    updateRecentStyles(id)
-  }
-
-  function syncFromEditor() {
-    if (!activeEditor) {
-      hasEditor = false
-      currentStyleLabel = 'Normal'
-      currentContextHint = 'Paragraph'
-      inTable = false
-      inList = false
-      lineSpacing = 1.15
-      return
-    }
-
-    hasEditor = true
-    inTable =
-      activeEditor.isActive('table') ||
-      activeEditor.isActive('tableRow') ||
-      activeEditor.isActive('tableCell')
-    inList =
-      activeEditor.isActive('bulletList') ||
-      activeEditor.isActive('orderedList') ||
-      activeEditor.isActive('taskList')
-
-    const paraAttrs = activeEditor.getAttributes('paragraph') || {}
-    const headingAttrs = activeEditor.getAttributes('heading') || {}
-    const spacing = Number(paraAttrs?.lineSpacing ?? headingAttrs?.lineSpacing)
-    lineSpacing = Number.isFinite(spacing) ? spacing : 1.15
-
-    const current = detectCurrentStyle()
-    currentStyleLabel = stylePresets.find((item) => item.id === current)?.label ?? 'Normal'
-
-    if (inTable) {
-      currentContextHint = 'Table Context'
-      return
-    }
-    if (activeEditor.isActive('blockquote')) {
-      currentContextHint = 'Quote Block'
-      return
-    }
-    if (inList) {
-      currentContextHint = 'List Paragraph'
-      return
-    }
-    if (activeEditor.isActive('heading', { level: 1 })) {
-      currentContextHint = 'Heading 1'
-      return
-    }
-    if (activeEditor.isActive('heading', { level: 2 })) {
-      currentContextHint = 'Heading 2'
-      return
-    }
-    if (activeEditor.isActive('heading', { level: 3 })) {
-      currentContextHint = 'Heading 3'
-      return
-    }
-    currentContextHint = 'Paragraph'
-  }
-
-  function bindEditor(editor: Editor | null) {
-    if (detachEditorListeners) {
-      detachEditorListeners()
-      detachEditorListeners = null
-    }
-
-    activeEditor = editor
-
-    if (!editor) {
-      syncFromEditor()
-      return
-    }
-
-    const sync = () => syncFromEditor()
-    editor.on('selectionUpdate', sync)
-    editor.on('transaction', sync)
-    editor.on('focus', sync)
-    editor.on('blur', sync)
-
-    detachEditorListeners = () => {
-      editor.off('selectionUpdate', sync)
-      editor.off('transaction', sync)
-      editor.off('focus', sync)
-      editor.off('blur', sync)
-    }
-
-    sync()
-  }
-
-  onMount(() => {
-    unsubscribeActiveEditor = _$_wysiwygEditorsList.getActive().subscribe((entry) => {
-      bindEditor(entry?.editor ?? null)
-    })
-  })
-
-  onDestroy(() => {
-    if (unsubscribeActiveEditor) unsubscribeActiveEditor()
-    if (detachEditorListeners) detachEditorListeners()
-  })
-
-  const stylePresets: StylePreset[] = [
+  /** The styles, in the order of the gallery. */
+  const STYLES: { id: StyleId; label: string; apply: () => void }[] = [
     {
       id: 'normal',
       label: 'Normal',
-      preview: 'Standard body paragraph text.',
-      className: 'is-normal',
       apply: () => {
-        GenericFormatingEditorCommands.paragraph()
-        GenericFormatingEditorCommands.setLineSpacing(1.15)
-      },
-      isActive: () => Boolean(activeEditor?.isActive('paragraph'))
+        commands.paragraph()
+        commands.setLineSpacing(1.15)
+      }
     },
-    {
-      id: 'noSpacing',
-      label: 'No Spacing',
-      preview: 'Tight paragraph spacing for compact docs.',
-      className: 'is-no-spacing',
-      apply: () => {
-        GenericFormatingEditorCommands.paragraph()
-        GenericFormatingEditorCommands.setLineSpacing(1)
-        GenericFormatingEditorCommands.removeSpaceAfter()
-      },
-      isActive: () =>
-        Boolean(activeEditor?.isActive('paragraph')) && Math.abs(lineSpacing - 1) < 0.01
-    },
+    { id: 'heading1', label: 'Heading 1', apply: () => commands.heading(1) },
+    { id: 'heading2', label: 'Heading 2', apply: () => commands.heading(2) },
+    { id: 'heading3', label: 'Heading 3', apply: () => commands.heading(3) },
     {
       id: 'title',
       label: 'Title',
-      preview: 'Prominent top-level document title.',
-      className: 'is-title',
       apply: () => {
-        GenericFormatingEditorCommands.heading(1)
-        GenericFormatingEditorCommands.alignCenter()
-      },
-      isActive: () =>
-        Boolean(activeEditor?.isActive('heading', { level: 1 })) &&
-        Boolean(activeEditor?.isActive({ textAlign: 'center' }))
+        commands.heading(1)
+        commands.alignCenter()
+      }
     },
     {
       id: 'subtitle',
       label: 'Subtitle',
-      preview: 'Secondary title or contextual subtitle.',
-      className: 'is-subtitle',
       apply: () => {
-        GenericFormatingEditorCommands.heading(2)
-        GenericFormatingEditorCommands.alignCenter()
-      },
-      isActive: () =>
-        Boolean(activeEditor?.isActive('heading', { level: 2 })) &&
-        Boolean(activeEditor?.isActive({ textAlign: 'center' }))
+        commands.heading(2)
+        commands.alignCenter()
+      }
     },
+    { id: 'quote', label: 'Quote', apply: () => commands.blockquote() },
     {
-      id: 'heading1',
-      label: 'Heading 1',
-      preview: 'Primary section heading.',
-      className: 'is-heading-1',
-      apply: () => GenericFormatingEditorCommands.heading(1),
-      isActive: () => Boolean(activeEditor?.isActive('heading', { level: 1 }))
-    },
-    {
-      id: 'heading2',
-      label: 'Heading 2',
-      preview: 'Secondary section heading.',
-      className: 'is-heading-2',
-      apply: () => GenericFormatingEditorCommands.heading(2),
-      isActive: () => Boolean(activeEditor?.isActive('heading', { level: 2 }))
-    },
-    {
-      id: 'heading3',
-      label: 'Heading 3',
-      preview: 'Tertiary section heading.',
-      className: 'is-heading-3',
-      apply: () => GenericFormatingEditorCommands.heading(3),
-      isActive: () => Boolean(activeEditor?.isActive('heading', { level: 3 }))
-    },
-    {
-      id: 'quote',
-      label: 'Quote',
-      preview: 'Indented quote for references.',
-      className: 'is-quote',
-      apply: () => GenericFormatingEditorCommands.blockquote(),
-      isActive: () => Boolean(activeEditor?.isActive('blockquote'))
+      id: 'noSpacing',
+      label: 'No Spacing',
+      apply: () => {
+        commands.paragraph()
+        commands.setLineSpacing(1)
+        commands.removeSpaceAfter()
+      }
     }
   ]
+  const SHOWN = 4
 
-  const quickStyleIds: StylePresetId[] = ['normal', 'heading1', 'heading2', 'quote']
+  let _editor = $state.raw<Editor | null>(null)
+  let _current = $state<StyleId>('normal')
+  let _first = $state(0)
+  let _menu = $state<ContextMenu>()
 
-  let quickStyles = $derived(
-    quickStyleIds
-      .map((id) => stylePresets.find((item) => item.id === id))
-      .filter(Boolean) as StylePreset[]
-  )
+  const _shown = $derived(STYLES.slice(_first, _first + SHOWN))
 
-  let recentStyleObjects = $derived(
-    recentStyles
-      .map((id) => stylePresets.find((item) => item.id === id))
-      .filter(Boolean) as StylePreset[]
-  )
+  function styleOf(editor: Editor): StyleId {
+    const isCentered = editor.isActive({ textAlign: 'center' })
+    if (editor.isActive('heading', { level: 1 })) return isCentered ? 'title' : 'heading1'
+    if (editor.isActive('heading', { level: 2 })) return isCentered ? 'subtitle' : 'heading2'
+    if (editor.isActive('heading', { level: 3 })) return 'heading3'
+    if (editor.isActive('blockquote')) return 'quote'
+    return Number(editor.getAttributes('paragraph')?.lineSpacing) === 1 ? 'noSpacing' : 'normal'
+  }
+
+  onMount(() => {
+    let release = (): void => {}
+    const stop = _$_wysiwygEditorsList.getActive().subscribe((entry) => {
+      const editor = (entry?.editor as Editor | undefined) ?? null
+      if (editor === _editor) return
+      release()
+      _editor = editor
+      if (!editor) return
+      const sync = (): void => {
+        const next = styleOf(editor)
+        if (next === _current) return
+        _current = next
+        // The style of the text is in view, as in Word.
+        const index = STYLES.findIndex(({ id }) => id === next)
+        if (index < _first || index >= _first + SHOWN) _first = Math.floor(index / SHOWN) * SHOWN
+      }
+      sync()
+      editor.on('transaction', sync)
+      release = () => editor.off('transaction', sync)
+    })
+    return () => {
+      stop()
+      release()
+    }
+  })
 </script>
 
-<div class="adobe-style-orchestrator style-picker">
-  <div class="adobe-toolbar-group" role="toolbar">
-    <!-- <div class="quick-access">
-      {#each quickStyles as preset (preset.id)}
-        <button
-          type="button"
-          class="adobe-tool-btn"
-          class:is-active={preset.isActive()}
-          on:click={() => applyStylePreset(preset.id)}
-          disabled={!hasEditor}
-        >
-          <span class="btn-label {preset.className}">{preset.label}</span>
-        </button>
-      {/each}
-    </div> -->
+{#snippet sample(style: (typeof STYLES)[number], run: () => void)}
+  <button
+    type="button"
+    class="sample"
+    class:on={_editor && _current === style.id}
+    disabled={!_editor}
+    title={$_(style.label)}
+    onclick={run}
+  >
+    <span class="text {style.id}">AaBbCc</span>
+    <span class="name">{$_(style.label)}</span>
+  </button>
+{/snippet}
 
-    <div class="adobe-ribbon-strip">
-      <div class="quick-access-viewport">
-        {#each quickStyles as preset (preset.id)}
-          <button
-            type="button"
-            class="ribbon-tab"
-            class:is-active={preset.isActive()}
-            on:click={() => applyStylePreset(preset.id)}
-            disabled={!hasEditor}
-          >
-            <div class="micro-preview {preset.className}" aria-hidden="true">
-              <span class="line"></span>
-              <span class="line"></span>
-              <span class="line"></span>
-            </div>
-
-            <span class="tab-label {preset.className}">{preset.label}</span>
-
-            {#if preset.isActive()}
-              <div class="active-bar"></div>
-            {/if}
-          </button>
-        {/each}
-      </div>
-
-      <div class="v-divider"></div>
-    </div>
-
-    <ContextMenu __placement="bottom-start" __offset={[0, 10]}>
-      <button
-        type="button"
-        class="adobe-dropdown-trigger"
-        class:is-active={!['Normal'].includes(currentStyleLabel)}
-        disabled={!hasEditor}
-      >
-        <div class="trigger-content">
-          <span class="eyebrow">{currentContextHint}</span>
-          <span class="current-val">{currentStyleLabel}</span>
-        </div>
-        <i class="ph-bold ph-caret-down"></i>
+<div class="gallery" role="toolbar" aria-label={$_('Styles')}>
+  {#each _shown as style (style.id)}{@render sample(style, style.apply)}{/each}
+  <div class="arrows">
+    <button
+      type="button"
+      aria-label={$_('Previous styles')}
+      disabled={_first === 0}
+      onclick={() => (_first -= SHOWN)}
+    >
+      <i class="ph-bold ph-caret-up"></i>
+    </button>
+    <button
+      type="button"
+      aria-label={$_('Next styles')}
+      disabled={_first + SHOWN >= STYLES.length}
+      onclick={() => (_first += SHOWN)}
+    >
+      <i class="ph-bold ph-caret-down"></i>
+    </button>
+    <ContextMenu bind:this={_menu} __placement="bottom-end" __disabled={!_editor}>
+      <button type="button" aria-label={$_('More styles')} disabled={!_editor}>
+        <i class="ph-bold ph-caret-double-down"></i>
       </button>
-
-      <div slot="content" class="adobe-style-pane no-scrollbar">
-        <header class="pane-header">
-          <div class="title-stack">
-            <span class="main-title">{$_('TYPOGRAPHY ORCHESTRATOR')}</span>
-            <span class="sub-title">{$_('Manage structural and local formatting')}</span>
+      <svelte:fragment slot="content">
+        <div class="menu-panel all">
+          <div class="grid">
+            {#each STYLES as style (style.id)}
+              {@render sample(style, () => {
+                _menu?.close()
+                style.apply()
+              })}
+            {/each}
           </div>
+          <div class="menu-line"></div>
           <button
             type="button"
-            class="action-icon-btn"
-            title={$_('Clear all direct styling')}
-            on:click={() => run(() => GenericFormatingEditorCommands.clearFormatting())}
+            class="menu-row"
+            onclick={() => {
+              _menu?.close()
+              commands.clearFormatting()
+            }}
           >
-            <i class="ph-bold ph-broom"></i>
+            <span class="menu-icon"><i class="ph-light ph-eraser"></i></span>
+            <span class="menu-text">{$_('Clear Formatting')}</span>
           </button>
-        </header>
-
-        <nav class="adobe-tabs">
-          {#each ['styles', 'paragraph', 'lists'] as tab}
-            <button class:is-active={activeTab === tab} on:click={() => (activeTab = tab)}>
-              {tab.toUpperCase()}
-            </button>
-          {/each}
-        </nav>
-
-        <div class="pane-content">
-          {#if activeTab === 'styles'}
-            <div class="section">
-              <span class="section-label">{$_('SYSTEM_PRESETS')}</span>
-              <div class="styles-grid">
-                {#each stylePresets as preset (preset.id)}
-                  <button
-                    type="button"
-                    class="style-card"
-                    class:is-active={preset.isActive()}
-                    on:click={() => applyStylePreset(preset.id)}
-                  >
-                    <div class="card-identity">
-                      <span class="card-title {preset.className}">{preset.label}</span>
-                      <i class="ph-bold ph-check-circle active-indicator"></i>
-                    </div>
-                    <span class="card-desc">{preset.preview}</span>
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {/if}
-
-          {#if activeTab === 'paragraph'}
-            <div class="section">
-              <span class="section-label">{$_('ALIGNMENT_&_SPACING')}</span>
-              <div class="adobe-grid-4">
-                {#each ['left', 'center', 'right', 'justify'] as align}
-                  <button
-                    class:is-active={activeEditor?.isActive({ textAlign: align })}
-                    on:click={() =>
-                      run(() =>
-                        (GenericFormatingEditorCommands as any)[
-                          `align${align.charAt(0).toUpperCase() + align.slice(1)}`
-                        ]()
-                      )}
-                  >
-                    <i class="ph-bold ph-text-align-{align}"></i>
-                  </button>
-                {/each}
-              </div>
-
-              <div class="spacing-strip mt-4">
-                {#each [1, 1.15, 1.5, 2] as spacing}
-                  <button
-                    class:is-active={Math.abs(lineSpacing - spacing) < 0.01}
-                    on:click={() =>
-                      run(() => GenericFormatingEditorCommands.setLineSpacing(spacing))}
-                  >
-                    {spacing}x
-                  </button>
-                {/each}
-              </div>
-            </div>
-
-            <div class="section border-t pt-4">
-              <div class="adobe-grid-2">
-                <button on:click={() => run(() => GenericFormatingEditorCommands.indent())}>
-                  <i class="ph-bold ph-text-indent"></i>{$_('INDENT')}
-                </button>
-                <button on:click={() => run(() => GenericFormatingEditorCommands.outdent())}>
-                  <i class="ph-bold ph-text-outdent"></i>{$_('OUTDENT')}
-                </button>
-              </div>
-            </div>
-          {/if}
-
-          {#if activeTab === 'lists'}
-            <div class="section">
-              <span class="section-label">{$_('STRUCTURAL_BLOCKS')}</span>
-              <div class="adobe-grid-2">
-                <button
-                  on:click={() => run(() => GenericFormatingEditorCommands.bulletList())}
-                  class:is-active={activeEditor?.isActive('bulletList')}
-                >
-                  <i class="ph-bold ph-list-bullets"></i>{$_('BULLETS')}
-                </button>
-                <button
-                  on:click={() => run(() => GenericFormatingEditorCommands.orderedList())}
-                  class:is-active={activeEditor?.isActive('orderedList')}
-                >
-                  <i class="ph-bold ph-list-numbers"></i>{$_('NUMBERED')}
-                </button>
-                <button
-                  on:click={() => run(() => GenericFormatingEditorCommands.taskList())}
-                  class:is-active={activeEditor?.isActive('taskList')}
-                >
-                  <i class="ph-bold ph-list-checks"></i>{$_('CHECKLIST')}
-                </button>
-                <button
-                  on:click={() => run(() => GenericFormatingEditorCommands.blockquote())}
-                  class:is-active={activeEditor?.isActive('blockquote')}
-                >
-                  <i class="ph-bold ph-quotes"></i>{$_('BLOCKQUOTE')}
-                </button>
-              </div>
-            </div>
-
-            {#if inTable}
-              <div class="section highlight-box">
-                <span class="section-label text-[var(--accent-text)]">
-                  {$_('TABLE_CONTEXT_ACTIVE')}
-                </span>
-                <div class="adobe-grid-2 mt-2">
-                  <button on:click={() => run(() => GenericFormatingEditorCommands.addRowAfter())}>
-                    <i class="ph-bold ph-rows"></i>{$_('+ROW')}
-                  </button>
-                  <button
-                    on:click={() => run(() => GenericFormatingEditorCommands.addColumnAfter())}
-                  >
-                    <i class="ph-bold ph-columns"></i>{$_('+COL')}
-                  </button>
-                </div>
-              </div>
-            {/if}
-          {/if}
         </div>
-      </div>
+      </svelte:fragment>
     </ContextMenu>
   </div>
 </div>
 
-<style lang="postcss">
-  /* --- Adobe Spectrum 2 Fundamentals --- */
-  .adobe-style-orchestrator {
-    @apply flex items-center bg-[var(--color-base-200)] p-1 rd-[6px] border border-[var(--color-base-300)] shadow-inner;
+<style>
+  .gallery {
+    display: flex;
+    height: 54px;
+    padding: 1px;
+    border: 1px solid var(--rb-line);
+    border-radius: 4px;
+    background: var(--color-base-100);
   }
-
-  .adobe-toolbar-group {
-    @apply flex items-center gap-1;
+  .sample {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    width: 78px;
+    height: 50px;
+    padding: 3px 4px 4px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: var(--color-base-content);
+    cursor: default;
   }
-
-  /* --- Tool Buttons --- */
-  .adobe-tool-btn {
-    @apply h-8 px-3 rd-[4px] flex items-center bg-transparent text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] 
-           hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:text-[var(--color-base-content)] transition-all text-[11px] font-700 uppercase tracking-widest;
+  .sample:hover:enabled {
+    background: var(--rb-hover);
   }
-  .adobe-tool-btn.is-active {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-primary)] border-b-2 border-[var(--color-primary)] rd-b-0;
+  .sample.on {
+    border-color: var(--color-primary);
   }
-
-  /* --- Dropdown Trigger --- */
-  .adobe-dropdown-trigger {
-    @apply h-9 px-3 rd-[4px] bg-[var(--color-base-200)] border border-[var(--color-base-300)] flex items-center gap-4
-           min-w-[140px] text-left transition-all hover:border-[color-mix(in_srgb,var(--color-primary)_40%,transparent)];
+  .sample:disabled {
+    opacity: 0.4;
   }
-  .trigger-content {
-    @apply flex flex-col flex-1;
+  .text {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
   }
-  .eyebrow {
-    @apply text-[8px] font-900 text-[var(--color-primary)] tracking-[0.2em] uppercase;
+  .heading1,
+  .title {
+    font-size: 16px;
+    font-weight: 700;
   }
-  .current-val {
-    @apply text-[11px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
+  .heading2 {
+    font-size: 15px;
+    font-weight: 700;
   }
-
-  /* --- Advanced Style Pane --- */
-  .adobe-style-pane {
-    @apply w-[340px] bg-[var(--color-base-100)] border border-[var(--color-base-300)] rd-[4px] shadow-[0_24px_48px_rgba(0,0,0,0.6)]
-           overflow-hidden flex flex-col;
+  .heading3 {
+    font-size: 14px;
+    font-weight: 700;
   }
-
-  .pane-header {
-    @apply flex items-center justify-between p-4 bg-[var(--color-base-200)] border-b border-[var(--color-base-300)];
+  .title {
+    letter-spacing: -0.03em;
   }
-  .main-title {
-    @apply text-[10px] font-900 tracking-[0.2em] text-[var(--color-primary)] block;
+  .subtitle {
+    font-size: 15px;
+    opacity: 0.7;
   }
-  .sub-title {
-    @apply text-[10px] text-[var(--muted)] block mt-0.5;
-  }
-
-  /* --- Adobe Mechanical Tabs --- */
-  .adobe-tabs {
-    @apply flex p-1 bg-[var(--color-base-200)] border-b border-[var(--color-base-300)];
-  }
-  .adobe-tabs button {
-    @apply flex-1 py-1.5 text-[9px] font-900 tracking-widest text-[var(--muted)] rd-[3px] transition-all;
-  }
-  .adobe-tabs button.is-active {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)] shadow-lg;
-  }
-
-  /* --- Sections & Cards --- */
-  .pane-content {
-    @apply p-4 max-h-[480px] overflow-y-auto;
-  }
-  .section-label {
-    @apply text-[9px] font-900 text-[var(--muted)] tracking-widest block mb-3;
-  }
-
-  .style-card {
-    @apply w-full p-3 mb-1 rd-[4px] border border-[var(--color-base-300)] bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] 
-           text-left transition-all hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
-  }
-  .style-card.is-active {
-    @apply border-[color-mix(in_srgb,var(--color-primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)];
-  }
-  .card-identity {
-    @apply flex justify-between items-center;
-  }
-  .card-title {
-    @apply text-[12px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)];
-  }
-  .card-desc {
-    @apply text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] block mt-1 leading-relaxed;
-  }
-  .active-indicator {
-    @apply opacity-0 text-[var(--color-primary)];
-  }
-  .is-active .active-indicator {
-    @apply opacity-100;
-  }
-
-  /* --- Grids --- */
-  .adobe-grid-4 {
-    @apply grid grid-cols-4 gap-px bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--color-base-300)] rd-[4px] overflow-hidden;
-  }
-  .adobe-grid-4 button {
-    @apply h-10 bg-[var(--color-base-100)] text-[var(--muted)] hover:text-[var(--color-base-content)] transition-all;
-  }
-  .adobe-grid-4 button.is-active {
-    @apply text-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)];
-  }
-
-  .adobe-grid-2 {
-    @apply grid grid-cols-2 gap-2;
-  }
-  .adobe-grid-2 button {
-    @apply h-9 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] border border-[var(--color-base-300)] rd-[4px] text-[10px] font-800 
-           tracking-widest flex items-center justify-center gap-2 text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[var(--color-base-content)];
-  }
-
-  .highlight-box {
-    @apply mt-4 p-3 bg-[color-mix(in_srgb,var(--color-primary)_5%,transparent)] rd-[4px] border border-[color-mix(in_srgb,var(--color-primary)_10%,transparent)];
-  }
-
-  /* Preset Styles (Typography Preview) */
-  .is-title {
-    @apply text-[16px] font-900 tracking-tighter;
-  }
-  .is-heading-1 {
-    @apply text-[14px] font-800;
-  }
-  .is-quote {
-    @apply border-l-2 border-[var(--color-primary)] pl-2 italic;
-  }
-
-  /* --- Ribbon Container --- */
-  .adobe-ribbon-strip {
-    @apply flex items-center h-full max-h-12 overflow-hidden;
-  }
-
-  .quick-access-viewport {
-    @apply flex items-center h-full gap-0.5;
-  }
-
-  /* --- The Ribbon Tab --- */
-  .ribbon-tab {
-    @apply relative flex flex-col items-center justify-center px-3 h-full 
-           min-w-[70px] bg-transparent transition-all duration-150
-           hover:bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] disabled:opacity-30;
-  }
-
-  /* Adobe Spectrum 2 Active State */
-  .ribbon-tab.is-active {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_6%,transparent)];
-  }
-
-  .tab-label {
-    @apply text-[10px] font-800 tracking-tight text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] uppercase 
-           whitespace-nowrap transition-colors mt-0.5;
-  }
-
-  .is-active .tab-label {
-    @apply text-[var(--color-primary)];
-  }
-
-  /* --- Micro-Preview Icon (Innovative Idea) --- */
-  /* This gives the user a visual "shape" of the paragraph without reading */
-  .micro-preview {
-    @apply flex flex-col gap-0.5 w-4 opacity-30 group-hover:opacity-60;
-  }
-  .line {
-    @apply h-[1.5px] w-full bg-current rd-full;
-  }
-
-  /* Style-specific glyph adjustments */
-  .micro-preview.is-heading-1 .line:first-child {
-    @apply h-[3px] w-3/4;
-  }
-  .micro-preview.is-quote .line {
-    @apply ml-1 w-3;
-  }
-  .micro-preview.is-title .line:first-child {
-    @apply h-[4px] w-full;
-  }
-
-  /* --- The Teal Indicator Bar --- */
-  .active-bar {
-    @apply absolute bottom-0 left-1 right-1 h-[2px] bg-[var(--color-primary)] 
-           shadow-[0_0_8px_color-mix(in_srgb,var(--accent)_35%,transparent)] rd-t-1px;
-  }
-
-  /* --- Technical Dividers --- */
-  .v-divider {
-    @apply w-px h-6 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-2;
-  }
-
-  /* CSS overrides for the labels to keep them small in ribbon */
-  :global(.tab-label.is-title) {
-    font-weight: 900;
-  }
-  :global(.tab-label.is-heading-1) {
-    font-weight: 800;
-  }
-  :global(.tab-label.is-quote) {
+  .quote {
     font-style: italic;
+  }
+  .name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .arrows {
+    display: grid;
+    grid-template-rows: repeat(3, 1fr);
+    width: 16px;
+    margin-left: 1px;
+    border-left: 1px solid var(--rb-line);
+  }
+  .arrows > :global(span) {
+    display: grid;
+  }
+  .arrows button {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-base-content);
+    font-size: 8px;
+  }
+  .arrows button:hover:enabled {
+    background: var(--rb-hover);
+  }
+  .arrows button:disabled {
+    opacity: 0.35;
+  }
+  .all {
+    padding: 6px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 2px;
   }
 </style>

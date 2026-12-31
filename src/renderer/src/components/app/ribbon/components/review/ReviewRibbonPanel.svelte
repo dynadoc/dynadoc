@@ -2,6 +2,7 @@
   import { _ } from 'svelte-i18n'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import { GenericFormatingEditorCommands } from '../../../../common/actions/formatting'
+  import ContextMenu from '../../../../common/contextMenu/ContextMenu.svelte'
   import { untrack } from 'svelte' // Import untrack
 
   let reviewEnabled = $state(false)
@@ -53,8 +54,7 @@
     const nextFilterModes = settings.filterModes ?? []
     const nextAvailableReviewers = GenericFormatingEditorCommands.listReviewAuthors()
     const nextReviewEnabled = !!editor?.storage?.review?.enabled
-    const nextReviewerName =
-      editor?.storage?.review?.author || settings.reviewerName || 'Editor'
+    const nextReviewerName = editor?.storage?.review?.author || settings.reviewerName || 'Editor'
     const authorsLabel =
       nextFilterAuthors.length === 0 ? $_('All reviewers') : nextFilterAuthors.join(', ')
     const modesLabel =
@@ -136,60 +136,56 @@
       <i class="ph-light ph-user"></i>
       <span class="review-chip-label">{reviewerName || $_('Reviewer')}</span>
     </button>
-    <button
-      class="review-chip"
-      class:active={filtersOpen}
-      title={filterSummary}
-      onclick={() => (filtersOpen = !filtersOpen)}
-    >
-      <i class="ph-light ph-funnel"></i>
-      <span>{$_('Filters')}</span>
-    </button>
-  </div>
-
-  {#if filtersOpen}
-    <div class="review-filters">
-      <div class="review-filter-block">
-        <div class="review-filter-title">{$_('Reviewers')}</div>
-        {#if availableReviewers.length === 0}
-          <div class="review-filter-empty">{$_('No reviewers found')}</div>
-        {:else}
-          {#each availableReviewers as reviewer (reviewer)}
+    <ContextMenu bind:isOpen={filtersOpen} __placement="bottom-end">
+      <button class="review-chip" class:active={filtersOpen} title={filterSummary}>
+        <i class="ph-light ph-funnel"></i>
+        <span>{$_('Filters')}</span>
+      </button>
+      <svelte:fragment slot="content">
+        <div class="review-filters">
+          <div class="review-filter-block">
+            <div class="review-filter-title">{$_('Reviewers')}</div>
+            {#if availableReviewers.length === 0}
+              <div class="review-filter-empty">{$_('No reviewers found')}</div>
+            {:else}
+              {#each availableReviewers as reviewer (reviewer)}
+                <label class="review-filter-item">
+                  <input
+                    type="checkbox"
+                    checked={filterAuthors.includes(reviewer)}
+                    onchange={() => toggleAuthor(reviewer)}
+                  />
+                  <span>{reviewer}</span>
+                </label>
+              {/each}
+            {/if}
+          </div>
+          <div class="review-filter-block">
+            <div class="review-filter-title">{$_('Change types')}</div>
             <label class="review-filter-item">
               <input
                 type="checkbox"
-                checked={filterAuthors.includes(reviewer)}
-                onchange={() => toggleAuthor(reviewer)}
+                checked={filterModes.includes('insert')}
+                onchange={() => toggleMode('insert')}
               />
-              <span>{reviewer}</span>
+              <span>{$_('Insertions')}</span>
             </label>
-          {/each}
-        {/if}
-      </div>
-      <div class="review-filter-block">
-        <div class="review-filter-title">{$_('Change types')}</div>
-        <label class="review-filter-item">
-          <input
-            type="checkbox"
-            checked={filterModes.includes('insert')}
-            onchange={() => toggleMode('insert')}
-          />
-          <span>{$_('Insertions')}</span>
-        </label>
-        <label class="review-filter-item">
-          <input
-            type="checkbox"
-            checked={filterModes.includes('delete')}
-            onchange={() => toggleMode('delete')}
-          />
-          <span>{$_('Deletions')}</span>
-        </label>
-      </div>
-      <div class="review-filter-actions">
-        <button class="review-btn" onclick={clearFilters}>{$_('Clear Filters')}</button>
-      </div>
-    </div>
-  {/if}
+            <label class="review-filter-item">
+              <input
+                type="checkbox"
+                checked={filterModes.includes('delete')}
+                onchange={() => toggleMode('delete')}
+              />
+              <span>{$_('Deletions')}</span>
+            </label>
+          </div>
+          <div class="review-filter-actions">
+            <button class="review-btn" onclick={clearFilters}>{$_('Clear Filters')}</button>
+          </div>
+        </div>
+      </svelte:fragment>
+    </ContextMenu>
+  </div>
 
   <div class="review-row">
     <span class="review-stat review-stat-ins" title={$_('Insertions')}>
@@ -218,11 +214,9 @@
 
 <style lang="postcss">
   .review-ribbon-panel {
-    @apply relative flex flex-col gap-2 px-3 py-2 border rounded-lg;
+    @apply flex flex-col gap-1 px-1;
     min-width: 232px;
     align-self: center;
-    background: var(--field);
-    border-color: var(--line);
   }
   .review-row {
     @apply flex items-center gap-2;
@@ -238,11 +232,13 @@
     @apply toggle toggle-primary toggle-xs;
   }
   .review-chip {
-    @apply flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md border;
+    @apply flex items-center gap-1.5 text-[11px] px-2 h-6 rounded border;
     color: var(--text);
     border-color: var(--line);
     background: var(--ribbon);
-    transition: border-color 0.12s, color 0.12s;
+    transition:
+      border-color 0.12s,
+      color 0.12s;
   }
   .review-chip:hover {
     border-color: var(--accent);
@@ -256,8 +252,7 @@
     max-width: 90px;
   }
   .review-filters {
-    @apply absolute left-0 z-40 flex flex-col gap-2 border rounded-md p-3;
-    top: calc(100% + 6px);
+    @apply flex flex-col gap-2 border rounded-md p-3;
     min-width: 220px;
     background: var(--panel);
     border-color: var(--line);
@@ -293,11 +288,13 @@
     background: color-mix(in srgb, #d6492f 12%, transparent);
   }
   .review-btn {
-    @apply flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-md border;
+    @apply flex items-center gap-1 text-[11px] px-2 h-6 rounded border;
     color: var(--text);
     border-color: var(--line);
     background: var(--ribbon);
-    transition: border-color 0.12s, background 0.12s;
+    transition:
+      border-color 0.12s,
+      background 0.12s;
   }
   .review-btn:hover {
     border-color: var(--accent);

@@ -102,7 +102,8 @@ export const _$_ribbonActiveTab = createUiPersistedStore<keyof typeof RibbonType
 )
 
 export type RibbonDisplayPreferences = {
-  showGroupNames: boolean
+  /** Names under the groups, as Word has. WPS has none. */
+  groupNames: boolean
   centerButtons: boolean
   autoCollapse: boolean
 }
@@ -110,7 +111,7 @@ export type RibbonDisplayPreferences = {
 export const _$_ribbonDisplayPreferences = createUiPersistedStore<RibbonDisplayPreferences>(
   ui('ribbonDisplayPreferences'),
   {
-    showGroupNames: true,
+    groupNames: false,
     centerButtons: true,
     autoCollapse: false
   }

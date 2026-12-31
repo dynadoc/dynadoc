@@ -1,6 +1,10 @@
 <script lang="ts">
   const _ = (key: string) => key
 
+  import { _ as translate } from 'svelte-i18n'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
+  import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import Layout from '../../../../common/layout/layout'
   import {
     GenericFormatingEditorCommands,
@@ -50,29 +54,37 @@
   }
 
   const stylePresets = [
-    { id: 'plain', label: _('Plain'), accent: '#e5e7eb', fill: '#111827' },
-    { id: 'blue', label: _('Blue'), accent: '#60a5fa', fill: '#0b1220' },
-    { id: 'red', label: _('Red'), accent: '#f87171', fill: '#1f0a12' },
-    { id: 'green', label: _('Green'), accent: '#34d399', fill: '#0c1f1a' },
-    { id: 'purple', label: _('Purple'), accent: '#a78bfa', fill: '#160d24' },
-    { id: 'teal', label: _('Teal'), accent: '#22d3ee', fill: '#0b1620' },
-    { id: 'orange', label: _('Orange'), accent: '#fb923c', fill: '#221209' },
-    { id: 'mono', label: _('Mono'), accent: '#94a3b8', fill: '#0f172a' }
+    { id: 'plain', label: _('Plain'), accent: '#e5e7eb' },
+    { id: 'blue', label: _('Blue'), accent: '#60a5fa' },
+    { id: 'red', label: _('Red'), accent: '#f87171' },
+    { id: 'green', label: _('Green'), accent: '#34d399' },
+    { id: 'purple', label: _('Purple'), accent: '#a78bfa' },
+    { id: 'teal', label: _('Teal'), accent: '#22d3ee' },
+    { id: 'orange', label: _('Orange'), accent: '#fb923c' },
+    { id: 'mono', label: _('Mono'), accent: '#94a3b8' }
   ]
 
-  let tableOptions = $state({
-    headerRow: true,
-    bandedRows: true,
-    firstColumn: false,
-    totalRow: false,
-    bandedColumns: false,
-    lastColumn: false
-  })
+  const OPTIONS = [
+    ['headerRow', 'First Row'],
+    ['firstColumn', 'First Column'],
+    ['totalRow', 'Last Row'],
+    ['lastColumn', 'Last Column'],
+    ['bandedRows', 'Banded Rows'],
+    ['bandedColumns', 'Banded Columns']
+  ]
 
-  const toggleOption = (key: keyof typeof tableOptions) => {
-    tableOptions[key] = !tableOptions[key]
-    GenericFormatingEditorCommands.setTableStyleOption(key, tableOptions[key])
-  }
+  // What is ticked is what the table at the caret has.
+  let _style = $state.raw(GenericFormatingEditorCommands.getTableStyle())
+  const activeEditor = _$_wysiwygEditorsList.getActive()
+  $effect(() => {
+    const editor = $activeEditor?.editor
+    if (!editor) return undefined
+    const look = (): void => {
+      _style = GenericFormatingEditorCommands.getTableStyle()
+    }
+    editor.on('transaction', look)
+    return () => editor.off('transaction', look)
+  })
 
   const sections: RibbonSection[] = [
     {
@@ -90,219 +102,65 @@
   ]
 </script>
 
-<div class="editor-table-style">
-  <div class="editor-ribbon">
-    <div class="editor-section editor-options">
-      <div class="editor-option-grid">
-        <label class="editor-check">
+<RibbonScroller>
+  <RibbonGroup>
+    <div class="rb-fields">
+      {#each OPTIONS as [option, name] (option)}
+        <label>
           <input
             type="checkbox"
-            bind:checked={tableOptions.headerRow}
-            on:change={() => toggleOption('headerRow')}
+            checked={!!_style?.[option]}
+            on:change={(event) =>
+              GenericFormatingEditorCommands.setTableStyleOption(
+                option,
+                event.currentTarget.checked
+              )}
           />
-          <span>{_('First Row')}</span>
+          <span>{$translate(name)}</span>
         </label>
-        <label class="editor-check">
-          <input
-            type="checkbox"
-            bind:checked={tableOptions.totalRow}
-            on:change={() => toggleOption('totalRow')}
-          />
-          <span>{_('Last Row')}</span>
-        </label>
-        <label class="editor-check">
-          <input
-            type="checkbox"
-            bind:checked={tableOptions.bandedRows}
-            on:change={() => toggleOption('bandedRows')}
-          />
-          <span>{_('Banded Rows')}</span>
-        </label>
-        <label class="editor-check">
-          <input
-            type="checkbox"
-            bind:checked={tableOptions.bandedColumns}
-            on:change={() => toggleOption('bandedColumns')}
-          />
-          <span>{_('Banded Columns')}</span>
-        </label>
-        <label class="editor-check">
-          <input
-            type="checkbox"
-            bind:checked={tableOptions.firstColumn}
-            on:change={() => toggleOption('firstColumn')}
-          />
-          <span>{_('First Column')}</span>
-        </label>
-        <label class="editor-check">
-          <input
-            type="checkbox"
-            bind:checked={tableOptions.lastColumn}
-            on:change={() => toggleOption('lastColumn')}
-          />
-          <span>{_('Last Column')}</span>
-        </label>
-      </div>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    <div class="editor-section editor-style-gallery">
-      <div class="editor-style-strip">
-        {#each stylePresets as preset}
-          <button
-            class="editor-style-card"
-            style={`--accent:${preset.accent}; --fill:${preset.fill};`}
-            title={preset.label}
-            on:click={() => GenericFormatingEditorCommands.setTableStylePreset(preset.id)}
-          >
-            <div class="editor-style-grid">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </button>
-        {/each}
-      </div>
-      <button class="editor-style-more">▾</button>
+  </RibbonGroup>
+  <RibbonGroup>
+    <div class="rb-gallery">
+      {#each stylePresets as preset (preset.id)}
+        <button
+          type="button"
+          class:active={(_style?.stylePreset ?? 'plain') === preset.id}
+          style:--sample={preset.accent}
+          title={$translate(preset.label)}
+          aria-label={$translate(preset.label)}
+          on:click={() => GenericFormatingEditorCommands.setTableStylePreset(preset.id)}
+        >
+          <span class="table-sample">
+            {#each { length: 12 }}<span></span>{/each}
+          </span>
+        </button>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#each section.items as item}
-          <div class="editor-item">
-            <svelte:component this={item.component} {...item.props} {compact} />
-          </div>
-        {/each}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
+  </RibbonGroup>
+  {#each sections as section (section.id)}
+    <RibbonGroup items={section.items} {compact} />
+  {/each}
+</RibbonScroller>
 
 <style>
-  .editor-table-style {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-style-gallery {
-    flex: 1 1 auto;
-  }
-
-  .editor-options {
-    min-width: 260px;
-  }
-
-  .editor-option-grid {
+  .table-sample {
     display: grid;
-    grid-template-columns: repeat(3, auto);
-    column-gap: 16px;
-    row-gap: 6px;
-    font-size: 11px;
-    color: var(--text);
+    grid-template-columns: repeat(3, 15px);
+    border: solid var(--sample);
+    border-width: 1px 0 0 1px;
   }
-
-  .editor-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
+  .table-sample span {
+    height: 9px;
+    border: solid var(--sample);
+    border-width: 0 1px 1px 0;
+    background: #fff;
   }
-
-  .editor-check input {
-    width: 14px;
-    height: 14px;
+  .table-sample span:nth-child(-n + 3) {
+    background: var(--sample);
   }
-
-  .editor-style-strip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-style-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 48px;
-    padding: 4px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    transition:
-      border-color 0.2s ease,
-      background 0.2s ease;
-  }
-
-  .editor-style-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-
-  .editor-style-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-  }
-
-  .editor-style-grid span {
-    display: block;
-    height: 6px;
-    background: color-mix(in srgb, var(--fill) 60%, #111827);
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-
-  .editor-style-grid span:nth-child(1),
-  .editor-style-grid span:nth-child(2),
-  .editor-style-grid span:nth-child(3) {
-    background: var(--accent);
-  }
-
-  .editor-style-more {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 4px 6px;
-    font-size: 12px;
-    color: var(--text);
-    background: color-mix(in srgb, var(--text) 4%, transparent);
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
+  .table-sample span:nth-child(n + 7):nth-child(-n + 9) {
+    background: color-mix(in srgb, var(--sample) 22%, #fff);
   }
 </style>

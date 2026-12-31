@@ -2780,6 +2780,8 @@ function promptNumberInput(
   })
 }
 
+const isNoColor = (color?: string | null): boolean => !color || color === 'transparent'
+
 function applySheetFormat(attr: string, value: any): boolean {
   const methods = getActiveSheetMethods()
   if (!methods) return false
@@ -3604,6 +3606,11 @@ export const EditorTableCommands = {
     })
     return true
   },
+  /** The table the caret is in, as it is styled. */
+  getTableStyle: (): Record<string, any> | null => {
+    const editor = getActiveEditorInstance()
+    return (editor && findTableAtSelection(editor)?.node.attrs) || null
+  },
   setTableStylePreset: (preset: string) => updateTableAttrs({ stylePreset: preset }),
   toggleTableStyleOption: (option: string) => {
     const editor = getActiveEditorInstance()
@@ -3630,6 +3637,7 @@ export const EditorTableCommands = {
       bandedRows: false,
       bandedColumns: false,
       borderColor: null,
+      borderWidth: null,
       shadingColor: null
     }),
   repeatHeaderRows: () => executeEditorCommand('toggleHeaderRow'),
@@ -4077,6 +4085,20 @@ const EditorFormattingCommands = {
     root.classList.remove('view-print', 'view-outline', 'view-web')
     root.classList.add(`view-${mode}`)
     return true
+  },
+  /** Back to the text, as it was selected. */
+  focusEditor: () => getActiveEditorInstance()?.commands.focus() ?? false,
+  startPresentation: (from: 'start' | 'current') =>
+    getActiveEditorInstance()?.commands.startPresentation(from) ?? false,
+  /** What the View tab has to show as switched on for the document in front. */
+  getViewOptions: () => {
+    const editor = getActiveEditorInstance()
+    const root = getEditorContainerRoot(editor)
+    return {
+      ruler: !!root?.classList.contains('view-ruler'),
+      gridlines: !!root?.classList.contains('view-gridlines'),
+      tableGridlines: !!editor?.view?.dom.classList.contains('table-gridlines')
+    }
   },
   toggleRuler: (enabled?: boolean) => {
     const editor = getActiveEditorInstance()
@@ -4855,18 +4877,24 @@ const EditorFormattingCommands = {
     if (applySheetFormat('bg', color)) return true
     const editor = getActiveEditorInstance()
     if (editor && executeFormatting(editor, 'highlight', color)) return true
+    if (isNoColor(color)) return executeEditorCommand('unsetHighlight')
     return executeEditorCommand('setHighlight', { color })
   },
   selectAll: () => executeEditorCommand('selectAll'),
   insertDummyContent: (options = {}) => executeEditorCommand('insertDummyContent', options),
   textColor: (color) => {
-    if (applySheetFormat('fc', color)) return true
+    if (applySheetFormat('fc', isNoColor(color) ? '#000000' : color)) return true
     const editor = getActiveEditorInstance()
     if (editor && executeFormatting(editor, 'color', color)) return true
+    // "Automatic": the text was made transparent, so it disappeared.
+    if (isNoColor(color)) return executeEditorCommand('setColor', null)
     return executeEditorCommand('setColor', color)
   },
   backgroundColor: (color) =>
-    applySheetFormat('bg', color) || executeEditorCommand('setHighlight', { color }),
+    applySheetFormat('bg', color) ||
+    (isNoColor(color)
+      ? executeEditorCommand('unsetHighlight')
+      : executeEditorCommand('setHighlight', { color })),
   clearTextBackground: () => executeEditorCommand('unsetHighlight'),
   superscript: () => executeEditorCommand('toggleSuperscript'),
   subscript: () => executeEditorCommand('toggleSubscript'),

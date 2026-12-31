@@ -17,7 +17,6 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte'
   import type { ComponentType, SvelteComponent } from 'svelte'
 
   import { _ } from 'svelte-i18n'
@@ -27,6 +26,7 @@
   import LayoutSelect from '../../layout/LayoutSelect.svelte'
   import type { GenericFormattingProps } from './types'
   import LayoutButtonPicker from '../../layout/LayoutButtonPicker.svelte'
+  import type { ColorMode } from '../color/ColorPicker/stores/color.store'
   import { debounce } from 'lodash'
   // let { __icon = '', __label = '', __direction = Layout.DIRECTION.HORIZONTAL, __class = '', __description = '', __disabled = false, __isActiveFunc = > boolean = null, __nodeOrMarkName = '' //  Name of the node or mark tiptap, __nodeOrMarkAttributes = {} // Optional Attributes of the node or mark tiptap, __selectData = [] // Optional data for select components, __contextMenudata = null // Optional data for select components, __selectDataProps = {} // Props to pass to component, __onClick = > void = () => {} }: { __icon?: string, __label?: string, __direction: any, __class?: string, __description?: string, __disabled?: boolean, __isActiveFunc?: (), __nodeOrMarkName?: string, __nodeOrMarkAttributes?: object, __selectData?: GenericFormattingProps[] | ComponentType<SvelteComponent>, __contextMenudata?: ComponentType<SvelteComponent>, __selectDataProps?: Record<string, any>, __onClick?: (event: MouseEvent | CustomEvent) } = $props()
 
@@ -51,6 +51,7 @@
     __selectData?: GenericFormattingProps[] | ComponentType
     __contextMenudata?: ComponentType | null
     __selectDataProps?: Record<string, any>
+    __colorMode?: ColorMode
     __onClick?: (event: MouseEvent | CustomEvent) => void
   }
 
@@ -69,85 +70,13 @@
     __selectData = [],
     __contextMenudata = null,
     __selectDataProps = {},
-    __onClick = () => {}
+    __colorMode = undefined,
+    __onClick = undefined
   }: Props = $props()
   let nodeOrMarkStatus = $state({ active: false, can: true })
 
   let _labelText = $derived(__label ? $_(__label) : '')
   let _descriptionText = $derived(__description ? $_(__description) : '')
-  export function editorStatus2(
-    node: HTMLElement,
-    options: {
-      editor: any
-      name: string
-      attrs?: any
-      delay?: number
-      onStatusChange: (status: { active: false; can: true }) => void
-    }
-  ) {
-    let { editor, name, attrs, delay, onStatusChange } = options
-
-    // 1. Define the core logic
-    const executeCheck = () => {
-      if (!editor || !name) return
-      const active = editor.isActive(name, attrs || {})
-      onStatusChange(active)
-    }
-
-    // 2. Create the debounced wrapper
-    // We use a default of 0 if no delay is provided (effectively sync/next-tick)
-    let debouncedCheck = debounce(executeCheck, delay ?? 0, {
-      leading: true,
-      trailing: true
-    })
-
-    function bind() {
-      if (editor) {
-        editor.on('selectionUpdate', debouncedCheck)
-        editor.on('blur', debouncedCheck)
-        executeCheck() // Check immediately on bind
-      }
-    }
-
-    function unbind() {
-      if (editor) {
-        editor.off('selectionUpdate', debouncedCheck)
-        editor.off('blur', debouncedCheck)
-      }
-      debouncedCheck.cancel() // Lodash's built-in cleanup
-    }
-
-    bind()
-
-    return {
-      update(newOptions) {
-        // If the delay or editor changes, we need to refresh the debounce instance
-        const delayChanged = newOptions.delay !== delay
-        const editorChanged = newOptions.editor !== editor
-
-        if (delayChanged || editorChanged) {
-          unbind()
-          ;({ editor, name, attrs, delay, onStatusChange } = newOptions)
-
-          // Re-create the debounce function with the new delay
-          debouncedCheck = debounce(executeCheck, delay ?? 0, {
-            leading: true,
-            trailing: true
-          })
-
-          bind()
-        } else {
-          // Just update internal refs if only name/attrs changed
-          ;({ name, attrs, onStatusChange } = newOptions)
-          executeCheck()
-        }
-      },
-      destroy() {
-        unbind()
-      }
-    }
-  }
-
   export function editorStatus(
     node: HTMLElement,
     options: {
@@ -159,15 +88,6 @@
       onStatusChange: (status: { active: boolean; can: boolean }) => void
     }
   ) {
-    // return
-    /* console.log(
-      'update getActive handleOnWysiwygEditorupdate',
-      'changed',
-
-      __nodeOrMarkName
-
-      // get(_$_documentEditorsList.getActive())
-    ) */
     let { editor, name, attrs, command, delay, onStatusChange } = options
 
     const isBoldValue = (value?: string | null) => {
@@ -215,12 +135,6 @@
       } else {
         active = editor.isActive(name, attrs || {})
       }
-      console.log(
-        'update getActive handleOnWysiwygEditorupdate',
-        { active, __nodeOrMarkName, name, __nodeOrMarkAttributes }
-
-        // get(_$_documentEditorsList.getActive())
-      )
       // 2. Check if the command can be executed
       // We default the command to `toggle + Name` (e.g., 'bold' -> 'toggleBold')
       let can = true
@@ -246,7 +160,7 @@
 
     function bind() {
       if (editor) {
-        editor?.on('selectionUpdate', debouncedCheck)
+        editor?.on('transaction', debouncedCheck)
         editor?.on('blur', debouncedCheck)
         executeCheck()
       }
@@ -254,7 +168,7 @@
 
     function unbind() {
       if (editor) {
-        editor?.off('selectionUpdate', debouncedCheck)
+        editor?.off('transaction', debouncedCheck)
         editor?.off('blur', debouncedCheck)
       }
       debouncedCheck.cancel()
@@ -301,12 +215,6 @@
   // Track the previously bound editor to remove listeners
   let _lastBoundEditor = null
   // const id = ""
-  /* $: if ($_activeDocumentEditorStore) {
-    _activeDocumentEditor = $_activeDocumentEditorStore
-
-    wysiwygEditorStore = _$_wysiwygEditorsList.get(_activeDocumentEditor?.id)
-    _wysiwygEditor = $wysiwygEditorStore
-  } */
 
   // 1. Get the active editor data
   const _activeDocumentEditor = $derived($_activeDocumentEditorStore)
@@ -325,180 +233,36 @@
   const _wysiwygEditor = $derived(wysiwygEditorStore ? $wysiwygEditorStore : null)
 
   // const _activeWysiwygEditor = $derived(_wysiwygEditor.ac ? $wysiwygEditorStore : null)
-
-  /* $: if ($_activeDocumentEditorStore) {
-    _activeDocumentEditor = $_activeDocumentEditorStore
-    // _wysiwygEditor = _$_wysiwygEditorsList.get(activeDocumentEditor.id)
-  
-  // }
-
-  // $: if ($_$_wysiwygEditorsList) {
-    wysiwygEditorStore = _$_wysiwygEditorsList.get(_activeDocumentEditor?.id)
-    _wysiwygEditor = $wysiwygEditorStore
-    // id =
-
-    console.log('update getActive new _wysiwygEditor', {_wysiwygEditor,__nodeOrMarkName})
-    // optional: rebind listeners when editor changes
-    _wysiwygEditor?.on('selectionUpdate', (e) => {
-      handleOnWysiwygEditorupdate(e, _activeDocumentEditor.id, 'selectionUpdate')
-    })
-    _wysiwygEditor?.on('transaction', (e) => {
-      // handleOnWysiwygEditorupdate(e, _activeDocumentEditor.id, 'transaction')
-    })
-    _wysiwygEditor?.on('update', (e) => {
-      // handleOnWysiwygEditorupdate(e, _activeDocumentEditor.id, 'update')
-    })
-    _wysiwygEditor?.on('blur', (e) => {
-      // requestAnimationFrame(() => {
-      handleOnWysiwygEditorupdate(e, _activeDocumentEditor.id, 'blur')
-      // })
-    })
-  } */
-
-  /*  function unbindListeners(editor) {
-    if (!editor) return
-    editor.off('selectionUpdate', handleOnWysiwygEditorupdate)
-    editor.off('blur', handleOnWysiwygEditorupdate)
-    // Add any other events you previously bound here
-  } */
-
-  /*  $: if (false) {
-    // $: if ($_activeDocumentEditorStore && $wysiwygEditorStore) {
-
-    const nextEditor = $wysiwygEditorStore
-
-    // Only re-bind if the editor instance has actually changed
-    if (nextEditor !== _lastBoundEditor) {
-      // 1. Remove listeners from the old instance to prevent memory leaks
-      unbindListeners(_lastBoundEditor)
-
-      // 2. Bind to the new instance
-      nextEditor.on('selectionUpdate', (e) =>
-        handleOnWysiwygEditorupdate(e, $_activeDocumentEditorStore.id, 'selectionUpdate')
-      )
-      nextEditor.on('blur', (e) =>
-        handleOnWysiwygEditorupdate(e, $_activeDocumentEditorStore.id, 'blur')
-      )
-
-      // 3. Update references
-      _lastBoundEditor = nextEditor
-      _wysiwygEditor = nextEditor
-
-      // Initial check so UI is correct immediately
-      handleOnWysiwygEditorupdate(null, $_activeDocumentEditorStore.id, 'init')
-    }
-  } */
-
-  // Use a simple throttle or requestAnimationFrame to keep UI smooth
-  /* function handleOnWysiwygEditorupdate(e, id?: string, event?: string): void {
-    return
-    if (!__nodeOrMarkName || !_wysiwygEditor) return
-
-    // requestAnimationFrame ensures we don't choke the main thread during heavy typing
-    requestAnimationFrame(() => {
-      console.log(
-        'update getActive handleOnWysiwygEditorupdate',
-        _isActive,
-        id,
-        __nodeOrMarkName,
-        event
-        // get(_$_documentEditorsList.getActive())
-      )
-
-      const newIsActive = _wysiwygEditor.isActive(__nodeOrMarkName, __nodeOrMarkAttributes || {})
-
-      // Only update state if the value actually changed (prevents Svelte re-render loops)
-      if (_isActive !== newIsActive) {
-        _isActive = newIsActive
-      }
-    })
-  } */
-
-  /*  function handleOnWysiwygEditorupdate2(e, id?: string, event?: string): void {
-    console.log(
-      'update getActive handleOnWysiwygEditorupdate',
-      _isActive,
-      id,
-      __nodeOrMarkName,
-      event
-      // get(_$_documentEditorsList.getActive())
-    )
-    if (__nodeOrMarkName) {
-      _isActive = _wysiwygEditor?.isActive(__nodeOrMarkName, __nodeOrMarkAttributes || {})
-      // console.log('uodate refresh', _isActive)
-    }
-    // refresh++ // triggers re-render when editor updates
-  } */
-  onMount(() => {
-    // const activeDocumentEditor = get(_$_documentEditorsList.getActive()) // get active document editor
-    // if (!activeDocumentEditor) return false
-    // wysiwygEditor = _$_wysiwygEditorsList.get(activeDocumentEditor.id)
-    // if (!wysiwygEditor) return false
-    // return wysiwygEditor.isActive('italic')
-    // _wysiwygEditor?.on('selectionUpdate', handleOnWysiwygEditorupdate)
-    // _wysiwygEditor?.on('transaction', handleOnWysiwygEditorupdate)
-    // _wysiwygEditor?.on('update', handleOnWysiwygEditorupdate)
-  })
 </script>
 
-<!-- <div
-  on:click={(e) => {
-    if (!__disabled) __onClick(e)
-  }}
-  disabled={__disabled}
-  class:bg-primary={_isActive}
-  class:text-base-content={_isActive}
-  class:is-active={_isActive}
-
-  use:editorStatus={{ 
-    editor, 
-    name: 'heading', 
-    attrs: { level: 1 }, 
-    delay: 150, // Waits for 150ms of "silence" before checking
-    onStatusChange: (active) => (nodeOrMarkStatus = active) 
-  }}
-> -->
+<!-- A tool with a menu runs its action itself: opening the menu is not using it. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
-  on:click={(e) => {
-    if (!__disabled) __onClick(e)
+  onclick={(event) => {
+    if (!__disabled && __layout !== Layout.LAYOUT.SELECT) __onClick?.(event)
   }}
-  class="rounded-[2px] m-[1px]"
-  disabled={nodeOrMarkStatus.can}
-  class:bg-base-300={nodeOrMarkStatus.active}
-  class:text-base-content={nodeOrMarkStatus.active}
   class:is-active={nodeOrMarkStatus.active}
   use:editorStatus={{
     editor: _wysiwygEditor?.editor,
     name: __nodeOrMarkName,
     attrs: __nodeOrMarkAttributes,
     delay: 150, // Waits for 150ms of "silence" before checking
-    onStatusChange: (active) => (nodeOrMarkStatus = active)
+    onStatusChange: (status) => (nodeOrMarkStatus = status)
   }}
 >
-  <!-- {@html __icon} -->
-  <!-- {@html reactiveIcon.html} -->
-  <!-- <div
-  on:click={(e) => {
-    __onClick(e)
-    _isActive = __isActiveFunc?.()
-  }}
-  disabled={__disabled}
-  isActive={_isActive}
-  class:is-active={_isActive}
-> -->
   {#if __layout == Layout.LAYOUT.SELECT}
     <LayoutSelect
+      {__class}
       {__disabled}
-      __isActive={_isActive}
       __label={_labelText}
-      __description={_descriptionText}
+      __description={_descriptionText || _labelText}
       {__icon}
       {__direction}
       __data={__selectData}
       {__selectDataProps}
-    >
-      <svelte:fragment slot="icon">{@html __icon}</svelte:fragment>
-    </LayoutSelect>
+      {__colorMode}
+      {__onClick}
+    />
   {:else if __layout == Layout.LAYOUT.BUTTON_PICKER}
     <LayoutButtonPicker
       {__disabled}
@@ -520,15 +284,10 @@
       {__direction}
       __label={_labelText}
       {__icon}
-      __description={_descriptionText}
+      __description={_descriptionText || _labelText}
     >
       <svelte:fragment slot="icon">{@html __icon}</svelte:fragment>
-      <svelte:fragment slot="label">
-        {@html _labelText}
-      </svelte:fragment>
+      <svelte:fragment slot="label">{@html _labelText}</svelte:fragment>
     </svelte:component>
   {/if}
 </div>
-
-<style>
-</style>

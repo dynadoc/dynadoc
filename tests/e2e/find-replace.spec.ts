@@ -127,7 +127,7 @@ test('the ribbon opens the row, which is off when suggesting or viewing', async 
   const editor = await newTextDocument(page)
   await typeKeys(page, 'Acme')
 
-  await page.getByTitle('Replace', { exact: true }).click()
+  await page.getByTitle(/^Replace —/).click()
   const bar = findBar(page)
   const field = bar.getByLabel('Replace with')
   const all = bar.getByRole('button', { name: 'Replace all' })

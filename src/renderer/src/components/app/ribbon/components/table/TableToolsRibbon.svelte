@@ -1,6 +1,7 @@
 <script lang="ts">
-  const _ = (key: string) => key
-
+  import { _ as translate } from 'svelte-i18n'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import Layout from '../../../../common/layout/layout'
   import {
     GenericFormatingEditorCommands,
@@ -105,8 +106,8 @@
         makeGenericItem('FontPicker'),
         makeGenericItem('FontSizeDecrease', { __layout: Layout.LAYOUT.ICON }),
         makeGenericItem('FontSizeIncrease', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('TextBold'),
-        makeGenericItem('TextItalic'),
+        makeGenericItem('TextBold', { __layout: Layout.LAYOUT.ICON }),
+        makeGenericItem('TextItalic', { __layout: Layout.LAYOUT.ICON }),
         makeGenericItem('TextUnderline'),
         makeGenericItem('TextColorSelect', {
           __layout: Layout.LAYOUT.SELECT,
@@ -130,169 +131,92 @@
       ].filter(Boolean)
     }
   ]
+
+  const ROWS = [
+    ['top', 'Align Top'],
+    ['middle', 'Align Middle'],
+    ['bottom', 'Align Bottom']
+  ] as const
+  const COLUMNS = [
+    ['left', 'Align Left'],
+    ['center', 'Align Center'],
+    ['right', 'Align Right']
+  ] as const
 </script>
 
-<div class="editor-table-tools">
-  <div class="editor-ribbon">
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#if section.id === 'cell-size'}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
+<RibbonScroller>
+  {#each sections as section (section.id)}
+    <RibbonGroup items={section.items} small={section.id === 'font'} {compact}>
+      {#if section.id === 'cell-size'}
+        <div class="rb-fields" style="--rb-field-name: 40px">
+          <label class="rb-field">
+            <span>{$translate('Height')}</span>
+            <input
+              type="number"
+              step="0.01"
+              bind:value={_rowHeight}
+              on:change={() => GenericFormatingEditorCommands.setTableRowHeight(Number(_rowHeight))}
+            />
+            <span class="rb-unit">in</span>
+          </label>
+          <label class="rb-field">
+            <span>{$translate('Width')}</span>
+            <input
+              type="number"
+              step="0.01"
+              bind:value={_colWidth}
+              on:change={() =>
+                GenericFormatingEditorCommands.setTableColumnWidth(Number(_colWidth))}
+            />
+            <span class="rb-unit">in</span>
+          </label>
+        </div>
+      {:else if section.id === 'alignment'}
+        <div class="align-grid">
+          {#each ROWS as [row, rowName]}
+            {#each COLUMNS as [column, columnName]}
+              <button
+                type="button"
+                title={`${$translate(rowName)}, ${$translate(columnName)}`}
+                aria-label={`${$translate(rowName)}, ${$translate(columnName)}`}
+                on:click={() => applyTableAlign(row, column)}
+              >
+                <i class="ph-bold ph-text-align-{column} {row}"></i>
+              </button>
+            {/each}
           {/each}
-          <div class="editor-cell-size">
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Height')}</div>
-              <input
-                type="number"
-                step="0.01"
-                bind:value={_rowHeight}
-                on:change={() =>
-                  GenericFormatingEditorCommands.setTableRowHeight(Number(_rowHeight))}
-              />
-              <span>in</span>
-            </div>
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Width')}</div>
-              <input
-                type="number"
-                step="0.01"
-                bind:value={_colWidth}
-                on:change={() =>
-                  GenericFormatingEditorCommands.setTableColumnWidth(Number(_colWidth))}
-              />
-              <span>in</span>
-            </div>
-          </div>
-        {:else if section.id === 'alignment'}
-          <div class="editor-align-grid">
-            <button on:click={() => applyTableAlign('top', 'left')}></button>
-            <button on:click={() => applyTableAlign('top', 'center')}></button>
-            <button on:click={() => applyTableAlign('top', 'right')}></button>
-            <button on:click={() => applyTableAlign('middle', 'left')}></button>
-            <button on:click={() => applyTableAlign('middle', 'center')}></button>
-            <button on:click={() => applyTableAlign('middle', 'right')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'left')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'center')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'right')}></button>
-          </div>
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {:else}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {/if}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
+        </div>
       {/if}
-    {/each}
-  </div>
-</div>
+    </RibbonGroup>
+  {/each}
+</RibbonScroller>
 
 <style>
-  .editor-table-tools {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  .editor-cell-size {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 2px 6px;
-  }
-
-  .editor-size-input {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 2px 6px;
-    font-size: 11px;
-  }
-
-  .editor-size-input input {
-    width: 52px;
-    background: transparent;
-    border: none;
-    color: inherit;
-    font-size: 11px;
-  }
-
-  .editor-size-input input:focus {
-    outline: none;
-  }
-
-  .editor-size-label {
-    opacity: 0.6;
-    font-size: 10px;
-  }
-
-  .editor-align-grid {
+  .align-grid {
     display: grid;
-    grid-template-columns: repeat(3, 18px);
+    grid-template-columns: repeat(3, 24px);
     grid-template-rows: repeat(3, 18px);
-    gap: 2px;
+    margin: 0 5px;
+  }
+  .align-grid button {
+    display: flex;
+    justify-content: center;
     padding: 2px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    font-size: 11px;
   }
-
-  .editor-align-grid button {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 4%, transparent);
+  .align-grid button:hover {
+    background: var(--rb-hover);
   }
-
-  .editor-align-grid button:hover {
-    background: color-mix(in srgb, var(--text) 12%, transparent);
+  .align-grid .top {
+    align-self: flex-start;
   }
-
-  :global(.editor-table-tools .uppercase) {
-    text-transform: none;
+  .align-grid .middle {
+    align-self: center;
   }
-
-  :global(.editor-table-tools .tracking-tighter) {
-    letter-spacing: 0;
+  .align-grid .bottom {
+    align-self: flex-end;
   }
 </style>

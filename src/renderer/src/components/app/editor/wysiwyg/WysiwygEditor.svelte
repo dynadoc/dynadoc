@@ -391,7 +391,6 @@
 
   // let editor: Editor
   let _editorContainer: HTMLDivElement, _editorContainerRoot: HTMLDivElement
-  let detachBubbleMenuScrollListener: (() => void) | null = null
   // let _domEditorContent: HTMLDivElement
 
   let _domWysiwygEditor,
@@ -2224,8 +2223,7 @@ if (yXml.length === 0) {
         }
       }),
       GhostWrite,
-      CustomPresentationExtension.configure({ pagination: _paginationOptions }),
-      // CustomPresentationExtension.configure(_paginationOptions),
+      CustomPresentationExtension,
       CustomAnimationExtension,
       CustomFindReplaceExtension.configure({ replaceAvailable: () => get(_$_isTextDocument) })
     ]
@@ -2657,21 +2655,6 @@ if (yXml.length === 0) {
 
     const editorDom = _editor.view.dom
 
-    // Match desktop-office behaviour: dismiss the floating formatting menu as
-    // soon as the editor viewport moves, while preserving the selected text.
-    // BubbleMenu closes when the editor blurs; unlike changing the selection,
-    // this leaves the highlighted range intact.
-    const dismissBubbleMenuOnScroll = () => {
-      if (_editor?.isDestroyed || _editor.state.selection.empty) return
-      _editor.commands.blur()
-    }
-    _editorContainerRoot?.addEventListener('scroll', dismissBubbleMenuOnScroll, {
-      passive: true
-    })
-    detachBubbleMenuScrollListener = () => {
-      _editorContainerRoot?.removeEventListener('scroll', dismissBubbleMenuOnScroll)
-    }
-
     editorDom.addEventListener('keypress', (event) => {
       handleWysiwygChange(event)
       console.log('Key pressed in WYSIWYG editor')
@@ -2748,8 +2731,6 @@ if (yXml.length === 0) {
     }
   })
   onDestroy(() => {
-    detachBubbleMenuScrollListener?.()
-    detachBubbleMenuScrollListener = null
     paginationUnsubscribe?.()
     _headerEditor?.destroy()
     _footerEditor?.destroy()
@@ -2872,9 +2853,6 @@ if (yXml.length === 0) {
     // IMPORTANT: This callback should ONLY be called on intentional/manual saves, NOT on autosave (onTransaction)
     // Calling this during autosave can trigger state changes that close the ribbon UI
     // Reserved for future use with explicit "Save" commands (e.g., Ctrl-S, manual save button)
-
-    // Emit presentation updates if any presentation is currently active
-    _editor.commands.emitPresentationUpdate()
   }
 
   function handleWysiwygFocusOut(event): void {

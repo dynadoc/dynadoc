@@ -206,9 +206,6 @@ const setSplashTips = (tips: string[]) => {
 
 const path = window.location.pathname
 const hash = window.location.hash
-const isPresentation =
-  path === '/presentation' || hash === '#/presentation' || hash === '#presentation'
-const isPresenterView = path === '/presenter' || hash === '#/presenter' || hash === '#presenter'
 const isMeetingView = path === '/meeting' || hash === '#/meeting' || hash === '#meeting'
 const isMeetingLaserPointer =
   path === '/meeting-laser-pointer' ||
@@ -228,8 +225,6 @@ const isPublishedSurveyLanding =
       path
     )) &&
   !isOverlay &&
-  !isPresentation &&
-  !isPresenterView &&
   !isMeetingView &&
   !isMeetingLaserPointer &&
   !isMeetingSharingToolbar
@@ -270,15 +265,7 @@ async function mountApp() {
   let ComponentModule
   let targetId
 
-  if (isPresentation) {
-    ComponentModule =
-      await import('./extensions/tiptap/CustomPresentationExtension/components/PresentationWindow.svelte')
-    targetId = 'presentation-body-wrapper'
-  } else if (isPresenterView) {
-    ComponentModule =
-      await import('./extensions/tiptap/CustomPresentationExtension/components/PresenterWindow.svelte')
-    targetId = 'presenter-view-body-wrapper'
-  } else if (isMeetingView) {
+  if (isMeetingView) {
     ComponentModule = await import('./components/app/editor/meeting/MeetingWindow.svelte')
     targetId = 'meeting-view-body-wrapper'
   } else if (isMeetingLaserPointer) {
@@ -306,15 +293,6 @@ async function mountApp() {
   // format a message without first setting the initial locale" and the app
   // stays on the splash screen. The e2e suite hit it about once in 20 loads.
   await i18nReady
-  // The slideshow and presenter windows talk to the app through
-  // window.presentationAPI, which the platform driver installs once it has
-  // loaded (lib/api). On the web their small chunk mounts first, and the
-  // window threw on `getInitialData` and stayed blank (#150). The main app
-  // does not wait here: its own boot is longer and its callers await the
-  // driver where they need it.
-  if (isPresentation || isPresenterView) {
-    await (window as Window & { __ddocDriverReady?: Promise<unknown> }).__ddocDriverReady
-  }
   await loadUiAssets()
   logBoot(
     'mount:start ' + (ComponentModule?.default?.name || 'UnknownComponent') + ' to #' + targetId
@@ -342,14 +320,7 @@ async function bootstrap() {
   // 3. Mount App ASAP (The most important step for perceived speed)
   const appPromise = mountApp()
 
-  if (
-    !isMeetingLaserPointer &&
-    !isMeetingSharingToolbar &&
-    !isPresentation &&
-    !isPresenterView &&
-    !isMeetingView &&
-    !isOverlay
-  ) {
+  if (!isMeetingLaserPointer && !isMeetingSharingToolbar && !isMeetingView && !isOverlay) {
     // Wait for i18n before showing splash text
     await i18nPromise
     logBoot('i18n:ready')
@@ -438,6 +409,9 @@ async function bootstrap() {
   hideAppSplash()
 
   logBoot('bootstrap:completed')
+  if (!isMeetingView && !isMeetingLaserPointer && !isMeetingSharingToolbar && !isOverlay) {
+    void import('./utils/warmUp').then(({ warmUp }) => warmUp())
+  }
   return await appPromise
 }
 

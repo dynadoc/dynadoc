@@ -1,6 +1,8 @@
 <script lang="ts">
   const _ = (key: string) => key
 
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group } from '../utils/utils'
   import { GenericFormattingComponentMap } from '../../../../common/actions/formatting'
@@ -16,7 +18,7 @@
     props: Record<string, any>
   }
 
-  type RibbonGroup = {
+  type ToolGroup = {
     id: string
     label: string
     items: RibbonItem[]
@@ -42,7 +44,7 @@
     props
   })
 
-  const baseGroups: RibbonGroup[] = [
+  const baseGroups: ToolGroup[] = [
     {
       id: 'proofing',
       label: _('Proofing'),
@@ -143,79 +145,9 @@
 {#if $_$_ribbonContext.inSheet}
   <GenericRibbon __groups={sheetGroups} />
 {:else}
-  <div class="editor-review">
-    <div class="editor-ribbon">
-      {#each baseGroups as group, idx}
-        <div class="editor-group">
-          <div class="editor-group-body">
-            {#each group.items as item}
-              <div class="editor-item">
-                <svelte:component this={item.component} {...item.props} {compact} />
-              </div>
-            {/each}
-          </div>
-          <div class="editor-group-label">{group.label}</div>
-        </div>
-        {#if idx < baseGroups.length - 1}
-          <div class="editor-separator"></div>
-        {/if}
-      {/each}
-    </div>
-  </div>
+  <RibbonScroller>
+    {#each baseGroups as group (group.id)}
+      <RibbonGroup label={group.label} items={group.items} {compact} />
+    {/each}
+  </RibbonScroller>
 {/if}
-
-<style>
-  .editor-review {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 140px;
-  }
-
-  .editor-group-body {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-group-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
-  }
-</style>

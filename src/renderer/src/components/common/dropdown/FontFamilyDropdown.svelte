@@ -18,396 +18,396 @@
 -->
 
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import type { IFontInfo } from 'font-list'
+  import { onMount, tick } from 'svelte'
   import { _ } from 'svelte-i18n'
   import ContextMenu from '../contextMenu/ContextMenu.svelte'
   import {
     ensureFontPickerSync,
     fontPickerState,
+    recentFonts,
     setFontPickerFromUi
   } from '../../../stores/fontPicker.store'
+  import { areFontsListed, loadSystemFonts, systemFonts } from '../../../stores/systemFonts.store'
 
-  // --- Props ---
   let {
     __selectedFont = $bindable('Arial'),
     __selectedSize = $bindable(12),
-    __onFontSizeChanged,
-    __onFontFamilyChanged,
-    __onFontHoverPreview
+    __onFontSizeChanged = undefined,
+    __onFontFamilyChanged = undefined,
+    __onFontHoverPreview = undefined,
+    __onCancel = undefined
+  }: {
+    __selectedFont?: string
+    __selectedSize?: number
+    __onFontSizeChanged?: (size: number) => void
+    __onFontFamilyChanged?: (font: string) => void
+    __onFontHoverPreview?: (font: string) => void
+    /** Left without a choice: the text takes the keyboard back. */
+    __onCancel?: () => void
   } = $props()
 
-  // --- State ---
-  let isOpen = $state(false)
-  let sizeOpen = $state(false)
-  let searchTerm = $state('') // This now doubles as our input text when searching
-  let _systemFontsLoading = $state(true)
-  let __systemAvailableFonts = $state<IFontInfo[]>([])
+  type Row = { font: string; isRecent?: boolean } | { title: string }
 
-  let inputElement: HTMLInputElement | null = $state(null)
+  const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 60, 72, 96]
+  const ROW = 28
+  const LIST = 336
+  /** Rows drawn above and below what is seen. */
+  const SPARE = 3
 
-  const FONT_SIZES = [6, 7, 8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72]
+  let _fontMenu = $state<ContextMenu>()
+  let _sizeMenu = $state<ContextMenu>()
+  let _isFontOpen = $state(false)
+  let _isSizeOpen = $state(false)
+  let _input = $state<HTMLInputElement>()
+  let _list = $state<HTMLElement>()
+  let _text = $state('')
+  let _isSearching = $state(false)
+  let _scroll = $state(0)
+  let _pointed = $state(-1)
 
-  // --- Derived State ---
-  // If the menu is open and user is typing, filter by searchTerm.
-  // If the menu is closed, searchTerm is usually empty or matches the selectedFont.
-  let filteredFonts = $derived(
-    __systemAvailableFonts.filter((f) =>
-      (f?.name || '').toLowerCase().includes(searchTerm.toLowerCase())
-    )
-  )
-
-  onMount(async () => {
-    ensureFontPickerSync()
-
-    try {
-      const fetchedFonts = (await window.api?.getFonts()) ?? []
-      __systemAvailableFonts = Array.isArray(fetchedFonts)
-        ? (fetchedFonts as any[]).map((font) =>
-            typeof font === 'string' ? ({ name: font } as IFontInfo) : (font as IFontInfo)
-          )
-        : []
-    } finally {
-      _systemFontsLoading = false
+  const _rows = $derived.by<Row[]>(() => {
+    const wanted = _isSearching ? _text.trim().toLowerCase() : ''
+    if (wanted) {
+      const found = $systemFonts.filter((font) => font.toLowerCase().includes(wanted))
+      // What starts with the text is what is being typed.
+      const starts = (font: string): number => (font.toLowerCase().startsWith(wanted) ? 0 : 1)
+      return found.sort((a, b) => starts(a) - starts(b)).map((font) => ({ font }))
     }
+    const all = $systemFonts.map((font) => ({ font }))
+    if ($recentFonts.length === 0) return all
+    return [
+      { title: 'Recently used fonts' },
+      ...$recentFonts.map((font) => ({ font, isRecent: true })),
+      { title: 'All fonts' },
+      ...all
+    ]
+  })
+  // Drawing a name in its font loads the font. With hundreds of them, only the
+  // ones on screen are drawn.
+  const _first = $derived(Math.max(0, Math.floor(_scroll / ROW) - SPARE))
+  const _drawn = $derived(_rows.slice(_first, _first + Math.ceil(LIST / ROW) + SPARE * 2))
+
+  onMount(() => {
+    ensureFontPickerSync()
   })
 
   $effect(() => {
-    const shared = $fontPickerState
-    if (!shared) return
-
-    // Keep all dropdown instances aligned with active editor selection.
-    // Avoid overriding while user is actively typing in search.
-    if (!isOpen) {
-      __selectedFont = shared.fontFamily
+    const { fontFamily, fontSize } = $fontPickerState
+    // What is being typed is not replaced.
+    if (!_isFontOpen) {
+      __selectedFont = fontFamily
+      _text = fontFamily
     }
-    if (!sizeOpen) {
-      __selectedSize = shared.fontSize
-    }
+    if (!_isSizeOpen) __selectedSize = fontSize
   })
 
-  // --- Handlers ---
-  function handleInputFocus() {
-    isOpen = true
-    searchTerm = '' // Clear on focus to show all/start fresh search, like Photoshop
+  const css = (font: string): string => `"${font.replace(/["\\]/g, '')}", system-ui, sans-serif`
+
+  async function openFonts(): Promise<void> {
+    if (_isFontOpen) return
+    void loadSystemFonts()
+    _isSearching = false
+    _pointed = -1
+    _fontMenu?.show()
+    _input?.select()
+    await tick()
+    const current = _rows.findIndex(
+      (row) => 'font' in row && !row.isRecent && row.font === __selectedFont
+    )
+    _scroll = $recentFonts.length > 0 ? 0 : Math.max(0, (current - 4) * ROW)
+    _list?.scrollTo({ top: _scroll })
   }
 
-  function handleBlur() {
-    // Small timeout to allow 'onclick' of the list items to fire before the list disappears
-    setTimeout(() => {
-      isOpen = false
-      searchTerm = ''
-    }, 200)
+  function closeFonts(): void {
+    _fontMenu?.close()
+    _isSearching = false
+    _text = __selectedFont
   }
 
-  function selectFont(fontName: string, closeContextMenu?: () => void) {
-    __selectedFont = fontName
-    setFontPickerFromUi({ fontFamily: fontName })
-    searchTerm = ''
-    isOpen = false
-    __onFontFamilyChanged?.(__selectedFont)
-    closeContextMenu?.()
+  function pickFont(font: string): void {
+    __selectedFont = font
+    setFontPickerFromUi({ fontFamily: font })
+    recentFonts.add(font)
+    closeFonts()
+    _input?.blur()
+    __onFontFamilyChanged?.(font)
+  }
+
+  function movePointed(by: number): void {
+    let next = _pointed
+    do next += by
+    while (_rows[next] && 'title' in _rows[next])
+    if (!_rows[next]) return
+    _pointed = next
+    const top = next * ROW
+    if (!_list) return
+    if (top < _list.scrollTop) _list.scrollTop = top
+    else if (top + ROW > _list.scrollTop + LIST) _list.scrollTop = top + ROW - LIST
+  }
+
+  function onFontKey(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!_isFontOpen) void openFonts()
+      movePointed(event.key === 'ArrowDown' ? 1 : -1)
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      const row = _rows[_pointed] ?? _rows.find((other) => 'font' in other)
+      if (_isSearching || _pointed >= 0) {
+        if (row && 'font' in row) pickFont(row.font)
+        else if (_text.trim()) pickFont(_text.trim())
+      }
+    } else if (event.key === 'Escape') {
+      event.stopPropagation()
+      closeFonts()
+      _input?.blur()
+      __onCancel?.()
+    }
+  }
+
+  function pickSize(size: number): void {
+    if (!Number.isFinite(size) || size <= 0) return
+    __selectedSize = size
+    setFontPickerFromUi({ fontSize: size })
+    _sizeMenu?.close()
+    __onFontSizeChanged?.(size)
   }
 </script>
 
-<div
-  class="theme-font-toolbar flex items-center bg-base-200 border border-[--color-base-400] p-0.5 rounded-sm h-7 text-base-content/85 font-sans select-none"
->
-  <div
-    class="relative flex-grow min-w-[160px] h-full flex items-center bg-base-100 group focus-within:ring-1 focus-within:ring-primary"
-  >
-    <ContextMenu>
-      <div class="inline-flex items-center cursor-pointer transition-transform active:scale-95">
-        <div class="pl-2 pr-1 opacity-50 group-focus-within:text-primary">
-          <i class={'ph-light i-icon ph-text-aa w-3.5 h-3.5'}></i>
-        </div>
-
-        <input
-          bind:this={inputElement}
-          type="text"
-          placeholder={__selectedFont}
-          bind:value={searchTerm}
-          onfocus={handleInputFocus}
-          onblur={handleBlur}
-          class="w-full h-full bg-transparent text-[11px] border-none outline-none text-base-content/85 placeholder:text-base-content/45"
-          style="font-family: {searchTerm ? 'sans-serif' : __selectedFont}"
-        />
-        <!-- <input
-        bind:this={inputElement}
-        type="text"
-        placeholder={__selectedFont}
-        bind:value={searchTerm}
-        onfocus={handleInputFocus}
-        onblur={handleBlur}
-        class="w-full h-full bg-transparent text-[11px] border-none outline-none text-base-content/85 placeholder:text-base-content/45"
-        style="font-family: {searchTerm ? 'sans-serif' : __selectedFont}"
-      /> -->
-
-        <button
-          onclick={() => inputElement?.focus()}
-          class="h-full px-1 hover:bg-base-content/10 transition-colors border-l border-[--color-base-400]"
-        >
-          <i class={'ph-light i-icon ph-caret-down w-3 h-3 opacity-40'}></i>
-        </button>
-      </div>
-      <svelte:fragment slot="content" let:closeContextMenu>
-        <!-- {#if isOpen} -->
-        <!-- <div
-          class="absolute top-[calc(100%+2px)] left-[-1px] w-[280px] bg-base-200 border border-[--color-base-400] shadow-2xl z-[1000] rounded-sm overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
-        > -->
-        <div
-          class="w-[280px] bg-base-200 border border-[--color-base-400] shadow-2xl z-[1000] rounded-sm overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
-        >
-          <div class="max-h-[350px] overflow-y-auto custom-scrollbar bg-base-100">
-            {#if _systemFontsLoading}
-              <div
-                class="p-4 text-[10px] uppercase tracking-widest text-base-content/45 animate-pulse33 text-center"
-              >
-                {$_('Initialising Fonts...')}
-              </div>
-            {:else if filteredFonts.length === 0}
-              <div class="p-4 text-[11px] text-base-content/45 text-center italic">
-                {$_('No matches found')}
-              </div>
-            {:else}
-              {#each filteredFonts as font}
-                <button
-                  class="w-full flex items-center justify-between px-3 py-1.5 text-base-content hover:bg-primary hover:text-primary-content group transition-colors border-b border-base-content/10"
-                  onmouseenter={() => __onFontHoverPreview?.(font.name)}
-                  onclick={() => selectFont(font.name, closeContextMenu)}
-                >
-                  <div class="flex items-center gap-3">
-                    {#if font.name === __selectedFont}
-                      <i
-                        class={'ph-light i-icon ph-check w-3 h-3 text-primary group-hover:text-primary-content'}
-                      ></i>
-                    {:else}
-                      <div class="w-3"></div>
-                    {/if}
-                    <span
-                      class="text-[12px] group-hover:text-primary-content"
-                      style="font-family: {font.name}"
-                    >
-                      {font.name}
-                    </span>
-                  </div>
-                  <span
-                    class="text-[11px] opacity-40 group-hover:opacity-100 group-hover:text-primary-content font-serif"
-                  >
-                    {$_('Abc')}
-                  </span>
-                </button>
-              {/each}
-            {/if}
-          </div>
-
-          <div
-            class="p-1.5 bg-base-200 border-t border-[--color-base-400] flex justify-between items-center px-3"
-          >
-            <span class="text-[9px] uppercase font-bold text-base-content/45">
-              {filteredFonts.length}
-              {$_('Fonts')}
-            </span>
-            <div class="flex gap-2 text-base-content/55">
-              <i
-                class={'ph-light i-icon ph-funnel w-3 h-3 hover:text-base-content/90 cursor-pointer'}
-              ></i>
-            </div>
-          </div>
-        </div>
-        <!-- {/if} -->
-      </svelte:fragment>
-    </ContextMenu>
-  </div>
-
-  <div class="relative w-[70px] h-full flex items-center border-l border-[--color-base-400]">
-    <!-- <div class="px-1.5 opacity-40"> -->
-    <!-- <i class={'ph-light i-icon ph-text-h w-3.5 h-3.5'}></i> -->
-    <!-- </div> -->
-    <!-- <ContextMenu> -->
-    <div class="inline-flex items-center cursor-pointer transition-transform active:scale-95">
+<div class="theme-font-toolbar">
+  <ContextMenu bind:this={_fontMenu} bind:isOpen={_isFontOpen} __trigger="manual">
+    <div class="box font" class:open={_isFontOpen}>
       <input
-        type="number"
-        bind:value={__selectedSize}
+        bind:this={_input}
+        type="text"
+        role="combobox"
+        aria-expanded={_isFontOpen}
+        aria-controls="font-list"
+        aria-label={$_('Font')}
+        title={$_('Font')}
+        spellcheck="false"
+        bind:value={_text}
+        onfocus={openFonts}
         oninput={() => {
-          setFontPickerFromUi({ fontSize: Number(__selectedSize) })
-          __onFontSizeChanged?.(__selectedSize)
+          _isSearching = true
+          _pointed = -1
+          _scroll = 0
+          _list?.scrollTo({ top: 0 })
+          if (!_isFontOpen) _fontMenu?.show()
         }}
-        class="w-full h-full bg-transparent text-[11px] border-none outline-none hover:bg-base-content/10 px-1 text-center font-mono"
+        onkeydown={onFontKey}
+        onblur={() => setTimeout(() => _isFontOpen || (_text = __selectedFont), 150)}
       />
-      <ContextMenu>
-        <button
-          onclick={() => (sizeOpen = !sizeOpen)}
-          class="h-full px-1 hover:bg-base-content/10 border-l border-[--color-base-400]"
-        >
-          <i class={'ph-light i-icon ph-caret-down w-2.5 h-2.5 opacity-40'}></i>
-        </button>
-        <!-- </div> -->
-        <svelte:fragment slot="content" let:closeContextMenu>
-          <!-- {#if sizeOpen} -->
-          <!-- <div
-          class="absolute top-[calc(100%+2px)] right-0 w-[65px] bg-base-200 border border-[--color-base-400] shadow-xl z-[1000] rounded-sm overflow-hidden"
-        > -->
+      <button
+        type="button"
+        tabindex="-1"
+        aria-label={$_('Show the fonts')}
+        onmousedown={(event) => {
+          event.preventDefault()
+          if (_isFontOpen) closeFonts()
+          else if (document.activeElement === _input) void openFonts()
+          else _input?.focus()
+        }}
+      >
+        <i class="ph-bold ph-caret-down"></i>
+      </button>
+    </div>
+    <svelte:fragment slot="content">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="menu-panel fonts" onmousedown={(event) => event.preventDefault()}>
+        {#if _rows.length === 0}
+          <p>{$_($areFontsListed ? 'No matches found' : 'Loading the fonts...')}</p>
+        {:else}
           <div
-            class="w-[65px] bg-base-200 border border-[--color-base-400] shadow-xl z-[1000] rounded-sm overflow-hidden"
+            bind:this={_list}
+            id="font-list"
+            class="scroll"
+            role="listbox"
+            aria-label={$_('Font')}
+            onscroll={(event) => (_scroll = event.currentTarget.scrollTop)}
           >
-            {#each FONT_SIZES as size}
-              <button
-                onclick={() => {
-                  __selectedSize = size
-                  setFontPickerFromUi({ fontSize: Number(size) })
-                  sizeOpen = false
-                  __onFontSizeChanged?.(__selectedSize)
-                  closeContextMenu()
-                }}
-                class="w-full px-2 py-1.5 text-[11px] text-left text-base-content hover:bg-primary hover:text-primary-content border-b border-base-300 transition-colors"
-              >
-                {size} pt
-              </button>
-            {/each}
-          </div>
-          <!-- {/if} -->
-        </svelte:fragment>
-      </ContextMenu>
-    </div>
-  </div>
-</div>
-
-<!-- <div
-      class="theme-font-toolbar flex items-center bg-base-200 border border-[--color-base-400] p-0.5 rounded-sm h-7 text-base-content/85 font-sans select-none"
->
-  <div
-    class="relative flex-grow min-w-[160px] h-full flex items-center bg-base-100 group focus-within:ring-1 focus-within:ring-primary"
-  >
-    <div class="pl-2 pr-1 opacity-50 group-focus-within:text-primary">
-      <div class="i-theme-workflow:text-format w-3.5 h-3.5"></div>
-    </div>
-
-    <input
-      bind:this={inputElement}
-      type="text"
-      placeholder={__selectedFont}
-      bind:value={searchTerm}
-      onfocus={handleInputFocus}
-      onblur={handleBlur}
-      class="w-full h-full bg-transparent text-[11px] border-none outline-none text-base-content/85 placeholder:text-base-content/45"
-      style="font-family: {searchTerm ? 'sans-serif' : __selectedFont}"
-    />
-
-    <button
-      onclick={() => inputElement?.focus()}
-      class="h-full px-1 hover:bg-base-content/10 transition-colors border-l border-[--color-base-400]"
-    >
-      <div class="i-theme-workflow:chevron-down w-3 h-3 opacity-40"></div>
-    </button>
-
-    {#if isOpen}
-      <div
-        class="absolute top-[calc(100%+2px)] left-[-1px] w-[280px] bg-base-200 border border-[--color-base-400] shadow-2xl z-[1000] rounded-sm overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100"
-      >
-        <div class="max-h-[350px] overflow-y-auto custom-scrollbar bg-base-100">
-          {#if _systemFontsLoading}
-            <div
-              class="p-4 text-[10px] uppercase tracking-widest text-base-content/45 animate-pulse33 text-center"
-            >
-              Initialising Fonts...
-            </div>
-          {:else if filteredFonts.length === 0}
-            <div class="p-4 text-[11px] text-base-content/45 text-center italic">No matches found</div>
-          {:else}
-            {#each filteredFonts as font}
-              <button
-                class="w-full flex items-center justify-between px-3 py-1.5 hover:bg-primary group transition-colors border-b border-base-content/10"
-                onmouseenter={() => __onFontHoverPreview?.(font.name)}
-                onclick={() => selectFont(font.name)}
-              >
-                <div class="flex items-center gap-3">
-                  {#if font.name === __selectedFont}
-                    <div
-                      class="i-theme-workflow:checkmark w-3 h-3 text-primary group-hover:text-primary-content"
-                    ></div>
+            <div class="all" style:height="{_rows.length * ROW}px">
+              <div style:transform="translateY({_first * ROW}px)">
+                {#each _drawn as row, i (_first + i)}
+                  {#if 'title' in row}
+                    <div class="title">{$_(row.title)}</div>
                   {:else}
-                    <div class="w-3"></div>
+                    <button
+                      type="button"
+                      class="menu-row"
+                      class:is-open={_first + i === _pointed}
+                      class:is-active={row.font === __selectedFont}
+                      role="option"
+                      aria-selected={row.font === __selectedFont}
+                      title={row.font}
+                      style:font-family={css(row.font)}
+                      onmouseenter={() => __onFontHoverPreview?.(row.font)}
+                      onclick={() => pickFont(row.font)}
+                    >
+                      {row.font}
+                    </button>
                   {/if}
-                  <span class="text-[12px] group-hover:text-primary-content" style="font-family: {font.name}">
-                    {font.name}
-                  </span>
-                </div>
-                <span
-                  class="text-[11px] opacity-40 group-hover:opacity-100 group-hover:text-primary-content font-serif"
-                  >Abc</span
-                >
-              </button>
-            {/each}
-          {/if}
-        </div>
-
-        <div
-          class="p-1.5 bg-base-200 border-t border-[--color-base-400] flex justify-between items-center px-3"
-        >
-          <span class="text-[9px] uppercase font-bold text-base-content/45"
-            >{filteredFonts.length} Fonts</span
-          >
-          <div class="flex gap-2 text-base-content/55">
-            <div class="i-theme-workflow:filter w-3 h-3 hover:text-base-content cursor-pointer"></div>
+                {/each}
+              </div>
+            </div>
           </div>
-        </div>
+        {/if}
       </div>
-    {/if}
-  </div>
+    </svelte:fragment>
+  </ContextMenu>
 
-  <div class="relative w-[70px] h-full flex items-center border-l border-[--color-base-400]">
-    <div class="px-1.5 opacity-40">
-      <div class="i-theme-workflow:text-size w-3.5 h-3.5"></div>
-    </div>
-    <input
-      type="number"
-      bind:value={__selectedSize}
-      class="w-full h-full bg-transparent text-[11px] border-none outline-none hover:bg-base-content/10 px-1 text-center font-mono"
-    />
-    <button
-      onclick={() => (sizeOpen = !sizeOpen)}
-      class="h-full px-1 hover:bg-base-content/10 border-l border-[--color-base-400]"
-    >
-      <div class="i-theme-workflow:chevron-down w-2.5 h-2.5 opacity-40"></div>
-    </button>
-
-    {#if sizeOpen}
-      <div
-        class="absolute top-[calc(100%+2px)] right-0 w-[65px] bg-base-200 border border-[--color-base-400] shadow-xl z-[1000] rounded-sm overflow-hidden"
+  <ContextMenu bind:this={_sizeMenu} bind:isOpen={_isSizeOpen} __trigger="manual">
+    <div class="box size" class:open={_isSizeOpen}>
+      <input
+        type="text"
+        inputmode="decimal"
+        aria-label={$_('Font size')}
+        title={$_('Font size')}
+        value={__selectedSize}
+        onfocus={(event) => event.currentTarget.select()}
+        onchange={(event) => {
+          pickSize(parseFloat(event.currentTarget.value.replace(',', '.')))
+          event.currentTarget.value = String(__selectedSize)
+        }}
+        onkeydown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+          else if (event.key === 'ArrowUp') pickSize(Number(__selectedSize) + 1)
+          else if (event.key === 'ArrowDown') pickSize(Number(__selectedSize) - 1)
+          else return
+          event.preventDefault()
+        }}
+      />
+      <button
+        type="button"
+        tabindex="-1"
+        aria-label={$_('Show the sizes')}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => (_isSizeOpen ? _sizeMenu?.close() : _sizeMenu?.show())}
       >
-        {#each FONT_SIZES as size}
+        <i class="ph-bold ph-caret-down"></i>
+      </button>
+    </div>
+    <svelte:fragment slot="content">
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="menu-panel sizes" onmousedown={(event) => event.preventDefault()}>
+        {#each SIZES as size (size)}
           <button
-            onclick={() => {
-              __selectedSize = size
-              sizeOpen = false
-              __onFontSizeChanged?.(__selectedSize)
-            }}
-            class="w-full px-2 py-1.5 text-[11px] text-left hover:bg-primary hover:text-[var(--accent-on)] border-b border-base-content/12 transition-colors"
+            type="button"
+            class="menu-row"
+            class:is-active={size === Number(__selectedSize)}
+            onclick={() => pickSize(size)}
           >
-            {size} pt
+            {size}
           </button>
         {/each}
       </div>
-    {/if}
-  </div>
-</div> -->
+    </svelte:fragment>
+  </ContextMenu>
+</div>
 
-<style lang="postcss">
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 5px;
+<style>
+  .theme-font-toolbar {
+    display: flex;
+    gap: 4px;
+    margin-right: 3px;
   }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(var(--theme-text-rgb), 0.22);
-    border-radius: 2px;
+  .box {
+    display: flex;
+    box-sizing: border-box;
+    height: 24px;
+    border: 1px solid var(--rb-line);
+    border-radius: 4px;
+    background: var(--color-base-100);
+    color: var(--color-base-content);
   }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: rgba(var(--theme-text-rgb), 0.06);
+  .box:hover {
+    border-color: color-mix(in srgb, var(--color-base-content) 32%, transparent);
   }
-
-  input[type='number']::-webkit-inner-spin-button,
-  input[type='number']::-webkit-outer-spin-button {
-    -webkit-appearance: none;
+  .box:focus-within,
+  .open {
+    border-color: var(--color-primary);
+  }
+  .font {
+    width: 138px;
+  }
+  .size {
+    width: 58px;
+  }
+  .box input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    padding: 0 0 0 7px;
+    border: 0;
+    outline: none !important;
+    box-shadow: none !important;
+    background: none;
+    color: inherit;
+    font: 12px var(--brand-font-sans);
+    text-overflow: ellipsis;
+  }
+  .box button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 17px;
+    padding: 0;
+    border: 0;
+    border-radius: 0 3px 3px 0;
+    background: none;
+    color: inherit;
+  }
+  .box button:hover {
+    background: var(--rb-hover);
+  }
+  .box i {
+    font-size: 9px;
+    opacity: 0.65;
+  }
+  .fonts {
+    width: 264px;
+    padding: 4px 0 4px 4px;
+  }
+  .fonts p {
     margin: 0;
+    padding: 14px;
+    opacity: 0.6;
+    text-align: center;
+  }
+  .scroll {
+    max-height: 336px;
+    overflow-y: auto;
+  }
+  .all {
+    overflow: hidden;
+  }
+  .title,
+  .fonts .menu-row {
+    box-sizing: border-box;
+    height: 28px;
+  }
+  .title {
+    padding: 9px 8px 0;
+    font-size: 11.5px;
+    opacity: 0.6;
+  }
+  .fonts .menu-row {
+    display: block;
+    overflow: hidden;
+    padding: 0 8px;
+    font-size: 14px;
+    line-height: 28px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sizes {
+    width: 66px;
+    max-height: 344px;
+    overflow-y: auto;
+    padding: 4px;
+  }
+  .sizes .menu-row {
+    min-height: 24px;
+    padding: 0 8px;
   }
 </style>

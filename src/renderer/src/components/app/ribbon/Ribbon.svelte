@@ -17,7 +17,7 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { _ } from 'svelte-i18n'
   import type { Editor } from '@tiptap/core'
   import { NodeSelection } from 'prosemirror-state'
@@ -34,6 +34,7 @@
   } from '../../../stores/ribbon.store'
   import { _$_wysiwygEditorsList, _$_documentEditorsList } from '../../../stores/editor.store'
   import { _$_activeDocKind } from '../../../stores/docKind.store'
+  import { activeSheet } from '../../../stores/sheetBridge.store'
   import { openShareModal } from '../../../stores/shareModal.store'
   import { CustomSlideExtensionProps } from '../../../extensions/tiptap/CustomSlideExtension/utils/common.utils'
   import { CustomDesignExtensionProps } from '../../../extensions/tiptap/CustomDesignExtension/utils/common.utils'
@@ -218,7 +219,8 @@
   }
 
   function hasSheetContext(editor: Editor | null): boolean {
-    // console.log("hasTableContext hasSheetContext", editor?.isActive(CustomSpreadsheetExtensionProps.name))
+    // A spreadsheet file is its sheet, also before a cell is clicked.
+    if (docKind === 'sheets' && $activeSheet && !editor?.isFocused) return true
     if (!editor) return false
     return editor.isActive(CustomSpreadsheetExtensionProps.name)
   }
@@ -315,6 +317,7 @@
     visibleItems.length
     requestAnimationFrame(() => {
       const el = tabEls[activeTabId]
+      el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       if (!el) return
       underline = { left: el.offsetLeft, width: el.offsetWidth, animate: _underlineInited }
       _underlineInited = true
@@ -370,6 +373,13 @@
   $effect(() => {
     if ($_$_ribbonUserVisible) ribbonCollapsed = false
   })
+
+  // The sheet of a file is ready some time after the file is open.
+  $effect(() => {
+    void docKind
+    void $activeSheet
+    untrack(() => scheduleContextSync(activeEditor))
+  })
 </script>
 
 <div
@@ -388,17 +398,20 @@
     </div>
 
     <div
-      class="flex flex-1 min-w-0 overflow-x-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      class="ribbon-tab-strip flex flex-1 min-w-0 overflow-x-auto"
+      onwheel={(event) => {
+        if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY
+      }}
     >
       <div
-        class="ribbon-tab-list relative inline-flex items-center gap-1 px-2"
+        class="ribbon-tab-list relative inline-flex items-center px-2"
         class:ribbon-tabs-centered={ribbonPreferences.centerButtons}
         class:ribbon-tabs-start={!ribbonPreferences.centerButtons}
       >
         {#each visibleItems as tab}
           <button
             bind:this={tabEls[tab.id]}
-            class="relative px-3 lg:px-4 py-2 text-[12px] tracking-tight transition-colors duration-150 outline-none
+            class="relative shrink-0 whitespace-nowrap px-2.5 py-2 text-[13px] tracking-tight transition-colors duration-150 outline-none
                  {activeTabId === tab.id
               ? 'text-primary font-medium'
               : 'text-base-content/60 hover:text-base-content'}"
@@ -437,7 +450,7 @@
     class="ribbon-body-wrapper relative bg-base-100 border-t border-base-300 overflow-hidden"
     class:ribbon-collapsed={ribbonCollapsed || !$_$_ribbonUserVisible}
   >
-    <div class="p-1 lg:p-2 h-full flex items-center">
+    <div class="ribbon-body h-full flex items-center">
       {#if activeComponent}
         <svelte:component this={activeComponent} />
       {/if}
@@ -448,6 +461,11 @@
 <style>
   .theme-ribbon-system {
     font-family: var(--brand-font-sans);
+  }
+
+  /* Names stay on one line: a second one would move the document. */
+  .ribbon-tab-strip {
+    scrollbar-width: none;
   }
 
   /* Sliding underline under the active ribbon tab */
@@ -472,7 +490,7 @@
 
   .ribbon-body-wrapper {
     container-type: inline-size;
-    min-height: 90px;
+    min-height: 68px;
     max-height: 200px;
     transition:
       max-height 180ms ease,
@@ -497,24 +515,7 @@
     overflow: hidden;
   }
 
-  /* Ribbon Body Content Layout */
-  :global(.ribbon-group) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 0 12px;
-    border-right: 1px solid var(--line2);
-    height: 100%;
-    justify-content: center;
-  }
-
-  :global(.ribbon-group-label) {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    color: var(--theme-text-muted);
-    margin-top: auto;
-    padding-top: 4px;
+  .ribbon-body {
+    padding: 6px;
   }
 </style>

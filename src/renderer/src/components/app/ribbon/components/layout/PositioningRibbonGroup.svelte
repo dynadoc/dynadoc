@@ -44,177 +44,52 @@
     if (!type) return $_('Position')
     return typeLabels[type] ? $_(typeLabels[type]) : $_('Position')
   }
+
+  const layouts = [
+    ['inline', 'ph-text-t', 'In line with text'],
+    ['center', 'ph-text-align-center', 'Center'],
+    ['full', 'ph-arrows-out-simple', 'Full width'],
+    ['float-left', 'ph-text-align-left', 'Float left'],
+    ['float-right', 'ph-text-align-right', 'Float right'],
+    ['front', 'ph-selection-foreground', 'In front of text'],
+    ['behind', 'ph-selection-background', 'Behind text']
+  ]
+  const moves: Array<[string, string, () => void]> = [
+    ['ph-arrow-left', 'Nudge left', () => nudge(-10, 0)],
+    ['ph-arrow-right', 'Nudge right', () => nudge(10, 0)],
+    ['ph-arrow-up', 'Nudge up', () => nudge(0, -10)],
+    ['ph-arrow-down', 'Nudge down', () => nudge(0, 10)],
+    ['ph-arrow-counter-clockwise', 'Reset position', resetPosition]
+  ]
 </script>
 
-<div class="positioning-group">
-  <div class="positioning-header">
-    <span class="positioning-title">{resolveTypeLabel(activeType)}</span>
-    <span class="positioning-subtitle">{$_('Position')}</span>
-  </div>
+{#snippet tool(icon: string, label: string, run: () => void)}
+  <span class="rb-tool rb-small">
+    <button type="button" title={$_(label)} aria-label={$_(label)} onclick={run}>
+      <span class="rb-icon"><i class="ph-light {icon}"></i></span>
+    </button>
+  </span>
+{/snippet}
 
-  <div class="positioning-grid">
-    <button
-      class:is-active={activeLayout === 'inline'}
-      on:click={() => setLayout('inline')}
-      title={$_('In line with text')}
-    >
-      <i class="ph-bold ph-text-t"></i>
-      <span>{$_('Inline')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'center'}
-      on:click={() => setLayout('center')}
-      title={$_('Center')}
-    >
-      <i class="ph-bold ph-text-align-center"></i>
-      <span>{$_('Center')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'full'}
-      on:click={() => setLayout('full')}
-      title={$_('Full width')}
-    >
-      <i class="ph-bold ph-arrows-out-simple"></i>
-      <span>{$_('Full')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'float-left'}
-      on:click={() => setLayout('float-left')}
-      title={$_('Float left')}
-    >
-      <i class="ph-bold ph-text-align-left"></i>
-      <span>{$_('Left')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'float-right'}
-      on:click={() => setLayout('float-right')}
-      title={$_('Float right')}
-    >
-      <i class="ph-bold ph-text-align-right"></i>
-      <span>{$_('Right')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'front'}
-      on:click={() => setLayout('front')}
-      title={$_('In front of text')}
-    >
-      <i class="ph-bold ph-bring-forward"></i>
-      <span>{$_('Front')}</span>
-    </button>
-    <button
-      class:is-active={activeLayout === 'behind'}
-      on:click={() => setLayout('behind')}
-      title={$_('Behind text')}
-    >
-      <i class="ph-bold ph-send-back"></i>
-      <span>{$_('Behind')}</span>
-    </button>
+<div class="positioning" role="group" aria-label={resolveTypeLabel(activeType)}>
+  <div>
+    {#each layouts as [layout, icon, label] (layout)}
+      <span class:is-active={activeLayout === layout}>
+        {@render tool(icon, label, () => setLayout(layout))}
+      </span>
+    {/each}
   </div>
-
-  <div class="positioning-row">
-    <button on:click={() => nudge(-10, 0)} title={$_('Nudge left')}>
-      <i class="ph-bold ph-arrow-left"></i>
-    </button>
-    <button on:click={() => nudge(10, 0)} title={$_('Nudge right')}>
-      <i class="ph-bold ph-arrow-right"></i>
-    </button>
-    <button on:click={() => nudge(0, -10)} title={$_('Nudge up')}>
-      <i class="ph-bold ph-arrow-up"></i>
-    </button>
-    <button on:click={() => nudge(0, 10)} title={$_('Nudge down')}>
-      <i class="ph-bold ph-arrow-down"></i>
-    </button>
-    <button class="reset" on:click={resetPosition} title={$_('Reset position')}>
-      <i class="ph-bold ph-arrow-counter-clockwise"></i>
-      <span>{$_('Reset')}</span>
-    </button>
+  <div>
+    {#each moves as [icon, label, run] (label)}{@render tool(icon, label, run)}{/each}
   </div>
 </div>
 
 <style>
-  .positioning-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 240px;
-  }
-
-  .positioning-header {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-
-  .positioning-title {
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--text);
-  }
-
-  .positioning-subtitle {
-    font-size: 9px;
-    font-weight: 700;
-    color: var(--muted);
-  }
-
-  .positioning-grid {
+  .positioning {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 2px;
   }
-
-  .positioning-grid button,
-  .positioning-row button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 3%, transparent);
-    color: var(--text);
-    font-size: 10px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    transition: all 0.15s ease;
-    min-height: 28px;
-  }
-
-  .positioning-grid button span {
-    font-size: 9px;
-  }
-
-  .positioning-grid button:hover,
-  .positioning-row button:hover {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-    border-color: var(--line);
-  }
-
-  .positioning-grid button.is-active {
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    color: var(--text);
-  }
-
-  .positioning-row {
+  .positioning > div {
     display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .positioning-row button {
-    flex: 0 0 auto;
-    padding: 6px;
-    min-width: 30px;
-  }
-
-  .positioning-row .reset {
-    margin-left: auto;
-    padding: 6px 10px;
-    gap: 6px;
   }
 </style>

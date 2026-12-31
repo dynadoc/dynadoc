@@ -37,6 +37,7 @@ import { CustomDesignExtensionProps } from '../../../../extensions/tiptap/Custom
 import ColorSwitcher from '../../../../extensions/tiptap/CustomDesignExtension/components/toolBar/verticalToolBar/ColorSwitcher.svelte'
 import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
 import ColorPicker from '../color/ColorPicker/ColorPicker.svelte'
+import { colorStore, lastColor } from '../color/ColorPicker/stores/color.store'
 import { ImageEditingTools } from '../../../../extensions/tiptap/CustomDesignExtension/utils/utils'
 import { ShapeType } from '../../../../utils/canvas.utils'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
@@ -61,6 +62,16 @@ import {
 // const _ = (key: string) => key
 // const t = get(base_)
 // const t = base_
+/** Icons no icon set of the app has: a few letters, drawn as the tool sets them. */
+const letters = (...texts: [text: string, x: number, y: number, turn?: number][]): string =>
+  `<svg viewBox="0 0 20 20" fill="currentColor" font-family="sans-serif" font-size="9.5" text-anchor="middle">${texts
+    .map(
+      ([text, x, y, turn = 0]) =>
+        `<text transform="translate(${x} ${y}) rotate(${turn})">${text}</text>`
+    )
+    .join('')}</svg>`
+const phosphor = (name: string): string => `<i class="ph-light ph-${name}"></i>`
+
 const _ = (key: string) => {
   try {
     return get(base_)(key)
@@ -640,9 +651,11 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'highlight',
+      __onClick: () =>
+        GenericFormatingEditorCommands.highlight(lastColor(get(colorStore), 'highlight')),
       __selectData: ColorPicker,
       __selectDataProps: {
-        // __mode: 'highlight',
         __mode: 'highlight',
 
         __onSelect: (color: string) => {
@@ -663,6 +676,8 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'text',
+      __onClick: () => GenericFormatingEditorCommands.textColor(lastColor(get(colorStore), 'text')),
       __selectData: ColorPicker,
       __selectDataProps: {
         __mode: 'text',
@@ -1066,7 +1081,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignTop: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-top'),
       __label: _('Align Top'),
       __description: _(
         'Align Top — Align selected object(s) to the top edge for consistent vertical layout.'
@@ -1080,7 +1095,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignMiddle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-center-vertical'),
       __label: _('Align Middle'),
       __description: _(
         'Align Middle — Align selected object(s) to the vertical center to balance layouts.'
@@ -1094,7 +1109,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignBottom: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-bottom'),
       __label: _('Align Bottom'),
       __description: _(
         'Align Bottom — Align selected object(s) to the bottom edge for consistent vertical layout.'
@@ -1122,7 +1137,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextWrapClip: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextWrap}</div>`,
+      __icon: phosphor('crop'),
       __label: _('Clip Text'),
       __description: _(
         'Clip Text — Clip overflowing content so only the area inside the object/frame is visible.'
@@ -1136,7 +1151,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextWrapOverflow: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextWrap}</div>`,
+      __icon: phosphor('arrows-out-line-horizontal'),
       __label: _('Overflow'),
       __description: _(
         'Overflow — Control what happens when content exceeds its container (clip, wrap, or show overflow depending on mode).'
@@ -1150,7 +1165,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateUp: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 9, 10, -90], ['↑', 16, 13]),
       __label: _('Rotate Up'),
       __description: _('Rotate Up — Rotate the selected object/image by a fixed increment.'),
       __layout: Layout.LAYOUT.ICON,
@@ -1162,7 +1177,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateDown: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 6, 10, 90], ['↓', 16, 13]),
       __label: _('Rotate Down'),
       __description: _('Rotate Down — Rotate the selected object/image by a fixed increment.'),
       __layout: Layout.LAYOUT.ICON,
@@ -1174,7 +1189,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateNone: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 10, 11], ['→', 10, 19]),
       __label: _('No Rotation'),
       __description: _(
         'No Rotation — Reset rotation so the selected object returns to 0° (upright).'
@@ -1368,9 +1383,11 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'background',
+      __onClick: () =>
+        GenericFormatingEditorCommands.backgroundColor(lastColor(get(colorStore), 'background')),
       __selectData: ColorPicker,
       __selectDataProps: {
-        // __mode: 'highlight',
         __mode: 'background',
         __onSelect: (color: string) => {
           GenericFormatingEditorCommands.backgroundColor(color)
@@ -2046,7 +2063,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setTableShadingColor(color)
       }
     }
@@ -2063,7 +2079,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setTableBorderColor(color)
       }
     }
@@ -2112,7 +2127,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setTableBorderColor(color)
       }
     }
@@ -2208,7 +2222,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setImageBorder(color, 1)
       }
     }
@@ -3049,7 +3062,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setImageBorder(color, 1)
       }
     }
@@ -3319,7 +3331,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setShapeFill(color)
       }
     }
@@ -3336,7 +3347,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setShapeOutline(color)
       }
     }
@@ -6676,8 +6686,7 @@ export const TranslationFormattingMap: Record<string, GenericFormattingComponent
   TranslationAddNew: {
     component: GenericFormattingComponent,
     props: {
-      __icon:
-        '<i class="ph-bold ph-translate text-[20px]"></i><i class="ph-bold ph-plus text-[13px]"></i>',
+      __icon: '<i class="ph-light ph-translate"></i>',
       __label: _('New translation'),
       __layout: Layout.LAYOUT.SELECT,
       __selectData: AddTranslationPicker,
@@ -7443,7 +7452,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   PercentStyle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: phosphor('percent'),
       __label: _('Percent Style'),
       __description: _(
         'Percent Style — Configure settings for this tool and apply them to your current selection.'
@@ -7457,7 +7466,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   CommaStyle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['0,00', 10, 13.5]),
       __label: _('Comma Style'),
       __description: _(
         'Comma Style — Configure settings for this tool and apply them to your current selection.'
@@ -7471,7 +7480,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   IncreaseDecimal: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['←.0', 9, 9], ['.00', 12, 19]),
       __label: _('Increase Decimal'),
       __description: _(
         'Increase Decimal — Configure settings for this tool and apply them to your current selection.'
@@ -7485,7 +7494,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   DecreaseDecimal: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['.00', 8, 9], ['→.0', 11, 19]),
       __label: _('Decrease Decimal'),
       __description: _(
         'Decrease Decimal — Configure settings for this tool and apply them to your current selection.'

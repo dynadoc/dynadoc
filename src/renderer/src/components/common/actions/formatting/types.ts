@@ -1,5 +1,6 @@
 import type { Component, ComponentType, SvelteComponent } from 'svelte'
 import Layout from '../../layout/layout'
+import type { ColorMode } from '../color/ColorPicker/stores/color.store'
 
 export interface GenericFormattingProps {
   __icon?: string
@@ -21,6 +22,8 @@ export interface GenericFormattingProps {
   __nodeOrMarkAttributes?: {}
   __selectData?: GenericFormattingProps[] | ComponentType<SvelteComponent> | Component<any>
   __selectDataProps?: Record<string, any>
+  /** Shows on the icon the color that a click on it gives. */
+  __colorMode?: ColorMode
 }
 
 /**

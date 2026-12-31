@@ -229,12 +229,39 @@
   }
 </script>
 
-<div
-  class="flex flex-col h-full {adobeColors.bg} {adobeColors.text} {layout === 'pane'
-    ? 'w-full border-l ' + adobeColors.border
-    : 'w-auto rounded-sm shadow-xl'}"
->
-  {#if layout === 'pane'}
+{#if layout === 'ribbon'}
+  <div class="ribbon-form">
+    <div class="rb-fields">
+      <label class="rb-field">
+        <span>{$_('Look')}</span>
+        <select bind:value={activeTab} disabled={!isOwner || !allowInsert}>
+          <option value="fluent">Fluent</option>
+          <option value="antd">Ant Design</option>
+          <option value="mui">Material</option>
+        </select>
+      </label>
+      {#if !isOwner}<span class="hint">
+          {$_('Sign in as the document owner to add form fields.')}
+        </span>{/if}
+    </div>
+    {#each activeComponents as component}
+      <div class="rb-tool rb-large" class:is-disabled={!isOwner || !allowInsert}>
+        <button
+          type="button"
+          title={$_(component.label)}
+          disabled={!isOwner || !allowInsert}
+          on:click={() => insertComponent(component)}
+        >
+          <span class="rb-icon"><span class="{component.icon} field-icon"></span></span>
+          <span class="rb-label">{$_(component.label)}</span>
+        </button>
+      </div>
+    {/each}
+  </div>
+{:else}
+  <div
+    class="flex flex-col h-full w-full border-l {adobeColors.bg} {adobeColors.text} {adobeColors.border}"
+  >
     <div
       class="flex items-center justify-between px-3 py-2 {adobeColors.header} border-b {adobeColors.border}"
     >
@@ -311,71 +338,81 @@
         </div>
       {/if}
     </div>
-  {/if}
 
-  <div class="flex p-1 gap-1 {adobeColors.input} border-b {adobeColors.border}">
-    {#each ['fluent', 'antd', 'mui'] as tab}
-      <button
-        on:click={() => (activeTab = tab)}
-        class="flex-1 px-2 py-1 text-[11px] font-bold rounded-sm transition-all uppercase tracking-tighter
-               {activeTab === tab
-          ? 'bg-[var(--hover)] text-base-content shadow-inner'
-          : 'text-[var(--muted)] hover:text-[var(--inert)] hover:bg-[var(--hover)]'}"
-        disabled={!isOwner || !allowInsert}
-      >
-        {tab}
-      </button>
-    {/each}
-  </div>
-
-  <div class="p-3 overflow-y-auto custom-scrollbar flex-grow">
-    <div class={layout === 'pane' ? 'grid grid-cols-2 gap-2' : 'flex gap-1.5'}>
-      {#each activeComponents as component}
+    <div class="flex p-1 gap-1 {adobeColors.input} border-b {adobeColors.border}">
+      {#each ['fluent', 'antd', 'mui'] as tab (tab)}
         <button
-          on:click={() => insertComponent(component)}
-          class="group relative flex flex-col items-center justify-center border border-[var(--line)] bg-base-200
-                 transition-all hover:border-primary hover:bg-[var(--hover)] active:scale-95
-                 {layout === 'pane' ? 'h-20 rounded-sm' : 'p-2 w-12 h-12 rounded-sm'}"
+          on:click={() => (activeTab = tab)}
+          class="flex-1 px-2 py-1 text-[11px] font-bold rounded-sm transition-all uppercase tracking-tighter
+               {activeTab === tab
+            ? 'bg-[var(--hover)] text-base-content shadow-inner'
+            : 'text-[var(--muted)] hover:text-[var(--inert)] hover:bg-[var(--hover)]'}"
           disabled={!isOwner || !allowInsert}
         >
-          <div
-            class="absolute top-0 left-0 w-full h-0.5 bg-primary scale-x-0 group-hover:scale-x-100 transition-transform origin-left"
-          ></div>
-
-          <span
-            class="{component.icon} {layout === 'pane'
-              ? 'w-5 h-5 mb-2'
-              : 'w-4 h-4'} text-[var(--muted)] group-hover:text-base-content transition-colors"
-          ></span>
-
-          {#if layout === 'pane'}
-            <span class="text-[10px] font-medium text-[var(--inert)] group-hover:text-base-content">
-              {component.label}
-            </span>
-          {/if}
-
-          {#if layout === 'ribbon'}
-            <div
-              class="absolute -bottom-8 bg-black text-base-content text-[9px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-50"
-            >
-              Insert {component.label}
-            </div>
-          {/if}
+          {tab}
         </button>
       {/each}
     </div>
-  </div>
 
-  {#if layout === 'pane'}
+    <div class="p-3 overflow-y-auto custom-scrollbar flex-grow">
+      <div class="grid grid-cols-2 gap-2">
+        {#each activeComponents as component}
+          <button
+            on:click={() => insertComponent(component)}
+            class="group relative flex flex-col items-center justify-center border border-[var(--line)] bg-base-200
+                 transition-all hover:border-primary hover:bg-[var(--hover)] active:scale-95 h-20 rounded-sm"
+            disabled={!isOwner || !allowInsert}
+          >
+            <div
+              class="absolute top-0 left-0 w-full h-0.5 bg-primary scale-x-0 group-hover:scale-x-100 transition-transform origin-left"
+            ></div>
+
+            <span
+              class="{component.icon} w-5 h-5 mb-2 text-[var(--muted)] group-hover:text-base-content transition-colors"
+            ></span>
+
+            <span class="text-[10px] font-medium text-[var(--inert)] group-hover:text-base-content">
+              {component.label}
+            </span>
+          </button>
+        {/each}
+      </div>
+    </div>
+
     <div
       class="p-2 text-[9px] text-[var(--muted)] italic border-t {adobeColors.border} bg-base-100"
     >
       {isOwner ? $_('Add fields to build your form.') : $_('Only the owner can add form fields.')}
     </div>
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
+  .ribbon-form {
+    display: flex;
+    align-items: center;
+  }
+  .ribbon-form select {
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--rb-line);
+    border-radius: 4px;
+    background: var(--color-base-100);
+    color: inherit;
+    font: inherit;
+  }
+  .hint {
+    max-width: 190px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.15;
+    white-space: normal;
+    opacity: 0.7;
+  }
+  .field-icon {
+    width: 24px;
+    height: 24px;
+  }
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;
   }

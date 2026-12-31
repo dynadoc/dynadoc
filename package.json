@@ -126,7 +126,6 @@
     "@radix-ui/react-avatar": "^1.2.6",
     "@rollup/plugin-commonjs": "^29.0.3",
     "@rollup/plugin-node-resolve": "^16.0.3",
-    "@simonwep/pickr": "^1.10.1",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extension-blockquote": "^3.29.2",
     "@tiptap/extension-bubble-menu": "^3.29.2",
