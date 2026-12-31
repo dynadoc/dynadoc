@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.7.0](https://github.com/dynadoc/dynadoc/compare/v1.6.0...v1.7.0) (2026-12-31)
+
+
+### Features
+
+* **lists:** lists and sub-lists that work as in an office suite ([#259](https://github.com/dynadoc/dynadoc/issues/259)) ([d1d6b5f](https://github.com/dynadoc/dynadoc/commit/d1d6b5f9888957161bb2e5421011ad80a3699fa5))
+* **pages:** headers and footers that work as in an office suite ([#264](https://github.com/dynadoc/dynadoc/issues/264)) ([a0a7640](https://github.com/dynadoc/dynadoc/commit/a0a76408f8e332f45ed1ebaa7dd131f9f9efcd98))
+* **pages:** page numbers that work as in an office suite ([#261](https://github.com/dynadoc/dynadoc/issues/261)) ([7d26e8b](https://github.com/dynadoc/dynadoc/commit/7d26e8bc5cc3c0c6ca031d8c04baa943427cab6d))
+* **ui:** office-style ribbon, color picker and presenter view ([#251](https://github.com/dynadoc/dynadoc/issues/251)) ([3edb349](https://github.com/dynadoc/dynadoc/commit/3edb34997d0742132c43d769519299c73011e5fc))
+
+
+### Fixes
+
+* **find:** ignore accents and match nfd text in the find bar ([#262](https://github.com/dynadoc/dynadoc/issues/262)) ([520c1ca](https://github.com/dynadoc/dynadoc/commit/520c1cae96a02c3d7563207c06c2a2285a1987d7)), refs [#138](https://github.com/dynadoc/dynadoc/issues/138)
+* **import:** never write to the source .docx ([#253](https://github.com/dynadoc/dynadoc/issues/253)) ([8d8125f](https://github.com/dynadoc/dynadoc/commit/8d8125f36472abc058347bff6e245186252200c1))
+* **test:** run two smoke tests where esbuild is native ([#252](https://github.com/dynadoc/dynadoc/issues/252)) ([09822ab](https://github.com/dynadoc/dynadoc/commit/09822ab746f172b94de1976015ce429de2e12eb0))
+* **variables:** show the right day in every time zone ([#254](https://github.com/dynadoc/dynadoc/issues/254)) ([a59aa9b](https://github.com/dynadoc/dynadoc/commit/a59aa9b23b310658563d2f72fe9153ac4e0b2eea))
+
 ## [1.6.0](https://github.com/dynadoc/dynadoc/compare/v1.5.1...v1.6.0) (2026-12-29)
 
 
