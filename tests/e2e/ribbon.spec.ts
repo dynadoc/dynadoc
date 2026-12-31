@@ -138,15 +138,14 @@ test('a table style shows on the page and in the tab', async ({ page }) => {
   })
   const first = editor.locator('table td').first()
   await openTab(page, 'Table style')
-  await ribbon(page).getByRole('button', { name: 'Blue' }).click()
-  await expect(first).toHaveCSS('border-top-color', 'rgb(96, 165, 250)')
+  await ribbon(page).getByRole('button', { name: 'Blue', exact: true }).click()
+  await expect(first).toHaveCSS('border-top-color', 'rgb(68, 114, 196)')
 
   const option = ribbon(page).getByRole('checkbox', { name: 'First Row' })
-  await expect(option).not.toBeChecked()
-  await option.check()
-  await expect(first).toHaveCSS('background-color', 'rgb(96, 165, 250)')
+  await expect(option).toBeChecked()
+  await expect(first).toHaveCSS('background-color', 'rgb(68, 114, 196)')
   await option.uncheck()
-  await expect(first).not.toHaveCSS('background-color', 'rgb(96, 165, 250)')
+  await expect(first).not.toHaveCSS('background-color', 'rgb(68, 114, 196)')
 
   const saved = await editor.evaluate((element) =>
     (element as HTMLElement & { editor: import('@tiptap/core').Editor }).editor.getHTML()

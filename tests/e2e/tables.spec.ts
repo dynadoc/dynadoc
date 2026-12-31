@@ -196,10 +196,16 @@ test('a style, a formula and a sort', async ({ page }) => {
   await confirm(page)
   await expectRows(page, ['a3 b3 c3', 'a2 b2 c2', 'a1 b1 c1'])
 
-  await cell(page, 'b2').dblclick()
-  await page.keyboard.type('40')
-  await cell(page, 'b1').dblclick()
-  await page.keyboard.type('2')
+  for (const [from, to] of [
+    ['b2', '40'],
+    ['b1', '2']
+  ]) {
+    await goTo(page, from)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(to)
+  }
   await goTo(page, 'c1')
   await tool(page, 'Formula').click()
   await page.getByRole('dialog').locator('input').first().fill('=SUM(B2:B3)')
