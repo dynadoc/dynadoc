@@ -3,6 +3,7 @@ import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
 import { get } from 'svelte/store'
 import type { Editor } from '@tiptap/core'
+import { withPlainNumbers } from '../../extensions/tiptap/CustomListStyleExtension/listNumbering'
 import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../stores/editor.store'
 import { openAlertModal } from '../../stores/alertModal.store'
 import { openConfirmModal } from '../../stores/confirmModal.store'
@@ -99,7 +100,8 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
       return generateHTML(selectionDoc as any, editorExtensions)
     }
   }
-  const json = editor.getJSON()
+  // The converter counts lists itself: each one tells it where to start.
+  const json = withPlainNumbers(editor.state.doc).toJSON()
   return generateHTML(json, editorExtensions)
 }
 

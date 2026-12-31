@@ -15,6 +15,12 @@
     exportSelectionToFile,
     exportTablesToFile
   } from '../../../../services/export/editorExport.service'
+  import { MAX_LEVELS } from '../../../../extensions/tiptap/CustomListStyleExtension/listLevels'
+  import {
+    canContinue,
+    currentItem
+  } from '../../../../extensions/tiptap/CustomListStyleExtension/listStructure'
+  import { _$_listDialog } from '../../../../stores/listDialog.store'
   import { _$_wysiwygEditorsList } from '../../../../stores/editor.store'
   import { openTextInputModal } from '../../../../stores/textInputModal.store'
   import { onDestroy, onMount } from 'svelte'
@@ -40,6 +46,8 @@
     inCodeBlock: boolean
     inBlockquote: boolean
     listItemSelected: boolean
+    listLevel: number
+    canContinueList: boolean
   }
 
   // --- Props ---
@@ -80,11 +88,14 @@
     inCode: false,
     inCodeBlock: false,
     inBlockquote: false,
-    listItemSelected: false
+    listItemSelected: false,
+    listLevel: 0,
+    canContinueList: false
   })
 
   let computedFallbackMenu = $state<InternalContextMenuItem[]>([])
-  const t = (key: string) => get(base_)(key)
+  const t = (key: string, options?: { values: Record<string, number> }): string =>
+    get(base_)(key, options)
 
   const usingExternalMenu = $derived(Array.isArray(__menuItems) && __menuItems.length > 0)
   const rawMenuItems = $derived(
@@ -177,7 +188,9 @@
         inCode: false,
         inCodeBlock: false,
         inBlockquote: false,
-        listItemSelected: false
+        listItemSelected: false,
+        listLevel: 0,
+        canContinueList: false
       }
       return
     }
@@ -207,7 +220,9 @@
       inCode: editor.isActive('code'),
       inCodeBlock: editor.isActive('codeBlock'),
       inBlockquote: editor.isActive('blockquote'),
-      listItemSelected
+      listItemSelected,
+      listLevel: currentItem(editor.state)?.level ?? 0,
+      canContinueList: canContinue(editor.state)
     }
   }
 
@@ -443,50 +458,46 @@
         ]
       },
 
-      // GROUP 0.5: DIRECT LIST ACTIONS (ONLY WHEN MARKER SELECTED)
-      {
-        icon: 'ph-bold ph-list-numbers',
-        label: 'Continue Numbering',
-        group: 0.5,
-        hidden: !ctx.listItemSelected,
-        action: () => run(() => GenericFormatingEditorCommands.continueOrderedList()),
-        disabled: !ctx.inOrderedList
-      },
+      // GROUP 0.5: LISTS, in the order of WPS
       {
         icon: 'ph-bold ph-arrow-counter-clockwise',
         label: 'Restart Numbering',
         group: 0.5,
-        hidden: !ctx.listItemSelected,
-        action: () => run(() => GenericFormatingEditorCommands.restartOrderedList()),
-        disabled: !ctx.inOrderedList
+        hidden: !ctx.inOrderedList,
+        action: () => run(() => GenericFormatingEditorCommands.setListNumber(1))
       },
       {
-        icon: 'ph-bold ph-arrow-line-down',
-        label: 'Continue from Previous List',
+        icon: 'ph-bold ph-list-numbers',
+        label: 'Continue Numbering',
         group: 0.5,
-        hidden: !ctx.listItemSelected,
-        action: () => run(() => GenericFormatingEditorCommands.continueOrderedListFromPrevious()),
-        disabled: !ctx.inOrderedList
+        hidden: !ctx.inOrderedList,
+        disabled: !ctx.canContinueList,
+        action: () => run(() => GenericFormatingEditorCommands.continueListNumber())
       },
       {
         icon: 'ph-bold ph-hash',
         label: 'Set Numbering Value...',
         group: 0.5,
-        hidden: !ctx.listItemSelected,
-        action: () =>
-          run(async () => {
-            const value = await openTextInputModal({
-              title: t('Start at'),
-              message: t('Enter the starting number'),
-              placeholder: '1',
-              confirmText: t('Apply')
-            })
-            const parsed = Number.parseInt((value || '').toString(), 10)
-            if (Number.isFinite(parsed)) {
-              GenericFormatingEditorCommands.setOrderedListStart(parsed)
-            }
-          }),
-        disabled: !ctx.inOrderedList
+        hidden: !ctx.inOrderedList,
+        action: () => run(() => _$_listDialog.set('value'))
+      },
+      {
+        icon: 'ph-bold ph-text-indent',
+        label: 'Adjust List Indents...',
+        group: 0.5,
+        hidden: !ctx.inOrderedList && !ctx.inBulletList,
+        action: () => run(() => _$_listDialog.set('indents'))
+      },
+      {
+        icon: 'ph-bold ph-list-dashes',
+        label: 'Change List Level',
+        group: 0.5,
+        hidden: !inAnyList,
+        children: Array.from({ length: MAX_LEVELS }, (_value, level) => ({
+          label: t('Level {number}', { values: { number: level + 1 } }),
+          active: ctx.listLevel === level,
+          action: () => run(() => activeEditor?.chain().focus().setListLevel(level).run())
+        }))
       },
       {
         icon: 'ph-bold ph-paint-brush',
@@ -556,17 +567,17 @@
       },
       {
         icon: 'ph-bold ph-arrow-u-up-left',
-        label: 'Outdent',
+        label: 'Decrease Indent',
         group: 0.5,
-        hidden: !ctx.listItemSelected,
+        hidden: !inAnyList,
         action: () => run(() => GenericFormatingEditorCommands.outdent()),
         disabled: ctx.inCodeBlock
       },
       {
         icon: 'ph-bold ph-arrow-u-up-right',
-        label: 'Indent',
+        label: 'Increase Indent',
         group: 0.5,
-        hidden: !ctx.listItemSelected,
+        hidden: !inAnyList,
         action: () => run(() => GenericFormatingEditorCommands.indent()),
         disabled: ctx.inCodeBlock
       },
@@ -750,117 +761,9 @@
             disabled: ctx.inCodeBlock
           },
           {
-            icon: 'ph-bold ph-rows',
-            label: 'Bullet Style',
-            hidden: !ctx.inBulletList,
-            children: [
-              {
-                icon: 'ph-bold ph-list-bullets',
-                label: 'Disc',
-                action: () =>
-                  run(() => GenericFormatingEditorCommands.setBulletListStyle('disc', 'default'))
-              },
-              {
-                icon: 'ph-bold ph-list-bullets',
-                label: 'Circle',
-                action: () =>
-                  run(() => GenericFormatingEditorCommands.setBulletListStyle('circle', 'default'))
-              },
-              {
-                icon: 'ph-bold ph-list-bullets',
-                label: 'Square',
-                action: () =>
-                  run(() => GenericFormatingEditorCommands.setBulletListStyle('square', 'default'))
-              },
-              {
-                icon: 'ph-bold ph-list-bullets',
-                label: 'Tree (Multilevel)',
-                action: () =>
-                  run(() => GenericFormatingEditorCommands.setBulletListStyle('disc', 'tree'))
-              }
-            ]
-          },
-          {
-            icon: 'ph-bold ph-list-numbers',
-            label: 'Numbering Style',
-            hidden: !ctx.inOrderedList,
-            children: [
-              {
-                icon: 'ph-bold ph-list-numbers',
-                label: '1, 2, 3',
-                action: () =>
-                  run(() =>
-                    GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'decimal')
-                  )
-              },
-              {
-                icon: 'ph-bold ph-list-numbers',
-                label: 'A, B, C',
-                action: () =>
-                  run(() =>
-                    GenericFormatingEditorCommands.setOrderedListStyle('upper-alpha', 'default')
-                  )
-              },
-              {
-                icon: 'ph-bold ph-list-numbers',
-                label: 'I, II, III',
-                action: () =>
-                  run(() =>
-                    GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'default')
-                  )
-              },
-              {
-                icon: 'ph-bold ph-list-numbers',
-                label: 'Legal (1.1.1)',
-                action: () =>
-                  run(() => GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'legal'))
-              },
-              {
-                icon: 'ph-bold ph-list-numbers',
-                label: 'Outline',
-                action: () =>
-                  run(() =>
-                    GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'outline')
-                  )
-              }
-            ]
-          },
-          {
-            icon: 'ph-bold ph-arrow-counter-clockwise',
-            label: 'Restart Numbering',
-            action: () => run(() => GenericFormatingEditorCommands.restartOrderedList()),
-            hidden: !ctx.inOrderedList
-          },
-          {
-            icon: 'ph-bold ph-arrows-counter-clockwise',
-            label: 'Continue Numbering',
-            action: () => run(() => GenericFormatingEditorCommands.continueOrderedList()),
-            hidden: !ctx.inOrderedList
-          },
-          {
-            icon: 'ph-bold ph-arrow-line-down',
-            label: 'Continue from Previous List',
-            action: () =>
-              run(() => GenericFormatingEditorCommands.continueOrderedListFromPrevious()),
-            hidden: !ctx.inOrderedList && !ctx.inParagraph
-          },
-          {
-            icon: 'ph-bold ph-hash',
-            label: 'Start at...',
-            hidden: !ctx.inOrderedList,
-            action: () =>
-              run(async () => {
-                const value = await openTextInputModal({
-                  title: t('Start at'),
-                  message: t('Enter the starting number'),
-                  placeholder: '1',
-                  confirmText: t('Apply')
-                })
-                const parsed = Number.parseInt((value || '').toString(), 10)
-                if (Number.isFinite(parsed)) {
-                  GenericFormatingEditorCommands.setOrderedListStart(parsed)
-                }
-              })
+            icon: 'ph-bold ph-sliders-horizontal',
+            label: 'Bullets and Numbering...',
+            action: () => run(() => _$_listDialog.set(ctx.inOrderedList ? 'numbers' : 'bullets'))
           },
           {
             icon: 'ph-bold ph-paint-brush',
@@ -929,18 +832,6 @@
                 action: () => run(() => GenericFormatingEditorCommands.clearListMarkerStyle())
               }
             ]
-          },
-          {
-            icon: 'ph-bold ph-arrow-u-up-left',
-            label: 'Outdent',
-            action: () => run(() => GenericFormatingEditorCommands.outdent()),
-            disabled: ctx.inCodeBlock
-          },
-          {
-            icon: 'ph-bold ph-arrow-u-up-right',
-            label: 'Indent',
-            action: () => run(() => GenericFormatingEditorCommands.indent()),
-            disabled: ctx.inCodeBlock
           }
         ]
       },

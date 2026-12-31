@@ -2810,105 +2810,10 @@ function withSheetMethods<T>(
   return callback(methods)
 }
 
-function applyListStyle1(
-  type: 'bulletList' | 'orderedList' | 'taskList',
-  styleType?: string,
-  preset?: string,
-  position: 'inside' | 'outside' = 'outside'
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-
-  if (!editor.isActive(type)) {
-    switch (type) {
-      case 'bulletList':
-        editor.chain().focus().toggleBulletList().run()
-        break
-      case 'orderedList':
-        editor.chain().focus().toggleOrderedList().run()
-        break
-      case 'taskList':
-        editor.chain().focus().toggleTaskList().run()
-        break
-    }
-  }
-
-  return editor.commands.updateAttributes(type, {
-    listStyleType: styleType || null,
-    listStylePosition: position,
-    listPreset: preset || null
-  })
-}
-
-function applyListStyle(
-  type: 'bulletList' | 'orderedList' | 'taskList',
-  styleType?: string,
-  preset?: string,
-  position: 'inside' | 'outside' = 'outside'
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-
-  const chain = editor.chain().focus()
-
-  // 1. If the current list type is not active, toggle it on.
-  // This ensures we are inside the correct <ul>, <ol>, or task list.
-  if (!editor.isActive(type)) {
-    switch (type) {
-      case 'bulletList':
-        chain.toggleBulletList()
-        break
-      case 'orderedList':
-        chain.toggleOrderedList()
-        break
-      case 'taskList':
-        chain.toggleTaskList()
-        break
-    }
-  }
-
-  /**
-   * 2. Apply the attributes.
-   * Note: We map your arguments to the schema keys:
-   * 'styleType' -> Controls CSS list-style-type
-   * 'preset'    -> Controls data-list-preset for Legal/Outline/Tree
-   * 'position'  -> Controls CSS list-style-position
-   */
-  return chain
-    .updateAttributes(type, {
-      styleType: styleType || null,
-      preset: preset || null,
-      stylePosition: position // Mapping 'position' to 'stylePosition'
-    })
-    .run()
-}
-
-function updateOrderedListStart(
-  start: number | null,
-  continueAuto: boolean | null = null
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-  const chain = editor.chain().focus()
-  if (!editor.isActive('orderedList')) {
-    chain.toggleOrderedList()
-  }
-  const attrs: Record<string, any> = {
-    start: start === null ? null : start
-  }
-  if (continueAuto !== null) {
-    attrs.continueAuto = continueAuto
-  }
-  return chain.updateAttributes('orderedList', attrs).run()
-}
-
 function isMarkerSelected(editor: Editor): boolean {
-  console.log('isMarkerSelected')
   const { selection } = editor.state
   if (selection instanceof NodeSelection && selection.node.type?.name === 'listItem') return true
   const markerState = listMarkerSelectionKey.getState(editor.state)
-  console.log('isMarkerSelected', { markerState, selection }, editor.isActive('orderedList'))
-
   if (markerState?.listPos != null) return true
   if (!selection.empty && (editor.isActive('orderedList') || editor.isActive('bulletList')))
     return true
@@ -3038,27 +2943,6 @@ function updateListMarkerStyle(attrs: {
     return updateListItemsInSelection(editor, attrs)
   }
   return editor.chain().focus().updateAttributes('listItem', attrs).run()
-}
-
-function getPreviousOrderedListContinuation(editor: Editor): number | null {
-  const { doc, selection } = editor.state
-  let lastListNode: { node: any; pos: number } | null = null
-
-  doc.nodesBetween(0, selection.from, (node, pos) => {
-    if (node.type.name === 'orderedList') {
-      lastListNode = { node, pos }
-    }
-  })
-
-  if (!lastListNode) return null
-  const listNode = lastListNode.node
-  const start = Number.isFinite(listNode.attrs?.start) ? listNode.attrs.start : 1
-  let count = 0
-  listNode.forEach((child: any) => {
-    if (child.type?.name === 'listItem') count += 1
-  })
-  if (!count) return null
-  return start + count
 }
 
 function runClipboardCommand(command: 'copy' | 'cut' | 'paste'): boolean {
@@ -4782,41 +4666,13 @@ const EditorFormattingCommands = {
   bulletList: () => executeEditorCommand('toggleBulletList'),
   orderedList: () => executeEditorCommand('toggleOrderedList'),
   taskList: () => executeEditorCommand('toggleTaskList'),
-  /* 
-  setBulletListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('bulletList', styleType, preset, position),
-  setOrderedListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('orderedList', styleType, preset, position),
-  setTaskListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('taskList', styleType, preset, position), 
-  */
-  setBulletListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('bulletList', styleType, preset, position),
-
-  setOrderedListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('orderedList', styleType, preset, position),
-
-  setTaskListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('taskList', styleType, preset, position),
-  restartOrderedList: () => updateOrderedListStart(1, false),
-  continueOrderedList: () => updateOrderedListStart(null, true),
-  continueOrderedListFromPrevious: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const start = getPreviousOrderedListContinuation(editor)
-    if (!start) return false
-    return updateOrderedListStart(start, false)
+  /** A checklist with another look: `toggle`, `progress`… */
+  setTaskListStyle: (preset: string) => {
+    if (!getActiveEditorInstance()?.isActive('taskList')) executeEditorCommand('toggleTaskList')
+    return executeEditorCommand('updateAttributes', 'taskList', { preset })
   },
-  setOrderedListStart: (value: number) => updateOrderedListStart(value, false),
+  setListNumber: (value: number) => executeEditorCommand('setListNumber', value),
+  continueListNumber: () => executeEditorCommand('continueListNumber'),
   setListMarkerColor: (color: string) =>
     updateListMarkerStyle({ markerColor: color, matchContent: false }),
   setListMarkerSize: (size: string) =>

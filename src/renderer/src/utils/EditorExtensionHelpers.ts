@@ -62,12 +62,13 @@ import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/Cust
 import { CustomMonacoCodeBlockExtension } from '../extensions/tiptap/CustomMonacoCodeBlockExtension/CustomMonacoCodeBlockExtension'
 import { CustomAIExtension } from '../extensions/tiptap/CustomAIExtension/CustomAIExtension.svelte'
 import { ListItem } from '@tiptap/extension-list-item'
-import { TaskItem } from '@tiptap/extension-task-item'
 import {
   CustomBulletList,
   CustomListItem,
-  CustomOrderedListAutoContinue,
-  CustomTaskList
+  CustomOrderedList,
+  CustomTaskItem,
+  CustomTaskList,
+  ListCommands
 } from '../extensions/tiptap/CustomListStyleExtension/CustomListStyleExtension'
 import { CustomReviewExtension } from '../extensions/tiptap/CustomReviewExtension/CustomReviewExtension.svelte'
 import {
@@ -301,7 +302,9 @@ export default class EditorExtensionHelpers {
         listItem: false,
         taskList: false,
         taskItem: false,
-        paragraph: false
+        paragraph: false,
+        // `ListCommands` has the keys of lists.
+        listKeymap: false
       }),
 
       CustomHtmlCommentExtension, // handles <!-- --> and /* css */
@@ -332,11 +335,12 @@ export default class EditorExtensionHelpers {
       // FontSize,
       // ListKit,
       CustomBulletList,
-      CustomOrderedListAutoContinue,
+      CustomOrderedList,
       CustomListItem,
       // ListItem,
       CustomTaskList,
-      TaskItem,
+      CustomTaskItem,
+      ListCommands,
       TextStyleKit.configure({
         textStyle: false
       }),
