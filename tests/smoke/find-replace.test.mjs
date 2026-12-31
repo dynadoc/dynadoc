@@ -260,6 +260,20 @@ check(
   check('the query is literal text', found(editor, '(a+b)'), ['(a+b)'])
   editor.destroy()
 }
+{
+  const nfd = 'Société générale'.normalize('NFD')
+  const editor = open(`<p>${nfd}</p>`)
+  check('decomposed text is found by a composed query', found(editor, 'Société'), [
+    'Société'.normalize('NFD')
+  ])
+  check('accents count by default', found(editor, 'societe', { wholeWord: true }), [])
+  check(
+    'ignoring accents, societe covers the original letters',
+    found(editor, 'societe', { ignoreAccents: true, wholeWord: true }),
+    ['Société'.normalize('NFD')]
+  )
+  editor.destroy()
+}
 check(
   'whole word sees through formatting',
   replaced('<p>re<em>do</em></p>', 'do', 'X', { wholeWord: true }),

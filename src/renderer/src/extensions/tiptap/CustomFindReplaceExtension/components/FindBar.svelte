@@ -16,6 +16,7 @@
   let query = $state('')
   let caseSensitive = $state(false)
   let wholeWord = $state(false)
+  let ignoreAccents = $state(false)
   let currentIdx = $state(0)
   let totalCount = $state(0)
   let lockedCount = $state(0)
@@ -71,10 +72,13 @@
     const q = query
     const cs = caseSensitive
     const ww = wholeWord
+    const ia = ignoreAccents
     const target = editor
     // The command runs every transaction listener: none of what they read must
     // become a reason to send the query again.
-    untrack(() => target?.commands.setFindQuery(q, { caseSensitive: cs, wholeWord: ww }))
+    untrack(() =>
+      target?.commands.setFindQuery(q, { caseSensitive: cs, wholeWord: ww, ignoreAccents: ia })
+    )
   })
 
   function next() {
@@ -95,7 +99,11 @@
 
   function replaceAll(): void {
     if (!blockedKey)
-      editor?.commands.replaceMatches(query, replacement, { caseSensitive, wholeWord })
+      editor?.commands.replaceMatches(query, replacement, {
+        caseSensitive,
+        wholeWord,
+        ignoreAccents
+      })
   }
 
   function onReplaceKeyDown(e: KeyboardEvent): void {
@@ -144,6 +152,9 @@
   }
   function toggleWord() {
     wholeWord = !wholeWord
+  }
+  function toggleAccents() {
+    ignoreAccents = !ignoreAccents
   }
 
   // Capture-phase global listener so Cmd+F refocuses even when input is not active
@@ -220,6 +231,15 @@
         tabindex="-1"
       >
         W
+      </button>
+
+      <button
+        class="flag-btn {ignoreAccents ? 'active' : ''}"
+        title={$_('Ignore Accents')}
+        onclick={toggleAccents}
+        tabindex="-1"
+      >
+        Á
       </button>
 
       <span class="match-count">

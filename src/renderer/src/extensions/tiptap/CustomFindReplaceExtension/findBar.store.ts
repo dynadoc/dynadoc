@@ -7,6 +7,7 @@ export type FindBarState = {
   query: string
   caseSensitive: boolean
   wholeWord: boolean
+  ignoreAccents: boolean
   currentIdx: number
   totalCount: number
   lockedCount: number // matches that cannot be replaced, among totalCount
@@ -19,6 +20,7 @@ export const _$_findBar = writable<FindBarState>({
   query: '',
   caseSensitive: false,
   wholeWord: false,
+  ignoreAccents: false,
   currentIdx: 0,
   totalCount: 0,
   lockedCount: 0
