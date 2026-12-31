@@ -10,6 +10,7 @@
     type NumberFormat
   } from '../../../../../extensions/tiptap/CustomListStyleExtension/listLevels'
   import type { StyledKind } from './listActions'
+  import FontRow from '../FontRow.svelte'
   import ListPlace from './ListPlace.svelte'
   import ListPreview from './ListPreview.svelte'
 
@@ -41,7 +42,6 @@
     ['ideographic', '一, 二, 三, ...']
   ]
   const SIGNS = [...'●○•◦■□▪▫◆◇❖❑▲△▶➢➤→⇒✓✔✗★☆✦✧◉♦♣♥–—*+›»']
-  const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36]
 
   // The panel starts from the list it is opened for, and then has its own.
   // svelte-ignore state_referenced_locally
@@ -221,54 +221,7 @@
 
     <div class="ld-field font">
       <span>{$_('Font')}</span>
-      <select
-        aria-label={$_('Size')}
-        value={_style.font?.size ?? ''}
-        onchange={(event) => changeFont({ size: event.currentTarget.value || undefined })}
-      >
-        <option value="">{$_('Automatic')}</option>
-        {#each SIZES as size (size)}<option value="{size}pt">{size}</option>{/each}
-      </select>
-      <button
-        type="button"
-        class="ld-toggle"
-        class:on={_style.font?.bold}
-        aria-pressed={!!_style.font?.bold}
-        title={$_('Bold')}
-        aria-label={$_('Bold')}
-        onclick={() => changeFont({ bold: !_style.font?.bold || undefined })}
-      >
-        <b>B</b>
-      </button>
-      <button
-        type="button"
-        class="ld-toggle"
-        class:on={_style.font?.italic}
-        aria-pressed={!!_style.font?.italic}
-        title={$_('Italic')}
-        aria-label={$_('Italic')}
-        onclick={() => changeFont({ italic: !_style.font?.italic || undefined })}
-      >
-        <i>I</i>
-      </button>
-      <input
-        type="color"
-        aria-label={$_('Color')}
-        title={$_('Color')}
-        value={_style.font?.color ?? '#000000'}
-        onchange={(event) => changeFont({ color: event.currentTarget.value })}
-      />
-      {#if _style.font?.color}
-        <button
-          type="button"
-          class="ld-toggle"
-          title={$_('Automatic')}
-          aria-label={$_('Automatic')}
-          onclick={() => changeFont({ color: undefined })}
-        >
-          <i class="ph-light ph-x"></i>
-        </button>
-      {/if}
+      <FontRow font={_style.font ?? {}} onChange={changeFont} />
     </div>
     <ListPlace bind:style={() => _style, (style) => change(style)} isBullet={!_isNumber} />
   </div>
@@ -334,8 +287,7 @@
     grid-template-columns: repeat(9, 1fr);
     gap: 3px;
   }
-  .signs button,
-  .ld-toggle {
+  .signs button {
     display: grid;
     place-items: center;
     height: 28px;
@@ -349,27 +301,12 @@
   .signs button {
     font-size: 16px;
   }
-  .ld-toggle {
-    width: 26px;
-    height: 26px;
-  }
-  .signs button:hover,
-  .ld-toggle:hover {
+  .signs button:hover {
     background: var(--rb-hover);
   }
-  .signs .on,
-  .ld-toggle.on {
+  .signs .on {
     border-color: var(--color-primary);
     background: var(--rb-press);
-  }
-  .font input {
-    flex: none;
-    width: 30px;
-    height: 26px;
-    padding: 2px;
-    border: 1px solid var(--rb-line);
-    border-radius: 4px;
-    background: none;
   }
   .preview {
     display: flex;

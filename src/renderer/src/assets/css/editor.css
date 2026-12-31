@@ -724,6 +724,49 @@ page-break[orientation='landscape'] {
   background: var(--page-bg, white);
 }
 
+/* ── Page numbers ─────────────────────────────────────────────────────────
+   In the header and the footer of a page, half an inch from its edge as in
+   Word, or in the middle of a margin that is smaller. */
+.rm-with-pagination .page-number {
+  --band: calc(var(--rm-margin-top) + var(--rm-content-margin-top));
+
+  position: absolute;
+  top: clamp(1px, (var(--band) - 1.2em) / 2, 48px);
+  right: var(--rm-margin-right);
+  left: var(--rm-margin-left);
+  font-size: 10.5pt;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rm-with-pagination .rm-first-page-header > .page-number {
+  right: 0;
+  left: 0;
+}
+.rm-with-pagination .rm-page-footer > .page-number {
+  --band: calc(var(--rm-margin-bottom) + var(--rm-content-margin-bottom));
+
+  top: auto;
+  bottom: clamp(1px, (var(--band) - 1.2em) / 2, 48px);
+}
+.page-number > span {
+  cursor: default;
+  pointer-events: auto;
+}
+@media screen {
+  .is-editing-edges .page-number > span {
+    outline: 1px dashed var(--color-primary);
+    outline-offset: 3px;
+  }
+  /* The text fades while a header or a footer is changed. */
+  .is-editing-edges .tiptap > :not([data-rm-pagination], .rm-first-page-header) {
+    opacity: 0.45;
+  }
+}
+.tiptap [data-page-field].ProseMirror-selectednode {
+  background: #b4d5ff;
+}
+
 /* Visible separation between auto-paginated pages: fill the gap with the
    canvas grey and let the page edges cast a soft shadow into it, so each page
    reads as a distinct sheet (Word/WPS style). */

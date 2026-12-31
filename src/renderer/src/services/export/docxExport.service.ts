@@ -57,6 +57,7 @@ export type OfficeExportOptions = {
 
 export type DocxExportOptions = OfficeExportOptions
 
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const LAST_DIR_KEY = 'ui:lastOfficeExportDir'
 const TOAST_STYLE_ID = 'dynadoc-office-export-toast'
 
@@ -102,7 +103,36 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   }
   // The converter counts lists itself: each one tells it where to start.
   const json = withPlainNumbers(editor.state.doc).toJSON()
-  return generateHTML(json, editorExtensions)
+  const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  // The number of a page is known on the screen only.
+  const shown = editor.view.dom.querySelectorAll('[data-page-field]')
+  doc.querySelectorAll('[data-page-field]').forEach((field, i) => {
+    field.textContent = shown[i]?.textContent ?? ''
+  })
+  return doc.body.innerHTML
+}
+
+/** Word gets the page numbers as fields. Without them the export is still good. */
+async function addPageNumbers(filePath: string, context: ActiveEditorContext): Promise<string> {
+  const { numbers, pages } = (context.activeEntry.editor as Editor).storage.pageNumbers
+  if (!filePath || !numbers.looks.length) return filePath
+  try {
+    const { addPageNumbersToDocx } = await import('./docxPageNumbers')
+    if (filePath.startsWith('blob:')) {
+      const file = new Uint8Array(await (await fetch(filePath)).arrayBuffer())
+      const next = await addPageNumbersToDocx(file, numbers, pages)
+      URL.revokeObjectURL(filePath)
+      return URL.createObjectURL(new Blob([next as BlobPart], { type: DOCX_TYPE }))
+    }
+    const file = await nodeApi.fsPromises.readFile(filePath)
+    await nodeApi.fsPromises.writeFile(
+      filePath,
+      await addPageNumbersToDocx(new Uint8Array(file as ArrayBuffer), numbers, pages)
+    )
+  } catch (error) {
+    console.warn('Word export: the page numbers were not added', error)
+  }
+  return filePath
 }
 
 function sanitizeHtmlForOffice(html: string, editorId: string): string {
@@ -465,6 +495,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
 
       if (format === 'docx') {
         resultPath = await convertHtmlFileToDocx(tempFilePath, finalOutputPath, conversionOptions)
+        if (!selectionOnly) resultPath = await addPageNumbers(resultPath, context)
       } else if (format === 'odt') {
         resultPath = await convertHtmlFileToOdt(tempFilePath, finalOutputPath, conversionOptions)
       } else if (format === 'odp') {

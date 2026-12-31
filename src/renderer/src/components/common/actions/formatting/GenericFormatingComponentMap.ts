@@ -50,6 +50,7 @@ import {
 } from './commands/GenericFormatingEditorCommands.svelte'
 import type { GenericFormattingComponentType } from './types'
 import ListStyleGallery from './list/ListStyleGallery.svelte'
+import PageNumberGallery from './pageNumber/PageNumberGallery.svelte'
 import { clickList } from './list/listActions'
 import {
   CHART_TYPE_ORDER,
@@ -1377,27 +1378,10 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
       __label: _('Page Number'),
-      __description: _(
-        'Insert page numbers — Start or toggle a numbered list for steps, procedures, or ranked items.'
-      ),
+      __description: _('Page Number — Number the pages, at the top or the bottom.'),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Current Position'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberAtCursor()
-          },
-          {
-            __label: _('Top of Page'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberHeader()
-          },
-          {
-            __label: _('Bottom of Page'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberFooter()
-          }
-        ]
-      }
+      __selectData: PageNumberGallery
     }
   },
 
