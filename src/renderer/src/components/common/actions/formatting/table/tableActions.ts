@@ -1,6 +1,6 @@
 /** The actions of the table tabs, menus and dialogs, on the table of the active editor. */
 import { get } from 'svelte/store'
-import { _ } from 'svelte-i18n'
+import { _, locale } from 'svelte-i18n'
 import toast from 'svelte-hot-french-toast'
 import type { Editor } from '@tiptap/core'
 import type { Command } from '@tiptap/pm/state'
@@ -195,8 +195,18 @@ export const splitTableBy = (axis: 'x' | 'y'): boolean =>
 
 export const fastCalculate = (what: Calculation): boolean =>
   onTable(calculate(what), 'There are no numbers to calculate here.')
+/** Of the language shown, as the system writes it: `en` can be British. */
+function isDayFirst(): boolean {
+  const shown = get(locale) ?? 'en'
+  const own = navigator.languages.find((name) => name.split('-')[0] === shown.split('-')[0])
+  const parts = new Intl.DateTimeFormat(own ?? shown).formatToParts().map(({ type }) => type)
+  return parts.indexOf('day') < parts.indexOf('month')
+}
 export const sortTable = (keys: SortKey[], hasHeader: boolean): boolean =>
-  onTable(sortRows(keys, hasHeader), 'A table with cells merged over rows cannot be sorted.')
+  onTable(
+    sortRows(keys, hasHeader, isDayFirst()),
+    'A table with cells merged over rows cannot be sorted.'
+  )
 
 const activeSheets = (): SheetEditor | null => {
   const editor = activeEditor()

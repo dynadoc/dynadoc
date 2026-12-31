@@ -341,6 +341,59 @@ check('Backspace on some cells', after(PLAIN, 'a2', 'b2', T.deleteSelectedCells)
 ])
 check('Backspace on the whole table', after(PLAIN, 'a1', 'c3', T.deleteSelectedCells), null)
 
+// One column, with a line for each text.
+const column = (texts, ...commands) => {
+  const row = (text) => `<tr><td><p>${text}</p></td></tr>`
+  editor.commands.setContent(`<table><tbody>${texts.map(row).join('')}</tbody></table>`)
+  const last = tables()[0].content.size - tables()[0].lastChild.nodeSize
+  editor.commands.setTextSelection(last + 4)
+  commands.forEach(run)
+  return tables()[0].content.content.map((line) => line.textContent)
+}
+const total = (...texts) => column([...texts, ''], T.calculate('sum')).at(-1)
+check('a title with a year is not in the sum', total('Sales 2026', '10', '20'), '30')
+check('thousands with dots are in the sum', total('Total', '1.234.567', '10'), '1234577')
+check('a date is not in the sum', total('x', '12/05/2026', '10'), '10')
+check('numbers with a unit are in the sum', total('Load', '10 kg', '2,5 kg', '4 m²'), '16.5')
+check('amounts are in the sum', total('10 €', 'CHF 1,5', '$2', '(3)', '-1 EUR'), '9.5')
+
+const byDate = (texts, isDayFirst) =>
+  column(texts, T.sortRows([{ column: 0, type: 'date', isDescending: false }], false, isDayFirst))
+check(
+  'dates with the day first',
+  byDate(['05/03/2026', '04/06/2026', '13/01/2026', '02/12/2025'], false),
+  ['02/12/2025', '13/01/2026', '05/03/2026', '04/06/2026']
+)
+check('dates with the month first', byDate(['03/05/2026', '06/04/2026', '01/13/2026'], true), [
+  '01/13/2026',
+  '03/05/2026',
+  '06/04/2026'
+])
+check('as asked, when the dates do not tell', byDate(['01/12/2026', '02/03/2026'], true), [
+  '02/03/2026',
+  '01/12/2026'
+])
+check('as asked, the other way', byDate(['02/03/2026', '01/12/2026'], false), [
+  '01/12/2026',
+  '02/03/2026'
+])
+check('dates of other forms', byDate(['2026-02-01', '15.01.26', '2026-01-15 08:30'], true), [
+  '15.01.26',
+  '2026-01-15 08:30',
+  '2026-02-01'
+])
+
+editor.commands.setContent(
+  '<table><tbody><tr><td><p>one</p><p>two</p></td><td><p>b</p></td></tr></tbody></table>'
+)
+editor.commands.setTextSelection(4)
+run(T.tableToText('\t'))
+check(
+  'to text, the lines of a cell stay apart',
+  editor.state.doc.firstChild.textContent,
+  'one two\tb'
+)
+
 after(PLAIN, 'b2', 'b2', T.tableToText('\t'))
 check(
   'to text',
