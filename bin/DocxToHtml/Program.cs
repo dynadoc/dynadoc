@@ -709,6 +709,23 @@ BDO[DIR=""rtl""] { direction: rtl; unicode-bidi: bidi-override }
   }
 
  
+/// <summary>
+/// Only the text is required in a .docx, but the converter reads these parts
+/// without checking that they exist. An empty one changes nothing.
+/// </summary>
+private static void AddMissingParts(MainDocumentPart main)
+{
+    static XDocument Empty(string root) =>
+        new(new XElement(W + root, new XAttribute(XNamespace.Xmlns + "w", W)));
+
+    if (main.StyleDefinitionsPart == null)
+        main.AddNewPart<StyleDefinitionsPart>().PutXDocument(Empty("styles"));
+    if (main.DocumentSettingsPart == null)
+        main.AddNewPart<DocumentSettingsPart>().PutXDocument(Empty("settings"));
+    if (main.FontTablePart == null)
+        main.AddNewPart<FontTablePart>().PutXDocument(Empty("fonts"));
+}
+
 public static FileInfo ConvertToHtml(string file, string outputDirectory)
 {
     // 1. Validate input file
@@ -733,6 +750,8 @@ public static FileInfo ConvertToHtml(string file, string outputDirectory)
     {
         throw new InvalidDataException("Error: The document does not contain a MainDocumentPart. It might be empty or corrupted.");
     }
+
+    AddMissingParts(wDoc.MainDocumentPart);
 
     // 3. Process markers and comments
     var comments = ExtractComments(wDoc);
