@@ -5,6 +5,7 @@ import { TaskItem } from '@tiptap/extension-task-item'
 import ListItem from '@tiptap/extension-list-item'
 import { Extension, InputRule, type CommandProps, type Editor } from '@tiptap/core'
 import { Plugin, NodeSelection, TextSelection, PluginKey } from 'prosemirror-state'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import { get } from 'svelte/store'
 import {
   readLevels,
@@ -333,13 +334,24 @@ export const CustomListItem = ListItem.extend({
       // Set the text cursor so the user feels they can "format" it
       marker.style.cursor = 'text'
 
-      marker.addEventListener('mousedown', (event) => {
-        // Prevent default to avoid the browser trying to place a
-        // real text cursor inside a contentEditable="false" element
-        event.preventDefault()
+      const content = document.createElement('div')
+      content.className = 'li-content'
+
+      // The number is drawn by the first line, before its text: see editor.css.
+      const isOnNumber = ({ target, clientX }: MouseEvent): boolean => {
+        if (target instanceof Node && marker.contains(target)) return true
+        if (target !== content.firstElementChild || !container.matches('.is-inline')) return false
+        const { left, right } = target.getBoundingClientRect()
+        return getComputedStyle(target).direction === 'rtl' ? clientX > right : clientX < left
+      }
+
+      container.addEventListener('mousedown', (event) => {
+        // No text cursor in a number.
+        if (isOnNumber(event)) event.preventDefault()
       })
 
-      marker.addEventListener('click', (event) => {
+      container.addEventListener('click', (event) => {
+        if (!isOnNumber(event)) return
         event.preventDefault()
         event.stopPropagation()
 
@@ -377,8 +389,8 @@ export const CustomListItem = ListItem.extend({
         }
       })
 
-      marker.addEventListener('contextmenu', () => {
-        if (typeof getPos === 'function') {
+      container.addEventListener('contextmenu', (event) => {
+        if (isOnNumber(event) && typeof getPos === 'function') {
           const pos = getPos()
           editor.commands.setNodeSelection(pos)
         }
@@ -389,9 +401,6 @@ export const CustomListItem = ListItem.extend({
           editor.commands.focus('start')
         }
       })
-
-      const content = document.createElement('div')
-      content.className = 'li-content'
 
       const applyAttrs = (attrs: NodeAttrs): void => {
         if (attrs.markerColor) {
@@ -447,24 +456,33 @@ export const CustomListItem = ListItem.extend({
         }
       }
 
-      const applyMark = (marks: readonly { spec?: NodeAttrs }[]): void => {
+      const applyMark = (item: PMNode, marks: readonly { spec?: NodeAttrs }[]): void => {
         const mark = marks.find(({ spec }) => spec?.listItem)?.spec as ItemMark | undefined
         if (!mark) return
         label.textContent = mark.label
+        const first = item.firstChild
         container.classList.toggle('is-carrier', !mark.label)
+        container.classList.toggle('is-inline', !!first?.isTextblock && !first.type.spec.code)
         container.dataset.align = mark.align
         container.dataset.follow = mark.follow
-        container.style.setProperty('--li-at', `${mark.at}pt`)
-        container.style.setProperty('--li-width', `${mark.width}pt`)
-        label.style.fontFamily = mark.font
-        label.style.fontSize = mark.size
-        label.style.color = mark.color
-        label.style.fontWeight = mark.bold ? '700' : ''
-        label.style.fontStyle = mark.italic ? 'italic' : ''
+        // "initial" is no value: without it an item would have the one of the item it is in.
+        const looks: Record<string, string> = {
+          '--li-label': JSON.stringify(mark.label),
+          '--li-at': `${mark.at}pt`,
+          '--li-width': `${mark.width}pt`,
+          '--li-font': mark.font,
+          '--li-size': mark.size,
+          '--li-color': mark.color,
+          '--li-weight': mark.bold ? '700' : '',
+          '--li-style': mark.italic ? 'italic' : ''
+        }
+        for (const [name, value] of Object.entries(looks)) {
+          container.style.setProperty(name, value || 'initial')
+        }
       }
 
       applyAttrs(node.attrs || {})
-      applyMark(decorations)
+      applyMark(node, decorations)
       container.append(marker, content)
 
       return {
@@ -473,7 +491,7 @@ export const CustomListItem = ListItem.extend({
         update: (updatedNode, updatedDecorations) => {
           if (updatedNode.type.name !== node.type.name) return false
           applyAttrs(updatedNode.attrs || {})
-          applyMark(updatedDecorations)
+          applyMark(updatedNode, updatedDecorations)
           return true
         }
       }

@@ -64,97 +64,127 @@
 }
 
 .tiptap .ms-office-li {
-  display: flex;
-  align-items: baseline;
   margin-inline-start: var(--li-at, 0);
   color: inherit;
 }
 
+/* Blocks, and not a flex box: a page break is made of floats, and only the
+   lines of plain blocks go on under them. */
 .tiptap .li-content {
-  flex: 1;
   min-width: 0;
+  margin-inline-start: var(--li-width, 21pt);
 }
 
-.tiptap .li-marker {
-  flex-shrink: 0;
+/* The number is in the first line, as in Word: it is on the baseline of the
+   text whatever its size, and goes to the next page with it. */
+.tiptap .ms-office-li.is-inline > .li-marker {
+  display: none;
+}
+
+.tiptap .ms-office-li > .li-marker,
+.tiptap
+  .ms-office-li.is-inline:where(:not(.is-carrier))
+  > .li-content
+  > :where(p, h1, h2, h3, h4, h5, h6):first-child::before {
+  float: none;
+  display: inline-block;
+  box-sizing: border-box;
+  width: auto;
   min-width: var(--li-width, 21pt);
-  color: var(--list-marker-color, currentColor);
-  font-family: var(--list-marker-font, inherit);
-  font-size: var(--list-marker-size, inherit);
-  font-style: var(--list-marker-style, inherit);
-  font-weight: var(--list-marker-weight, inherit);
+  height: auto;
+  /* Not the whole width: a box that takes no place could stay alone above a page break. */
+  margin-inline-start: calc(0.5px - var(--li-width, 21pt));
+  color: var(--li-color, var(--list-marker-color, currentColor));
+  background-color: var(--list-marker-bg, transparent);
+  font-family: var(--li-font, var(--list-marker-font, inherit));
+  font-size: var(--li-size, var(--list-marker-size, inherit));
+  font-style: var(--li-style, var(--list-marker-style, inherit));
+  font-weight: var(--li-weight, var(--list-marker-weight, inherit));
+  text-align: start;
   text-decoration: var(--list-marker-decoration, none);
+  text-indent: 0;
   text-transform: var(--list-marker-transform, none);
   box-shadow: var(--list-marker-shadow, none);
   line-height: 1;
   white-space: pre;
   cursor: text;
+  pointer-events: auto;
   user-select: none;
 }
 
-.tiptap .li-label {
-  display: inline-block;
-  background-color: var(--list-marker-bg, transparent);
+.tiptap
+  .ms-office-li.is-inline:where(:not(.is-carrier))
+  > .li-content
+  > :where(p, h1, h2, h3, h4, h5, h6):first-child::before {
+  content: var(--li-label);
+}
+
+/* An item that starts with a picture or a table has its number beside it. */
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) {
+  display: flex;
+  align-items: baseline;
+}
+
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) > .li-content {
+  flex: 1;
+  margin-inline-start: 0;
+}
+
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) > .li-marker {
+  flex-shrink: 0;
+  margin-inline-start: 0;
 }
 
 /* A number wider than its place pushes the text, and keeps a gap. */
-.tiptap .ms-office-li[data-follow='tab'] > .li-marker {
+.tiptap .ms-office-li.is-inline[data-follow='tab'] > .li-content > :first-child::before {
   padding-inline-end: 0.3em;
-  box-sizing: border-box;
 }
 
-.tiptap .ms-office-li[data-follow='space'] > .li-marker {
+.tiptap .ms-office-li.is-inline[data-follow='space'] > .li-content > :first-child::before {
   min-width: 0;
   padding-inline-end: 0.28em;
 }
 
-.tiptap .ms-office-li[data-follow='nothing'] > .li-marker {
+.tiptap .ms-office-li.is-inline[data-follow='nothing'] > .li-content > :first-child::before {
   min-width: 0;
 }
 
-/* Centered on its place, or ending there. */
-.tiptap .ms-office-li[data-align='center'] > .li-marker > .li-label {
-  transform: translateX(-50%);
+/* Centered on its place, or ending there. The text stays where it is: the
+   margins take back the width of the box. */
+.tiptap .ms-office-li.is-inline[data-align='center'] > .li-content > :first-child::before {
+  width: 10em;
+  margin-inline: calc(0.5px - 5em - var(--li-width, 21pt)) calc(var(--li-width, 21pt) - 5em);
+  padding: 0;
+  text-align: center;
 }
 
-.tiptap .ms-office-li[data-align='right'] > .li-marker > .li-label {
-  transform: translateX(-100%);
+.tiptap .ms-office-li.is-inline[data-align='right'] > .li-content > :first-child::before {
+  width: calc(10em + var(--li-width, 21pt));
+  margin-inline-start: calc(0.5px - 10em - var(--li-width, 21pt));
+  padding-inline-end: var(--li-width, 21pt);
+  text-align: end;
 }
 
 /* An item that only holds a deeper level. */
 .tiptap .ms-office-li.is-carrier > .li-marker {
-  pointer-events: none;
-}
-
-/* A number beside a heading is as large as the heading. */
-.tiptap .ms-office-li[data-match-content]:has(> .li-content > h1:first-child) > .li-marker {
-  font-size: 2em;
-  font-weight: 700;
-}
-
-.tiptap .ms-office-li[data-match-content]:has(> .li-content > h2:first-child) > .li-marker {
-  font-size: 1.5em;
-  font-weight: 700;
-}
-
-.tiptap .ms-office-li[data-match-content]:has(> .li-content > h3:first-child) > .li-marker {
-  font-size: 1.17em;
-  font-weight: 700;
-}
-
-.tiptap .ms-office-li[data-match-content]:has(> .li-content > h4:first-child) > .li-marker {
-  font-weight: 700;
+  display: none;
 }
 
 /* A selected number has the color of selected text, gray without the focus. */
-.tiptap .ProseMirror-selectednode.ms-office-li > .li-marker > .li-label,
-.tiptap .list-markers-selected > .ms-office-li > .li-marker > .li-label {
-  background-color: #b4d5ff;
-  color: #000;
+.tiptap .ProseMirror-selectednode.ms-office-li,
+.tiptap .list-markers-selected > .ms-office-li {
+  --list-marker-bg: #b4d5ff !important;
+  --li-color: #000 !important;
 }
 
-.tiptap:not(.ProseMirror-focused) .ProseMirror-selectednode.ms-office-li > .li-marker > .li-label {
-  background-color: #d3d3d3;
+.tiptap:not(.ProseMirror-focused) .ProseMirror-selectednode.ms-office-li {
+  --list-marker-bg: #d3d3d3 !important;
+}
+
+/* Not the numbers of the lists in it. */
+.tiptap .ProseMirror-selectednode.ms-office-li .ms-office-li,
+.tiptap .list-markers-selected > .ms-office-li .ms-office-li {
+  --list-marker-bg: transparent;
 }
 
 .tiptap ::selection,
@@ -163,23 +193,25 @@
 }
 
 /* --- TASK LIST PRESETS --- */
-.tiptap ul[data-type='taskList'] li {
-  display: flex;
-  align-items: baseline;
+.tiptap ul[data-type='taskList'] li > label {
+  /* A line of its own, which the first line of the text then covers. A line goes
+     to the next page like the text; a float or a flex box does not. */
+  display: block;
+  margin-bottom: -1lh;
+  pointer-events: none;
 }
 
-.tiptap ul[data-type='taskList'] li > label {
-  flex-shrink: 0;
-  width: 21pt;
+.tiptap ul[data-type='taskList'] li > label > input {
+  pointer-events: auto;
 }
 
 .tiptap ul[data-type='taskList'] li > div {
-  flex: 1;
   min-width: 0;
+  margin-inline-start: 21pt;
 }
 
-.tiptap ul[data-type='taskList'][data-list-preset='toggle'] li > label {
-  width: 44px;
+.tiptap ul[data-type='taskList'][data-list-preset='toggle'] li > div {
+  margin-inline-start: 44px;
 }
 
 /* The page is white in the dark theme too, and an empty box must look empty. */
@@ -189,6 +221,7 @@
 
 .tiptap ul[data-type='taskList'][data-list-preset='toggle'] input[type='checkbox'] {
   appearance: none;
+  vertical-align: -4px;
   width: 32px;
   height: 18px;
   border-radius: 999px;

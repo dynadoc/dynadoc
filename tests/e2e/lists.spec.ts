@@ -190,3 +190,28 @@ test('the dialog customizes a level, and Escape goes back one step', async ({ pa
     .poll(async () => (await items(page)).slice(2, 5))
     .toEqual(['    (1) Three', '    (2) Four', '    (3) Five'])
 })
+
+test('a list goes on over a page break', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element) => {
+    const lines = Array.from({ length: 60 }, (_, i) => `<li><p>Item ${i + 1}</p></li>`).join('')
+    const data = new DataTransfer()
+    data.setData('text/html', `<ol>${lines}</ol>`)
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  await expect.poll(async () => (await items(page)).at(-1)).toBe('60. Item 60')
+  await expect.poll(() => page.locator('.rm-page-break').count()).toBeGreaterThan(1)
+
+  // The item at the break used to be one letter wide, at the end of the page.
+  const places = (): Promise<string[]> =>
+    editor.evaluate((element) => {
+      const seen = [...element.querySelectorAll('.li-content > p')].map((line) => {
+        const text = document.createRange()
+        text.selectNodeContents(line)
+        const { left, height } = text.getBoundingClientRect()
+        return `${Math.round(left)} ${Math.round(height)}`
+      })
+      return [...new Set(seen)]
+    })
+  await expect.poll(async () => (await places()).length).toBe(1)
+})
