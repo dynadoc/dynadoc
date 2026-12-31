@@ -275,7 +275,7 @@ test('a file that came through as it was shows no panel, and its report is in th
   const warning = page.getByRole('dialog', { name: 'Delete embedded content?' })
   await warning.getByRole('button', { name: 'Delete' }).click()
   await expect(page.locator('.spreadsheet-node-view')).toHaveCount(0)
-  await warning.getByRole('button', { name: 'Cancel' }).click()
+  // It asked a second time once the sheet was gone.
   await expect(warning).toBeHidden()
   await page.getByText('Worksheet', { exact: true }).first().click()
   await page.getByText('Insert New Excel Worksheet').click()

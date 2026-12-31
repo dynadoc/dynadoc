@@ -12,6 +12,22 @@
     GenericFormattingComponentMap
   } from '../../actions/formatting'
   import {
+    merge,
+    openTableDialog,
+    setVerticalAlign,
+    tableStatus
+  } from '../../actions/formatting/table/tableActions'
+  import {
+    deleteItems,
+    directionItems,
+    fitItems,
+    insertItems,
+    selectItems,
+    splitTableItems
+  } from '../../actions/formatting/table/tableMenus'
+  import type { TableDialogView } from '../../../../stores/tableDialog.store'
+  import type { DropdownItem } from '../../dropdown/types'
+  import {
     exportSelectionToFile,
     exportTablesToFile
   } from '../../../../services/export/editorExport.service'
@@ -105,6 +121,85 @@
   const visibleMenuItems = $derived(
     pruneHiddenMenuItems(rawMenuItems).sort((a, b) => (a.group ?? 9) - (b.group ?? 9))
   )
+
+  type Run = (action: () => unknown) => void
+  /** The actions of a table, in the order of the right-click menu of WPS and Word. */
+  function tableItems(run: Run): ContextMenuItem[] {
+    const isMany = !!tableStatus()?.canMerge
+    const list = (items: DropdownItem[]): ContextMenuItem[] =>
+      items
+        .filter((item) => item.__type !== 'separator')
+        .map((item) => ({
+          label: item.__label ?? '',
+          iconHtml: item.__icon,
+          action: () => run(() => item.__onClick?.())
+        }))
+    const icon = (name: string): string => `ph-light ph-${name}`
+    const dialog = (view: TableDialogView) => () => run(() => openTableDialog(view))
+    return [
+      {
+        icon: icon('rows-plus-bottom'),
+        label: 'Insert',
+        group: 1.01,
+        children: list(insertItems())
+      },
+      isMany
+        ? {
+            icon: icon('arrows-merge'),
+            label: 'Merge Cells',
+            group: 1.01,
+            action: () => run(merge)
+          }
+        : {
+            icon: icon('arrows-split'),
+            label: 'Split Cells...',
+            group: 1.01,
+            action: dialog('split')
+          },
+      { icon: icon('trash'), label: 'Delete', group: 1.01, children: list(deleteItems()) },
+      { icon: icon('selection-all'), label: 'Select', group: 1.02, children: list(selectItems()) },
+      {
+        icon: icon('arrows-out-line-horizontal'),
+        label: 'AutoFit',
+        group: 1.02,
+        children: list(fitItems())
+      },
+      {
+        icon: icon('square-split-vertical'),
+        label: 'Split Table',
+        group: 1.02,
+        children: list(splitTableItems())
+      },
+      {
+        icon: icon('sliders-horizontal'),
+        label: 'Borders and Shading...',
+        group: 1.03,
+        action: dialog('borders')
+      },
+      {
+        icon: icon('align-center-vertical'),
+        label: 'Cell Alignment',
+        group: 1.03,
+        children: (['top', 'middle', 'bottom'] as const).map((place) => ({
+          icon: icon(`align-${place === 'middle' ? 'center-vertical' : place}`),
+          label: `Align ${place[0].toUpperCase()}${place.slice(1)}`,
+          action: () => run(() => setVerticalAlign(place))
+        }))
+      },
+      {
+        icon: icon('text-t'),
+        label: 'Text Direction',
+        group: 1.03,
+        children: list(directionItems())
+      },
+      {
+        icon: icon('table'),
+        label: 'Table Properties...',
+        group: 1.03,
+        action: dialog('properties')
+      }
+    ]
+  }
 
   const _quick = $derived(visibleMenuItems.filter((item) => item.group === 0))
   const _items = $derived(visibleMenuItems.filter((item) => item.group !== 0))
@@ -419,7 +514,8 @@
       // GROUP 0.8: INSERT (ONLY WHEN NO TEXT SELECTION)
       {
         icon: 'ph-bold ph-plus-circle',
-        label: 'Insert',
+        // In a table "Insert" is for its rows and columns.
+        label: ctx.inTable ? 'Insert Object' : 'Insert',
         group: 1.1,
         hidden: ctx.hasSelection,
         children: [
@@ -459,6 +555,7 @@
       },
 
       // GROUP 0.5: LISTS, in the order of WPS
+      ...(ctx.inTable ? tableItems(run) : []),
       {
         icon: 'ph-bold ph-arrow-counter-clockwise',
         label: 'Restart Numbering',
@@ -899,70 +996,6 @@
                   .run()
               }),
             disabled: !ctx.inHeading || !ctx.headingLevel || ctx.headingLevel >= 6
-          }
-        ]
-      },
-
-      // GROUP 3: TABLE CONTEXT
-      {
-        icon: 'ph-bold ph-table',
-        label: 'Table',
-        group: 3,
-        hidden: !ctx.inTable,
-        children: [
-          {
-            icon: 'ph-bold ph-plus',
-            label: 'Insert Row Above',
-            action: () => run(() => GenericFormatingEditorCommands.addRowBefore()),
-            disabled: !can((e) => e.can().chain().focus().addRowBefore().run())
-          },
-          {
-            icon: 'ph-bold ph-minus',
-            label: 'Insert Row Below',
-            action: () => run(() => GenericFormatingEditorCommands.addRowAfter()),
-            disabled: !can((e) => e.can().chain().focus().addRowAfter().run())
-          },
-          {
-            icon: 'ph-bold ph-columns',
-            label: 'Insert Column Left',
-            action: () => run(() => GenericFormatingEditorCommands.addColumnBefore()),
-            disabled: !can((e) => e.can().chain().focus().addColumnBefore().run())
-          },
-          {
-            icon: 'ph-bold ph-columns-plus-left',
-            label: 'Insert Column Right',
-            action: () => run(() => GenericFormatingEditorCommands.addColumnAfter()),
-            disabled: !can((e) => e.can().chain().focus().addColumnAfter().run())
-          },
-          {
-            icon: 'ph-bold ph-cells-merge',
-            label: 'Merge Cells',
-            action: () => run(() => GenericFormatingEditorCommands.mergeCells()),
-            disabled: !can((e) => e.can().chain().focus().mergeCells().run())
-          },
-          {
-            icon: 'ph-bold ph-cells-split',
-            label: 'Split Cell',
-            action: () => run(() => GenericFormatingEditorCommands.splitCell()),
-            disabled: !can((e) => e.can().chain().focus().splitCell().run())
-          },
-          {
-            icon: 'ph-bold ph-trash',
-            label: 'Delete Row',
-            action: () => run(() => GenericFormatingEditorCommands.deleteRow()),
-            disabled: !can((e) => e.can().chain().focus().deleteRow().run())
-          },
-          {
-            icon: 'ph-bold ph-trash',
-            label: 'Delete Column',
-            action: () => run(() => GenericFormatingEditorCommands.deleteColumn()),
-            disabled: !can((e) => e.can().chain().focus().deleteColumn().run())
-          },
-          {
-            icon: 'ph-bold ph-table',
-            label: 'Delete Table',
-            action: () => run(() => GenericFormatingEditorCommands.deleteTable()),
-            disabled: !can((e) => e.can().chain().focus().deleteTable().run())
           }
         ]
       },

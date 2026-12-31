@@ -398,38 +398,47 @@ function htmlToPlainText(html: string) {
 
 function extractTables(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  return Array.from(doc.querySelectorAll('table'))
+  // The text of a table inside a cell belongs to that cell.
+  return Array.from(doc.querySelectorAll('table')).filter(
+    (table) => !table.parentElement?.closest('table')
+  )
+}
+
+/** The texts of a table, one for each place: a merged cell keeps the places it covers empty. */
+function tableToTexts(table: HTMLTableElement): string[][] {
+  const texts: string[][] = Array.from(table.rows, () => [])
+  Array.from(table.rows).forEach((row, y) => {
+    let x = 0
+    for (const cell of Array.from(row.cells)) {
+      while (texts[y][x] !== undefined) x++
+      for (let down = 0; down < cell.rowSpan && y + down < texts.length; down++) {
+        for (let right = 0; right < cell.colSpan; right++) texts[y + down][x + right] = ''
+      }
+      const lines = Array.from(cell.querySelectorAll('p, h1, h2, h3, h4, h5, h6'))
+      texts[y][x] = (lines.length ? lines.map((line) => line.textContent) : [cell.textContent])
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    }
+  })
+  const width = Math.max(0, ...texts.map((row) => row.length))
+  return texts.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? ''))
 }
 
 function tableToMarkdown(table: HTMLTableElement): string {
-  const rows = Array.from(table.querySelectorAll('tr'))
-  if (!rows.length) return ''
-  const cells = (row: HTMLTableRowElement) =>
-    Array.from(row.querySelectorAll('th,td')).map((cell) =>
-      (cell.textContent || '').replace(/\s+/g, ' ').trim()
-    )
-  const header = cells(rows[0])
-  const bodyRows = rows.slice(1).map((row) => cells(row))
-  const headerLine = `| ${header.join(' | ')} |`
-  const separator = `| ${header.map(() => '---').join(' | ')} |`
-  const body = bodyRows.map((row) => `| ${row.join(' | ')} |`).join('\n')
-  return [headerLine, separator, body].filter(Boolean).join('\n')
+  const texts = tableToTexts(table)
+  const lines = texts.map(
+    (row) => `| ${row.map((text) => text.replace(/[\\|]/g, '\\$&')).join(' | ')} |`
+  )
+  if (!lines.length) return ''
+  const separator = `|${' --- |'.repeat(texts[0].length)}`
+  return [lines[0], separator, ...lines.slice(1)].join('\n')
 }
 
 function tableToCsv(table: HTMLTableElement): string {
-  const rows = Array.from(table.querySelectorAll('tr'))
-  const escapeCell = (value: string) => {
-    const cleaned = value.replace(/\r?\n/g, ' ').trim()
-    if (cleaned.includes('"') || cleaned.includes(',') || cleaned.includes('\n')) {
-      return `"${cleaned.replace(/\"/g, '""')}"`
-    }
-    return cleaned
-  }
-  return rows
+  return tableToTexts(table)
     .map((row) =>
-      Array.from(row.querySelectorAll('th,td'))
-        .map((cell) => escapeCell(cell.textContent || ''))
-        .join(',')
+      row.map((text) => (/[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)).join(',')
     )
     .join('\n')
 }

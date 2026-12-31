@@ -1,194 +1,178 @@
 <script lang="ts">
-  import { _ as translate } from 'svelte-i18n'
-  import RibbonGroup from '../RibbonGroup.svelte'
-  import RibbonScroller from '../RibbonScroller.svelte'
-  import Layout from '../../../../common/layout/layout'
+  import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import {
     GenericFormatingEditorCommands,
     GenericFormattingComponentMap,
     TableLayoutFormattingMap
   } from '../../../../common/actions/formatting'
+  import {
+    activeEditor,
+    PX_PER_INCH,
+    setHeight,
+    setVerticalAlign,
+    setWidth,
+    tableStatus,
+    toggleGridlines,
+    toggleMode
+  } from '../../../../common/actions/formatting/table/tableActions'
+  import Layout from '../../../../common/layout/layout'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
 
-  let { compact = false } = $props()
+  let { compact = false }: { compact?: boolean } = $props()
 
-  type RibbonItem = {
-    id: string
-    component: any
-    props: Record<string, any>
+  type Tool = {
+    component: typeof GenericFormattingComponentMap.FontPicker.component
+    props: Record<string, unknown>
   }
-
-  type RibbonSection = {
-    id: string
-    items: RibbonItem[]
+  const of = (
+    map: Record<string, { component: unknown; props: unknown }>,
+    name: string,
+    more = {}
+  ): Tool => {
+    const { component, props } = map[name]
+    const own = typeof props === 'function' ? props({}) : props
+    return { component, props: { ...own, ...more } } as Tool
   }
+  const table = (name: string, more = {}): Tool => of(TableLayoutFormattingMap, name, more)
+  const text = (name: string, layout: string = Layout.LAYOUT.ICON): Tool =>
+    of(GenericFormattingComponentMap as never, name, { __layout: layout })
 
-  let _rowHeight = $state('0.17')
-  let _colWidth = $state('2.96')
-
-  const makeTableItem = (
-    key: keyof typeof TableLayoutFormattingMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = TableLayoutFormattingMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
+  let _status = $state.raw(tableStatus())
+  let frame = 0
+  // Once for all the changes before the page is drawn: the sizes are read from the page.
+  const look = (): void => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => (_status = tableStatus() ?? _status))
+  }
+  onMount(() => {
+    const editor = activeEditor()
+    editor?.on('transaction', look)
+    look()
+    return () => {
+      cancelAnimationFrame(frame)
+      editor?.off('transaction', look)
     }
-  }
+  })
 
-  const makeGenericItem = (
-    key: keyof typeof GenericFormattingComponentMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = GenericFormattingComponentMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
-    }
-  }
-
-  const applyTableAlign = (
-    vertical: 'top' | 'middle' | 'bottom',
-    horizontal: 'left' | 'center' | 'right'
-  ) => {
-    if (horizontal === 'left') GenericFormatingEditorCommands.alignLeft()
-    if (horizontal === 'center') GenericFormatingEditorCommands.alignCenter()
-    if (horizontal === 'right') GenericFormatingEditorCommands.alignRight()
-
-    if (vertical === 'top') GenericFormatingEditorCommands.alignTop()
-    if (vertical === 'middle') GenericFormatingEditorCommands.alignMiddle()
-    if (vertical === 'bottom') GenericFormatingEditorCommands.alignBottom()
-  }
-
-  const sections: RibbonSection[] = [
-    {
-      id: 'table',
-      items: [
-        makeTableItem('TableProperties', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('ViewGridlines', { __layout: Layout.LAYOUT.ROW })
-      ].filter(Boolean)
-    },
-    {
-      id: 'draw',
-      items: [
-        makeTableItem('DrawTable', { __layout: Layout.LAYOUT.COLUMN }),
-        makeTableItem('Eraser', { __layout: Layout.LAYOUT.COLUMN })
-      ].filter(Boolean)
-    },
-    {
-      id: 'rows-columns',
-      items: [
-        makeTableItem('TableDeleteSelect', { __class: 'editor-select' }),
-        makeTableItem('TableInsertSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'merge',
-      items: [
-        makeTableItem('MergeCells', { __class: 'editor-select' }),
-        makeTableItem('SplitCells', { __layout: Layout.LAYOUT.COLUMN }),
-        makeTableItem('SplitTable', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'cell-size',
-      items: [makeTableItem('AutoFit', { __class: 'editor-select' })].filter(Boolean)
-    },
-    {
-      id: 'font',
-      items: [
-        makeGenericItem('FontPicker'),
-        makeGenericItem('FontSizeDecrease', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('FontSizeIncrease', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('TextBold', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('TextItalic', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('TextUnderline'),
-        makeGenericItem('TextColorSelect', {
-          __layout: Layout.LAYOUT.SELECT,
-          __class: 'editor-select'
-        })
-      ].filter(Boolean)
-    },
-    {
-      id: 'alignment',
-      items: [makeTableItem('TextDirection', { __layout: Layout.LAYOUT.COLUMN })].filter(Boolean)
-    },
-    {
-      id: 'data',
-      items: [
-        makeTableItem('Formula', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('FastCalculation', { __class: 'editor-select' }),
-        makeTableItem('ConvertTableToText', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('RepeatHeaderRows', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('Sort', { __class: 'editor-select' }),
-        makeTableItem('TableSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    }
-  ]
-
-  const ROWS = [
+  const isOn = (on?: boolean): Record<string, unknown> => ({ __class: on ? 'active' : '' })
+  const rows = [
     ['top', 'Align Top'],
     ['middle', 'Align Middle'],
     ['bottom', 'Align Bottom']
   ] as const
-  const COLUMNS = [
-    ['left', 'Align Left'],
-    ['center', 'Align Center'],
-    ['right', 'Align Right']
+  const columns = [
+    ['left', 'Align Left', () => GenericFormatingEditorCommands.alignLeft()],
+    ['center', 'Align Center', () => GenericFormatingEditorCommands.alignCenter()],
+    ['right', 'Align Right', () => GenericFormatingEditorCommands.alignRight()]
   ] as const
+
+  const size = (event: Event): number =>
+    (Number((event.currentTarget as HTMLInputElement).value) || 0) * PX_PER_INCH
 </script>
 
 <RibbonScroller>
-  {#each sections as section (section.id)}
-    <RibbonGroup items={section.items} small={section.id === 'font'} {compact}>
-      {#if section.id === 'cell-size'}
-        <div class="rb-fields" style="--rb-field-name: 40px">
-          <label class="rb-field">
-            <span>{$translate('Height')}</span>
-            <input
-              type="number"
-              step="0.01"
-              bind:value={_rowHeight}
-              on:change={() => GenericFormatingEditorCommands.setTableRowHeight(Number(_rowHeight))}
-            />
-            <span class="rb-unit">in</span>
-          </label>
-          <label class="rb-field">
-            <span>{$translate('Width')}</span>
-            <input
-              type="number"
-              step="0.01"
-              bind:value={_colWidth}
-              on:change={() =>
-                GenericFormatingEditorCommands.setTableColumnWidth(Number(_colWidth))}
-            />
-            <span class="rb-unit">in</span>
-          </label>
-        </div>
-      {:else if section.id === 'alignment'}
-        <div class="align-grid">
-          {#each ROWS as [row, rowName]}
-            {#each COLUMNS as [column, columnName]}
-              <button
-                type="button"
-                title={`${$translate(rowName)}, ${$translate(columnName)}`}
-                aria-label={`${$translate(rowName)}, ${$translate(columnName)}`}
-                on:click={() => applyTableAlign(row, column)}
-              >
-                <i class="ph-bold ph-text-align-{column} {row}"></i>
-              </button>
-            {/each}
-          {/each}
-        </div>
-      {/if}
-    </RibbonGroup>
-  {/each}
+  <RibbonGroup
+    stacked
+    items={[
+      table('TableProperties'),
+      table('ViewGridlines', { __onClick: toggleGridlines, ...isOn(_status?.gridlines) })
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    items={[
+      table('DrawTable', {
+        __onClick: () => toggleMode('draw'),
+        ...isOn(_status?.mode === 'draw')
+      }),
+      table('Eraser', { __onClick: () => toggleMode('erase'), ...isOn(_status?.mode === 'erase') }),
+      table('TableDeleteSelect'),
+      table('TableInsertSelect')
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    items={[
+      table('MergeCells', {
+        __label: _status?.canMerge || !_status?.canUnmerge ? 'Merge Cells' : 'Unmerge Cells',
+        __disabled: !_status?.canMerge && !_status?.canUnmerge
+      })
+    ]}
+    {compact}
+  />
+  <RibbonGroup stacked items={[table('SplitTable'), table('SplitCells')]} {compact} />
+  <RibbonGroup items={[table('AutoFit')]} {compact} />
+  <RibbonGroup>
+    <div class="rb-fields" style="--rb-field-name: 40px">
+      <label class="rb-field">
+        <span>{$_('Height')}</span>
+        <input
+          type="number"
+          step="0.05"
+          min="0"
+          value={_status?.row}
+          onchange={(event) => setHeight(size(event))}
+        />
+        <span class="rb-unit">in</span>
+      </label>
+      <label class="rb-field">
+        <span>{$_('Width')}</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0.2"
+          value={_status?.column}
+          onchange={(event) => setWidth(size(event))}
+        />
+        <span class="rb-unit">in</span>
+      </label>
+    </div>
+  </RibbonGroup>
+  <RibbonGroup
+    small
+    items={[
+      of(GenericFormattingComponentMap as never, 'FontPicker'),
+      text('FontSizeDecrease'),
+      text('FontSizeIncrease'),
+      text('TextBold'),
+      text('TextItalic'),
+      of(GenericFormattingComponentMap as never, 'TextUnderline'),
+      text('TextHighlight', Layout.LAYOUT.SELECT),
+      text('TextColorSelect', Layout.LAYOUT.SELECT)
+    ]}
+    {compact}
+  />
+  <RibbonGroup items={[table('TextDirection')]} {compact}>
+    <div class="align-grid">
+      {#each rows as [row, rowName] (row)}
+        {#each columns as [column, columnName, align] (column)}
+          <button
+            type="button"
+            title={`${$_(rowName)}, ${$_(columnName)}`}
+            aria-label={`${$_(rowName)}, ${$_(columnName)}`}
+            onclick={() => {
+              align()
+              setVerticalAlign(row)
+            }}
+          >
+            <i class="ph-light ph-text-align-{column} {row}"></i>
+          </button>
+        {/each}
+      {/each}
+    </div>
+  </RibbonGroup>
+  <RibbonGroup stacked items={[table('Formula'), table('FastCalculation')]} {compact} />
+  <RibbonGroup
+    stacked
+    items={[
+      table('RepeatHeaderRows', { __disabled: !_status?.canRepeat, ...isOn(_status?.repeats) }),
+      table('ConvertTableToText')
+    ]}
+    {compact}
+  />
+  <RibbonGroup items={[table('Sort'), table('TableSelect')]} {compact} />
 </RibbonScroller>
 
 <style>
@@ -205,7 +189,7 @@
     border: 0;
     border-radius: 3px;
     background: none;
-    font-size: 11px;
+    font-size: 12px;
   }
   .align-grid button:hover {
     background: var(--rb-hover);

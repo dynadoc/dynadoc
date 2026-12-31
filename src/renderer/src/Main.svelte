@@ -136,6 +136,7 @@
   import { _$_listDialog } from './stores/listDialog.store'
   import { _$_edgeDialog } from './stores/headersFooters.store'
   import { _$_pageNumberDialog } from './stores/pageNumbers.store'
+  import { _$_tableDialog } from './stores/tableDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
   import ShareManagerModal from './components/common/modal/ShareManagerModal.svelte'
@@ -1358,6 +1359,11 @@
 {#if $_$_pageNumberDialog}
   {#await import('./components/common/actions/formatting/pageNumber/PageNumberDialog.svelte') then { default: PageNumberDialog }}
     <PageNumberDialog {...$_$_pageNumberDialog} />
+  {/await}
+{/if}
+{#if $_$_tableDialog}
+  {#await import('./components/common/actions/formatting/table/TableDialog.svelte') then { default: TableDialog }}
+    <TableDialog />
   {/await}
 {/if}
 {#if $_$_listDialog}

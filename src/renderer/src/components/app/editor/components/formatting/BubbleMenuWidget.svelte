@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isInTable } from '@tiptap/pm/tables'
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
   import { fade } from 'svelte/transition'
@@ -135,8 +136,11 @@
   const tableTools: ToolModel[] = [
     makeTool('table-insert', TableLayoutFormattingMap.TableInsertSelect, SELECT),
     makeTool('table-delete', TableLayoutFormattingMap.TableDeleteSelect, SELECT),
+    makeTool('table-shading', GenericFormattingComponentMap.TableShadingSelect, SELECT),
+    makeTool('table-borders', GenericFormattingComponentMap.TableBorderSelect, SELECT),
     makeTool('merge-cells', TableLayoutFormattingMap.MergeCells),
-    makeTool('split-cells', TableLayoutFormattingMap.SplitCells)
+    makeTool('split-cells', TableLayoutFormattingMap.SplitCells),
+    makeTool('table-fit', TableLayoutFormattingMap.AutoFit, SELECT)
   ]
 
   function computeContext(editor: Editor | null) {
@@ -151,8 +155,7 @@
 
     hasSelection = !empty
 
-    isTableContext =
-      editor.isActive('table') || editor.isActive('tableRow') || editor.isActive('tableCell')
+    isTableContext = isInTable(editor.state)
     isLinkContext = editor.isActive('link')
   }
 
