@@ -115,8 +115,8 @@
     makeTool('font-inc', GenericFormattingComponentMap.FontSizeIncrease),
     makeTool('font-dec', GenericFormattingComponentMap.FontSizeDecrease),
     makeTool('line-spacing', GenericFormattingComponentMap.TextLineSpacing, SELECT),
-    makeTool('bullet', GenericFormattingComponentMap.TextBullet),
-    makeTool('number', GenericFormattingComponentMap.TextNumberList)
+    makeTool('bullet', GenericFormattingComponentMap.TextBullet, SELECT),
+    makeTool('number', GenericFormattingComponentMap.TextNumberList, SELECT)
   ]
   const secondRow: ToolModel[] = [
     makeTool('bold', GenericFormattingComponentMap.TextBold),

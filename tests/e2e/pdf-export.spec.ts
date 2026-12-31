@@ -63,6 +63,19 @@ test('exporting to PDF prints the document alone', async ({ page }) => {
   expect(title).not.toMatch(/\.pdf$/)
 })
 
+test('a PDF keeps the numbers of the lists in lists', async ({ page }) => {
+  await newTextDocument(page)
+  for (const [text, key] of [['1. One'], ['Two', 'Tab'], ['Three', 'Tab'], ['Four']]) {
+    if (text !== '1. One') await page.keyboard.press('Enter')
+    if (key) await page.keyboard.press(key)
+    await page.keyboard.type(text)
+  }
+  const { pages } = await exportPdf(page)
+  const text = pages.join(' ').replace(/\s+/g, ' ')
+  expect(text).toContain('1. One a) Two i. Three ii. Four')
+  await finishPrinting(page)
+})
+
 test('a PDF of the selection holds what is selected and nothing else', async ({ page }) => {
   const editor = await newTextDocument(page)
   // Enough lines before the selection to fill more than a page.

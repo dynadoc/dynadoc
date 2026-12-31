@@ -133,6 +133,7 @@
   import AlertModal from './components/common/modal/AlertModal.svelte'
   import StepUpModal from './components/common/modal/StepUpModal.svelte'
   import SealOptionsModal from './components/common/modal/SealOptionsModal.svelte'
+  import { _$_listDialog } from './stores/listDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
   import ShareManagerModal from './components/common/modal/ShareManagerModal.svelte'
@@ -1347,6 +1348,11 @@
 />
 <UpgradePlanModal />
 <TextInputModal />
+{#if $_$_listDialog}
+  {#await import('./components/common/actions/formatting/list/ListDialog.svelte') then { default: ListDialog }}
+    <ListDialog view={$_$_listDialog} />
+  {/await}
+{/if}
 <ConfirmModal />
 <AlertModal />
 <StepUpModal />

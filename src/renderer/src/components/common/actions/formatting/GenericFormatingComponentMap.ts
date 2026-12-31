@@ -43,7 +43,6 @@ import { ShapeType } from '../../../../utils/canvas.utils'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
 import ListTranslation from '../../../../extensions/tiptap/CustomTranslationExtension/components/ListTranslation.svelte'
 import { openPrimarySearchPane } from '../../../../stores/search.store'
-import { openTextInputModal } from '../../../../stores/textInputModal.store'
 import { openAlertModal } from '../../../../stores/alertModal.store'
 import {
   executeEditorCommand,
@@ -51,6 +50,7 @@ import {
 } from './commands/GenericFormatingEditorCommands.svelte'
 import type { GenericFormattingComponentType } from './types'
 import ListStyleGallery from './list/ListStyleGallery.svelte'
+import { clickList } from './list/listActions'
 import {
   CHART_TYPE_ORDER,
   getChartTypeLabel
@@ -707,226 +707,69 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletList}</div>`,
-      __label: _('Bullet'),
-      __description: _(
-        'Bullet — Start or toggle a bulleted list for highlights, checklists, and short points.'
-      ),
+      __label: _('Bullets'),
+      __description: _('Bullets — Start or stop a bulleted list. The arrow shows other bullets.'),
       __layout: Layout.LAYOUT.SELECT,
+      __nodeOrMarkName: 'bulletList',
+      __onClick: () => clickList('bulletList'),
       __selectData: ListStyleGallery,
-      __selectDataProps: {
-        __title: _('Bullet Library'),
-        __compact: true,
-        __items: [
-          {
-            __id: 'bullet_disc',
-            __label: _('Disc'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'default')
-          },
-          {
-            __id: 'bullet_circle',
-            __label: _('Circle'),
-            __preview: { kind: 'bullet', style: 'circle' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('circle', 'default')
-          },
-          {
-            __id: 'bullet_square',
-            __label: _('Square'),
-            __preview: { kind: 'bullet', style: 'square' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('square', 'default')
-          },
-          {
-            __id: 'bullet_dash',
-            __label: _('Dash'),
-            __preview: { kind: 'bullet', style: 'dash' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('"– "', 'default')
-          },
-          {
-            __id: 'bullet_tree',
-            __label: _('Multilevel Tree'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'tree')
-          },
-          {
-            __id: 'bullet_inside',
-            __label: _('Inside'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setBulletListStyle('disc', 'default', 'inside')
-          },
-          {
-            __id: 'bullet_outside',
-            __label: _('Outside'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setBulletListStyle('disc', 'default', 'outside')
-          }
-        ]
-      }
+      __selectDataProps: { __kind: 'bullet' }
     }
   },
   TextNumberList: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextNumberListLtr}</div>`,
-      __label: _('Number List'),
+      __label: _('Numbering'),
+      __description: _('Numbering — Start or stop a numbered list. The arrow shows other numbers.'),
       __layout: Layout.LAYOUT.SELECT,
+      __nodeOrMarkName: 'orderedList',
+      __onClick: () => clickList('orderedList'),
       __selectData: ListStyleGallery,
-      __selectDataProps: {
-        __title: _('Numbering Library'),
-        __compact: true,
-        __items: [
-          {
-            __id: 'number_decimal',
-            __label: _('1, 2, 3'),
-            __preview: { kind: 'number', style: 'decimal' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'decimal')
-          },
-          {
-            __id: 'number_decimal_zero',
-            __label: _('01, 02, 03'),
-            __preview: { kind: 'number', style: 'decimal' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('decimal-leading-zero', 'default')
-          },
-          {
-            __id: 'number_upper_alpha',
-            __label: _('A, B, C'),
-            __preview: { kind: 'number', style: 'upper-alpha' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-alpha', 'default')
-          },
-          {
-            __id: 'number_lower_alpha',
-            __label: _('a, b, c'),
-            __preview: { kind: 'number', style: 'lower-alpha' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('lower-alpha', 'default')
-          },
-          {
-            __id: 'number_upper_roman',
-            __label: _('I, II, III'),
-            __preview: { kind: 'number', style: 'upper-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'default')
-          },
-          {
-            __id: 'number_lower_roman',
-            __label: _('i, ii, iii'),
-            __preview: { kind: 'number', style: 'lower-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('lower-roman', 'default')
-          },
-          {
-            __id: 'number_legal',
-            __label: _('Legal (1.1.1)'),
-            __preview: { kind: 'legal', style: 'decimal' },
-            __onClick: () => GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'legal')
-          },
-          {
-            __id: 'number_outline',
-            __label: _('Multilevel Outline'),
-            __preview: { kind: 'outline', style: 'upper-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'outline')
-          },
-          {
-            __label: _('Restart Numbering'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.restartOrderedList()
-          },
-          {
-            __label: _('Continue Numbering'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.continueOrderedList()
-          },
-          {
-            __label: _('Continue from Previous List'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.continueOrderedListFromPrevious()
-          },
-          {
-            __label: _('Start at...'),
-            __group: 'actions',
-            __onClick: async () => {
-              const value = await openTextInputModal({
-                title: _('Start at'),
-                message: _('Enter the number to start from'),
-                placeholder: '1',
-                confirmText: _('Apply')
-              })
-              const parsed = Number.parseInt((value || '').toString(), 10)
-              if (Number.isFinite(parsed)) {
-                GenericFormatingEditorCommands.setOrderedListStart(parsed)
-              }
-            }
-          }
-        ]
-      }
+      __selectDataProps: { __kind: 'number' }
     }
   },
   TextBulletListTree: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-      __label: _('Bullet List Tree'),
-      __description: _(
-        'Bullet List Tree — Start or toggle a bulleted list for highlights, checklists, and short points.'
-      ),
+      __label: _('Multilevel List'),
+      __description: _('Multilevel List — Number a list and its sub-lists: 1, 1.1, 1.1.1.'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Tree (Disc → Circle → Square)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_disc',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'tree')
-          },
-          {
-            __label: _('Tree (Circle → Square)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_circle',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('circle', 'tree')
-          },
-          {
-            __label: _('Tree (Square → Dash)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_square',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('square', 'tree')
-          }
-        ]
-      }
+      __selectData: ListStyleGallery,
+      __selectDataProps: { __kind: 'multilevel' }
     }
   },
   TextControlList: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTaskListLtr}</div>`,
-      __label: _('Control List'),
+      __label: _('Checklist'),
+      __description: _('Checklist — Start or stop a list of tasks to tick.'),
+      __nodeOrMarkName: 'taskList',
+      __onClick: () => GenericFormatingEditorCommands.taskList(),
       __layout: Layout.LAYOUT.SELECT,
       __selectDataProps: {
         __items: [
           {
             __label: _('Checkbox'),
             __value: 'task_checkbox',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'checkbox')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('checkbox')
           },
           {
             __label: _('Checkbox (Compact)'),
             __value: 'task_checkbox_compact',
-            __onClick: () =>
-              GenericFormatingEditorCommands.setTaskListStyle('none', 'checkbox-compact')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('checkbox-compact')
           },
           {
             __label: _('Toggle List'),
             __value: 'task_toggle',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'toggle')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('toggle')
           },
           {
             __label: _('Progress List'),
             __value: 'task_progress',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'progress')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('progress')
           }
         ]
       }

@@ -47,67 +47,144 @@
    font-size: 1em;
  } */
 
-/* General List Reset */
+/* ── Lists ────────────────────────────────────────────────────────────────
+   The number of an item, its place and its look come from listNumbering.ts:
+   `--li-at` is how far the number is from the text of the level above, and
+   `--li-width` how far the text of the item is from its number. */
 .tiptap ol,
 .tiptap ul {
-  margin: 1rem 0;
-  padding-left: 2rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-/* MS Office Alignment: Flexbox is best for custom counters/bullets */
-.tiptap li {
-  display: flex !important;
-  align-items: flex-start;
-  margin-bottom: 0.25rem;
+.tiptap > ol,
+.tiptap > ul {
+  margin: 0.5rem 0;
+}
+
+.tiptap .ms-office-li {
+  margin-inline-start: var(--li-at, 0);
   color: inherit;
 }
 
-.tiptap .li-marker {
-  color: var(--list-marker-color, currentColor);
-  font-size: var(--list-marker-size, 1em);
-  font-weight: var(--list-marker-weight, inherit);
-  font-family: var(--list-marker-font, inherit);
-  font-style: var(--list-marker-style, normal);
-  text-decoration: var(--list-marker-decoration, none);
-  background-color: var(--list-marker-bg, transparent);
-  box-shadow: var(--list-marker-shadow, none);
-  text-transform: var(--list-marker-transform, none);
-  min-width: 2.2rem;
-  display: inline-flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  margin-right: 0.8rem;
-  flex-shrink: 0;
-  line-height: 1.2;
-  padding-top: 0.05em;
-  transition: all 0.2s ease;
-  cursor: text;
+/* Blocks, and not a flex box: a page break is made of floats, and only the
+   lines of plain blocks go on under them. */
+.tiptap .li-content {
+  min-width: 0;
+  margin-inline-start: var(--li-width, 21pt);
 }
 
-.tiptap .li-marker::before {
-  min-width: 1.5rem;
+/* The number is in the first line, as in Word: it is on the baseline of the
+   text whatever its size, and goes to the next page with it. */
+.tiptap .ms-office-li.is-inline > .li-marker {
+  display: none;
+}
+
+.tiptap .ms-office-li > .li-marker,
+.tiptap
+  .ms-office-li.is-inline:where(:not(.is-carrier))
+  > .li-content
+  > :where(p, h1, h2, h3, h4, h5, h6):first-child::before {
+  float: none;
   display: inline-block;
-  line-height: 1.2;
+  box-sizing: border-box;
+  width: auto;
+  min-width: var(--li-width, 21pt);
+  height: auto;
+  /* Not the whole width: a box that takes no place could stay alone above a page break. */
+  margin-inline-start: calc(0.5px - var(--li-width, 21pt));
+  color: var(--li-color, var(--list-marker-color, currentColor));
+  background-color: var(--list-marker-bg, transparent);
+  font-family: var(--li-font, var(--list-marker-font, inherit));
+  font-size: var(--li-size, var(--list-marker-size, inherit));
+  font-style: var(--li-style, var(--list-marker-style, inherit));
+  font-weight: var(--li-weight, var(--list-marker-weight, inherit));
+  text-align: start;
+  text-decoration: var(--list-marker-decoration, none);
+  text-indent: 0;
+  text-transform: var(--list-marker-transform, none);
+  box-shadow: var(--list-marker-shadow, none);
+  line-height: 1;
+  white-space: pre;
+  cursor: text;
+  pointer-events: auto;
+  user-select: none;
 }
 
-/* Marker selection highlight for list-wide selection */
-.tiptap .list-markers-selected .li-marker {
-  background-color: #b4d5ff;
-  border-radius: 3px;
+.tiptap
+  .ms-office-li.is-inline:where(:not(.is-carrier))
+  > .li-content
+  > :where(p, h1, h2, h3, h4, h5, h6):first-child::before {
+  content: var(--li-label);
 }
 
-.tiptap .orderedList-selected .li-marker,
-.tiptap .bulletList-selected .li-marker {
-  background-color: #b4d5ff;
-  border-radius: 3px;
+/* An item that starts with a picture or a table has its number beside it. */
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) {
+  display: flex;
+  align-items: baseline;
 }
 
-.tiptap .ms-office-li[data-match-content='true'] .li-marker {
-  font-weight: inherit !important;
-  font-style: inherit !important;
-  color: inherit !important;
-  text-decoration: inherit !important;
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) > .li-content {
+  flex: 1;
+  margin-inline-start: 0;
+}
+
+.tiptap .ms-office-li:not(.is-inline, .is-carrier) > .li-marker {
+  flex-shrink: 0;
+  margin-inline-start: 0;
+}
+
+/* A number wider than its place pushes the text, and keeps a gap. */
+.tiptap .ms-office-li.is-inline[data-follow='tab'] > .li-content > :first-child::before {
+  padding-inline-end: 0.3em;
+}
+
+.tiptap .ms-office-li.is-inline[data-follow='space'] > .li-content > :first-child::before {
+  min-width: 0;
+  padding-inline-end: 0.28em;
+}
+
+.tiptap .ms-office-li.is-inline[data-follow='nothing'] > .li-content > :first-child::before {
+  min-width: 0;
+}
+
+/* Centered on its place, or ending there. The text stays where it is: the
+   margins take back the width of the box. */
+.tiptap .ms-office-li.is-inline[data-align='center'] > .li-content > :first-child::before {
+  width: 10em;
+  margin-inline: calc(0.5px - 5em - var(--li-width, 21pt)) calc(var(--li-width, 21pt) - 5em);
+  padding: 0;
+  text-align: center;
+}
+
+.tiptap .ms-office-li.is-inline[data-align='right'] > .li-content > :first-child::before {
+  width: calc(10em + var(--li-width, 21pt));
+  margin-inline-start: calc(0.5px - 10em - var(--li-width, 21pt));
+  padding-inline-end: var(--li-width, 21pt);
+  text-align: end;
+}
+
+/* An item that only holds a deeper level. */
+.tiptap .ms-office-li.is-carrier > .li-marker {
+  display: none;
+}
+
+/* A selected number has the color of selected text, gray without the focus. */
+.tiptap .ProseMirror-selectednode.ms-office-li,
+.tiptap .list-markers-selected > .ms-office-li {
+  --list-marker-bg: #b4d5ff !important;
+  --li-color: #000 !important;
+}
+
+.tiptap:not(.ProseMirror-focused) .ProseMirror-selectednode.ms-office-li {
+  --list-marker-bg: #d3d3d3 !important;
+}
+
+/* Not the numbers of the lists in it. */
+.tiptap .ProseMirror-selectednode.ms-office-li .ms-office-li,
+.tiptap .list-markers-selected > .ms-office-li .ms-office-li {
+  --list-marker-bg: transparent;
 }
 
 .tiptap ::selection,
@@ -115,370 +192,36 @@
   background-color: rgba(5, 56, 124, 0.3);
 }
 
-/* Inside list marker should not use flex layout */
-.tiptap [data-list-position='inside'] > li {
-  display: block !important;
-}
-
-.tiptap [data-list-position='inside'] > li .li-marker::before {
-  min-width: 0;
-  margin-right: 0.35rem;
-}
-
-/* Ensure child content (H1, P, etc) takes remaining space */
-.tiptap li > div,
-.tiptap li > h1,
-.tiptap li > h2,
-.tiptap li > h3,
-.tiptap li > p {
-  flex: 1;
-  margin: 0 !important;
-  /* Removes H1 padding that breaks list alignment */
-}
-
-.tiptap .li-content {
-  flex: 1;
-  min-width: 0;
-}
-
-/* --- LIST COUNTERS (CUSTOM MARKERS) --- */
-.tiptap ol {
-  counter-reset: ol-1 calc(var(--list-start, 1) - 1);
-}
-
-.tiptap ol > li {
-  counter-increment: ol-1;
-}
-
-.tiptap ol > li .li-marker::before {
-  content: counter(ol-1) '. ';
-}
-
-.tiptap ol[data-list-style='upper-alpha'] > li .li-marker::before {
-  content: counter(ol-1, upper-alpha) '. ';
-}
-
-.tiptap ol[data-list-style='lower-alpha'] > li .li-marker::before {
-  content: counter(ol-1, lower-alpha) '. ';
-}
-
-.tiptap ol[data-list-style='upper-roman'] > li .li-marker::before {
-  content: counter(ol-1, upper-roman) '. ';
-}
-
-.tiptap ol[data-list-style='lower-roman'] > li .li-marker::before {
-  content: counter(ol-1, lower-roman) '. ';
-}
-
-.tiptap ol[data-list-style='decimal-leading-zero'] > li .li-marker::before {
-  content: counter(ol-1, decimal-leading-zero) '. ';
-}
-
-.tiptap ol ol {
-  counter-reset: ol-2;
-}
-
-.tiptap ol ol > li {
-  counter-increment: ol-2;
-}
-
-.tiptap ol ol > li .li-marker::before {
-  content: counter(ol-2) '. ';
-}
-
-.tiptap ol ol ol {
-  counter-reset: ol-3;
-}
-
-.tiptap ol ol ol > li {
-  counter-increment: ol-3;
-}
-
-.tiptap ol ol ol > li .li-marker::before {
-  content: counter(ol-3) '. ';
-}
-
-.tiptap ul > li .li-marker::before {
-  content: '• ';
-}
-
-.tiptap ul[data-list-style='disc'] > li .li-marker::before {
-  content: '• ';
-}
-
-.tiptap ul[data-list-style='circle'] > li .li-marker::before {
-  content: '◦ ';
-}
-
-.tiptap ul[data-list-style='square'] > li .li-marker::before {
-  content: '▪ ';
-}
-
-.tiptap ul[data-list-style='dash'] > li .li-marker::before {
-  content: '– ';
-}
-
-/* Match content styling (heading-sized markers) */
-.tiptap li[data-match-content='true'] {
-  --list-marker-color: currentColor;
-  --list-marker-weight: inherit;
-  --list-marker-size: 1em;
-}
-
-.tiptap li[data-match-content='true']:has(> h1) {
-  --list-marker-size: 2em;
-  --list-marker-weight: 700;
-}
-
-.tiptap li[data-match-content='true']:has(> h2) {
-  --list-marker-size: 1.6em;
-  --list-marker-weight: 700;
-}
-
-.tiptap li[data-match-content='true']:has(> h3) {
-  --list-marker-size: 1.4em;
-  --list-marker-weight: 600;
-}
-
-.tiptap li[data-match-content='true']:has(> h4) {
-  --list-marker-size: 1.2em;
-  --list-marker-weight: 600;
-}
-
-.tiptap li[data-match-content='true']:has(> h5) {
-  --list-marker-size: 1.1em;
-  --list-marker-weight: 600;
-}
-
-.tiptap li[data-match-content='true']:has(> h6) {
-  --list-marker-size: 1em;
-  --list-marker-weight: 600;
-}
-
-.tiptap li[data-match-content='true']:has(> p) {
-  --list-marker-size: 1em;
-  --list-marker-weight: inherit;
-}
-
-/* Container Layout */
-.ms-office-li {
-  display: flex !important;
-  align-items: flex-start;
-  list-style: none !important;
-  /* Ensure the li is the anchor for the selection highlight */
-  position: relative;
-}
-
-.li-marker {
-  display: inline-flex;
-  justify-content: flex-end;
-  /* Use a consistent width but allow it to grow for legal numbering (1.1.1) */
-  min-width: 2.2rem;
-  margin-right: 0.6rem;
-  padding: 0 2px;
-  /* Slight horizontal padding for the selection background */
-
-  /* The "Pro" cursor - looks like you can select it as text */
-  cursor: text;
-  user-select: none;
-
-  /* Transitions make the selection feel smooth, like a native app */
-  transition: background-color 0.1s ease-in-out;
-
-  color: var(--list-marker-color, inherit);
-  font-size: var(--list-marker-size, inherit);
-  font-weight: var(--list-marker-weight, inherit);
-
-  /* Essential: ensure the marker has a height even if empty to show selection */
-  min-height: 1.2em;
-  line-height: inherit;
-}
-
-/** * PRO SELECTION STYLE
- * In MS Word/Google Docs, a selected list marker uses the system selection color.
- * We remove the 'outline' and use a solid background that mimics text selection.
- */
-.ProseMirror-selectednode.ms-office-li .li-marker {
-  /* This hex #B4D5FF is the classic Windows/Office selection blue */
-  /* For MacOS style, use #ACCEF7 */
-  background-color: #b4d5ff;
-
-  /* We do NOT use outline. Pro apps use a clean background box. */
-  outline: none;
-  border-radius: 0;
-  /* Text selection is usually sharp-edged */
-
-  /* If the text color is dark, ensure it remains readable against the blue */
-  color: #000;
-}
-
-/* Match Content Logic */
-.ms-office-li[data-match-content='true'] .li-marker {
-  color: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-/**
- * Handle the "Focus" state
- * When the editor is blurred, the selection often turns gray in Pro apps.
- */
-.ProseMirror-focused .ProseMirror-selectednode.ms-office-li .li-marker {
-  background-color: #b4d5ff;
-}
-
-.tiptap:not(.ProseMirror-focused) .ProseMirror-selectednode.ms-office-li .li-marker {
-  background-color: #d3d3d3;
-  /* Gray selection when app is out of focus */
-}
-
-/* The actual numbering content */
-.tiptap ol > .ms-office-li .li-marker::before {
-  content: counter(lvl1) '.';
-  /* Default - link this to your counter logic */
-}
-
-/* --- LEGAL PRESET (1.1, 1.1.1) --- */
-.tiptap ol[data-list-preset='legal'] {
-  list-style-type: none;
-  counter-reset: lvl1 calc(var(--list-start, 1) - 1);
-}
-
-.tiptap ol[data-list-preset='legal'] > li {
-  counter-increment: lvl1;
-}
-
-.tiptap ol[data-list-preset='legal'] > li .li-marker::before {
-  content: counter(lvl1) '. ';
-  color: var(--list-marker-color, currentColor);
-  font-size: var(--list-marker-size, 1em);
-  font-weight: var(--list-marker-weight, 600);
-  min-width: 1.5rem;
-}
-
-.tiptap ol[data-list-preset='legal'] li ol {
-  counter-reset: lvl2;
-  list-style-type: none;
-  padding-left: 1.2rem;
-}
-
-.tiptap ol[data-list-preset='legal'] li ol > li {
-  counter-increment: lvl2;
-}
-
-.tiptap ol[data-list-preset='legal'] li ol > li .li-marker::before {
-  content: counter(lvl1) '.' counter(lvl2) ' ';
-  color: var(--list-marker-color, currentColor);
-  font-size: var(--list-marker-size, 1em);
-  font-weight: var(--list-marker-weight, 600);
-  min-width: 2rem;
-}
-
-/* --- OUTLINE PRESET (I, A, 1, a) --- */
-.tiptap ol[data-list-preset='outline'] {
-  counter-reset: outline-1 calc(var(--list-start, 1) - 1);
-}
-
-.tiptap ol[data-list-preset='outline'] > li {
-  counter-increment: outline-1;
-}
-
-.tiptap ol[data-list-preset='outline'] > li .li-marker::before {
-  content: counter(outline-1, upper-roman) '. ';
-}
-
-.tiptap ol[data-list-preset='outline'] li ol {
-  counter-reset: outline-2;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol > li {
-  counter-increment: outline-2;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol > li .li-marker::before {
-  content: counter(outline-2, upper-alpha) '. ';
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol {
-  counter-reset: outline-3;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol > li {
-  counter-increment: outline-3;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol > li .li-marker::before {
-  content: counter(outline-3, decimal) '. ';
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol li ol {
-  counter-reset: outline-4;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol li ol > li {
-  counter-increment: outline-4;
-}
-
-.tiptap ol[data-list-preset='outline'] li ol li ol li ol > li .li-marker::before {
-  content: counter(outline-4, lower-alpha) '. ';
-}
-
-/* --- TREE BULLET PRESET (disc -> circle -> square -> dash) --- */
-.tiptap ul[data-list-preset='tree'] {
-  list-style-type: disc;
-}
-
-.tiptap ul[data-list-preset='tree'] ul {
-  list-style-type: circle;
-}
-
-.tiptap ul[data-list-preset='tree'] ul ul {
-  list-style-type: square;
-}
-
-.tiptap ul[data-list-preset='tree'] ul ul ul {
-  list-style-type: '– ';
-}
-
-.tiptap ul[data-list-preset='tree'] > li .li-marker::before {
-  content: '• ';
-}
-
-.tiptap ul[data-list-preset='tree'] ul > li .li-marker::before {
-  content: '◦ ';
-}
-
-.tiptap ul[data-list-preset='tree'] ul ul > li .li-marker::before {
-  content: '▪ ';
-}
-
-.tiptap ul[data-list-preset='tree'] ul ul ul > li .li-marker::before {
-  content: '– ';
-}
-
-/* Handle list item numbering for standard browsers (A, B, C) */
-.tiptap li[value] .li-marker::before {
-  /* This ensures that if we set <li value="1">, 
-     the CSS counter (if used) resets, or browser native list handles it */
-  content: none;
-}
-
 /* --- TASK LIST PRESETS --- */
-.tiptap ul[data-type='taskList'] {
-  list-style: none;
-  padding-left: 0;
+.tiptap ul[data-type='taskList'] li > label {
+  /* A line of its own, which the first line of the text then covers. A line goes
+     to the next page like the text; a float or a flex box does not. */
+  display: block;
+  margin-bottom: -1lh;
+  pointer-events: none;
 }
 
-.tiptap ul[data-type='taskList'] li {
-  align-items: center;
+.tiptap ul[data-type='taskList'] li > label > input {
+  pointer-events: auto;
 }
 
-.tiptap ul[data-type='taskList'] .li-marker {
-  display: none;
+.tiptap ul[data-type='taskList'] li > div {
+  min-width: 0;
+  margin-inline-start: 21pt;
+}
+
+.tiptap ul[data-type='taskList'][data-list-preset='toggle'] li > div {
+  margin-inline-start: 44px;
+}
+
+/* The page is white in the dark theme too, and an empty box must look empty. */
+.tiptap ul[data-type='taskList'] input[type='checkbox'] {
+  color-scheme: light;
 }
 
 .tiptap ul[data-type='taskList'][data-list-preset='toggle'] input[type='checkbox'] {
   appearance: none;
+  vertical-align: -4px;
   width: 32px;
   height: 18px;
   border-radius: 999px;
