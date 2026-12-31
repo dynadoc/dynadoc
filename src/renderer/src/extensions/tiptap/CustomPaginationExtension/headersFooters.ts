@@ -240,17 +240,31 @@ interface SideTexts {
   footerRight?: string
 }
 
-/** The words of a piece of HTML, one line for each block. */
+const ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&amp;': '&'
+}
+
+/** What a tag or a text of a piece of HTML gives to its words. */
+function wordsOf(piece: string): string {
+  if (/^<[/a-z!]/i.test(piece)) {
+    return /^<(?:br|\/p|\/div|\/h[1-6]|\/li)\b/i.test(piece) ? '\n' : ''
+  }
+  return piece.replace(/&(?:nbsp|lt|gt|quot|#39|amp);/g, (entity) => ENTITIES[entity])
+}
+
+/**
+ * The words of a piece of HTML, one line for each block. Each piece is read
+ * once, so what is left of a tag never becomes another one.
+ */
 const linesOf = (html: string): string[] =>
-  html
-    .replace(/<(?:br|\/p|\/div|\/h[1-6]|\/li)[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
+  (html.match(/<[/a-z!][^>]*>|[^<]+|</gi) ?? [])
+    .map(wordsOf)
+    .join('')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)

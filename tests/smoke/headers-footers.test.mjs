@@ -147,6 +147,15 @@ check(
   ]
 )
 check('and leave their place', [old.headerLeft, old.headerRight], ['', ''])
+const wordsOf = (headerLeft) =>
+  Object.values(upgradeSideTexts({ headerLeft }).headersFooters.parts)[0].content.content.map(
+    (l) => l.content[0].text
+  )
+check('what is written like a tag stays text', wordsOf('<p>&lt;b&gt; &amp;lt;<br>5 < 6</p>'), [
+  '<b> &lt;',
+  '5 < 6'
+])
+check('no tag is made from the rest of others', wordsOf('<scr<b>ipt>x'), ['ipt>x'])
 check('nothing to upgrade', upgradeSideTexts({ headerLeft: '' }), { headerLeft: '' })
 
 // ── Word ──
