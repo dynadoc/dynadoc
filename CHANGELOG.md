@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/dynadoc/dynadoc/compare/v1.7.0...v1.7.1) (2026-12-31)
+
+
+### Fixes
+
+* **import:** open more word files, and fix apple silicon builds ([#266](https://github.com/dynadoc/dynadoc/issues/266)) ([79fb043](https://github.com/dynadoc/dynadoc/commit/79fb043e21939b43d1b3ef1b192308f956d42427))
+
 ## [1.7.0](https://github.com/dynadoc/dynadoc/compare/v1.6.0...v1.7.0) (2026-12-31)
 
 
