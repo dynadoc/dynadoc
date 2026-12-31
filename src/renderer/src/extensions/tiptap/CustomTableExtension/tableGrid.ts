@@ -7,6 +7,7 @@
  */
 import type { Attrs, Node as DocNode, NodeType } from '@tiptap/pm/model'
 import { TableMap } from '@tiptap/pm/tables'
+import { extensionAttributeNames as sheetNames } from '../CustomExcelTableExtension/utils/utils'
 
 /** `left` and `right` are in percent of the table, `top` and `bottom` in rows. */
 export interface Area {
@@ -105,11 +106,22 @@ export function readGrid(table: DocNode): Grid {
   return { table, cells, rows }
 }
 
+/** What a cell is, and not how it looks: another cell is one on its own, without a formula. */
+const OWN = {
+  colspan: 1,
+  rowspan: 1,
+  colwidth: null,
+  [sheetNames.raw]: null,
+  [sheetNames.computed]: null,
+  [sheetNames.format]: null,
+  [sheetNames.var]: null
+}
+
 /** A cell that looks as another one, with nothing in it. */
 export function emptyCell(like: DocNode): DocNode {
   const line = like.firstChild
   const text = line?.isTextblock ? line.type.create({ ...line.attrs, uuid: null }) : null
-  return like.type.createAndFill({ ...like.attrs, colspan: 1, rowspan: 1, colwidth: null }, text)!
+  return like.type.createAndFill({ ...like.attrs, ...OWN }, text)!
 }
 
 export const isEmptyCell = (cell: DocNode): boolean =>

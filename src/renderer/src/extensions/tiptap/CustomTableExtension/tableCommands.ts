@@ -8,6 +8,8 @@ import {
   type Transaction
 } from '@tiptap/pm/state'
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables'
+import { cellName, type Place } from '../CustomExcelTableExtension/utils/sheetFormula'
+import { extensionAttributeNames as sheetNames } from '../CustomExcelTableExtension/utils/utils'
 import {
   areaOf,
   columnWidths,
@@ -639,7 +641,17 @@ const CALCULATE: Record<Calculation, (values: number[]) => number> = {
 }
 const asText = (value: number): string => String(Math.round(value * 1e6) / 1e6)
 
-/** The result goes after the numbers: to the right of one row, below more rows. */
+const FUNCTION: Record<Calculation, string> = {
+  sum: 'SUM',
+  average: 'AVERAGE',
+  max: 'MAX',
+  min: 'MIN'
+}
+
+/**
+ * The result goes after the numbers: to the right of one row, below more rows.
+ * In a table that calculates it is a formula.
+ */
 export const calculate = (what: Calculation): Command =>
   onTable((place, tr) => {
     const { rect, pos } = place
@@ -649,8 +661,14 @@ export const calculate = (what: Calculation): Command =>
     let map = TableMap.get(table)
     const at = (x: number, y: number): number => map.map[y * map.width + x]
     const read = (x: number, y: number): string => table.nodeAt(at(x, y))!.textContent.trim()
-    const write = (x: number, y: number, values: number[]): void => {
-      if (values.length) writeCell(tr, pos + 1 + at(x, y), asText(CALCULATE[what](values)))
+    const write = (x: number, y: number, values: number[], from: Place, to: Place): void => {
+      if (!values.length) return
+      const cell = pos + 1 + at(x, y)
+      writeCell(tr, cell, asText(CALCULATE[what](values)))
+      if (!table.attrs[sheetNames.sheet]) return
+      const formula = `=${FUNCTION[what]}(${cellName(from)}:${cellName(to)})`
+      tr.setNodeAttribute(cell, sheetNames.raw, formula)
+      tr.setNodeAttribute(cell, sheetNames.computed, null)
     }
     const numbers = (texts: string[]): number[] =>
       texts.map(numberIn).filter((value) => !Number.isNaN(value))
@@ -663,7 +681,8 @@ export const calculate = (what: Calculation): Command =>
       const above = numbers(range(0, y).map((row) => read(x, row)))
       const values = above.length ? above : numbers(range(0, x).map((column) => read(column, y)))
       if (!values.length) return false
-      write(x, y, values)
+      if (above.length) write(x, y, values, { x, y: 0 }, { x, y: y - 1 })
+      else write(x, y, values, { x: 0, y }, { x: x - 1, y })
       return true
     }
     const isIn = (axis: 'x' | 'y'): boolean =>
@@ -680,14 +699,18 @@ export const calculate = (what: Calculation): Command =>
       table = next
       map = TableMap.get(table)
     }
-    if (axis === 'x')
-      write(line, rect.top, numbers(range(rect.left, line).map((x) => read(x, rect.top))))
-    else {
+    if (axis === 'x') {
+      const y = rect.top
+      const values = numbers(range(rect.left, line).map((x) => read(x, y)))
+      write(line, y, values, { x: rect.left, y }, { x: line - 1, y })
+    } else {
       // From the end: what is written moves what follows it.
       const values = range(rect.left, rect.right).map((x) =>
         numbers(range(rect.top, line).map((y) => read(x, y)))
       )
-      for (const x of range(rect.left, rect.right).reverse()) write(x, line, values[x - rect.left])
+      for (const x of range(rect.left, rect.right).reverse()) {
+        write(x, line, values[x - rect.left], { x, y: rect.top }, { x, y: line - 1 })
+      }
     }
     return true
   })

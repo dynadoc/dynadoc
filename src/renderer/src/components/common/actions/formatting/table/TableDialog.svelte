@@ -6,6 +6,7 @@
   import TableFormula from './TableFormula.svelte'
   import TableNumbers from './TableNumbers.svelte'
   import TableProperties from './TableProperties.svelte'
+  import TableSheets from './TableSheets.svelte'
   import TableSort from './TableSort.svelte'
   import TableText from './TableText.svelte'
 
@@ -25,6 +26,8 @@
   <TableSort onClose={close} />
 {:else if view === 'formula'}
   <TableFormula onClose={close} />
+{:else if view === 'sheets'}
+  <TableSheets onClose={close} />
 {:else if view === 'toText' || view === 'toTable'}
   <TableText {view} onClose={close} />
 {/if}

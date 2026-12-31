@@ -6311,6 +6311,26 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
       __onClick: () => tableActions.openTableDialog('formula')
     }
   },
+  TableSheet: {
+    component: GenericFormattingComponent,
+    props: {
+      __icon: `<i class="ph-light ph-calculator"></i>`,
+      __label: _('Calculate in Table'),
+      __description: _('Cells can have formulas, such as =SUM(B2:B5)'),
+      __layout: Layout.LAYOUT.ROW,
+      __onClick: tableActions.toggleSheet
+    }
+  },
+  TableSheets: {
+    component: GenericFormattingComponent,
+    props: {
+      __icon: `<i class="ph-light ph-grid-nine"></i>`,
+      __label: _('Table Sheets'),
+      __description: _('Edit the tables as a spreadsheet'),
+      __layout: Layout.LAYOUT.ROW,
+      __onClick: tableActions.openSheets
+    }
+  },
   Sort: {
     component: GenericFormattingComponent,
     props: {

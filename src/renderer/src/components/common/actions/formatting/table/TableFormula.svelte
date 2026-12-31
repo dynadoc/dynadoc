@@ -2,15 +2,21 @@
   import { _ } from 'svelte-i18n'
   import OptionsDialog from '../../../modal/OptionsDialog.svelte'
   import DialogButtons from './DialogButtons.svelte'
-  import { activeTable, writeFormula } from './tableActions'
-  import { columnName, FUNCTIONS, NUMBER_FORMATS, TABLE_AREAS } from './tableFormula'
+  import { NUMBER_FORMATS } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/cellValue'
+  import {
+    cellName,
+    TABLE_AREAS
+  } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/sheetFormula'
+  import { activeFormula, activeTable, writeFormula } from './tableActions'
+  import { FUNCTIONS } from './tableFormula'
 
   let { onClose }: { onClose: () => void } = $props()
 
   const place = activeTable()
   const { left = 0, top = 0 } = place?.rect ?? {}
-  let _formula = $state(`=SUM(${top > 0 ? 'ABOVE' : left > 0 ? 'LEFT' : 'RIGHT'})`)
-  let _format = $state('')
+  const known = activeFormula()
+  let _formula = $state(known?.input ?? `=SUM(${top > 0 ? 'ABOVE' : left > 0 ? 'LEFT' : 'RIGHT'})`)
+  let _format = $state(known?.format ?? '')
   let _isWrong = $state(false)
   let _field = $state<HTMLInputElement>()
 
@@ -49,7 +55,7 @@
           {$_('This formula cannot be calculated.')}
         {:else}
           {$_('This cell is')}
-          {columnName(left)}{top + 1}
+          {cellName({ x: left, y: top })}
         {/if}
       </small>
     </label>

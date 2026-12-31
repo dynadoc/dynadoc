@@ -9,6 +9,7 @@ export type TableDialogView =
   | 'insertCells'
   | 'sort'
   | 'formula'
+  | 'sheets'
   | 'toText'
   | 'toTable'
 

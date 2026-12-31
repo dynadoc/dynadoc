@@ -239,7 +239,7 @@
   import EditorPlaceholder from '../../../../extensions/tiptap/CustomPlaceholderExtension/components/EditorPlaceholder.svelte'
   import { CustomPlaceholderExtension } from '../../../../extensions/tiptap/CustomPlaceholderExtension/CustomPlaceholderExtension'
   import { createVariableStore } from '../../../../stores/variables.store.svelte'
-  import CustomExcelTableExtensionVarLabel from '../../../../extensions/tiptap/CustomExcelTableExtension/components/CustomExcelTableExtensionVarLabel.svelte'
+  import TableFormulaBar from '../../../../extensions/tiptap/CustomExcelTableExtension/components/TableFormulaBar.svelte'
   import { derived, get } from 'svelte/store'
   import UtilityBar from './components/UtilityBar.svelte'
   import EditorCommonUtils from '../../../../utils/common.utils'
@@ -2783,6 +2783,10 @@ if (yXml.length === 0) {
     </div>
   {/if}
 
+  {#if _editor && !_isReadOnly}
+    <TableFormulaBar view={_editor.view} />
+  {/if}
+
   <!-- Layout with ruler -->
   <div
     id="editor-{__parentContainerKey}"
@@ -2848,13 +2852,6 @@ if (yXml.length === 0) {
 
                   <div id="word-comment-gutter-widget">
                     <WordCommentGutter editor={_editor}></WordCommentGutter>
-                  </div>
-
-                  <div class="pointer-events-none">
-                    {#each _editor.storage?.excelTable?.items ?? [] as item (item.id)}
-                      <!-- {#each _editor.storage.CustomExcelTableExtension.items as item (item.id)} -->
-                      <CustomExcelTableExtensionVarLabel editor={_editor} {item} />
-                    {/each}
                   </div>
                 {/if}
               </div>

@@ -17,6 +17,7 @@ import { CustomDesignExtensionProps } from '../../../../../extensions/tiptap/Cus
 import { CustomSpreadsheetExtensionProps } from '../../../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
 import type { ChartType } from '../../../../../extensions/tiptap/CustomChartExtension/utils/chartDataBridge'
 import { getTableSelectionRange } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/chartTableBridge'
+import { sheetEditorOf } from '../../../../../extensions/tiptap/CustomExcelTableExtension/SheetEditor'
 import { extensionAttributeNames } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/utils'
 import { findParentNodeOfType } from '../../../../../extensions/tiptap/tiptap-table-plus/src/utilities/utils'
 import type { InsertImageOptions } from '../../../../../extensions/tiptap/CustomImageExtension/CustomImageExtension'
@@ -5016,6 +5017,11 @@ const EditorFormattingCommands = {
     if (!editor) return false
     if (!methods || !sourcePath) {
       const tableSelection = getTableSelectionRange(editor)
+      if (tableSelection && !tableSelection.sheetName) {
+        // The chart finds the table by its name.
+        const name = sheetEditorOf(editor.view)?.nameOf(tableSelection.tablePos)
+        tableSelection.sheetName = name ?? ''
+      }
       if (!tableSelection?.sheetName) {
         const sampleTableId = uuidv4()
         const sampleSheetName = 'Sample Data'
@@ -5047,14 +5053,11 @@ const EditorFormattingCommands = {
         })
         return false
       }
-      const type = editor.schema.nodes?.table
-      if (!type) return false
-      const state = editor.state
-      const from = state.selection.from
-      const to = state.selection.to
-      const found = findParentNodeOfType(state, from, type) || findParentNodeOfType(state, to, type)
-      if (!found?.node) return false
-      const insertPos = placement === 'above' ? found.pos : found.pos + found.node.nodeSize
+      const { tablePos } = tableSelection
+      const insertPos =
+        placement === 'above'
+          ? tablePos
+          : tablePos + (editor.state.doc.nodeAt(tablePos)?.nodeSize ?? 0)
       const payload = {
         id: uuidv4(),
         chartType: options.chartType || 'bar',

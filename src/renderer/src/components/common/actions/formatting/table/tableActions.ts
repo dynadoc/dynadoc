@@ -46,7 +46,14 @@ import {
 } from '../../../../../extensions/tiptap/CustomTableExtension/tableStyle'
 import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
 import { _$_tableDialog, type TableDialogView } from '../../../../../stores/tableDialog.store'
-import { computeFormula } from './tableFormula'
+import {
+  _$_activeCell,
+  sheetEditorOf,
+  type ActiveCell,
+  type SheetEditor
+} from '../../../../../extensions/tiptap/CustomExcelTableExtension/SheetEditor'
+import { extensionAttributeNames } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/utils'
+import { computeFormula, isError } from './tableFormula'
 
 export const PX_PER_INCH = 96
 const t = (key: string): string => get(_)(key)
@@ -191,19 +198,58 @@ export const fastCalculate = (what: Calculation): boolean =>
 export const sortTable = (keys: SortKey[], hasHeader: boolean): boolean =>
   onTable(sortRows(keys, hasHeader), 'A table with cells merged over rows cannot be sorted.')
 
-export async function writeFormula(formula: string, pattern: string): Promise<boolean> {
+const activeSheets = (): SheetEditor | null => {
+  const editor = activeEditor()
+  return (editor && sheetEditorOf(editor.view)) ?? null
+}
+
+/** The formula that the cell of the cursor has. */
+export function activeFormula(): ActiveCell | null {
+  const cell = get(_$_activeCell)
+  return cell?.isFormula && cell.editor === activeSheets() ? cell : null
+}
+
+/** The formula stays in the cell, and its table calculates from then on. */
+export async function writeFormula(given: string, pattern: string): Promise<boolean> {
   const place = activeTable()
   if (!place) return false
+  const formula = given.trim().replace(/^=?/, '=')
+  const sheets = activeSheets()
   const { left: x, top: y } = place.rect
-  const result = await computeFormula(place.table, { x, y }, formula, pattern)
-  if (result === null) return false
-  return onTable((state, dispatch) => {
-    const now = tablePlace(state)!
-    const { tr } = state
-    writeCell(tr, selectedCells(now)[0].pos, result)
-    dispatch?.(tr)
-    return true
-  })
+  const result = sheets
+    ? await sheets.preview(formula, pattern)
+    : await computeFormula(place.table, { x, y }, formula, pattern)
+  if (result === null || isError(result)) return false
+  const { pos } = selectedCells(place)[0]
+  if (!sheets) {
+    return onTable(({ tr }, dispatch) => {
+      writeCell(tr, pos, result)
+      dispatch?.(tr)
+      return true
+    })
+  }
+  sheets.nameOf(place.pos)
+  await sheets.commit(pos, formula, pattern)
+  sheets.focus()
+  return true
+}
+
+/** The table calculates, or keeps only what is shown. */
+export function toggleSheet(): boolean {
+  const place = activeTable()
+  const sheets = activeSheets()
+  if (!place) return openTableDialog('formula')
+  if (!sheets) return false
+  sheets.toggle(place.pos)
+  sheets.focus()
+  return true
+}
+
+/** The tables that calculate, as a spreadsheet. This one becomes one of them. */
+export function openSheets(): boolean {
+  const place = activeTable()
+  if (place) activeSheets()?.nameOf(place.pos)
+  return openTableDialog('sheets')
 }
 
 export const repeatHeader = (): boolean =>
@@ -259,6 +305,8 @@ export interface TableStatus {
   vertical: string
   canSplitRow: boolean
   canSplitColumn: boolean
+  isSheet: boolean
+  canBeSheet: boolean
 }
 export function tableStatus(): TableStatus | null {
   const editor = activeEditor()
@@ -279,6 +327,8 @@ export function tableStatus(): TableStatus | null {
     gridlines: hasGridlines(editor.view),
     vertical: (cells[0]?.node.attrs.verticalAlign as string) ?? 'top',
     canSplitRow: rect.top > 0,
-    canSplitColumn: rect.left > 0
+    canSplitColumn: rect.left > 0,
+    isSheet: !!table.attrs[extensionAttributeNames.sheet],
+    canBeSheet: activeSheets() !== null
   }
 }

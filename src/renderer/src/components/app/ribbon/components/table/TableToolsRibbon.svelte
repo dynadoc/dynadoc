@@ -167,6 +167,14 @@
   <RibbonGroup
     stacked
     items={[
+      table('TableSheet', { __disabled: !_status?.canBeSheet, ...isOn(_status?.isSheet) }),
+      table('TableSheets', { __disabled: !_status?.canBeSheet })
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    stacked
+    items={[
       table('RepeatHeaderRows', { __disabled: !_status?.canRepeat, ...isOn(_status?.repeats) }),
       table('ConvertTableToText')
     ]}
