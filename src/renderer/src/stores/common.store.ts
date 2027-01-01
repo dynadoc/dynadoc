@@ -235,8 +235,6 @@ export const _$_secondarySidebarItemOrder = createFilePersistedStore<SecondarySi
   []
 )
 
-export const _$_tabListOrder = createFilePersistedStore<string[]>(ui('tabListOrder'), [])
-
 export type OpenDocumentError = {
   type: 'not-found' | 'unsupported' | 'error'
   path: string

@@ -630,6 +630,7 @@
     <vscode-scrollable>
       <TreeView
         {__rootPath}
+        __rootName={nodeApi.path.basename(__rootPath)}
         {__rootParentPath}
         __onSelectionChange={handleSelectionChange}
         __contextMenuItems={buildContextMenuActions}

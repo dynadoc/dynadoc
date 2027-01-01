@@ -92,22 +92,23 @@ const arePropsEqual = (a: Record<string, any>, b: Record<string, any>) => {
   return true
 }
 
-const setPaginationVisibility = (editorDom: HTMLElement, enabled: boolean) => {
-  const paginationElement = editorDom.querySelector('[data-rm-pagination]') as HTMLElement | null
-  const paginationFirstPageHeader = editorDom.querySelector(
-    '.rm-first-page-header'
-  ) as HTMLElement | null
+/** The paper around the text. Without pages the text has the look of a plain editor. */
+const PAPER_STYLES: Record<string, string> = {
+  border: '1px solid var(--rm-page-gap-border-color)',
+  'padding-left': 'var(--rm-margin-left)',
+  'padding-right': 'var(--rm-margin-right)',
+  width: 'var(--rm-page-width)'
+}
 
-  if (!paginationElement && !paginationFirstPageHeader) return
-
-  if (enabled) {
-    if (paginationElement) paginationElement.style.display = ''
-    if (paginationFirstPageHeader) paginationFirstPageHeader.style.display = ''
-    return
+const showPaper = (dom: HTMLElement, enabled: boolean): void => {
+  if (dom.classList.contains('rm-with-pagination') === enabled) return
+  dom.classList.toggle('rm-with-pagination', enabled)
+  dom.toggleAttribute('rm-pagination-disabled', !enabled)
+  for (const [name, value] of Object.entries(PAPER_STYLES)) {
+    if (enabled) dom.style.setProperty(name, value)
+    else dom.style.removeProperty(name)
   }
-
-  if (paginationElement) paginationElement.style.display = 'none'
-  if (paginationFirstPageHeader) paginationFirstPageHeader.style.display = 'none'
+  if (!enabled) dom.style.removeProperty('min-height')
 }
 
 const getRelativeTop = (el: HTMLElement, container: HTMLElement): number => {
@@ -609,6 +610,10 @@ const boundPageGrowth = (
       return {
         ...inner,
         update(view, prevState) {
+          if (editor.storage?.PaginationPlus?.enabled === false) {
+            syncPageContentHeight(view.dom as HTMLElement)
+            return
+          }
           if (!stalled(view)) inner.update?.(view, prevState)
           try {
             syncPageContentHeight(view.dom as HTMLElement)
@@ -647,55 +652,36 @@ export const CustomPaginationExtension = BasePaginationPlus.extend<CustomPaginat
     }
   },
 
+  onCreate() {
+    this.parent?.()
+    // The base plugin adds the same style sheet again for each editor.
+    document.head
+      .querySelectorAll('style[data-rm-pagination-style]')
+      .forEach((style, index) => index && style.remove())
+    showPaper(this.editor.view.dom as HTMLElement, this.options.enabled !== false)
+  },
+
   addCommands() {
     return {
       ...(this.parent?.() ?? {}),
 
       enablePagination:
         (enabled: boolean) =>
-        ({ editor }) => {
-          if (editor.isDestroyed) return false
-          try {
-            if (!editor.view?.dom) return false
-          } catch (e) {
-            return false
-          }
+        ({ commands }) =>
+          commands.updatePagination(enabled),
 
-          const currentEnabled = editor.storage?.PaginationPlus?.enabled
-          if (currentEnabled === enabled && this.options.enabled === enabled) {
-            setPaginationVisibility(editor.view.dom, enabled)
-            return true
-          }
-          this.options.enabled = enabled
-          editor.storage.PaginationPlus.enabled = enabled
-          setPaginationVisibility(editor.view.dom, enabled)
-          editor.view.dispatch(editor.state.tr)
-          return true
-        },
+      // Shows or hides the pages of the open text, or lays them out again. The
+      // editor stays the same one: its history, cursor and unsaved text too.
       updatePagination:
         (enablePagination?: boolean) =>
-        ({ editor }) => {
-          if (editor.isDestroyed) return false
-          try {
-            if (!editor.view?.dom) return false
-          } catch (e) {
-            return false
-          }
-
-          const enabled = enablePagination ?? editor.storage.PaginationPlus.enabled ?? true
-          const currentEnabled = editor.storage?.PaginationPlus?.enabled
-          const forceRecalc = Boolean((editor.storage.PaginationPlus as any)?._forceRecalc)
-          if (!forceRecalc && currentEnabled === enabled && this.options.enabled === enabled) {
-            setPaginationVisibility(editor.view.dom, enabled)
-            return true
-          }
-          if (forceRecalc) {
-            delete (editor.storage.PaginationPlus as any)._forceRecalc
-          }
+        ({ editor, tr, dispatch }) => {
+          const storage = editor.storage.PaginationPlus
+          const enabled = enablePagination ?? storage.enabled ?? true
+          if (!dispatch) return true
+          tr.setMeta('addToHistory', false)
           this.options.enabled = enabled
-          editor.storage.PaginationPlus.enabled = enabled
-          setPaginationVisibility(editor.view.dom, enabled)
-          editor.view.dispatch(editor.state.tr)
+          storage.enabled = enabled
+          showPaper(editor.view.dom as HTMLElement, enabled)
           return true
         },
       getAllNodePageIndexes:
@@ -735,8 +721,6 @@ export const CustomPaginationExtension = BasePaginationPlus.extend<CustomPaginat
 
         const enabled =
           this.options.enabled !== false && editor.storage?.PaginationPlus?.enabled !== false
-
-        setPaginationVisibility(editorEl, enabled)
 
         if (!enabled) {
           editor.storage.PaginationPlus.pagesToIgnore = null

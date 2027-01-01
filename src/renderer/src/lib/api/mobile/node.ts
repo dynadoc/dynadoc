@@ -1,11 +1,14 @@
 import pathBrowserify from 'path-browserify'
 import { invoke } from './bridge'
+import { directoryEntryName } from '../../../utils/uniqueName'
 
 const syncCache = new Map<string, any>()
 
 function normalizeRemotePath(input: string): string {
   if (!input) return input
-  let value = String(input).replace(/\\/g, '/').replace(/^file:\/\//i, '')
+  let value = String(input)
+    .replace(/\\/g, '/')
+    .replace(/^file:\/\//i, '')
   if (value === 'drive') return ''
   if (value.startsWith('drive/')) value = value.slice('drive/'.length)
   if (/^[A-Za-z]:/.test(value)) {
@@ -118,7 +121,13 @@ export const mobileNode = {
       invoke<string>('fs:readFile', normalizeRemotePath(filePath), encoding),
     writeFile: (filePath: string, data: any, encoding?: string) =>
       invoke<boolean>('fs:writeFile', normalizeRemotePath(filePath), data, encoding),
-    readdir: (dirPath: string) => invoke<string[]>('fs:readdir', normalizeRemotePath(dirPath)),
+    // The drive answers entries; Node gives the names, unless asked for more.
+    readdir: async (dirPath: string, options?: { withFileTypes?: boolean }) => {
+      const entries = await invoke<unknown[]>('fs:readdir', normalizeRemotePath(dirPath))
+      return options?.withFileTypes || !Array.isArray(entries)
+        ? entries
+        : entries.map(directoryEntryName)
+    },
     mkdir: (dirPath: string, options?: any) =>
       invoke<boolean>('fs:mkdirSync', normalizeRemotePath(dirPath), options),
     exists: (filePath: string) => invoke<boolean>('fs:existsSync', normalizeRemotePath(filePath)),
@@ -130,7 +139,8 @@ export const mobileNode = {
     },
     rename: (oldPath: string, newPath: string) =>
       invoke<boolean>('fs:renameSync', normalizeRemotePath(oldPath), normalizeRemotePath(newPath)),
-    open: (filePath: string, flags?: string) => invoke<any>('fs:open', normalizeRemotePath(filePath), flags),
+    open: (filePath: string, flags?: string) =>
+      invoke<any>('fs:open', normalizeRemotePath(filePath), flags),
     unlink: (filePath: string) => invoke<boolean>('fs:unlinkSync', normalizeRemotePath(filePath)),
     rm: (filePath: string, options?: any) =>
       invoke<boolean>('fs:rmSync', normalizeRemotePath(filePath), options)

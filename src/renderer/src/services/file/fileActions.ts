@@ -16,6 +16,7 @@ import { _$_recentDocuments, type RecentDocumentEntry } from '../../stores/commo
 import { openConfirmModal } from '../../stores/confirmModal.store'
 import { baseName, userPath } from './recentDocuments'
 import { saveActiveDocument } from '../save/savePipeline.service'
+import { mainTabOf } from '../document/documentFiles'
 
 const t = (key: string, values?: Record<string, string | number>): string => get(_)(key, { values })
 
@@ -76,7 +77,7 @@ async function saveElsewhere(options: Parameters<typeof saveActiveDocument>[0]):
   if (!(await saveActiveDocument(options))) return
   await rememberWhereItIs()
   const path = before && isFile ? userPath(before) : ''
-  if (!before || !path || path === activeEditor()?.document?.path) return
+  if (!before || !path || path === activeEditor()?.document?.getUserFile()) return
   _$_recentDocuments.update((list) => [
     ...list.slice(0, 1),
     { ...before, id: path, path, parentPath: null, sourcePath: null },
@@ -91,13 +92,15 @@ export async function saveProtected(): Promise<void> {
     )
     return
   }
-  const options = await openSealOptionsModal(activeEditor()?.document?.name || '')
+  const options = await openSealOptionsModal(activeEditor()?.document?.getDocumentName() || '')
   if (!options) return
   await saveElsewhere({ saveAs: true, saveAsSecured: true, require2fa: options.require2fa })
 }
 
 export async function share(): Promise<void> {
-  const doc = activeEditor()?.document
+  // The document, from whichever of its files is in front.
+  const active = activeEditor()
+  const doc = (mainTabOf(_$_documentEditorsList.getList(), active) ?? active)?.document
   if (!doc?.path) return
   await openShareModal({
     path: doc.path,

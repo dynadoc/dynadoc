@@ -9,6 +9,7 @@
   // import './assets/js/vendor/tailwindcss.js'
   import './assets/css/vendor/themes.css'
   import { _, locale as svelteLocale } from 'svelte-i18n'
+  import { shownName } from './services/document/documentFiles'
 
   import {
     _$_leftSidebarVisible,
@@ -33,6 +34,7 @@
   // import { _$_ribbonContainer } from './stores/ribbon.store'
   import { _$_ribbonContainerHeight } from './stores/ribbon.store'
   import { _$_documentEditorsList } from './stores/editor.store'
+  import { nodeApi } from './utils/shims/node'
   import { _$_activeDocKind } from './stores/docKind.store'
   import { _$_recentDocuments } from './stores/common.store'
   import { authStore, initializeAuthStore, startAuth } from './stores/auth.store'
@@ -130,9 +132,9 @@
   import MobileRibbon from './components/app/ribbon/MobileRibbon.svelte'
   import StatusBarRight from './components/titleBar/StatusBarRight.svelte'
   import StatusBarRightP from './components/titleBar/StatusBarRightP.svelte'
-  import TabList from './components/app/navigation/TabList.svelte'
+  import RibbonHost from './components/app/ribbon/RibbonHost.svelte'
+  import { _$_documentFileDialog, _$_documentFilesDialog } from './stores/documentFiles.store'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
-  import { DocumentModel } from './models/Document'
   import ShowRoot from './extensions/tiptap/CustomPresentationExtension/components/ShowRoot.svelte'
   import { meetingStore } from './extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import MeetingWindowWidget from './components/sideBar/secondarySideBar/components/MeetingWindowWidget.svelte'
@@ -156,7 +158,6 @@
   import DownloadManager from './components/common/download/DownloadManager.svelte'
   import { setupOverlaySource } from './utils/overlayBridge'
   import LazyComponent from './components/common/layout/LazyComponent.svelte'
-  import { _$_addFilesToDocumentModal } from './stores/addFilesToDocumentModal.store'
   import { _$_includeFromDocumentModal } from './stores/includeFromDocumentModal.store'
   import { _$_settingsModal } from './stores/settingsModal.store'
   import { _$_latexProjectModal } from './stores/latexProjectModal.store'
@@ -777,57 +778,7 @@
           class="navigation-tablist-wrapper bg-base-100 shrink-0 overflow-hidden"
           class:hidden={_isMobileScreen}
         >
-          <TabList
-            __elements={[
-              // ..._documentEditors.map((de) => DocumentModel.toNavigationTab(de.document))
-              // ..._documentEditors.map((de) => DocumentModel.toNavigationTab(de))
-              ...$_$_documentEditorsList.map((de) => DocumentModel.toNavigationTab(de))
-              // ...$_$_documentEditorsList.getList().map((de) => DocumentModel.toNavigationTab(de))
-              // .filter((tab) => tab != null) // removes null & undefined
-            ]}
-            __draggable={true}
-            __hideHeader={true}
-            __dataTabsGroup="document-editor"
-            __dataTabsTargetPrefix="#document-editor-"
-          >
-            <!-- {#each _documentEditors as documentEditor (documentEditor.id)}
-      <DocumentEditor key={documentEditor.id}>
-        <div class="navigation-tab" slot="navigation-tab" key={documentEditor.id}>
-          <Tab draggable index={documentEditor.id}>
-            {documentEditor.id}
-          </Tab>
-        </div>
-      </DocumentEditor>
-    {/each} -->
-            <!-- <svelte:fragment slot="add-new-document-editor-button"> -->
-            <svelte:fragment slot="tablist-prepend">
-              <!-- <button id="go-to-home=screen">
-          <i class={'ph-light i-icon ph-house'}></i>
-        </button> -->
-
-              <!-- <vscode-tab-header slot="header">
-          <i class={'ph-light i-icon ph-house'}></i>
-        </vscode-tab-header>
-        <vscode-tab-panel>
-          <p>Lorem ipsum dolor...</p>
-          <HomeScreen></HomeScreen>
-        </vscode-tab-panel> -->
-            </svelte:fragment>
-
-            <svelte:fragment slot="tablist-append">
-              <!-- <button
-          id="add-new-document-editor"
-          on:click={async () =>
-            // _documentEditors =
-
-            await EditorHelpers.addNewDocumentEditor(null, () => {
-              // _canRenderComponents = true
-            })}
-        >
-          <img src={addRoundedIcon} alt="Add Icon" class="icon add-icon" />
-        </button> -->
-            </svelte:fragment>
-          </TabList>
+          <RibbonHost />
         </div>
 
         {#if $_$_currentView === 'editor' && !$authStore?.authenticated}
@@ -1127,7 +1078,15 @@
               class="status-bar-center flex shrink min-w-0 items-center justify-center h-full px-2 gap-2 overflow-hidden opacity-80 hover:opacity-100 cursor-pointer"
             >
               <span class="i-carbon-script"></span>
-              <span class="status-document-label truncate">{$_('Main Document')}</span>
+              <span class="status-document-label truncate">
+                {[
+                  _activeEditor?.document?.getDocumentName(),
+                  _activeEditor?.document?.isFilePartOfAParentDocument() &&
+                    shownName(_activeEditor.document.path)
+                ]
+                  .filter(Boolean)
+                  .join(' › ')}
+              </span>
               <div class="status-utility-bar">
                 {#await import('./components/app/editor/wysiwyg/components/UtilityBar.svelte') then { default: UtilityBar }}
                   <UtilityBar />
@@ -1200,7 +1159,7 @@
       {/if}
 
       {#if _isMobileScreen && _activeEditor && $_$_currentView === 'editor'}
-        <MobileRibbon />
+        {#if $_$_activeDocKind !== 'file'}<MobileRibbon />{/if}
       {/if}
 
       {#if $_$_openDrawer}
@@ -1253,8 +1212,8 @@
 />
 
 <LazyComponent
-  __when={$_$_addFilesToDocumentModal.open}
-  __load={() => import('./components/common/modal/AddFilesToDocumentModal.svelte')}
+  __when={Boolean($_$_documentFileDialog || $_$_documentFilesDialog)}
+  __load={() => import('./components/app/documentFiles/DocumentFileDialogs.svelte')}
 />
 <LazyComponent
   __when={$_$_includeFromDocumentModal.open}

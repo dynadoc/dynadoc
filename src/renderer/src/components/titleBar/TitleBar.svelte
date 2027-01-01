@@ -24,9 +24,10 @@
   import RightQuickAccessToolBar from './rightQuickAccess/RightQuickAccessToolBar.svelte'
   import TabList from '../app/navigation/TabList.svelte'
   import { _$_documentEditorsList } from '../../stores/editor.store'
+  import NewButton from '../app/documentFiles/NewButton.svelte'
   import { _$_currentView } from '../../stores/common.store'
   import { DocumentModel } from '../../models/Document'
-  import { goToHomeScreen, goToNewDocumentScreen } from '../../utils/common.utils'
+  import { goToHomeScreen } from '../../utils/common.utils'
 
   let _isMac = $state(false)
   onMount(() => {
@@ -44,9 +45,6 @@
   function onSelectTab(id: string) {
     _$_documentEditorsList.setActive(id)
     _$_currentView.set('editor')
-  }
-  function onCloseTab(id: string) {
-    _$_documentEditorsList.closeTab(id)
   }
 </script>
 
@@ -67,12 +65,11 @@
     </div>
     <!-- Document tabs (the WPS tab bar lives in the title bar) -->
     <div class="title-bar-no-drag-region title-bar-tabs">
-      <!-- <TabList __mode="app" __elements={tabs} __onSelect={onSelectTab} __onClose={onCloseTab} /> -->
-      <TabList __mode="lite" __elements={tabs} __onSelect={onSelectTab} __onClose={onCloseTab} />
+      <TabList __elements={tabs} __onSelect={onSelectTab} />
     </div>
     <!-- Document tab add button "+" -->
     <div class="title-bar-no-drag-region title-bar-tab-add">
-      <TabList __mode="lite" __elements={tabs} __onAdd={goToNewDocumentScreen} />
+      <NewButton />
     </div>
     <!-- Right quick access (theme / Sign In / Buy Now / panels) -->
     <div class="title-bar-no-drag-region title-bar-quick-access">

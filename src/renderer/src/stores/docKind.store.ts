@@ -2,7 +2,8 @@ import { derived, readable, type Readable } from 'svelte/store'
 import { _$_documentEditorsList } from './editor.store'
 import { _$_ribbonContext } from './ribbon.store'
 
-export type DocKind = 'writer' | 'sheets' | 'slides' | 'pdf' | 'design' | 'form' | 'meeting'
+export type DocKind =
+  'writer' | 'sheets' | 'slides' | 'pdf' | 'design' | 'form' | 'meeting' | 'file'
 
 const SHEET_EXT = ['.xls', '.xlsx', '.xlsm', '.xlsb', '.csv', '.ods']
 const SLIDE_EXT = ['.ppt', '.pptx', '.pps', '.ppsx', '.odp']
@@ -63,12 +64,14 @@ export const _$_activeDocKind: Readable<DocKind | null> = readable<DocKind | nul
     [_$_documentEditorsList.getActive(), _$_ribbonContext],
     ([$active, $ctx]): DocKind | null => {
       if (!$active?.document) return null
+      // Notes, code, pictures… have nothing to format, whatever document they are in.
+      const byExt = docKindFromExtension($active.document.extension)
+      if ($active.document.isDocumentLikeNonWysiwyg?.()) return byExt === 'pdf' ? 'pdf' : 'file'
       // Native documents carry their kind in info.contentType (authoritative,
       // available on open). Imported office files fall back to extension, then
       // to the live editor context for embedded spreadsheet/slide nodes.
       const byContentType = docKindFromContentType($active.document.info?.contentType)
       if (byContentType) return byContentType
-      const byExt = docKindFromExtension($active.document.extension)
       if (byExt) return byExt
       if ($ctx?.inSheet) return 'sheets'
       if ($ctx?.inSlide) return 'slides'

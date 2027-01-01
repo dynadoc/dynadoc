@@ -33,7 +33,7 @@
   // import '../../common/react/treeView/ReactTreeElement.jsx'
   import OpenEditorsExplorer from './OpenEditorsExplorer.svelte'
   import DocumentExplorer from './DocumentExplorer.svelte'
-  import DiskExplorer from './DiskExplorer.svelte'
+  import DiskFolder from './DiskFolder.svelte'
   import Platform from '../../../../../libs/platform'
 
   // import { _$_documentEditorsList } from './stores'
@@ -41,22 +41,18 @@
   import { onMount } from 'svelte'
   import CachedComponent from './CachedComponent.svelte'
   import { nodeApi } from '../../../../../utils/shims/node'
+  import { isInside } from '../../../../../services/document/documentFiles'
 
   // onMount(() => {
   // derive a reactive store for the active editor
   const activeEditor = _$_documentEditorsList.getActive()
   const isDesktopPlatform = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
+  /** The folder of the user's file; the working folder of the app is listed above. */
   const diskRootPath = $derived.by(() => {
-    if (!nodeApi.path) return ''
     const doc = $activeEditor?.document
-    if (!doc) return ''
-    const dirPath = doc.dirPath || (doc.path ? nodeApi.path.dirname(doc.path) : '')
-    if (!dirPath) return ''
-    const cacheDir = doc.cacheDirPath || ''
-    const isUnsaved = typeof doc.isUnsavedDocument === 'function' ? doc.isUnsavedDocument() : false
-    const inCache = cacheDir ? dirPath.startsWith(cacheDir) : false
-    if (isUnsaved && inCache) return ''
-    return dirPath
+    const file = doc?.getUserFile?.() || ''
+    if (!file || isInside(doc.cacheDirPath, file) || isInside(doc.cachePath, file)) return ''
+    return nodeApi.path.dirname(file)
   })
   // })
   // set timeinterval
@@ -110,11 +106,7 @@
           __rootPath={_$_documentEditorsList.getActive()?.document?.cacheDirPath || ''}
         /> -->
     <!-- <DocumentExplorer __rootPath='/path/to/dynadoc/vite.fluent.config.mts'  __rootParentPath='/path/to/projects'/> -->
-    <DocumentExplorer
-      __rootPath={$activeEditor?.document?.cachePath ||
-        ($activeEditor?.document?.path ? nodeApi.path.dirname($activeEditor.document.path) : '')}
-      __rootParentPath={$activeEditor?.document?.path || ''}
-    />
+    <DocumentExplorer />
     <!-- <CachedComponent
       key={$activeEditor.document.cachePath}
       component={DocumentExplorer}
@@ -129,7 +121,7 @@
   {#if isDesktopPlatform && diskRootPath}
     <div class="explorer-divider"></div>
     <div id="disk-explorer" class="resizable">
-      <DiskExplorer __rootPath={diskRootPath} __rootParentPath="" />
+      <DiskFolder folder={diskRootPath} />
     </div>
   {/if}
 </div>

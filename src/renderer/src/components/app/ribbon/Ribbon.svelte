@@ -418,7 +418,7 @@
         class:ribbon-tabs-centered={ribbonPreferences.centerButtons}
         class:ribbon-tabs-start={!ribbonPreferences.centerButtons}
       >
-        {#each visibleItems as tab}
+        {#each docKind === 'file' ? [] : visibleItems as tab (tab.id)}
           <button
             bind:this={tabEls[tab.id]}
             class="relative shrink-0 whitespace-nowrap px-2.5 py-2 text-[13px] tracking-tight transition-colors duration-150 outline-none
@@ -433,6 +433,7 @@
         <!-- single underline that slides to the active tab -->
         <div
           class="ribbon-tab-underline"
+          class:hidden={docKind === 'file'}
           class:animate={underline.animate}
           style="left:{underline.left}px;width:{underline.width}px;"
         ></div>
@@ -460,6 +461,7 @@
   </nav>
 
   <div
+    hidden={docKind === 'file'}
     class="ribbon-body-wrapper relative bg-base-100 border-t border-base-300 overflow-hidden"
     class:ribbon-collapsed={ribbonCollapsed || !$_$_ribbonUserVisible}
   >

@@ -18,7 +18,8 @@
 -->
 
 <script lang="ts">
-  import { _ } from 'svelte-i18n'
+  import { _, locale } from 'svelte-i18n'
+  import { languageName, shownName } from '../../../services/document/documentFiles'
   import {
     _$_wysiwygEditorsList,
     _$_codeEditorsList,
@@ -94,15 +95,6 @@
   ]
   // 1. Get the store's idea of the "Active Translation"
   const activeTranslationStore = _$_documentEditorsList.getActiveTranslation()
-  const paginationOptionsStore = $derived.by(() =>
-    __wysiwygEditorId ? _$_wysiwygEditorsList.getPaginationOptionsStore(__wysiwygEditorId) : null
-  )
-  let _paginationOptions = $derived(paginationOptionsStore ? $paginationOptionsStore : null)
-  let _paginationRekey = $derived(
-    (_paginationOptions?.enabled ?? true)
-      ? `pagination-on-${__wysiwygEditorId}`
-      : `pagination-off-${__wysiwygEditorId}`
-  )
   // 2. Derived Tabs list
   // This automatically updates when createTranslationFile triggers a store update
   let _allTabs = $derived.by(() => {
@@ -124,6 +116,11 @@
 
   let _initialized = $state(false)
   // Unique key for this specific document in Electron
+  const _pageName = $derived(
+    __documentToOpen.isFilePartOfAParentDocument()
+      ? shownName(__filePathToOpenFromDocument)
+      : __documentToOpen.getDocumentName()
+  )
   const storageKey = $derived(`last_tab_${__documentToOpen.path}`)
   let _wysiwygScrollEl = $state<HTMLElement>()
   let _uiStateApplied = $state(false)
@@ -426,13 +423,11 @@
                         ? 'text-primary'
                         : 'opacity-60'}"
                     >
-                      {isMain ? 'Source' : localeCode}
+                      {isMain ? $_('Source') : localeCode}
                     </span>
 
-                    <span
-                      class="text-[9px] opacity-30 font-normal italic lowercase truncate max-w-[100px]"
-                    >
-                      {tab.toString().split(/[/\\]/).pop()}
+                    <span class="text-[10px] opacity-60 font-normal truncate max-w-[120px]">
+                      {isMain ? _pageName : languageName(localeCode, $locale)}
                     </span>
                   </div>
 
@@ -575,17 +570,15 @@
                 {#if _ischildReadyForRender.wysiwyg}
                   <!-- {#if _ischildReadyForRender2} -->
                   {#if !__isPreviewEditor}
-                    {#key _paginationRekey}
-                      <!-- __documentToOpen = {__documentToOpen},
-    {__filePathToOpenFromDocument},
-    {__parentContainerKey}, -->
-                      <WysiwygEditor
-                        {__documentToOpen}
-                        {__filePathToOpenFromDocument}
-                        {__parentContainerKey}
-                        {__wysiwygEditorId}
-                      ></WysiwygEditor>
-                    {/key}
+                    <!-- __documentToOpen = {__documentToOpen},
+  {__filePathToOpenFromDocument},
+  {__parentContainerKey}, -->
+                    <WysiwygEditor
+                      {__documentToOpen}
+                      {__filePathToOpenFromDocument}
+                      {__parentContainerKey}
+                      {__wysiwygEditorId}
+                    ></WysiwygEditor>
                   {:else}
                     <PreviewEditor
                       {__documentToOpen}

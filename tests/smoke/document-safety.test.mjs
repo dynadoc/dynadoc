@@ -214,7 +214,8 @@ try {
         export const _$_documentEditorsList = {
           ...writable([]),
           closeTab: (id) => globalThis.__closed.push(id),
-          getActiveSync: () => null,
+          getList: () => globalThis.__tabs ?? [],
+          getActiveSync: () => globalThis.__active ?? null,
           setActive() {} }`,
       'stores/common.store': `import { writable } from 'svelte/store'
         export const _$_currentView = writable('home')
@@ -246,7 +247,8 @@ try {
       cachePath: docCache,
       cacheDirPath: docCache,
       extension: '.xddoc',
-      isSecured: false
+      isSecured: false,
+      getDocumentName: () => 'Thesis'
     }
   }
   const v1 = await versions.saveSnapshot(editor, { force: true })
@@ -263,7 +265,25 @@ try {
   )
 
   write(path.join(docCache, 'index.html'), 'version 3, not saved')
-  check('restoring succeeds', await versions.restoreSnapshot(editor, v1))
+  // One of its files is on display: the whole document goes back, and the file stays open.
+  const childPath = path.join(docCache, 'projects/a.html')
+  const child = {
+    uuid: 'child',
+    document: { ...editor.document, path: childPath, isFilePartOfAParentDocument: () => true }
+  }
+  globalThis.__tabs = [editor, child]
+  globalThis.__active = editor
+  check('restoring succeeds', await versions.restoreSnapshot(child, v1))
+  check(
+    'every tab of the document is closed and opened again',
+    [globalThis.__closed, globalThis.__opened],
+    [
+      [docUuid, 'child'],
+      [docPath, childPath]
+    ]
+  )
+  globalThis.__tabs = [editor]
+  globalThis.__active = null
   check('the document keeps all its files', await listing(docPath), [
     'index.html',
     'projects/a.html'
@@ -299,7 +319,14 @@ try {
   write(at('desk/private.txt'), 'unrelated')
   const looseEditor = {
     uuid: 'loose',
-    document: { uuid: 'loose', name: 'page', path: loose, dirPath: at('desk'), cachePath: '' }
+    document: {
+      uuid: 'loose',
+      name: 'page',
+      path: loose,
+      dirPath: at('desk'),
+      cachePath: '',
+      getDocumentName: () => 'page'
+    }
   }
   check(
     'a loose file never packs the folder it is in',

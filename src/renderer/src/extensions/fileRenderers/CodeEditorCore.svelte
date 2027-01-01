@@ -1,8 +1,12 @@
+<script module lang="ts">
+  /** What was last written to a file from here, to tell it from a change made elsewhere. */
+  export const savedTexts = new Map<string, string>()
+</script>
+
 <script lang="ts">
   import { nodeApi } from '../../utils/shims/node'
   import { _ } from 'svelte-i18n'
   import { onDestroy, untrack } from 'svelte'
-  import { get } from 'svelte/store'
   import type * as monaco from 'monaco-editor'
   import hljs from 'highlight.js/lib/common'
   import ScrollGuardOverlay from '../../components/common/interaction/ScrollGuardOverlay.svelte'
@@ -11,6 +15,8 @@
   import { toLocalPath } from '../../utils/assetUrl'
   import { loadMonaco, MONACO_FONT, type Monaco } from '../../libs/monaco'
   import Utils from '../../utils/Utils'
+  import { DocumentModel } from '../../models/Document'
+  import { isInside } from '../../services/document/documentFiles'
   import { _$_documentEditorsList } from '../../stores/editor.store'
 
   interface Props {
@@ -57,9 +63,13 @@
     if (!__editable) return false
     if (!normalizedPath) return true
     if (isExternalUrl) return false
-    const folder = get(_$_documentEditorsList.getActive())?.document?.cachePath
-    const slashes = (path: string): string => path.replace(/\\/g, '/')
-    return !!folder && slashes(normalizedPath).startsWith(slashes(folder).replace(/\/$/, '') + '/')
+    return _$_documentEditorsList
+      .getList()
+      .some(
+        ({ document }) =>
+          isInside(document?.cachePath, normalizedPath) &&
+          document.openMode !== DocumentModel.OpenMode.READ
+      )
   })
 
   $effect(() => {
@@ -98,6 +108,7 @@
     if (saveState !== 'waiting' || !editor || !openPath) return
     const text = editor.getValue()
     try {
+      savedTexts.set(openPath, text)
       await EditorHelpers.writeFileEnsuringDirAsync(openPath, text, 'utf8')
       if (editor?.getValue() === text) saveState = 'saved'
     } catch (error) {
