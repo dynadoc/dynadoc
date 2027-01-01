@@ -1,7 +1,12 @@
 <script lang="ts">
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import { get } from 'svelte/store'
   import { _ as base_ } from 'svelte-i18n'
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
   import { _$_activeDocKind } from '../../../../../stores/docKind.store'
   import { SLIDE_THEMES } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/slideDesign'
 
@@ -65,7 +70,10 @@
     GenericFormatingEditorCommands.setDocumentTheme(id)
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -103,145 +111,43 @@
   ]
 </script>
 
-<div class="editor-design">
-  <div class="editor-ribbon">
-    <div class="editor-section editor-themes">
-      <div class="editor-theme-strip">
-        {#each shownThemes as theme (theme.id)}
-          <button
-            class="editor-theme-card"
-            onmouseenter={() => previewTheme(theme.id)}
-            onmouseleave={() => previewTheme()}
-            onclick={() => applyTheme(theme.id)}
-            title={theme.label}
-          >
-            <div class="editor-theme-header" style={`color:${theme.swatches[0]}`}>Aa</div>
-            <div class="editor-theme-body">
-              <div class="editor-theme-line" style={`background:${theme.swatches[1]}`}></div>
-              <div class="editor-theme-line" style={`background:${theme.swatches[1]}`}></div>
-              <div class="editor-theme-line thin" style={`background:${theme.swatches[1]}`}></div>
-            </div>
-            <div class="editor-theme-swatches">
-              {#each theme.swatches as swatch}
-                <span style={`background:${swatch}`}></span>
-              {/each}
-            </div>
-          </button>
-        {/each}
-      </div>
+<RibbonScroller>
+  <RibbonGroup label="Themes">
+    <div class="rb-gallery">
+      {#each shownThemes as theme (theme.id)}
+        <button
+          type="button"
+          onmouseenter={() => previewTheme(theme.id)}
+          onmouseleave={() => previewTheme()}
+          onclick={() => applyTheme(theme.id)}
+          title={theme.label}
+        >
+          <span class="letters" style={`color:${theme.swatches[0]}`}>Aa</span>
+          <span class="swatches">
+            {#each theme.swatches as swatch}
+              <span style={`background:${swatch}`}></span>
+            {/each}
+          </span>
+        </button>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#each section.items as item}
-          <div class="editor-item">
-            <svelte:component this={item.component} {...item.props} {compact} />
-          </div>
-        {/each}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
+  </RibbonGroup>
+  {#each sections as section (section.id)}
+    <RibbonGroup items={section.items} {compact} />
+  {/each}
+</RibbonScroller>
 
 <style>
-  .editor-design {
-    width: 100%;
-    height: 100%;
+  .letters {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.1;
   }
-
-  .editor-ribbon {
+  .swatches {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
   }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-themes {
-    flex: 1 1 auto;
-  }
-
-  .editor-theme-strip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-theme-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 6px;
-    padding: 6px 8px;
-    min-width: 72px;
-    transition: border-color 0.2s ease, background 0.2s ease;
-  }
-
-  .editor-theme-card:hover {
-    border-color: rgba(99, 102, 241, 0.65);
-    background: rgba(99, 102, 241, 0.12);
-  }
-
-  .editor-theme-header {
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .editor-theme-body {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .editor-theme-line {
-    height: 4px;
-    border-radius: 999px;
-  }
-
-  .editor-theme-line.thin {
-    height: 2px;
-  }
-
-  .editor-theme-swatches {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .editor-theme-swatches :global(span) {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 52px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
+  .swatches span {
+    width: 9px;
+    height: 7px;
   }
 </style>

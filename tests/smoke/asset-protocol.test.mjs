@@ -500,6 +500,19 @@ for (const [what, url, expected] of refusals) {
       `csp=${asApp.headers.get('content-security-policy')}`
     )
   }
+  // A document's file changes under the same URL (#131). The bundle does not:
+  // refetching it at every launch was removed for start-up time.
+  const caching = [asDocument, buildAssetResponse(page, 'bytes=0-3', 'GET'), asApp].map((r) =>
+    r.headers.get('cache-control')
+  )
+  if (JSON.stringify(caching) === JSON.stringify(['no-store', 'no-store', null])) {
+    ok('headers: a document asset is never cached, whole or in part; the bundle may be')
+  } else {
+    fail(
+      'headers: a document asset is never cached, whole or in part; the bundle may be',
+      JSON.stringify(caching)
+    )
+  }
   if (asApp.headers.get('x-content-type-options') === 'nosniff') {
     ok('headers: the app bundle keeps nosniff')
   } else {

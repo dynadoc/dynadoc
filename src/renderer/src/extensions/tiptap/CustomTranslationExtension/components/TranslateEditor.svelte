@@ -32,11 +32,21 @@
 <!-- <SideBySideTranslateEditor {__translatedPath} {__originalPath}></SideBySideTranslateEditor> -->
 
 <SplitPane __id="main-split-layout-editor-terminal">
-  <div data-initial={50} data-min="30" data-max="80" class="h-full min-h-0 overflow-hidden">
+  <div
+    data-initial={50}
+    data-min="30"
+    data-max="80"
+    class="app-component-no-print h-full min-h-0 overflow-hidden"
+  >
     <SideBySideTranslateEditor {__translatedPath} {__originalPath} {__wysiwygEditorId}
     ></SideBySideTranslateEditor>
   </div>
-  <div data-initial={50} data-min="30" data-max="80" class="h-full min-h-0 overflow-hidden">
+  <div
+    data-initial={50}
+    data-min="30"
+    data-max="80"
+    class="translation-text-pane h-full min-h-0 overflow-hidden"
+  >
     <WysiwygTranslateEditor {__translatedPath} {__originalPath} {__wysiwygEditorId}
     ></WysiwygTranslateEditor>
   </div>

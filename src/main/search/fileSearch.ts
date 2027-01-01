@@ -23,14 +23,18 @@ import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
 import { findInTextModel, planReplace, replacementFor, textModelFor } from './htmlText'
-import { createSearchRegExp } from './matcher'
+import { canHoldVariables, findVariableUsages, normalizeVariableQuery } from './variableSearch'
+import { createTextMatcher, type TextMatcher } from '../../renderer/src/shared/textMatch'
 
 export type SearchFsPayload = {
   rootPath: string
   query: string
+  /** 'variable': the query names a variable, and its chips are the matches. */
+  mode?: 'text' | 'variable'
   isRegex?: boolean
   caseSensitive?: boolean
   wholeWord?: boolean
+  ignoreAccents?: boolean
   includePattern?: string
   excludePattern?: string
   maxResults?: number
@@ -89,7 +93,12 @@ export type ReplaceBackupManifest = {
   rootPath: string
   query: string
   replaceText: string
-  options: { isRegex: boolean; caseSensitive: boolean; wholeWord: boolean }
+  options: {
+    isRegex: boolean
+    caseSensitive: boolean
+    wholeWord: boolean
+    ignoreAccents: boolean
+  }
   files: Array<{
     path: string
     backup: string
@@ -364,17 +373,18 @@ export function previewTokenFor(payload: ReplacePayload): string {
       !!payload.isRegex,
       !!payload.caseSensitive,
       !!payload.wholeWord,
+      !!payload.ignoreAccents,
       String(payload.includePattern || ''),
       String(payload.excludePattern || '')
     ])
   )
 }
 
-type MatcherResult = { matcher: RegExp } | { error: string }
+type MatcherResult = { matcher: TextMatcher } | { error: string }
 
 function buildMatcher(payload: SearchFsPayload): MatcherResult {
   try {
-    return { matcher: createSearchRegExp(String(payload.query || ''), payload) }
+    return { matcher: createTextMatcher(String(payload.query || ''), payload) }
   } catch {
     return { error: 'Invalid regular expression' }
   }
@@ -389,6 +399,7 @@ async function filesForPayload(payload: SearchFsPayload, rootPath: string): Prom
 
 export async function searchInFiles(payload: SearchFsPayload): Promise<{
   ok: boolean
+  mode: 'text' | 'variable'
   files: SearchFsFileResult[]
   totalMatches: number
   scannedFiles: number
@@ -396,12 +407,14 @@ export async function searchInFiles(payload: SearchFsPayload): Promise<{
   error?: string
 }> {
   const rootPath = String(payload?.rootPath || '').trim()
-  const query = String(payload?.query || '')
-  const empty = { files: [], totalMatches: 0, scannedFiles: 0, truncated: false }
+  const mode: 'text' | 'variable' = payload?.mode === 'variable' ? 'variable' : 'text'
+  const rawQuery = String(payload?.query || '')
+  const query = mode === 'variable' ? normalizeVariableQuery(rawQuery) : rawQuery
+  const empty = { mode, files: [], totalMatches: 0, scannedFiles: 0, truncated: false }
   if (!rootPath || !query) return { ok: true, ...empty }
   if (!fs.existsSync(rootPath)) return { ok: false, ...empty, error: 'Search root does not exist' }
 
-  const built = buildMatcher(payload)
+  const built = buildMatcher(mode === 'variable' ? { ...payload, isRegex: false } : payload)
   if ('error' in built) return { ok: false, ...empty, error: built.error }
 
   const maxResults = Math.max(1, Number(payload.maxResults || 2000))
@@ -412,15 +425,25 @@ export async function searchInFiles(payload: SearchFsPayload): Promise<{
   let truncated = false
 
   for (const filePath of files) {
+    if (mode === 'variable' && !canHoldVariables(filePath)) continue
     const buffer = await readSearchableFile(filePath)
     if (!buffer) continue
 
-    const model = textModelFor(filePath, buffer.toString('utf-8'))
+    const content = buffer.toString('utf-8')
     const limit = Math.min(maxMatchesPerFile, maxResults - totalMatches)
-    const found = findInTextModel(model, built.matcher, { limit })
-    const items = found.matches.map(toSearchMatch)
+    let items: SearchFsMatch[]
+    let isCut: boolean
+    if (mode === 'variable') {
+      const usages = findVariableUsages(content, query, limit + 1)
+      items = usages.slice(0, limit)
+      isCut = usages.length > limit
+    } else {
+      const found = findInTextModel(textModelFor(filePath, content), built.matcher, { limit })
+      items = found.matches.map(toSearchMatch)
+      isCut = found.truncated
+    }
     totalMatches += items.length
-    if (found.truncated || totalMatches >= maxResults) truncated = true
+    if (isCut || totalMatches >= maxResults) truncated = true
 
     if (items.length > 0) {
       grouped.push({
@@ -435,7 +458,7 @@ export async function searchInFiles(payload: SearchFsPayload): Promise<{
     if (totalMatches >= maxResults) break
   }
 
-  return { ok: true, files: grouped, totalMatches, scannedFiles: files.length, truncated }
+  return { ok: true, mode, files: grouped, totalMatches, scannedFiles: files.length, truncated }
 }
 
 /** Lists every change a replace would make, without writing anything. */
@@ -649,7 +672,8 @@ export async function applyReplaceInFiles(
     options: {
       isRegex: !!payload.isRegex,
       caseSensitive: !!payload.caseSensitive,
-      wholeWord: !!payload.wholeWord
+      wholeWord: !!payload.wholeWord,
+      ignoreAccents: !!payload.ignoreAccents
     },
     files: []
   }

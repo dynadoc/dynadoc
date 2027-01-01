@@ -54,6 +54,18 @@ export async function createFromDashboard(page: Page, kind: DocumentKind): Promi
   await page.getByRole('button', { name: kind, exact: true }).first().click()
 }
 
+/** The tabs of the open documents, in the order they were opened. */
+export function documentTabs(page: Page): Locator {
+  return page.locator('.tablist-scroll button[draggable="true"]')
+}
+
+/** Opens a document from its tab, and waits for the switch to be done. */
+export async function switchToTab(page: Page, index: number): Promise<void> {
+  const tab = documentTabs(page).nth(index)
+  await tab.click()
+  await expect(tab).toHaveClass(/tab-active/)
+}
+
 /** The rich-text editor of the active document. */
 export function textEditor(page: Page): Locator {
   return page.locator('.tiptap.ProseMirror[contenteditable="true"]').first()
@@ -162,7 +174,7 @@ export async function createVariableFromMenu(
   await expect(menu).toBeHidden()
 }
 
-/** Every index.html of a document on the stub's drive (home/<id>/<name>/index.html). */
+/** Every page of a document on the stub's drive (home/<id>/<name>/index.html and those beside it). */
 function savedDocuments(): string[] {
   const root = path.join(STUB_ROOT, 'home')
   const files: string[] = []
@@ -170,8 +182,11 @@ function savedDocuments(): string[] {
     const dir = path.join(root, id)
     if (!statSync(dir).isDirectory()) continue
     for (const name of readdirSync(dir)) {
-      const file = path.join(dir, name, 'index.html')
-      if (existsSync(file)) files.push(file)
+      const folder = path.join(dir, name)
+      if (!existsSync(path.join(folder, 'index.html'))) continue
+      for (const file of readdirSync(folder)) {
+        if (file.endsWith('.html')) files.push(path.join(folder, file))
+      }
     }
   }
   return files

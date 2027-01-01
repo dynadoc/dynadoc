@@ -19,6 +19,7 @@
 <script>
   import FontFamilyDropdown from '../../dropdown/FontFamilyDropdown.svelte'
   import Layout from '../../layout/layout'
+  import { GenericFormatingEditorCommands } from './commands/GenericFormatingEditorCommands.svelte'
   import { _, isLoading } from 'svelte-i18n'
   // import LayoutColumn from '../../layout/LayoutColumn.svelte'
   // import LayoutIcon from '../../layout/LayoutIcon.svelte'
@@ -42,9 +43,7 @@
   const __onFontHoverPreview = $derived.by(
     () => __onOtherActions?.__onFontHoverPreview || (() => {})
   )
-  const __onFontSizeChanged = $derived.by(
-    () => __onOtherActions?.__onFontSizeChanged || (() => {})
-  )
+  const __onFontSizeChanged = $derived.by(() => __onOtherActions?.__onFontSizeChanged || (() => {}))
 
   // const layouts = {
   //   [Layout.LAYOUT.COLUMN]: LayoutColumn,
@@ -64,8 +63,13 @@
 
 <!-- <svelte:component this={LayoutComponent}>
   <svelte:fragment slot="icon"> -->
-<FontFamilyDropdown {__onFontFamilyChanged} {__onFontHoverPreview} {__selectedFont} {__selectedSize}
-{__onFontSizeChanged}
+<FontFamilyDropdown
+  __onCancel={() => void GenericFormatingEditorCommands.focusEditor()}
+  {__onFontFamilyChanged}
+  {__onFontHoverPreview}
+  {__selectedFont}
+  {__selectedSize}
+  {__onFontSizeChanged}
 ></FontFamilyDropdown>
 
 <!-- </svelte:fragment> -->

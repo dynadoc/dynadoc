@@ -2,7 +2,7 @@ import * as Y from 'yjs'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import { v4 as uuidv4 } from 'uuid'
 import { DocumentModel } from '../models/Document'
-import { writeFileEnsuringDir, writeFileEnsuringDirAsync } from './documentFileUtils'
+import { writeFileEnsuringDirAsync } from './documentFileUtils'
 import { buildCollabDocId, resolveShareContext } from './collabUtils'
 import { fetchCollabToken } from '../services/collab/tokenService'
 
@@ -231,6 +231,11 @@ export async function createCanvas(
     // Every caller waits for the same load: a second caller returning early
     // saw an empty doc and could seed default content over the real one.
     const loadPersisted = (): Promise<void> => (loading ??= loadPersistedOnce())
+    // Waited for: an edit saved right after the load must not be overwritten.
+    const writeInitialFile = (): Promise<void> =>
+        writeFileEnsuringDirAsync(canvasPath!, JSON.stringify(persisted), 'utf-8').catch((err) =>
+            console.warn('Failed to create the canvas file', err)
+        )
     const loadPersistedOnce = async (): Promise<void> => {
         loaded = true
 
@@ -243,13 +248,13 @@ export async function createCanvas(
             } else if (canvasPath) {
                 // Don't eagerly overwrite on web until we have a real existence answer.
                 // fileExists() already uses async APIs first when available.
-                writeFileEnsuringDir(canvasPath, JSON.stringify(persisted), 'utf-8')
+                await writeInitialFile()
             }
         } catch (err) {
             console.warn('Failed to read slide canvas data, resetting.', err)
             persisted = { snapshot: null, updates: [] }
             if (canvasPath) {
-                writeFileEnsuringDir(canvasPath, JSON.stringify(persisted), 'utf-8')
+                await writeInitialFile()
             }
         }
 

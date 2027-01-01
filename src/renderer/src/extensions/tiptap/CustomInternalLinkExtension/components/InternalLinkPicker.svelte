@@ -50,17 +50,17 @@
   // ── Search ───────────────────────────────────────────────────────────────────
 
   const DOC_TYPE_ICONS: Record<string, string> = {
-    document:     'ph-file-text',
-    spreadsheet:  'ph-file-xls',
+    document: 'ph-file-text',
+    spreadsheet: 'ph-file-xls',
     presentation: 'ph-presentation-chart',
-    folder:       'ph-folder',
-    unknown:      'ph-file',
+    folder: 'ph-folder',
+    unknown: 'ph-file'
   }
 
   const STATUS_COLORS: Record<string, string> = {
-    draft:     'hsl(42 90% 55%)',
+    draft: 'hsl(42 90% 55%)',
     published: 'hsl(152 55% 42%)',
-    archived:  'hsl(0 0% 50%)',
+    archived: 'hsl(0 0% 50%)'
   }
 
   async function search(q: string) {
@@ -130,8 +130,19 @@
 
   // ── Highlight matched text ───────────────────────────────────────────────────
 
+  function escapeHtml(text: string): string {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+  }
+
   function highlight(text: string, q: string): string {
-    if (!q.trim()) return text
+    // A file name is text: it must not become markup in the {@html} below.
+    text = escapeHtml(text)
+    q = escapeHtml(q.trim())
+    if (!q) return text
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return text.replace(new RegExp(`(${escaped})`, 'gi'), '<mark>$1</mark>')
   }
@@ -153,18 +164,14 @@
     class="ilpk-backdrop"
     transition:fade={{ duration: 150 }}
     onclick={() => internalLinkStore.closePicker()}
-    onkeydown={e => e.key === 'Escape' && internalLinkStore.closePicker()}
+    onkeydown={(e) => e.key === 'Escape' && internalLinkStore.closePicker()}
     role="dialog"
     aria-modal="true"
     aria-label="Select internal document to link"
   ></div>
 
   <!-- Dialog panel -->
-  <div
-    class="ilpk-panel"
-    transition:fly={{ y: -16, duration: 200 }}
-    role="document"
-  >
+  <div class="ilpk-panel" transition:fly={{ y: -16, duration: 200 }} role="document">
     <!-- Header -->
     <div class="ilpk-header">
       <i class="ph-light ph-link-simple ilpk-header-icon"></i>
@@ -200,7 +207,6 @@
           <i class="ph-light ph-magnifying-glass"></i>
           <span>{query ? 'No documents found.' : 'Start typing to search your workspace…'}</span>
         </div>
-
       {:else}
         {#each results as file, i (file.fileId)}
           <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -231,7 +237,10 @@
               ></span>
               {#if file.lastModified}
                 <span class="ilpk-date">
-                  {new Date(file.lastModified).toLocaleDateString(undefined, { month:'short', day:'numeric' })}
+                  {new Date(file.lastModified).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric'
+                  })}
                 </span>
               {/if}
             </div>
@@ -256,7 +265,6 @@
     inset: 0;
     z-index: 10100;
     background: hsl(220 20% 5% / 0.6);
-    backdrop-filter: blur(4px);
     cursor: default;
   }
 
@@ -313,7 +321,9 @@
     padding: 4px;
     border-radius: 4px;
     line-height: 1;
-    transition: color 0.15s, background 0.15s;
+    transition:
+      color 0.15s,
+      background 0.15s;
   }
 
   .ilpk-close:hover {
@@ -360,7 +370,9 @@
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   /* ── Results ─────────────────────────────────────────────────────────────── */

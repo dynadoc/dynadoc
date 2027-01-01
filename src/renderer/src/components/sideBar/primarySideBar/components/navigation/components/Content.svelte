@@ -13,7 +13,7 @@
   let allowCrossLevelReorder = $state(false)
   let isBlockedDrop = $state(false)
 
-  let _wysiwygEditor: Editor | undefined 
+  let _wysiwygEditor: Editor | undefined
   // let _wysiwygEditor: Editor | undefined = $state(null)
   let wysiwygEditorStore
 
@@ -131,7 +131,11 @@
     }
   }
 
-  const moveHeading = (sourceEl: HTMLElement | HTMLHeadingElement, targetEl: HTMLElement | HTMLHeadingElement, placement: 'before' | 'after') => {
+  const moveHeading = (
+    sourceEl: HTMLElement | HTMLHeadingElement,
+    targetEl: HTMLElement | HTMLHeadingElement,
+    placement: 'before' | 'after'
+  ) => {
     if (!_wysiwygEditor) return
     if (getHeadingLevel(sourceEl) !== getHeadingLevel(targetEl) && !allowCrossLevelReorder) return
     if (getItemId(sourceEl) === getItemId(targetEl)) return
@@ -169,7 +173,11 @@
     if (!getItemId(item)) return
     if (draggingId) {
       const sourceItem = tocItems.find((i) => i?.id === draggingId)
-      if (sourceItem && getHeadingLevel(sourceItem) !== getHeadingLevel(item) && !allowCrossLevelReorder) {
+      if (
+        sourceItem &&
+        getHeadingLevel(sourceItem) !== getHeadingLevel(item) &&
+        !allowCrossLevelReorder
+      ) {
         dragOverId = getItemId(item)
         isBlockedDrop = true
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
@@ -233,7 +241,9 @@
     'Add possibility of drag and drop nodes in the editor to change their position in the editor'
   )} -->
 
-  <div class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10">
+  <div
+    class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
+  >
     <div class="flex items-center gap-2">
       <div class="i-theme-workflow:table-all w-4 h-4 text-primary"></div>
       <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">
@@ -248,7 +258,10 @@
       >
         {allowCrossLevelReorder ? 'All Levels' : 'Same Level'}
       </button>
-      <button class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45" onclick={updateTOC}>
+      <button
+        class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45"
+        onclick={updateTOC}
+      >
         <div class="i-theme-workflow:refresh w-3.5 h-3.5"></div>
       </button>
     </div>
@@ -257,7 +270,7 @@
   <div class="p-2 border-b border-base-content/10 bg-base-200">
     <div class="relative group">
       <div
-        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-base-content/30"
+        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-[var(--muted)]"
       ></div>
       <input
         type="text"
@@ -295,11 +308,17 @@
                  {activeId === getItemId(item)
             ? 'bg-base-content/12 border-l-primary text-base-content'
             : 'hover:bg-base-content/6 text-base-content/60'}"
-          style:cursor={isBlockedDrop && dragOverId === getItemId(item) ? 'not-allowed' : draggingId ? 'move' : 'pointer'}
+          style:cursor={isBlockedDrop && dragOverId === getItemId(item)
+            ? 'not-allowed'
+            : draggingId
+              ? 'move'
+              : 'pointer'}
         >
           {#if dragOverId === getItemId(item)}
             <div
-              class="absolute h-0.5 z-50 pointer-events-none {isBlockedDrop ? 'bg-red-400' : 'bg-primary'}"
+              class="absolute h-0.5 z-50 pointer-events-none {isBlockedDrop
+                ? 'bg-red-400'
+                : 'bg-primary'}"
               style:left="{getIndentPx(item)}px"
               style:right="8px"
               style:top={dragOverPlacement === 'before' ? '0' : 'auto'}
@@ -311,7 +330,7 @@
             <span class="mr-2 flex items-center gap-1">
               <span
                 class="w-1.5 h-1.5 rounded-full"
-                style:background="{headingLevelColors[getHeadingLevel(item)] || '#888'}"
+                style:background={headingLevelColors[getHeadingLevel(item)] || '#888'}
               ></span>
               <span class="text-[9px] font-mono opacity-50 group-hover:opacity-100">
                 H{getHeadingLevel(item)}
@@ -332,8 +351,12 @@
     {/if}
   </div>
 
-  <div class="p-2 border-t border-base-content/10 bg-base-300/50 flex justify-between items-center px-3">
-    <span class="text-[9px] text-base-content/35 font-bold uppercase">{tocItems.length} Headings</span>
+  <div
+    class="p-2 border-t border-base-content/10 bg-base-300/50 flex justify-between items-center px-3"
+  >
+    <span class="text-[9px] text-[var(--muted)] font-bold uppercase">
+      {tocItems.length} Headings
+    </span>
     <button class="text-[9px] text-primary hover:underline">{$_('Collapse All')}</button>
   </div>
 </div>

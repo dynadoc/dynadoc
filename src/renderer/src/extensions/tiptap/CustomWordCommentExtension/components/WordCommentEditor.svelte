@@ -18,11 +18,12 @@
     value = '',
     placeholder = 'Write a comment…',
     autofocus = false,
-    onSave, onCancel
+    onSave,
+    onCancel
   } = $props<{
     value?: string
     placeholder?: string
-    autofocus?: boolean,
+    autofocus?: boolean
     onSave?: (payload: SavePayload) => void
     onCancel?: () => void
   }>()
@@ -188,17 +189,17 @@
 
 <style lang="postcss">
   .comment-editor {
-    @apply flex flex-col gap-2 bg-black/30 border border-white/10 rd-6px p-2;
+    @apply flex flex-col gap-2 bg-black/30 border border-[var(--line)] rd-6px p-2;
   }
   .comment-editor-toolbar {
     @apply flex items-center gap-1 text-[12px];
   }
   .comment-editor-toolbar button {
-    @apply size-7 rd-4px flex items-center justify-center text-[var(--color-base-content)]/60
+    @apply size-7 rd-4px flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)]
            hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]) transition-all;
   }
   .comment-editor-toolbar button.active {
-    @apply bg-primary/20 text-primary;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)];
   }
   .comment-editor-body {
     @apply relative min-h-[110px] bg-black/20 rd-4px p-2;
@@ -207,7 +208,7 @@
     @apply min-h-[100px];
   }
   .comment-editor-placeholder {
-    @apply pointer-events-none absolute left-2 top-2 text-[11px] text-[var(--color-base-content)]/30;
+    @apply pointer-events-none absolute left-2 top-2 text-[11px] text-[var(--muted)];
   }
   .comment-editor-actions {
     @apply flex justify-end gap-2;
@@ -216,9 +217,9 @@
     @apply h-6 px-3 text-[10px] font-800 tracking-widest rd-4px transition-all;
   }
   .comment-btn.primary {
-    @apply bg-primary text-black hover:bg-primary/80;
+    @apply bg-[var(--accent)] text-[var(--accent-on)] hover:bg-[color-mix(in_srgb,var(--accent)_80%,transparent)];
   }
   .comment-btn.ghost {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]/50 hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
+    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
   }
 </style>

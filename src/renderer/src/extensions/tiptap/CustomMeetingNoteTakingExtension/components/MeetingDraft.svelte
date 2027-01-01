@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { tick } from 'svelte'
@@ -73,10 +71,14 @@
 <br/><br/><br/><br/><br/><br/><br/><br/>d<br/><br/><br/><br/><br/>d<br/><br/><br/><br/> -->
 
 <div class="flex flex-col h-full bg-base-200 text-base-content relative overflow-hidden">
-  <header class="p-3 bg-base-content/5 flex items-center justify-between border-b border-base-content/10 z-10">
+  <header
+    class="p-3 bg-base-content/5 flex items-center justify-between border-b border-base-content/10 z-10"
+  >
     <div class="flex items-center gap-2">
       <div
-        class="w-2 h-2 rounded-full {transcriptMode === 'live' ? 'bg-red-500' : 'bg-base-content/20'}"
+        class="w-2 h-2 rounded-full {transcriptMode === 'live'
+          ? 'bg-red-500'
+          : 'bg-base-content/20'}"
       ></div>
       <span class="text-[10px] font-bold uppercase tracking-wider text-base-content/70">
         {transcriptMode === 'live' ? 'Live Transcript' : 'Archive Search'}
@@ -90,7 +92,7 @@
         onchange={handleFilterChange}
         class="time-input"
       />
-      <span class="text-base-content/20 text-[10px]">to</span>
+      <span class="text-base-content/40 text-[10px]">to</span>
       <input type="time" bind:value={filterEnd} onchange={handleFilterChange} class="time-input" />
     </div>
   </header>
@@ -103,16 +105,16 @@
     {#each displayData as entry (entry.id)}
       <div in:fade={{ duration: 150 }} class="transcript-entry">
         <div class="flex items-baseline gap-3 mb-1">
-          <span class="text-[11px] font-black text-[#0265D2] uppercase tracking-tighter">
+          <span class="text-[11px] font-black text-[var(--accent-text)] uppercase tracking-tighter">
             {entry.peerName}
           </span>
-          <span class="text-[9px] font-medium text-base-content/30">
+          <span class="text-[9px] font-medium text-[var(--muted)]">
             {formatTime(entry.timeObj)}
           </span>
         </div>
         <p class="text-[13px] text-base-content/90 leading-relaxed font-medium">
           {entry.text}
-          {#if !entry.isFinal}<span class="text-[#0265D2]">|</span>{/if}
+          {#if !entry.isFinal}<span class="text-[var(--accent-text)]">|</span>{/if}
         </p>
       </div>
     {:else}
@@ -127,7 +129,7 @@
     <button
       transition:fly={{ y: 20, duration: 300 }}
       onclick={resetToLive}
-      class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#0265D2] hover:bg-[#0378f5] text-base-content px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 transition-transform active:scale-95 z-20"
+      class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-primary hover:brightness-110 text-[var(--accent-on)] px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 transition-transform active:scale-95 z-20"
     >
       <i class="ph-bold ph-arrow-down text-sm"></i>
       <span class="text-[10px] font-black uppercase tracking-widest">{$_('Jump to Present')}</span>
@@ -137,10 +139,10 @@
 
 <style>
   .time-input {
-    @apply bg-[var(--color-base-100)] border border-[var(--color-base-content)]/10 text-[10px] text-[var(--color-base-content)] p-1 rounded focus:border-[#0265D2] outline-none;
+    @apply bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] text-[10px] text-[var(--color-base-content)] p-1 rounded focus:border-[var(--accent)] outline-none;
   }
   .transcript-entry {
-    @apply relative pl-4 border-l border-[var(--color-base-content)]/10 hover:border-[#0265D2]/50 transition-colors;
+    @apply relative pl-4 border-l border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] transition-colors;
   }
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;

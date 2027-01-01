@@ -1,0 +1,464 @@
+/*
+ * Tables of a text document. How they are drawn is explained in `tableView.ts`.
+ * The pages have styles for tables of their own, hence the !important.
+ */
+.doc-table {
+  --line: var(--table-border-width, 1px);
+  --table-accent: currentColor;
+  position: relative;
+  /* Not the box a page makes around an empty line: it could not go on to the next page. */
+  display: block !important;
+  width: 100%;
+  margin-block: 0;
+  padding-bottom: var(--line);
+  anchor-scope: all;
+}
+.doc-table > .table-plus {
+  display: contents !important;
+}
+.doc-table > .table-plus > tr {
+  display: grid !important;
+  grid-template-columns: var(--columns);
+  width: 100% !important;
+  min-width: 0;
+  min-height: max(1.5em, var(--row-height, 0px), var(--need, 0px));
+}
+.doc-table > .table-plus > tr.is-exact {
+  height: var(--row-height);
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 1px;
+}
+/* The line between two cells is in both: each one goes over the one before it. */
+.doc-table :is(td, th) {
+  position: relative;
+  display: block !important;
+  grid-column: auto / span var(--span, 1);
+  min-width: 0;
+  max-height: none !important;
+  margin: 0 calc(-1 * var(--line-right, var(--line))) calc(-1 * var(--line-bottom, var(--line))) 0;
+  padding: var(--table-cell-padding, 1px 7px);
+  overflow: visible !important;
+  border: var(--line) solid var(--table-border-color, currentColor);
+  background-color: var(--table-shading-color, transparent);
+  text-align: start;
+  font-weight: inherit;
+  word-break: normal !important;
+  overflow-wrap: anywhere;
+}
+.doc-table :is(td, th).is-high {
+  position: absolute;
+  left: var(--from);
+  width: calc(var(--to) - var(--from) + var(--line-right, var(--line)));
+  margin: 0;
+}
+.doc-table :is(td, th) > :is(p, h1, h2, h3, h4, h5, h6) {
+  margin-block: 0;
+}
+.doc-table th {
+  font-weight: 700;
+}
+.doc-table :is(td, th)[data-diagonal] {
+  --diagonal-line:
+    calc(50% - 0.5px), var(--diagonal, currentColor) 0 calc(50% + 0.5px), transparent 0;
+}
+.doc-table [data-diagonal='down'] {
+  background-image: linear-gradient(to top right, transparent var(--diagonal-line));
+}
+.doc-table [data-diagonal='up'] {
+  background-image: linear-gradient(to bottom right, transparent var(--diagonal-line));
+}
+
+/* The first rows, shown again at the top of a page. */
+.doc-table-repeat {
+  grid-column: 1 / -1;
+  user-select: none;
+}
+.doc-table-repeat > tr {
+  display: grid;
+  grid-template-columns: var(--columns);
+  min-height: max(1.5em, var(--row-height, 0px));
+}
+
+/* ---- Styles of the Table Style tab ---- */
+
+.doc-table[data-style-preset] {
+  --table-band: color-mix(in srgb, var(--table-accent) 14%, transparent);
+}
+.doc-table[data-banded-rows]:not([data-style-preset]),
+.doc-table[data-banded-columns]:not([data-style-preset]) {
+  --table-band: rgb(148 163 184 / 0.2);
+}
+.doc-table:is([data-style-preset='blue'], [data-style-preset='blue-light']) {
+  --table-accent: #4472c4;
+}
+.doc-table:is([data-style-preset='red'], [data-style-preset='red-light']) {
+  --table-accent: #c0504d;
+}
+.doc-table:is([data-style-preset='green'], [data-style-preset='green-light']) {
+  --table-accent: #4e9a51;
+}
+.doc-table:is([data-style-preset='purple'], [data-style-preset='purple-light']) {
+  --table-accent: #7e60a8;
+}
+.doc-table:is([data-style-preset='teal'], [data-style-preset='teal-light']) {
+  --table-accent: #1f9aa8;
+}
+.doc-table:is([data-style-preset='orange'], [data-style-preset='orange-light']) {
+  --table-accent: #e07b28;
+}
+.doc-table:is([data-style-preset='mono'], [data-style-preset='mono-light']) {
+  --table-accent: #6b7280;
+}
+/* Those of a color. A color or a width of one's own goes first. */
+.doc-table:is(
+    [data-style-preset='blue'],
+    [data-style-preset='red'],
+    [data-style-preset='green'],
+    [data-style-preset='purple'],
+    [data-style-preset='teal'],
+    [data-style-preset='orange'],
+    [data-style-preset='mono'],
+    [data-style-preset$='-light']
+  )
+  :is(td, th) {
+  border-color: var(--table-border-color, var(--table-accent));
+}
+/* Those of lines. */
+.doc-table[data-style-preset^='lines'] :is(td, th),
+.doc-table[data-style-preset='none'] :is(td, th) {
+  border-color: transparent;
+}
+/* Without a line there is no corner, that would cut the ones above and below. */
+.doc-table:is(
+    [data-style-preset='lines-three'],
+    [data-style-preset='lines-rows'],
+    [data-style-preset='lines-head'],
+    [data-style-preset$='-light']
+  )
+  :is(td, th) {
+  --line-right: 0px;
+  border-left-width: 0;
+  border-right-width: 0;
+}
+.doc-table[data-style-preset='lines-three'] tr:first-child > :is(td, th) {
+  border-top: 2px solid var(--table-border-color, currentColor);
+  border-bottom-color: var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='lines-three'] tr:last-child > :is(td, th) {
+  border-bottom: 2px solid var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='lines-rows'] :is(td, th) {
+  border-top-color: var(--table-border-color, currentColor);
+  border-bottom-color: var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='lines-head'] tr:first-child > :is(td, th) {
+  border-bottom: 2px solid var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='lines-inside'] tr:not(:last-child) > :is(td, th) {
+  border-bottom-color: var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='lines-inside'] tr > :is(td, th):not(:last-child) {
+  border-right-color: var(--table-border-color, currentColor);
+}
+.doc-table[data-style-preset='box'] tr:first-child > :is(td, th) {
+  border-top-width: 3px;
+}
+.doc-table[data-style-preset='box'] tr:last-child > :is(td, th) {
+  border-bottom-width: 3px;
+}
+.doc-table[data-style-preset='box'] tr > :is(td, th):first-child {
+  border-left-width: 3px;
+}
+.doc-table[data-style-preset='box'] tr > :is(td, th):last-child {
+  border-right-width: 3px;
+}
+
+.doc-table[data-banded-rows] tr:nth-child(even) > :is(td, th),
+.doc-table[data-banded-columns] tr > :is(td, th):nth-child(even) {
+  background-color: var(--table-band);
+}
+.doc-table[data-header-row] tr:first-child > :is(td, th) {
+  font-weight: 700;
+}
+.doc-table[data-header-row]:is(
+    [data-style-preset='blue'],
+    [data-style-preset='red'],
+    [data-style-preset='green'],
+    [data-style-preset='purple'],
+    [data-style-preset='teal'],
+    [data-style-preset='orange'],
+    [data-style-preset='mono']
+  )
+  tr:first-child
+  > :is(td, th) {
+  background-color: var(--table-accent);
+  color: #fff;
+}
+.doc-table[data-header-row][data-style-preset$='-light'] tr:first-child > :is(td, th) {
+  border-bottom-width: 2px;
+}
+.doc-table[data-total-row] tr:last-child > :is(td, th) {
+  border-top-width: 2px;
+  font-weight: 700;
+}
+.doc-table[data-first-column] tr > :is(td, th):first-child,
+.doc-table[data-last-column] tr > :is(td, th):last-child {
+  font-weight: 700;
+}
+
+/* ---- While it is changed ---- */
+
+.tiptap .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  pointer-events: none;
+}
+.tiptap .selectedCell ::selection,
+.tiptap .selectedCell .selection {
+  background: transparent !important;
+}
+.tiptap .doc-table.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+/* Where a table has no lines, they are shown for the one who writes. */
+.tiptap.table-gridlines
+  .doc-table:is([data-style-preset='none'], [data-style-preset^='lines'])
+  :is(td, th)::before,
+.tiptap.table-gridlines .doc-table :is(td, th)[style*='none']::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--line));
+  border: 1px dashed rgb(148 163 184 / 0.55);
+  pointer-events: none;
+}
+
+/* The handles. They are on the table, so they follow it and its zoom. */
+.table-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-size: 0;
+}
+.table-controls button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid #b9c0ca;
+  border-radius: 3px;
+  background: #fff;
+  color: #5b6472;
+  pointer-events: auto;
+  transition:
+    border-color 0.1s,
+    color 0.1s;
+}
+.table-controls button:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+.table-controls button::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: currentColor;
+  mask: var(--shape) center / contain no-repeat;
+}
+.table-controls .table-move {
+  /* Beside the handle of the line above. */
+  top: -13px;
+  left: -34px;
+  cursor: move;
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M4.5 0 6 1.8H5V4h2.2V3L9 4.5 7.2 6V5H5v2.2h1L4.5 9 3 7.2h1V5H1.8v1L0 4.5 1.8 3v1H4V1.8H3z'/%3E%3C/svg%3E");
+}
+.table-controls :is(.table-add-column, .table-add-row) {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M4 0h1v4h4v1H5v4H4V5H0V4h4z'/%3E%3C/svg%3E");
+}
+.table-controls .table-add-column {
+  top: calc(50% - 8px);
+  right: -20px;
+}
+.table-controls .table-add-row {
+  bottom: -18px;
+  left: calc(50% - 8px);
+}
+.table-controls .table-size {
+  right: -20px;
+  bottom: -18px;
+  cursor: nwse-resize;
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M0 0h4v1H1.7L8 7.3V5h1v4H5V8h2.3L1 1.7V4H0z'/%3E%3C/svg%3E");
+}
+.table-line {
+  position: absolute;
+  background: var(--color-primary);
+}
+.table-line[hidden] {
+  display: none;
+}
+.table-line[data-axis='x'] {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--at) - 2px);
+  width: 3px;
+}
+.table-line[data-axis='y'] {
+  left: 0;
+  right: 0;
+  top: calc(var(--at) - 2px);
+  height: 3px;
+}
+.tiptap[data-table-cursor='size-x'],
+.tiptap[data-table-cursor='size-x'] * {
+  cursor: col-resize !important;
+}
+.tiptap[data-table-cursor='size-y'],
+.tiptap[data-table-cursor='size-y'] * {
+  cursor: row-resize !important;
+}
+.tiptap[data-table-cursor='pick-column'],
+.tiptap[data-table-cursor='pick-column'] * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M6 1h4v8h4l-6 6-6-6h4z' fill='%23000' stroke='%23fff'/%3E%3C/svg%3E")
+      8 14,
+    s-resize !important;
+}
+.tiptap:is([data-table-cursor='pick-row'], [data-table-cursor='pick-cell']),
+.tiptap:is([data-table-cursor='pick-row'], [data-table-cursor='pick-cell']) * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M14 2v9l-3-3-7 7-3-3 7-7-3-3z' fill='%23000' stroke='%23fff'/%3E%3C/svg%3E")
+      13 3,
+    ne-resize !important;
+}
+.tiptap.is-table-dragged {
+  user-select: none;
+}
+.tiptap.is-table-draw,
+.tiptap.is-table-draw * {
+  cursor: crosshair !important;
+}
+.tiptap.is-table-erase,
+.tiptap.is-table-erase * {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M2 12 11 3l5 5-7 7H5z' fill='%23fff' stroke='%23000'/%3E%3C/svg%3E")
+      4 14,
+    cell !important;
+}
+.table-sketch {
+  position: fixed;
+  z-index: 9999;
+  border: 1px dashed var(--color-primary);
+  pointer-events: none;
+}
+/* Each cell as wide as what is in it, for a moment. */
+.doc-table.is-measured :is(td, th) {
+  justify-self: start;
+  width: max-content !important;
+  white-space: nowrap;
+}
+
+/* ---- A table that calculates, while the cursor is in it ---- */
+
+.sheet-columns {
+  position: absolute;
+  top: -17px;
+  left: 0;
+  display: grid;
+  grid-template-columns: var(--columns);
+  width: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.sheet-columns span,
+.doc-table[data-sheet-active] > .table-plus > tr::before {
+  color: #7a8494;
+  font: 500 10px/16px var(--brand-font-sans, system-ui, sans-serif);
+  text-align: center;
+}
+.sheet-columns .is-active {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.doc-table[data-sheet-active] > .table-plus {
+  counter-reset: sheet-row;
+}
+.doc-table[data-sheet-active] > .table-plus > tr {
+  counter-increment: sheet-row;
+}
+.doc-table[data-sheet-active] > .table-plus > tr::before {
+  content: counter(sheet-row);
+  position: absolute;
+  left: -20px;
+  align-self: center;
+  width: 18px;
+  pointer-events: none;
+}
+/* The mark of a cell with a formula. */
+.tiptap .doc-table[data-sheet-active] [data-formula] {
+  background-image: linear-gradient(225deg, var(--color-primary) 4px, transparent 4.5px);
+}
+.tiptap .doc-table [data-ref]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1.5px solid var(--ref);
+  background: color-mix(in srgb, var(--ref) 12%, transparent);
+  pointer-events: none;
+}
+[data-ref='0'] {
+  --ref: #2f6fed;
+}
+[data-ref='1'] {
+  --ref: #d9483b;
+}
+[data-ref='2'] {
+  --ref: #7b52c7;
+}
+[data-ref='3'] {
+  --ref: #1f8f4d;
+}
+
+@media print {
+  .sheet-columns,
+  .doc-table[data-sheet-active] > .table-plus > tr::before,
+  .tiptap .doc-table [data-ref]::after {
+    display: none !important;
+  }
+  .tiptap .doc-table[data-sheet-active] [data-formula] {
+    background-image: none;
+  }
+  /* A cell that is larger than its row makes the row larger on a paper: the rows overlap instead. */
+  .doc-table > .table-plus > tr:not(.is-exact),
+  .doc-table-repeat > tr {
+    min-height: calc(
+      max(1.5em, var(--row-height, 0px), var(--need, 0px)) + var(--row-line, var(--line))
+    );
+    margin-bottom: calc(-1 * var(--row-line, var(--line)));
+  }
+  .doc-table tr:not(.is-exact) > :is(td, th):not(.is-high) {
+    margin-bottom: calc(var(--row-line, var(--line)) - var(--line-bottom, var(--line)));
+  }
+  .doc-table .is-high {
+    --over: 0px;
+  }
+  .doc-table .doc-table-repeat {
+    display: block !important;
+  }
+  .table-controls,
+  .doc-table .selectedCell::after,
+  .tiptap.table-gridlines .doc-table :is(td, th)::before {
+    display: none !important;
+  }
+}
+
+.has-table-under-mouse .custom-drag-handle-ui {
+  visibility: hidden;
+}

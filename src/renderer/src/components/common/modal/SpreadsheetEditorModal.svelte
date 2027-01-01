@@ -65,9 +65,12 @@
 {#if $modal.open}
   <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm">
     <!-- <div class="w-[min(1100px,95vw)] h-[min(720px,90vh)] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden"> -->
-         <div class="w-[min(1100px,95vw)] h-[min(720px,90vh)] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden">
-
-      <div class="px-4 py-3 flex items-center justify-between border-b border-white/10 bg-base-300/80">
+    <div
+      class="w-[min(1100px,95vw)] h-[min(720px,90vh)] bg-base-200 border border-base-100 rounded-xl shadow-2xl flex flex-col overflow-hidden"
+    >
+      <div
+        class="px-4 py-3 flex items-center justify-between border-b border-[var(--line)] bg-base-300/80"
+      >
         <div class="text-[11px] uppercase tracking-widest text-base-content/60">
           {$_('Spreadsheet Editor')}
         </div>
@@ -80,33 +83,23 @@
       </div>
       <div class="flex-1 overflow-hidden p-3">
         {#if src}
-          <SpreadsheetEditorWidget
-            __src={src}
-            __readOnly={false}
-          />
+          <SpreadsheetEditorWidget __src={src} __readOnly={false} />
         {:else}
-          <div class="h-full w-full flex items-center justify-center text-base-content/40 text-[11px]">
+          <div
+            class="h-full w-full flex items-center justify-center text-base-content/40 text-[11px]"
+          >
             {$_('No spreadsheet selected')}
           </div>
         {/if}
       </div>
-      <div class="px-4 py-2 border-t border-white/10 flex justify-end gap-2 bg-base-300/60">
-        <button
-          class="btn btn-xs btn-ghost"
-          onclick={() => modal.cancel()}
-        >
+      <div class="px-4 py-2 border-t border-[var(--line)] flex justify-end gap-2 bg-base-300/60">
+        <button class="btn btn-xs btn-ghost" onclick={() => modal.cancel()}>
           {$_('Close')}
         </button>
-        <button
-          class="btn btn-xs btn-outline"
-          onclick={handleInsertChartFromSelection}
-        >
+        <button class="btn btn-xs btn-outline" onclick={handleInsertChartFromSelection}>
           {$_('Chart from Selection')}
         </button>
-        <button
-          class="btn btn-xs btn-primary"
-          onclick={() => modal.confirm()}
-        >
+        <button class="btn btn-xs btn-primary" onclick={() => modal.confirm()}>
           {$_('Done')}
         </button>
       </div>

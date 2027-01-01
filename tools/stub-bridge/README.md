@@ -137,6 +137,10 @@ channel, so the client's existing error path handles it unchanged. The channel
 name is also logged to the stub's terminal, so you can watch what the client is
 asking for.
 
+Every failed call also carries its reason in the `X-Dynadoc-Stub-Error` header,
+in base64. It is for the e2e suite: when a test reloads the page, the body of an
+answer in flight is lost and its headers are not. The real bridge does not send it.
+
 What the stub will never do is answer an empty list, a `false`, or a cheerful
 `true` in place of a feature it does not have. A stub that silently pretended to
 seal a document, or quietly returned nothing where the real bridge returns data,
@@ -181,6 +185,9 @@ Plus three more that are local despite their names:
   `drive:get-root` is the constant `"/"`. Only the argument shape differs: a
   `{ path }` map instead of a bare string. Answering `fs:readdir` while
   refusing its twin would have been the arbitrary choice.
+- `sync:commit`, `sync:history` and `sync:rollback`, the history of each file
+  of a document. As in the bridge, a hidden `.<name>.<uuid>` file beside each
+  file names its history, and the versions are kept under `home/.history`.
 
 And the search channels of the Search sidebar, which work on the drive like
 the filesystem channels do:

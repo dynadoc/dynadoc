@@ -1,7 +1,11 @@
 <script lang="ts">
-  const _ = (key: string) => key
-
-  import { GenericFormatingEditorCommands, GenericFormattingComponentMap } from '../../../../common/actions/formatting'
+  import { _ as translate } from 'svelte-i18n'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
+  import {
+    GenericFormatingEditorCommands,
+    GenericFormattingComponentMap
+  } from '../../../../common/actions/formatting'
 
   let { compact = false } = $props()
 
@@ -21,7 +25,10 @@
   let _lockAspect = $state(true)
   let _ratio = $state<number | null>(null)
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -66,7 +73,10 @@
     },
     {
       id: 'settings',
-      items: [makeItem('PictureSettingsSelect', { __class: 'editor-select' }), makeItem('PictureCompress')].filter(Boolean)
+      items: [
+        makeItem('PictureSettingsSelect', { __class: 'editor-select' }),
+        makeItem('PictureCompress')
+      ].filter(Boolean)
     }
   ]
 
@@ -103,148 +113,45 @@
   }
 </script>
 
-<div class="editor-picture-tools">
-  <div class="editor-ribbon">
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#each section.items as item}
-          <div class="editor-item">
-            <svelte:component this={item.component} {...item.props} {compact} />
-          </div>
-        {/each}
-        {#if section.id === 'change'}
-          <div class="editor-size">
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Width')}</div>
-              <input
-                type="number"
-                step="1"
-                min="1"
-                bind:value={_imgWidth}
-                placeholder="in"
-                on:change={updateWidth}
-              />
-              <span>in</span>
-            </div>
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Height')}</div>
-              <input
-                type="number"
-                step="1"
-                min="1"
-                bind:value={_imgHeight}
-                placeholder="in"
-                on:change={updateHeight}
-              />
-              <span>in</span>
-            </div>
-            <label class="editor-lock">
-              <input
-                type="checkbox"
-                bind:checked={_lockAspect}
-                on:change={() => GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
-              />
-              <span>{_('Lock Aspect Ratio')}</span>
-            </label>
-            <button class="editor-reset" on:click={() => GenericFormatingEditorCommands.resetImageSize()}>
-              {_('Reset Size')}
-            </button>
-          </div>
-        {/if}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
-
-<style>
-  .editor-picture-tools {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .editor-size {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 2px 6px;
-  }
-
-  .editor-size-input {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.6);
-  }
-
-  .editor-size-input input {
-    width: 64px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(15, 23, 42, 0.8);
-    color: white;
-    padding: 2px 6px;
-  }
-
-  .editor-size-label {
-    min-width: 44px;
-  }
-
-  .editor-lock {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  .editor-lock input {
-    width: 14px;
-    height: 14px;
-  }
-
-  .editor-reset {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.8);
-    background: rgba(15, 23, 42, 0.6);
-  }
-
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
-  }
-</style>
+<RibbonScroller>
+  {#each sections as section (section.id)}
+    <RibbonGroup items={section.items} {compact} />
+    {#if section.id === 'change'}
+      <RibbonGroup label="Size">
+        <div class="rb-fields" style="--rb-field-name: 40px">
+          <label class="rb-field">
+            <span>{$translate('Width')}</span>
+            <input type="number" step="1" min="1" bind:value={_imgWidth} on:change={updateWidth} />
+            <span class="rb-unit">in</span>
+          </label>
+          <label class="rb-field">
+            <span>{$translate('Height')}</span>
+            <input
+              type="number"
+              step="1"
+              min="1"
+              bind:value={_imgHeight}
+              on:change={updateHeight}
+            />
+            <span class="rb-unit">in</span>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              bind:checked={_lockAspect}
+              on:change={() => GenericFormatingEditorCommands.setImageLockAspectRatio(_lockAspect)}
+            />
+            <span>{$translate('Lock Aspect Ratio')}</span>
+          </label>
+          <button
+            type="button"
+            class="rb-push"
+            on:click={() => GenericFormatingEditorCommands.resetImageSize()}
+          >
+            {$translate('Reset Size')}
+          </button>
+        </div>
+      </RibbonGroup>
+    {/if}
+  {/each}
+</RibbonScroller>

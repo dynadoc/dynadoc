@@ -1,279 +1,266 @@
 <script lang="ts">
-  const _ = (key: string) => key
-
-  import Layout from '../../../../common/layout/layout'
+  import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import {
     GenericFormatingEditorCommands,
     GenericFormattingComponentMap,
     TableLayoutFormattingMap
   } from '../../../../common/actions/formatting'
+  import {
+    BORDER_STYLES,
+    BORDER_WIDTHS
+  } from '../../../../common/actions/formatting/table/borderChoices'
+  import {
+    activeEditor,
+    clearStyle,
+    drawDiagonal,
+    pen,
+    setPen,
+    tableStatus,
+    toggleMode
+  } from '../../../../common/actions/formatting/table/tableActions'
+  import Layout from '../../../../common/layout/layout'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
 
-  let { compact = false } = $props()
+  let { compact = false }: { compact?: boolean } = $props()
 
-  type RibbonItem = {
-    id: string
-    component: any
-    props: Record<string, any>
-  }
-
-  type RibbonSection = {
-    id: string
-    items: RibbonItem[]
-  }
-
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
-    const entry = GenericFormattingComponentMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
-    }
-  }
-
-  const makeTableItem = (
-    key: keyof typeof TableLayoutFormattingMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = TableLayoutFormattingMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
-    }
-  }
-
-  const stylePresets = [
-    { id: 'plain', label: _('Plain'), accent: '#e5e7eb', fill: '#111827' },
-    { id: 'blue', label: _('Blue'), accent: '#60a5fa', fill: '#0b1220' },
-    { id: 'red', label: _('Red'), accent: '#f87171', fill: '#1f0a12' },
-    { id: 'green', label: _('Green'), accent: '#34d399', fill: '#0c1f1a' },
-    { id: 'purple', label: _('Purple'), accent: '#a78bfa', fill: '#160d24' },
-    { id: 'teal', label: _('Teal'), accent: '#22d3ee', fill: '#0b1620' },
-    { id: 'orange', label: _('Orange'), accent: '#fb923c', fill: '#221209' },
-    { id: 'mono', label: _('Mono'), accent: '#94a3b8', fill: '#0f172a' }
-  ]
-
-  let tableOptions = $state({
-    headerRow: true,
-    bandedRows: true,
-    firstColumn: false,
-    totalRow: false,
-    bandedColumns: false,
-    lastColumn: false
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const of = (map: Record<string, any>, name: string, more = {}): any => ({
+    component: map[name].component,
+    props: { ...map[name].props, ...more }
   })
 
-  const toggleOption = (key: keyof typeof tableOptions) => {
-    tableOptions[key] = !tableOptions[key]
-    GenericFormatingEditorCommands.setTableStyleOption(key, tableOptions[key])
-  }
-
-  const sections: RibbonSection[] = [
-    {
-      id: 'style-format',
-      items: [
-        makeItem('TableShadingSelect'),
-        makeItem('TableBorderSelect'),
-        makeItem('TableBorderWeightSelect'),
-        makeItem('TableBorderColorSelect'),
-        makeTableItem('DrawTable', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('Eraser', { __layout: Layout.LAYOUT.ROW }),
-        makeItem('ClearTableStyle')
-      ].filter(Boolean)
-    }
+  const PRESETS: [string, string][] = [
+    ['plain', 'Table Grid'],
+    ['none', 'No Lines'],
+    ['lines-three', 'Three Lines'],
+    ['lines-head', 'Header Line'],
+    ['lines-rows', 'Lines Between Rows'],
+    ['lines-inside', 'Inside Lines'],
+    ['box', 'Thick Box'],
+    ['mono', 'Gray'],
+    ['blue', 'Blue'],
+    ['teal', 'Teal'],
+    ['green', 'Green'],
+    ['orange', 'Orange'],
+    ['red', 'Red'],
+    ['purple', 'Purple'],
+    ['mono-light', 'Gray, Light'],
+    ['blue-light', 'Blue, Light'],
+    ['teal-light', 'Teal, Light'],
+    ['green-light', 'Green, Light'],
+    ['orange-light', 'Orange, Light'],
+    ['red-light', 'Red, Light'],
+    ['purple-light', 'Purple, Light']
   ]
+  const isColor = (id: string): boolean => !/^(plain|none|box|lines)/.test(id)
+
+  const OPTIONS = [
+    ['headerRow', 'First Row'],
+    ['firstColumn', 'First Column'],
+    ['totalRow', 'Last Row'],
+    ['lastColumn', 'Last Column'],
+    ['bandedRows', 'Banded Rows'],
+    ['bandedColumns', 'Banded Columns']
+  ]
+
+  // What is ticked is what the table at the cursor has.
+  let _style = $state.raw(GenericFormatingEditorCommands.getTableStyle())
+  let _mode = $state.raw(tableStatus()?.mode)
+  let _pen = $state({ ...pen })
+  $effect(() => setPen($state.snapshot(_pen)))
+  onMount(() => {
+    const editor = activeEditor()
+    const look = (): void => {
+      _style = GenericFormatingEditorCommands.getTableStyle() ?? _style
+      _mode = tableStatus()?.mode
+    }
+    editor?.on('transaction', look)
+    return () => editor?.off('transaction', look)
+  })
+
+  function choose(id: string): void {
+    // A style of a color is made for a first row and rows in turn.
+    const isFirst = isColor(id) && !isColor(_style?.stylePreset ?? 'plain')
+    GenericFormatingEditorCommands.setTableStylePreset(id, isFirst)
+  }
 </script>
 
-<div class="editor-table-style">
-  <div class="editor-ribbon">
-    <div class="editor-section editor-options">
-      <div class="editor-option-grid">
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.headerRow} on:change={() => toggleOption('headerRow')} />
-          <span>{_('First Row')}</span>
+<RibbonScroller>
+  <RibbonGroup>
+    <div class="rb-fields">
+      {#each OPTIONS as [option, name] (option)}
+        <label>
+          <input
+            type="checkbox"
+            checked={!!_style?.[option]}
+            onchange={(event) =>
+              GenericFormatingEditorCommands.setTableStyleOption(
+                option,
+                event.currentTarget.checked
+              )}
+          />
+          <span>{$_(name)}</span>
         </label>
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.totalRow} on:change={() => toggleOption('totalRow')} />
-          <span>{_('Last Row')}</span>
-        </label>
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.bandedRows} on:change={() => toggleOption('bandedRows')} />
-          <span>{_('Banded Rows')}</span>
-        </label>
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.bandedColumns} on:change={() => toggleOption('bandedColumns')} />
-          <span>{_('Banded Columns')}</span>
-        </label>
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.firstColumn} on:change={() => toggleOption('firstColumn')} />
-          <span>{_('First Column')}</span>
-        </label>
-        <label class="editor-check">
-          <input type="checkbox" bind:checked={tableOptions.lastColumn} on:change={() => toggleOption('lastColumn')} />
-          <span>{_('Last Column')}</span>
-        </label>
-      </div>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    <div class="editor-section editor-style-gallery">
-      <div class="editor-style-strip">
-        {#each stylePresets as preset}
-          <button
-            class="editor-style-card"
-            style={`--accent:${preset.accent}; --fill:${preset.fill};`}
-            title={preset.label}
-            on:click={() => GenericFormatingEditorCommands.setTableStylePreset(preset.id)}
+  </RibbonGroup>
+  <RibbonGroup>
+    <div class="rb-gallery gallery">
+      {#each PRESETS as [id, name] (id)}
+        <button
+          type="button"
+          class:active={(_style?.stylePreset ?? 'plain') === id}
+          title={$_(name)}
+          aria-label={$_(name)}
+          onclick={() => choose(id)}
+        >
+          <!-- The table itself, as small as a stamp. -->
+          <span
+            class="doc-table"
+            data-style-preset={id === 'plain' ? undefined : id}
+            data-header-row={isColor(id) ? 'true' : undefined}
+            data-banded-rows={isColor(id) ? 'true' : undefined}
           >
-            <div class="editor-style-grid">
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-              <span></span>
-            </div>
-          </button>
-        {/each}
-      </div>
-      <button class="editor-style-more">▾</button>
+            <table class="table-plus">
+              <tbody>
+                {#each { length: 4 }, row (row)}
+                  <tr>
+                    {#each { length: 4 }, cell (cell)}<td><i></i></td>{/each}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </span>
+        </button>
+      {/each}
     </div>
-    <div class="editor-separator"></div>
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#each section.items as item}
-          <div class="editor-item">
-            <svelte:component this={item.component} {...item.props} {compact} />
-          </div>
+  </RibbonGroup>
+  <RibbonGroup
+    stacked
+    items={[
+      of(GenericFormattingComponentMap, 'TableShadingSelect'),
+      of(GenericFormattingComponentMap, 'TableBorderSelect')
+    ]}
+    {compact}
+  />
+  <RibbonGroup>
+    <div class="rb-fields pen">
+      <select bind:value={_pen.style} aria-label={$_('Line Style')} title={$_('Line Style')}>
+        {#each BORDER_STYLES as style (style)}
+          <option value={style}>
+            {{
+              solid: '───────',
+              dashed: '─ ─ ─ ─ ─',
+              dotted: '· · · · · · · ·',
+              double: '═══════'
+            }[style]}
+          </option>
         {/each}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
+      </select>
+      <span class="line">
+        <select bind:value={_pen.width} aria-label={$_('Line Width')} title={$_('Line Width')}>
+          {#each BORDER_WIDTHS as [points, pixels] (points)}
+            <option value={pixels}>{points} pt</option>
+          {/each}
+        </select>
+        <input
+          type="color"
+          bind:value={_pen.color}
+          aria-label={$_('Line Color')}
+          title={$_('Line Color')}
+        />
+      </span>
+    </div>
+  </RibbonGroup>
+  <RibbonGroup
+    stacked
+    items={[
+      of(TableLayoutFormattingMap, 'DrawTable', {
+        __layout: Layout.LAYOUT.ROW,
+        __onClick: () => toggleMode('draw'),
+        __class: _mode === 'draw' ? 'active' : ''
+      }),
+      of(TableLayoutFormattingMap, 'SplitCells', {
+        __icon: '<i class="ph-light ph-line-segment"></i>',
+        __label: 'Diagonal Line in Cell',
+        __description: 'Diagonal Line in Cell',
+        __onClick: () => drawDiagonal('down')
+      })
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    items={[
+      of(TableLayoutFormattingMap, 'Eraser', {
+        __onClick: () => toggleMode('erase'),
+        __class: _mode === 'erase' ? 'active' : ''
+      }),
+      of(GenericFormattingComponentMap, 'ClearTableStyle', { __onClick: clearStyle })
+    ]}
+    {compact}
+  />
+</RibbonScroller>
 
 <style>
-  .editor-table-style {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
+  .gallery {
+    max-width: min(620px, 42vw);
     overflow-x: auto;
+    scrollbar-width: thin;
   }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-style-gallery {
-    flex: 1 1 auto;
-  }
-
-  .editor-options {
-    min-width: 260px;
-  }
-
-  .editor-option-grid {
-    display: grid;
-    grid-template-columns: repeat(3, auto);
-    column-gap: 16px;
-    row-gap: 6px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  .editor-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-  }
-
-  .editor-check input {
-    width: 14px;
-    height: 14px;
-  }
-
-  .editor-style-strip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-style-card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 48px;
-    padding: 4px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.05);
-    transition: border-color 0.2s ease, background 0.2s ease;
-  }
-
-  .editor-style-card:hover {
-    border-color: rgba(99, 102, 241, 0.55);
-    background: rgba(99, 102, 241, 0.12);
-  }
-
-  .editor-style-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-  }
-
-  .editor-style-grid span {
-    display: block;
-    height: 6px;
-    background: color-mix(in srgb, var(--fill) 60%, #111827);
-    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-
-  .editor-style-grid span:nth-child(1),
-  .editor-style-grid span:nth-child(2),
-  .editor-style-grid span:nth-child(3) {
-    background: var(--accent);
-  }
-
-  .editor-style-more {
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 6px;
+  .gallery button {
+    flex: none;
     padding: 4px 6px;
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.7);
-    background: rgba(255, 255, 255, 0.04);
   }
-
-  .editor-item {
+  .doc-table {
+    --columns: repeat(4, 13px);
+    --table-cell-padding: 0;
+    width: 54px;
+    padding: 1px;
+    background: #fff;
+    color: #1f2430;
+  }
+  .doc-table tbody {
+    display: contents;
+  }
+  .doc-table tr {
+    display: grid;
+    grid-template-columns: var(--columns);
+  }
+  .doc-table td {
+    height: 10px;
+  }
+  .doc-table i {
+    display: block;
+    width: 6px;
+    height: 1px;
+    margin: 4px auto;
+    background: currentColor;
+    opacity: 0.7;
+  }
+  .pen select,
+  .pen input {
+    box-sizing: border-box;
+    height: 22px;
+    border: 1px solid var(--rb-line);
+    border-radius: 4px;
+    background: var(--color-base-100);
+    color: inherit;
+    font: inherit;
+  }
+  .pen > select {
+    width: 112px;
+  }
+  .line {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
+    gap: 4px;
   }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: rgba(255, 255, 255, 0.08);
+  .line select {
+    width: 76px;
   }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
+  .line input {
+    width: 32px;
+    padding: 1px 3px;
   }
 </style>

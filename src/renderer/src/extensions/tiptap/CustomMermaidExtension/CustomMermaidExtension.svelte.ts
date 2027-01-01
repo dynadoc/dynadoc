@@ -34,7 +34,7 @@ export const CustomMermaidExtension = Node.create({
     return {
       insertMermaid:
         (attrs: { code?: string; src?: string | null; title?: string } = {}) =>
-        ({ editor }) => {
+        ({ commands }) => {
           const src = attrs?.src ?? null
           const template = `graph TD
   A[Start] --> B{Decision}
@@ -45,14 +45,7 @@ export const CustomMermaidExtension = Node.create({
           const code = src ? '' : attrs?.code ?? template
           const title = attrs?.title ?? 'Mermaid Diagram'
 
-          return editor
-            .chain()
-            .focus()
-            .insertContent({
-              type: this.name,
-              attrs: { code, src, title }
-            })
-            .run()
+          return commands.insertContent({ type: this.name, attrs: { code, src, title } })
         }
     }
   }

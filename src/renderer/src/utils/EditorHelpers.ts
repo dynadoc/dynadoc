@@ -39,7 +39,6 @@ import { prosemirrorJSONToYDoc } from 'y-prosemirror'
 import Platform from '../libs/platform'
 
 // import * as monaco from 'monaco-editor'
-import * as svelte from 'svelte/compiler'
 import { Parser } from 'htmlparser2'
 
 import { CustomUuidIdentificationExtension } from '../extensions/tiptap/CustomUuidIdentificationExtension'
@@ -50,6 +49,8 @@ import {
   type DocumentContentType
 } from '../models/Document'
 import Utils from './Utils'
+import { pickUniqueName } from './uniqueName'
+import { queueFileWrite } from './fileWriteQueue'
 import SecurityHelpers from './SecurityHelpers'
 // import { CustomProgrammingStyleCommentExtension } from '../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension';
 // import { CustomSecuredContentExtension } from '../extensions/tiptap/CustomSecuredContentExtension/CustomSecuredContentExtension';
@@ -63,6 +64,7 @@ import { CustomSecuredContentExtensionProps } from '../extensions/tiptap/CustomS
 import { CustomProgrammingStyleCommentExtensionProps } from '../extensions/tiptap/CustomProgrammingStyleCommentExtension/utils/common.utils'
 import { nodeApi } from './shims/node'
 import { isFileUnreadable } from './unreadableFiles'
+import { guardedKindName, refusedDocumentKind } from './documentContentGuard'
 import { CustomLatexProjectExtensionProps } from '../extensions/tiptap/CustomLatexProjectExtension/utils/common.utils'
 import { CustomSpreadsheetExtensionProps } from '../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
 import { CustomSlideExtensionProps } from '../extensions/tiptap/CustomSlideExtension/utils/common.utils'
@@ -338,7 +340,7 @@ export default class EditorHelpers {
 
     if (!safeBase) safeBase = 'Untitled'
 
-    let existing: string[] = []
+    let existing: unknown[] = []
     try {
       const normalizedParent = EditorHelpers.normalizePathForPlatform(parentDir)
       existing = await nodeApi.fsPromises.readdir(normalizedParent)
@@ -347,27 +349,7 @@ export default class EditorHelpers {
       await nodeApi.fsPromises.mkdir(normalizedParent, { recursive: true })
     }
 
-    const escaped = safeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const numberRegex = copyStyle
-      ? new RegExp(`^${copyStyle} ${escaped}(?:${separator}(\\d+))?${extension}$`)
-      : new RegExp(`^${escaped}(?:${separator}(\\d+))?${extension}$`)
-
-    let maxIndex = 0
-    for (const name of existing) {
-      const candidate = typeof name === 'string' ? name : String(name ?? '')
-      const match = candidate.match(numberRegex)
-      if (!match) continue
-      const num = match[1] ? parseInt(match[1], 10) : 1
-      if (num > maxIndex) maxIndex = num
-    }
-
-    if (maxIndex === 0) {
-      return copyStyle ? `${copyStyle} ${safeBase}${extension}` : `${safeBase}${extension}`
-    }
-
-    return copyStyle
-      ? `${copyStyle} ${safeBase}${separator}${maxIndex + 1}${extension}`
-      : `${safeBase}${separator}${maxIndex + 1}${extension}`
+    return pickUniqueName(existing, safeBase, extension, separator, copyStyle)
   }
 
   public static startsWithOperator(str) {
@@ -547,7 +529,6 @@ export default class EditorHelpers {
         return allowed.includes(tagName.toLowerCase()) ? full : ''
       })
     }
-
 
     return result
   }
@@ -938,9 +919,9 @@ export default class EditorHelpers {
   /**
    * Reactive compiled code store.
    * @param {string} templateCode - The Svelte template to compile dynamically.
-   * @returns {import('svelte/store').Readable<{js: string, css: string}>}
+   * @returns {Promise<{js: string, css: string}>}
    */
-  public static createReactiveCompileStore(computedVars, templateCode) {
+  public static async createReactiveCompileStore(computedVars, templateCode) {
     console.log('createReactiveCompileStore Compiled JS updated:', templateCode)
     // return derived(computedVars, ($computedVars) => {
     // Inject current vars into code
@@ -1037,6 +1018,7 @@ export default class EditorHelpers {
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'client' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
     // const { js, css } = svelte.compile(codeWithVars, { generate: 'server' })
+    const svelte = await import('svelte/compiler')
     const { js, css } = svelte.compile(codeWithVars, {})
     /* const { js, css } = svelte.compile(codeWithVars, {
       name: 'NewComponent', compatibility: {
@@ -2084,6 +2066,8 @@ export default class EditorHelpers {
           outputPath?: string
           skipExportPrompt?: boolean
           require2fa?: boolean
+          /** A background save: report problems in the console, not in a modal. */
+          autosave?: boolean
         } = false
   ) {
     if (!documentEditor?.document) return false
@@ -2100,6 +2084,27 @@ export default class EditorHelpers {
           'This document could not be read, so saving now would replace its content with an empty page. Reopen it and try again — nothing has been changed.'
       })
       return false
+    }
+
+    // The editor's last content was refused (a spreadsheet document without
+    // its <sheet>, dynadoc#133). The folder still holds the last good version;
+    // do not report that version as the user's save, nor ask where to put it.
+    // Utils.saveToFile already told the user once; an autosave stays quiet.
+    if (mainFilePath) {
+      await Utils.flushPendingWrites()
+      const refusedKind = refusedDocumentKind(mainFilePath)
+      if (refusedKind) {
+        const kind = guardedKindName(refusedKind)
+        if (typeof options === 'object' && options?.autosave) {
+          console.warn(`saveDocumentEditor: autosave skipped, the ${kind} is missing.`)
+        } else {
+          await openAlertModal({
+            title: 'Document not saved',
+            message: `The ${kind} is missing from this document, so it was not saved. The last saved version is kept. Undo (Ctrl+Z) to bring the ${kind} back, then save again.`
+          })
+        }
+        return false
+      }
     }
 
     console.log('saveDocumentEditor savedDocPath original ', { options })
@@ -2233,7 +2238,8 @@ export default class EditorHelpers {
       const savedExt = nodeApi.path.extname(savedDocPath || '')
       const currentExt = nodeApi.path.extname(document.path || '')
       if (!savedExt && currentExt) {
-        savedDocPath = document.path
+        // The folder is what was saved: the document stays where it is.
+        savedDocPath = (isChildFile && document.parentPath) || document.path
       }
       const newDir = nodeApi.path.dirname(savedDocPath)
       const newBase = nodeApi.path.basename(savedDocPath)
@@ -2246,12 +2252,13 @@ export default class EditorHelpers {
         document.name = newBase.replace(newExt, '')
         document.extension = newExt || document.extension
         document.isSecured = newExt === Utils.DYNADOC_EXTENSIONS.secured
-      } else {
+      } else if (savedDocPath !== document.parentPath) {
         const parentPath = document.parentPath || savedDocPath
         const list = _$_documentEditorsList.getList()
         const parentEditor = list.find((entry) => {
           const entryDoc = entry?.document
-          if (!entryDoc) return false
+          // Another file of the document has the same parent, but is not it.
+          if (!entryDoc || entryDoc.isFilePartOfAParentDocument()) return false
           if (entryDoc.path === parentPath || entryDoc.parentPath === parentPath) return true
           if (typeof entryDoc.getMainFilePath === 'function') {
             const mainPath = entryDoc.getMainFilePath(false)
@@ -2290,10 +2297,17 @@ export default class EditorHelpers {
 
     console.log('Saving document editor register ...', { _$_documentEditorsList, documentEditor })
 
-    _$_documentEditorsList.register(
-      documentEditor.uuid || document.uuid || documentEditor.id,
-      documentEditor
-    )
+    // `documentEditor` was read before the save, which takes a while. The tab may
+    // have been left or closed since: which tab is active, and whether this one
+    // is still open, come from the store as it is now.
+    const editorId = documentEditor.uuid || document.uuid || documentEditor.id
+    const openEditor = _$_documentEditorsList.getItem(editorId)
+    if (openEditor) {
+      _$_documentEditorsList.register(
+        editorId,
+        new DocumentEditorModel({ ...documentEditor, isActive: openEditor.isActive })
+      )
+    }
 
     if (savedDocPath && !skipExportPrompt) {
       try {
@@ -2381,20 +2395,8 @@ export default class EditorHelpers {
     content: string | Buffer | Uint8Array = '',
     encoding?: string
   ) {
-    // public static writeFileEnsuringDir(filePath: string, content: string | Buffer | Uint8Array = "", encoding: string = "utf8") {
-    const safePath = EditorHelpers.normalizePathForPlatform(filePath)
-    if (!safePath) return
-    const parentDir = nodeApi.path.dirname(safePath)
-    void (async () => {
-      if (parentDir && parentDir !== '.') {
-        await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
-      }
-      if (encoding) {
-        await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-      } else {
-        await nodeApi.fsPromises.writeFile(safePath, content)
-      }
-    })().catch((error) => {
+    // Does not wait for the write; the ones of a same file still run in order.
+    EditorHelpers.writeFileEnsuringDirAsync(filePath, content, encoding).catch((error) => {
       console.error('writeFileEnsuringDir failed:', error)
     })
   }
@@ -2407,14 +2409,40 @@ export default class EditorHelpers {
     const safePath = EditorHelpers.normalizePathForPlatform(filePath)
     if (!safePath) return
     const parentDir = nodeApi.path.dirname(safePath)
-    if (parentDir && parentDir !== '.') {
-      await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
-    }
-    if (encoding) {
-      await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+    await queueFileWrite(safePath, async () => {
+      if (parentDir && parentDir !== '.') {
+        try {
+          await nodeApi.fsPromises.mkdir(parentDir, { recursive: true })
+        } catch (error) {
+          // Not fatal: a file chosen in a dialog is granted without its folder,
+          // which exists anyway. When it does not, the write below fails and says so.
+          console.warn('writeFileEnsuringDirAsync: folder not created', error)
+        }
+      }
+      if (encoding) await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+      else await nodeApi.fsPromises.writeFile(safePath, content)
+    })
+  }
+
+  /**
+   * Writes bytes to a file, creating its folder. On the web the bridge's file
+   * calls carry text only, so the bytes go as base64, declared as such, and the
+   * bridge stores the bytes; elsewhere they are written as they are. Either way
+   * the file on disk holds the same bytes (dynadoc#155).
+   */
+  public static async writeBinaryFileEnsuringDirAsync(
+    filePath: string,
+    bytes: Uint8Array
+  ): Promise<void> {
+    if (Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web) {
+      await EditorHelpers.writeFileEnsuringDirAsync(
+        filePath,
+        Buffer.from(bytes).toString('base64'),
+        'base64'
+      )
       return
     }
-    await nodeApi.fsPromises.writeFile(safePath, content)
+    await EditorHelpers.writeFileEnsuringDirAsync(filePath, Buffer.from(bytes))
   }
 
   public static async convertHtmlToDocx(

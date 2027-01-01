@@ -236,25 +236,26 @@
 
 <div class="adobe-ribbon-group flex items-center gap-1 font-sans">
   <div
-    class="relative flex items-center bg-[#222] border border-white/10 rounded-md w-full h-8 transition-all focus-within:border-base-300/50 {confirmedSelection
+    class="relative flex items-center bg-base-200 border border-[var(--line)] rounded-md w-full h-8 transition-all focus-within:border-primary/50 {confirmedSelection
       ? 'pr-1'
       : ''}"
   >
-    <div class="px-2 text-base-content/30">
+    <div class="px-2 text-[var(--muted)]">
       <i class="ph-light ph-translate text-sm"></i>
     </div>
 
     {#if confirmedSelection}
       <div
         in:fade={{ duration: 100 }}
-        class="flex items-center gap-2 bg-base-300/10 border border-base-300/30 px-2 py-0.5 rounded mr-1"
+        class="flex items-center gap-2 bg-primary/10 border border-primary/30 px-2 py-0.5 rounded mr-1"
       >
-        <span class="text-[10px] font-black text-base-300 uppercase">{confirmedSelection.code}</span
-        >
+        <span class="text-[10px] font-black text-[var(--accent-text)] uppercase">
+          {confirmedSelection.code}
+        </span>
         <span class="text-[11px] text-base-content/90 font-medium">{confirmedSelection.name}</span>
         <button
           onclick={() => (confirmedSelection = null)}
-          class="hover:text-base-content text-base-content/30 transition-colors"
+          class="hover:text-base-content text-[var(--muted)] transition-colors"
         >
           <i class="ph-light ph-x-circle text-[12px]"></i>
         </button>
@@ -272,7 +273,7 @@
 
     <button
       onclick={() => (isOpen = !isOpen)}
-      class="px-2 h-full border-l border-white/5 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-base-content/30"
+      class="px-2 h-full border-l border-[var(--line)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--muted)]"
     >
       <i
         class="ph-light ph-caret-down text-[10px] {isOpen ? 'rotate-180' : ''} transition-transform"
@@ -282,7 +283,7 @@
     {#if isOpen && filteredLanguages.length > 0}
       <div
         transition:slide={{ duration: 150 }}
-        class="fixed top-full left-0 mt-1 w-full bg-base-200 border border-white/10 rounded-lg shadow-2xl z-[100] overflow-hidden"
+        class="fixed top-full left-0 mt-1 w-full bg-base-200 border border-[var(--line)] rounded-lg shadow-2xl z-[100] overflow-hidden"
       >
         <div class="max-h-60 overflow-y-auto py-1 custom-scrollbar">
           {#each filteredLanguages as lang, i}
@@ -290,7 +291,7 @@
 
             <button
               class="w-full flex items-center justify-between px-3 py-2 {i === highlightedIndex
-                ? 'bg-base-300/20'
+                ? 'bg-primary/20'
                 : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
               onclick={() => selectItem(lang)}
             >
@@ -305,7 +306,7 @@
                 </span>
                 <span
                   class="text-[11px] {i === highlightedIndex
-                    ? 'text-base-300'
+                    ? 'text-[var(--accent-text)]'
                     : 'text-base-content/80'}"
                 >
                   {lang.name}
@@ -314,11 +315,13 @@
 
               {#if exists}
                 <div class="flex items-center gap-1.5" in:fade>
-                  <span class="text-[8px] text-base-300 font-bold uppercase tracking-widest"
-                    >{$_('Active')}</span
+                  <span
+                    class="text-[8px] text-[var(--accent-text)] font-bold uppercase tracking-widest"
                   >
+                    {$_('Active')}
+                  </span>
                   <div
-                    class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--color-base-300)]"
+                    class="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--accent)]"
                   ></div>
                 </div>
               {/if}
@@ -330,29 +333,29 @@
               <button
                 class="w-full flex items-center justify-between px-3 py-2 transition-colors {i ===
                 highlightedIndex
-                  ? 'bg-base-300/20'
+                  ? 'bg-primary/20'
                   : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
                 onmouseenter={() => (highlightedIndex = i)}
                 onclick={() => selectItem(lang)}
               >
                 <!-- <div class="flex items-center gap-2">
-                <span class="text-[9px] font-black text-base-content/20 uppercase w-6">{lang.code}</span>
+                <span class="text-[9px] font-black text-[var(--muted)] uppercase w-6">{lang.code}</span>
                 <span
-                  class="text-[11px] {i === highlightedIndex ? 'text-base-300' : 'text-base-content/80'}"
+                  class="text-[11px] {i === highlightedIndex ? 'text-[var(--accent-text)]' : 'text-base-content/80'}"
                   >{lang.name}</span
                 >
               </div>
               {#if exists}
-                <div class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--color-base-300)]"></div>
+                <div class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--accent)]"></div>
               {/if} -->
 
                 <div class="flex items-center gap-2">
-                  <span class="text-[9px] font-black text-base-content/20 uppercase w-10"
-                    >{lang.code}</span
-                  >
+                  <span class="text-[9px] font-black text-[var(--muted)] uppercase w-10">
+                    {lang.code}
+                  </span>
                   <span
                     class="text-[11px] {i === highlightedIndex
-                      ? 'text-base-300'
+                      ? 'text-[var(--accent-text)]'
                       : 'text-base-content/80'}"
                   >
                     {lang.name}
@@ -360,11 +363,13 @@
                 </div>
                 {#if exists}
                   <div class="flex items-center gap-1.5">
-                    <span class="text-[8px] text-base-300/50 font-bold uppercase"
-                      >{$_('Stored')}</span
+                    <span
+                      class="text-[8px] text-[color-mix(in_srgb,var(--accent-text)_50%,transparent)] font-bold uppercase"
                     >
+                      {$_('Stored')}
+                    </span>
                     <div
-                      class="w-1.5 h-1.5 rounded-full bg-base-300 shadow-[0_0_8px_var(--color-base-300)]"
+                      class="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--accent)]"
                     ></div>
                   </div>
                 {/if}
@@ -380,7 +385,7 @@
     <button
       transition:scale={{ duration: 150, start: 0.9 }}
       onclick={() => handleFinalAction(confirmedSelection)}
-      class="h-8 px-4 bg-base-300 hover:bg-base-300/90 text-[#141414] rounded-md text-[10px] font-black uppercase tracking-tight shadow-lg shadow-base-300/10 active:scale-95 transition-all"
+      class="h-8 px-4 bg-primary hover:brightness-110 text-[var(--accent-on)] rounded-md text-[10px] font-black uppercase tracking-tight shadow-lg shadow-primary/10 active:scale-95 transition-all"
     >
       {isExisting
         ? (__existingLabel ?? 'Open Translation')
@@ -394,7 +399,7 @@
     width: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
 

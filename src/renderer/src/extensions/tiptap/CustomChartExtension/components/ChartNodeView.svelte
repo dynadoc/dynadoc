@@ -28,6 +28,8 @@
     _$_secondarySidebarVisible
   } from '../../../../stores/common.store'
   import { nodeApi } from '../../../../utils/shims/node'
+  import EditorHelpers from '../../../../utils/EditorHelpers'
+  import { askWhereToExport, writeExport } from '../../../../services/export/exportFile'
   import {
     getTableDataFromEditor,
     getTableSelectionRange
@@ -128,13 +130,21 @@ myChart.setOption({
     console.log('buildChartOptionbuildChartOption missingReason 1', { missingReason })
 
     const range = parseA1Range(rangeA1)
-        console.log('buildChartOptionbuildChartOption missingReason 12', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 12', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (!range) {
       missingReason = 'Select a range to render this chart'
       return
     }
-    console.log('buildChartOptionbuildChartOption missingReason 123', { missingReason, range ,rangeA1})
+    console.log('buildChartOptionbuildChartOption missingReason 123', {
+      missingReason,
+      range,
+      rangeA1
+    })
 
     if (sourceType !== 'table' && !resolveSheetMethods()) {
       missingReason = 'Spreadsheet not loaded'
@@ -157,7 +167,12 @@ myChart.setOption({
     lastSignature = signature
     missingReason = null
     const option = buildChartOption(chartType, table, optionOverrides)
-    if (title) option.title = { text: title, left: 'center', top: 4 }
+    if (title) {
+      option.title = { text: title, left: 'center', top: 4 }
+      // The names of the series go below it, and the drawing below them.
+      option.legend = { ...option.legend, top: 34 }
+      option.grid = { ...option.grid, top: 66 }
+    }
     console.log('buildChartOptionbuildChartOption Updating chart with option', { option })
     chartInstance.setOption(option, true)
     if (embedSync) scheduleEmbedRefresh()
@@ -291,21 +306,8 @@ myChart.setOption({
     return resolvedPath || ''
   }
 
-  const writeDataUrlToFile = async (dataUrl: string, path: string) => {
-    const base64 = dataUrl.split(',')[1] || ''
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    if (nodeApi?.fsPromises?.writeFile) {
-      await nodeApi.fsPromises.writeFile(path, bytes)
-      return
-    }
-    if (nodeApi?.fs?.writeFileSync) {
-      nodeApi.fs.writeFileSync(path, bytes)
-    }
-  }
+  const bytesOf = (dataUrl: string): Uint8Array =>
+    Uint8Array.from(atob(dataUrl.split(',')[1] || ''), (letter) => letter.charCodeAt(0))
 
   const updateEmbeddedImages = (assetPath: string) => {
     if (!editor || !assetPath) return
@@ -339,7 +341,7 @@ myChart.setOption({
     })
     if (!dataUrl) return
     try {
-      await writeDataUrlToFile(dataUrl, targetPath)
+      await EditorHelpers.writeBinaryFileEnsuringDirAsync(targetPath, bytesOf(dataUrl))
       updateEmbeddedImages(targetPath)
     } catch (err) {
       console.warn('Chart embed update failed', err)
@@ -399,14 +401,6 @@ myChart.setOption({
   })
 
   const editChart = async () => {
-    if (sourceType === 'table' && sourceTableId) {
-      const mod = await import(
-        '../../CustomExcelTableExtension/CustomExcelTableExtension.svelte'
-        // 'src/renderer/src/extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension.svelte.ts'
-      )
-      const opened = mod?.openTableExcelModalForChart?.(editor, sourceTableId)
-      if (opened) return
-    }
     await openChartInspector({
       chartType,
       sourcePath,
@@ -422,41 +416,33 @@ myChart.setOption({
     })
   }
 
-  const downloadDataUrl = async (dataUrl: string, fileName: string) => {
-    if (!dataUrl) return
-    if (window?.api?.saveDialogFile && nodeApi?.fsPromises) {
-      const savePath = await window.api.saveDialogFile({
-        title: $_('Export chart'),
-        defaultPath: fileName,
-        filters: [{ name: 'Chart', extensions: [fileName.split('.').pop() || 'png'] }]
-      })
-      if (!savePath) return
-      const base64 = dataUrl.split(',')[1] || ''
-      const binary = atob(base64)
-      const bytes = new Uint8Array(binary.length)
-      for (let i = 0; i < binary.length; i += 1) {
-        bytes[i] = binary.charCodeAt(i)
-      }
-      await nodeApi.fsPromises.writeFile(savePath, bytes)
-      return
+  /** The chart on the page is drawn with dots: lines are drawn apart for SVG. */
+  const drawSvg = async (): Promise<string> => {
+    const { init } = await import('echarts')
+    const size = { width: chartEl?.clientWidth || 640, height: chartEl?.clientHeight || 400 }
+    const drawing = init(null, null, { renderer: 'svg', ssr: true, ...size })
+    try {
+      drawing.setOption({ ...chartInstance.getOption(), animation: false, backgroundColor: '#fff' })
+      return drawing.renderToSVGString()
+    } finally {
+      drawing.dispose()
     }
-    const link = document.createElement('a')
-    link.href = dataUrl
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
   }
 
   const exportChart = async (type: 'png' | 'svg') => {
     if (!chartInstance) return
     try {
-      const dataUrl = chartInstance.getDataURL({
-        type,
-        pixelRatio: type === 'png' ? 2 : 1,
-        backgroundColor: '#ffffff'
+      const place = await askWhereToExport({
+        title: $_('Export chart'),
+        defaultPath: `${title || 'chart'}.${type}`,
+        filters: [{ name: type.toUpperCase(), extensions: [type] }]
       })
-      await downloadDataUrl(dataUrl, `chart-${node?.attrs?.id || Date.now()}.${type}`)
+      if (!place) return
+      const picture = { type: 'png' as const, pixelRatio: 2, backgroundColor: '#ffffff' }
+      await writeExport(
+        place,
+        type === 'svg' ? await drawSvg() : bytesOf(chartInstance.getDataURL(picture))
+      )
       toast.success($_('Chart exported'))
     } catch (err) {
       console.warn('Chart export failed', err)
@@ -478,7 +464,7 @@ myChart.setOption({
     })
     if (!dataUrl) return
     try {
-      await writeDataUrlToFile(dataUrl, targetPath)
+      await EditorHelpers.writeBinaryFileEnsuringDirAsync(targetPath, bytesOf(dataUrl))
       const embedKey = embedId || node?.attrs?.id
       if (!embedId && embedKey) {
         updateAttributes({ embedId: embedKey })
@@ -558,7 +544,7 @@ myChart.setOption({
   data-source={sourcePath}
   style={`min-height: ${height}px;`}
 >
-  <div class="chart-toolbar" on:click={activateInspectorPane} on:dblclick={editChart}>
+  <div class="chart-toolbar" data-no-print on:click={activateInspectorPane} on:dblclick={editChart}>
     <div class="chart-meta">
       <span class="chart-badge">{chartType}</span>
       {#if rangeA1}
@@ -606,14 +592,15 @@ myChart.setOption({
 
   .chart-toolbar {
     @apply flex items-center justify-between px-4 py-2 bg-black/5 dark:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[12px] uppercase tracking-widest;
+    font-family: var(--brand-font-sans, system-ui, sans-serif);
   }
 
   .chart-badge {
-    @apply rounded-full bg-blue-600/90 text-[var(--color-base-content)] px-2 py-1 text-[10px];
+    @apply rounded-full bg-[color-mix(in_srgb,var(--accent)_90%,transparent)] text-[var(--color-base-content)] px-2 py-1 text-[10px];
   }
 
   .chart-range {
-    @apply ml-2 text-black/60 dark:text-[var(--color-base-content)]/60;
+    @apply ml-2 text-black/60 dark:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .chart-actions {
@@ -621,7 +608,14 @@ myChart.setOption({
   }
 
   .chart-btn {
-    @apply rounded-full px-3 py-1 text-[10px] font-semibold bg-[color-mix(in_srgb,var(--color-base-white)_90%,transparent)] dark:bg-black/40 border border-black/10 dark:border-white/10;
+    @apply rounded-full px-3 py-1 text-[10px] font-semibold;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 15%, transparent);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+  }
+
+  .chart-btn:hover {
+    background: var(--color-base-200);
   }
 
   .chart-body {
@@ -635,7 +629,7 @@ myChart.setOption({
   }
 
   .chart-empty {
-    @apply flex flex-col items-center justify-center gap-2 text-center py-10 text-black/60 dark:text-[var(--color-base-content)]/60;
+    @apply flex flex-col items-center justify-center gap-2 text-center py-10 text-black/60 dark:text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
 
   .chart-empty-title {

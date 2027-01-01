@@ -168,7 +168,8 @@
 
   let _isLoading = $state(true)
   let _isLocked = $state(true) // Innovative: Interaction Lock
-  const _transport = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop ? 'webview' : 'iframe'
+  const _transport =
+    Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop ? 'webview' : 'iframe'
   const _isDesktopPlatform = _transport === 'webview'
 
   function toggleLock() {
@@ -320,47 +321,47 @@
   }
 
   .adobe-webview-shell {
-    @apply flex flex-col bg-[var(--color-base-100)] border border-white/5 rd-4px overflow-hidden shadow-2xl transition-all;
+    @apply flex flex-col bg-[var(--color-base-100)] border border-[var(--line)] rd-4px overflow-hidden shadow-2xl transition-all;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.05),
       0 20px 40px rgba(0, 0, 0, 0.4);
   }
 
   .is-selected {
-    @apply border-[var(--color-base-300)]/50 ring-1 ring-[var(--color-base-300)]/20;
+    @apply border-[color-mix(in_srgb,var(--accent)_50%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_20%,transparent)];
   }
 
   /* --- Property Bar --- */
   .adobe-property-bar {
-    @apply flex items-center gap-3 p-2 bg-black/40 border-b border-white/5;
+    @apply flex items-center gap-3 p-2 bg-black/40 border-b border-[var(--line)];
   }
 
   .status-chip {
-    @apply flex items-center gap-2 px-2 py-1 bg-black/40 rd-2px border border-white/5;
+    @apply flex items-center gap-2 px-2 py-1 bg-black/40 rd-2px border border-[var(--line)];
   }
   .dot {
     @apply size-1.5 rd-full bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
   .status-chip.live .dot {
-    @apply bg-[var(--color-base-300)] shadow-[0_0_8px_var(--color-base-300)];
+    @apply bg-[var(--accent)] shadow-[0_0_8px_var(--accent)];
   }
   .eyebrow {
-    @apply text-[8px] font-900 tracking-[0.15em] text-[var(--color-base-content)]/30 uppercase;
+    @apply text-[8px] font-900 tracking-[0.15em] text-[var(--muted)] uppercase;
   }
 
   .input-orchestrator {
-    @apply flex-1 flex items-center gap-2 h-7 bg-black/20 px-2 rd-2px border border-white/5 focus-within:border-white/20;
+    @apply flex-1 flex items-center gap-2 h-7 bg-black/20 px-2 rd-2px border border-[var(--line)] focus-within:border-white/20;
   }
   .input-orchestrator i {
-    @apply text-[var(--color-base-content)]/20 text-10px;
+    @apply text-[var(--muted)] text-10px;
   }
   .adobe-input {
-    @apply flex-1 bg-transparent border-none outline-none text-11px font-mono text-[var(--color-base-content)]/60 placeholder:text-[var(--color-base-content)]/10;
+    @apply flex-1 bg-transparent border-none outline-none text-11px font-mono text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] placeholder:text-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)];
   }
 
   .adobe-execute-btn {
-    @apply h-7 px-3 bg-[var(--color-base-300)] text-black font-900 text-[9px] tracking-widest rd-2px 
-           flex items-center gap-2 hover:bg-[#00D9C5] transition-all active:scale-95;
+    @apply h-7 px-3 bg-[var(--accent)] text-[var(--accent-on)] font-900 text-[9px] tracking-widest rd-2px 
+           flex items-center gap-2 hover:brightness-110 transition-all active:scale-95;
   }
 
   /* --- Viewport & Gutter --- */
@@ -369,13 +370,13 @@
   }
 
   .adobe-gutter {
-    @apply w-9 flex flex-col items-center py-2 bg-black/20 border-r border-white/5 gap-1;
+    @apply w-9 flex flex-col items-center py-2 bg-black/20 border-r border-[var(--line)] gap-1;
   }
   .gutter-tool {
-    @apply size-7 flex items-center justify-center text-[var(--color-base-content)]/20 rd-2px transition-all hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]);
+    @apply size-7 flex items-center justify-center text-[var(--muted)] rd-2px transition-all hover:(bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]);
   }
   .gutter-tool.active {
-    @apply text-[var(--color-base-300)] bg-[color-mix(in_srgb,var(--color-base-300)_10%,transparent)];
+    @apply text-[var(--accent-text)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)];
   }
   .gutter-filler {
     @apply flex-1;
@@ -399,18 +400,18 @@
     @apply flex flex-col items-center gap-3;
   }
   .mono-label {
-    @apply text-[9px] font-mono text-[var(--color-base-300)] opacity-40 tracking-tighter;
+    @apply text-[9px] font-mono text-[var(--accent-text)] opacity-40 tracking-tighter;
   }
   .adobe-loader {
     @apply w-32 h-[1px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] overflow-hidden relative;
   }
   .adobe-loader::after {
     content: '';
-    @apply absolute top-0 left-0 h-full bg-[var(--color-base-300)] w-1/2 animate-[progress_1.5s_infinite_ease-in-out];
+    @apply absolute top-0 left-0 h-full bg-[var(--accent)] w-1/2 animate-[progress_1.5s_infinite_ease-in-out];
   }
 
   .webview-placeholder {
-    @apply flex flex-col items-center justify-center bg-[var(--color-base-200)] text-[var(--color-base-content)]/20 border-none;
+    @apply flex flex-col items-center justify-center bg-[var(--color-base-200)] text-[var(--muted)] border-none;
   }
 
   .adobe-error-toast {

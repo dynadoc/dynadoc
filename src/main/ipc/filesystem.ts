@@ -96,7 +96,12 @@ export function registerFilesystemIpc(): void {
 
   ipcMain.handle(
     FS_CHANNELS.writeFile,
-    async (_event, filePath: string, data: string | Uint8Array, encoding?: 'utf-8') => {
+    async (
+      _event,
+      filePath: string,
+      data: string | Uint8Array,
+      encoding?: 'utf-8' | 'base64'
+    ) => {
       const resolved = requirePath(filePath)
       // The parent has to exist for a write; creating it silently would make
       // mkdir meaningless and hide a wrong path.

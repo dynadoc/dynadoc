@@ -41,9 +41,11 @@ declare global {
       searchFiles: (payload: {
         rootPath: string
         query: string
+        mode?: 'text' | 'variable'
         isRegex?: boolean
         caseSensitive?: boolean
         wholeWord?: boolean
+        ignoreAccents?: boolean
         includePattern?: string
         excludePattern?: string
         maxResults?: number
@@ -57,6 +59,7 @@ declare global {
         isRegex?: boolean
         caseSensitive?: boolean
         wholeWord?: boolean
+        ignoreAccents?: boolean
         includePattern?: string
         excludePattern?: string
         restrictToPaths?: string[]
@@ -68,12 +71,15 @@ declare global {
         isRegex?: boolean
         caseSensitive?: boolean
         wholeWord?: boolean
+        ignoreAccents?: boolean
         includePattern?: string
         excludePattern?: string
         previewToken: string
         files: Array<{ path: string; hash: string; exclude?: number[] }>
       }) => Promise<any>
       restoreReplaceBackup: (payload: { backupId: string }) => Promise<any>
+      /** Desktop only: the text and variables of a .xddoc, without unpacking it. */
+      readPackedDocument?: (filePath: string) => Promise<{ html: string; vars: string }>
       searchFileNames: (payload: {
         rootPath: string
         query: string
@@ -221,9 +227,7 @@ declare global {
           path: string
           publicRole?: 'viewer' | 'commenter' | 'editor'
         }) => Promise<{ ok: boolean; message?: string; code?: number }>
-        syncDoc: (payload: {
-          cachePath: string
-        }) => Promise<{
+        syncDoc: (payload: { cachePath: string }) => Promise<{
           ok: boolean
           uploadedCount?: number
           totalCount?: number
@@ -262,22 +266,30 @@ declare global {
         stop: (payload: { cachePath: string }) => Promise<{ ok: boolean; message?: string }>
         open: (payload: { cachePath: string }) => Promise<any>
         commit: (payload: { cachePath: string }) => Promise<any>
+        /** Web only: adds the document's files to their history. */
+        record?: (payload: { cachePath: string }) => Promise<any>
         history: (payload: { uuid: string }) => Promise<any>
         rollback: (payload: { uuid: string; path: string; timestamp: string }) => Promise<any>
         rename: (payload: { from: string; to: string }) => Promise<any>
       }
       [key: string]: any
     }
-    terminal: object
-    presentationAPI: {
-      getInitialData: () => Promise<any>
-      sendData: (ipcKey: string, payload: any) => void
-      onData: (cb: (payload: any) => void) => void
-      onUpdate: (cb: (payload: any) => void) => void
-      navigate: (index: number) => void
-      focusOnPresentationWindow: () => void
-      stop: (scope?: 'presenter' | 'all') => void
-      onStop: (cb: () => void) => void
+    /** The shells of the terminal panel. Opening one fails outside the desktop. */
+    terminal: {
+      open: (
+        request?: string | { folder?: string; cols?: number; rows?: number }
+      ) => Promise<{ id: number; folderPath: string; shell: string; fellBack: boolean }>
+      sendInput: (payload: { id: number; data: string }) => void
+      resize: (payload: { id: number; cols: number; rows: number }) => void
+      drawn: (payload: { id: number; count: number }) => void
+      running: (id: number) => Promise<string | null>
+      onOutput: (callback: (message: { id: number; data: string }) => void) => () => void
+      onClosed: (callback: (message: { id: number; exitCode: number }) => void) => () => void
+      kill: (id: number) => void
+    }
+    /** Only on the desktop: a browser places its own windows. */
+    presentationAPI?: {
+      arrange: (place: 'presenter' | 'audience' | 'fullscreen' | 'swap') => void
     }
     meetingAPI: object
     process: object

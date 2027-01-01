@@ -102,6 +102,16 @@ export async function ensureNodeViewSrc1(_src: string, baseName: string,
 // when multiple nodes are inserted simultaneously and need unique sequential names.
 const creationLocks = new Map<string, Promise<void>>();
 
+// Waited for: callers write the real content next, and a placeholder still
+// under way could land after it and empty the file.
+async function writePlaceholder(filePath: string, content: string): Promise<void> {
+  try {
+    await EditorHelpers.writeFileEnsuringDirAsync(filePath, content, 'utf8');
+  } catch (error) {
+    console.error('ensureNodeViewSrc: file not created', error);
+  }
+}
+
 export async function ensureNodeViewSrc(
   _src: string,
   baseName: string, // "index" or "slide" or "survey"
@@ -163,7 +173,7 @@ export async function ensureNodeViewSrc(
 
       // Create the file immediately while holding the lock to "reserve" the name
       if (!(await nodeApi.fsPromises.exists(_src))) {
-        EditorHelpers.writeFileEnsuringDir(_src, defaultContent || '{}', 'utf8');
+        await writePlaceholder(_src, defaultContent || '{}');
       }
     } finally {
       // Release the lock
@@ -173,7 +183,7 @@ export async function ensureNodeViewSrc(
   } else {
      // If _src was provided but doesn't exist yet, create it
      if (!(await nodeApi.fsPromises.exists(_src))) {
-        EditorHelpers.writeFileEnsuringDir(_src, defaultContent || '{}', 'utf8');
+        await writePlaceholder(_src, defaultContent || '{}');
      }
   }
 

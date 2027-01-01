@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte'
   import Konva from 'konva'
   import { applySlideZOrder } from './zOrder'
+  import { touchHandles } from '../../../../konva/touchHandles'
   import { Editor } from '@tiptap/core'
   import { Selection } from '@tiptap/pm/state'
   import { gsap } from 'gsap'
@@ -280,6 +281,7 @@
     if (_transformer) return
 
     _transformer = new Konva.Transformer({
+      ...touchHandles(__layer),
       enabledAnchors: [
         'top-left',
         'top-center',
@@ -443,6 +445,9 @@
     _rect.on('click tap', (e) => {
       __onSelect?.(__shape.id, e.evt)
       GenericFormatingEditorCommands.applySlideFormatPainterIfArmed?.()
+      // Konva also reports a right-click as a click: it opens the menu, and
+      // editing here would close it (the mousedown below counts as outside).
+      if (e?.evt?.button === 2) return
       if (!isBorderHit()) {
         enterEditMode()
         const clientX = e?.evt?.clientX

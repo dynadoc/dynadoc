@@ -37,7 +37,7 @@
   import PdfReader from '../../../extensions/fileViewers/PdfViewer.svelte'
   // import ImageEditor from '../../common/image/ImageEditor.svelte'
   import VideoEditor from '../../common/video/VideoEditor.svelte'
-  import Platform from '../../../libs/platform'
+  import { viewport } from '../../../stores/viewport.store'
   import FileViewer from '../../../extensions/fileViewers/FileViewer.svelte'
   import { _$_documentCodeEditorVisible } from '../../../stores/common.store'
   import TranslateEditor from '../../../extensions/tiptap/CustomTranslationExtension/components/TranslateEditor.svelte'
@@ -110,7 +110,16 @@
     if (!doc) return [__filePathToOpenFromDocument]
 
     const translations = doc.getDocumentTranslations(__filePathToOpenFromDocument)
-    return [__filePathToOpenFromDocument, ...translations.map((t) => t.path)]
+    // On the web the folder is listed from a cache that a new file has just
+    // emptied: a translation added here comes from the document's own list.
+    const slashed = (path: string): string => path.replace(/\\/g, '/')
+    const base = slashed(__filePathToOpenFromDocument || '').replace(/\.[^./]+$/, '.')
+    const paths = translations.map((t) => t.path)
+    for (const { path } of doc.documentMainFileTranslations || []) {
+      if (!slashed(path).startsWith(base)) continue
+      if (!paths.some((known) => slashed(known) === slashed(path))) paths.push(path)
+    }
+    return [__filePathToOpenFromDocument, ...paths]
   })
 
   let _initialized = $state(false)
@@ -178,12 +187,13 @@
 
   const getEditorIdentity = () => {
     const editor = $activeDocStore
+    // The tab's own id first: the files of a document share the document's.
     return (
+      __wysiwygEditorId ||
       __documentToOpen?.uuid ||
-      editor?.document?.uuid ||
-      editor?.id ||
       editor?.uuid ||
-      __wysiwygEditorId
+      editor?.document?.uuid ||
+      editor?.id
     )
   }
 
@@ -376,7 +386,8 @@
         <!-- <TranslateTabList {_allTabs} {__activeTab} {__filePathToOpenFromDocument}></TranslateTabList> -->
 
         <div
-          class="app-component-no-print flex items-center bg-base-200 border-b border-base-200 h-9 select-none"
+          class="editor-files-row app-component-no-print flex items-center bg-base-200 border-b border-base-200 h-9 select-none"
+          style:display={$viewport.isMobile && _allTabs.filter(Boolean).length < 2 ? 'none' : null}
         >
           <button
             class="w-7 h-full flex items-center justify-center opacity-50 hover:opacity-100 hover:bg-base-300 transition-all border-r border-base-200"
@@ -480,11 +491,14 @@
               ? '1 1 70%'
               : '1 1 100%'};"
           > -->
-          <!-- {@const showCodePane = $_$_documentCodeEditorVisible && !Platform.isMobileScreen()} -->
-          <SplitPane __id="main-split-layout-editor">
+          <!-- {@const showCodePane = $_$_documentCodeEditorVisible} -->
+          <SplitPane
+            __id="main-split-layout-editor"
+            direction={$viewport.isMobile ? 'vertical' : 'horizontal'}
+          >
             <!-- <Splitpanes style="height: 100%"> -->
             <!-- <Splitpanes style="height: 400px"> -->
-            {#if $_$_documentCodeEditorVisible && !Platform.isMobileScreen()}
+            {#if $_$_documentCodeEditorVisible}
               <div
                 data-initial="30"
                 data-min="5"
@@ -534,13 +548,13 @@
             <!-- <Pane size={70}> -->
             <div
               id="slot-end-wysiwyg-editor"
-              data-initial={$_$_documentCodeEditorVisible && !Platform.isMobileScreen() ? 70 : 100}
+              data-initial={$_$_documentCodeEditorVisible ? 70 : 100}
               class="h-full min-h-0 overflow-hidden"
             >
               <div
                 id="domWysiwygEditor-{__parentContainerKey}"
                 data-id={__parentContainerKey}
-                class="wysiwyg-editor px-2 scrollable-section h-full min-h-0 min-w-sm"
+                class="wysiwyg-editor px-2 max-md:px-0 scrollable-section h-full min-h-0"
                 bind:this={_wysiwygScrollEl}
               >
                 <!-- <div
@@ -549,7 +563,7 @@
                 class="wysiwyg-editor px-2 scrollable-section h-full min-h-0 min-w-sm"
               > -->
                 <!-- <button
-      class="bg-blue-500 text-base-content font-bold py-2 px-4 rounded mb-2"
+      class="bg-primary text-[var(--accent-on)] font-bold py-2 px-4 rounded mb-2"
       on:click={updateManually}
     >
       Update Wysiwyg Content

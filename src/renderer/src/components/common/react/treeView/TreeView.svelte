@@ -2,7 +2,6 @@
   import TreeItem from './TreeItem.svelte'
   import { onMount, untrack } from 'svelte'
   import EditorCommonUtils from '../../../../utils/common.utils.js'
-  import ContextMenuWidget from '../../contextMenu/components/ContextMenuWidget.svelte'
   import { computePosition, flip, offset, shift } from '@floating-ui/dom'
   import type { ContextMenuItem } from '../../contextMenu/utils/utils.js'
   import { openPrimarySearchPane } from '../../../../../src/stores/search.store'
@@ -11,10 +10,10 @@
     _$_wysiwygEditorsList
   } from '../../../../../src/stores/editor.store'
   import { DocumentEditorModel, DocumentModel } from '../../../../models/Document'
-  import { defineVariable } from '../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator'
   import { get } from 'svelte/store'
   import { _ } from 'svelte-i18n'
   import Utils from '../../../../utils/Utils'
+  import { openTerminal } from '../../../../stores/terminal.store'
   import { openAlertModal } from '../../../../stores/alertModal.store'
   import { openConfirmModal } from '../../../../stores/confirmModal.store'
   import { openShareModal } from '../../../../stores/shareModal.store'
@@ -1096,6 +1095,8 @@
         await showAlert('No active document editor', 'Variables')
         return
       }
+      const { defineVariable } =
+        await import('../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator')
       defineVariable(key, { type: 'text', value: val }, true, activeEditor)
       refreshTree(payload.parentPath)
       notify(`Variable "${key}" saved`)
@@ -1340,6 +1341,7 @@
     }
   }
 
+  let isCommitting = false
   function handleInlineCommit(
     e: CustomEvent<{
       mode: InlineInputMode
@@ -1349,7 +1351,16 @@
       item?: FileNode
     }>
   ) {
-    runSafe(async () => applyInlineCommit(e.detail))
+    // `Enter`, then the field that goes away, give the same name twice.
+    if (isCommitting) return
+    isCommitting = true
+    runSafe(async () => {
+      try {
+        await applyInlineCommit(e.detail)
+      } finally {
+        isCommitting = false
+      }
+    })
   }
 
   function handleInlineCancel() {
@@ -1698,12 +1709,9 @@
   }
 
   async function openInTerminal(item: FileNode) {
-    const cwd = getParentDir(item)
-    if (!window.terminal?.open) {
+    if (!openTerminal({ folder: getParentDir(item) })) {
       await showAlert('Terminal API unavailable', 'Terminal')
-      return
     }
-    await window.terminal.open(cwd)
   }
 
   async function revealInOS(item: FileNode) {
@@ -2502,9 +2510,11 @@ Summary of the document.
       label: lastActionLabel ? `Repeat: ${lastActionLabel}` : 'Repeat Last Action',
       group: 3,
       disabled: !lastAction,
-      action: withAction('Repeat last action', async () => {
-        if (lastAction) await lastAction()
-      })
+      // Not through withAction: it would store this entry as the last action,
+      // which would then repeat itself without end.
+      action: async () => {
+        if (lastAction) await runSafe(lastAction, lastActionLabel)
+      }
     })
 
     if (effectiveCapabilities.canOpenInTerminal) {
@@ -2941,7 +2951,7 @@ Summary of the document.
 >
   {#if selectedPaths.size > 1}
     <div
-      class="sticky top-0 z-10 flex items-center justify-between gap-2 px-2 py-1 bg-black/35 border-b border-white/10"
+      class="sticky top-0 z-10 flex items-center justify-between gap-2 px-2 py-1 bg-black/35 border-b border-[var(--line)]"
     >
       <span class="text-[10px] text-base-content/70">
         {selectedPaths.size}
@@ -2973,7 +2983,7 @@ Summary of the document.
   {/if}
   {#if driveProgress?.active}
     <div
-      class="sticky z-10 px-2 py-1 bg-black/40 border-b border-white/10"
+      class="sticky z-10 px-2 py-1 bg-black/40 border-b border-[var(--line)]"
       style="top: {selectedPaths.size > 1 ? '28px' : '0px'}"
     >
       <div class="flex items-center justify-between text-[10px] text-base-content/70">
@@ -3050,13 +3060,17 @@ Summary of the document.
     />
   </ul>
   <div class="tree-blank" data-tree-blank="1"></div>
-  <ContextMenuWidget
-    bind:__show={menuShow}
-    bind:__menuRef={menuRef}
-    __x={menuX}
-    __y={menuY}
-    __menuItems={menuItems}
-  />
+  {#if menuShow}
+    {#await import('../../contextMenu/components/ContextMenuWidget.svelte') then { default: ContextMenuWidget }}
+      <ContextMenuWidget
+        bind:__show={menuShow}
+        bind:__menuRef={menuRef}
+        __x={menuX}
+        __y={menuY}
+        __menuItems={menuItems}
+      />
+    {/await}
+  {/if}
 </div>
 
 <style>
@@ -3068,7 +3082,7 @@ Summary of the document.
     width: 4px;
   }
   .tree-container::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .tree-blank {
     height: 16px;
@@ -3081,7 +3095,6 @@ Summary of the document.
     align-items: center;
     justify-content: center;
     background: rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(2px);
   }
   .tree-sync-card {
     display: flex;
@@ -3089,16 +3102,16 @@ Summary of the document.
     gap: 10px;
     padding: 10px 14px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(20, 20, 20, 0.95);
-    color: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
     font-size: 11px;
   }
   .tree-sync-spinner {
     width: 16px;
     height: 16px;
     border-radius: 999px;
-    border: 2px solid rgba(255, 255, 255, 0.2);
+    border: 2px solid var(--line);
     border-top-color: var(--color-base-300);
     animation: treeSyncSpin 0.9s linear infinite;
   }

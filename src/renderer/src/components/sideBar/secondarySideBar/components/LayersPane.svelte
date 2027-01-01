@@ -38,8 +38,6 @@
   let activeEditorEntry = $derived($activeEditorEntryStore)
   let editor = $derived(activeEditorEntry?.editor ?? null)
 
-
-
   const filteredLayers = $derived.by(() => {
     const lower = query.trim().toLowerCase()
     return layers.filter((layer) => {
@@ -188,12 +186,12 @@
   }
 
   const handleDragOver = (e: DragEvent, layer: LayerItem) => {
-  if (draggingLayerId === layer.id) return // Don't show drop indicator on self
-  e.preventDefault()
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  dragOverPlacement = e.clientY - rect.top > rect.height / 2 ? 'after' : 'before'
-  dragOverLayerId = layer.id
-}
+    if (draggingLayerId === layer.id) return // Don't show drop indicator on self
+    e.preventDefault()
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    dragOverPlacement = e.clientY - rect.top > rect.height / 2 ? 'after' : 'before'
+    dragOverLayerId = layer.id
+  }
 
   // --- ACTIONS ---
   const handleDrop = (e: DragEvent, targetLayer: LayerItem) => {
@@ -249,10 +247,14 @@
 <div
   class="h-full flex flex-col bg-base-200 text-base-content/80 border-l border-base-content/10 select-none overflow-hidden antialiased"
 >
-  <div class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10">
+  <div
+    class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
+  >
     <div class="flex items-center gap-2">
       <div class="i-theme-workflow:layers w-3.5 h-3.5 text-primary"></div>
-      <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">{$_('Layers')}</span>
+      <span class="text-[10px] font-bold uppercase tracking-widest text-base-content">
+        {$_('Layers')}
+      </span>
     </div>
     <span class="text-[9px] text-base-content/45 tabular-nums">{filteredLayers.length} Items</span>
   </div>
@@ -260,7 +262,7 @@
   <div class="p-2 flex flex-col gap-2 bg-base-200 border-b border-base-content/10">
     <div class="relative group">
       <div
-        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-base-content/35"
+        class="absolute left-2 top-1/2 -translate-y-1/2 i-theme-workflow:search w-3 h-3 text-[var(--muted)]"
       ></div>
       <input
         bind:value={query}
@@ -326,12 +328,16 @@
                 style="padding-left: {Math.max(0, layer.depth - 1) * 12 + 8}px"
               >
                 <div
-                  class="{getLayerIconClass(layer.nodeType)} w-3.5 h-3.5 flex-shrink-0 text-base-content/55"
+                  class="{getLayerIconClass(
+                    layer.nodeType
+                  )} w-3.5 h-3.5 flex-shrink-0 text-base-content/55"
                 ></div>
                 <span
                   class="text-[11px] truncate {selectedLayerId === layer.id
                     ? 'text-base-content'
-                    : 'text-base-content/70'} {hiddenLayerIds.has(layer.id) ? 'opacity-40 line-through' : ''}"
+                    : 'text-base-content/70'} {hiddenLayerIds.has(layer.id)
+                    ? 'opacity-40 line-through'
+                    : ''}"
                 >
                   {layer.label}
                 </span>

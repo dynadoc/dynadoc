@@ -127,8 +127,12 @@
   }
 
   @keyframes shimmer {
-    0%   { background-position: 200% center; }
-    100% { background-position: -200% center; }
+    0% {
+      background-position: 200% center;
+    }
+    100% {
+      background-position: -200% center;
+    }
   }
 
   /* ── Header ──────────────────────────────────────────────────────────────── */
@@ -170,7 +174,7 @@
   .preview-viewport {
     flex: 1;
     background-color: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
     border-radius: 4px;
     overflow: auto;
     height: 220px;
@@ -221,7 +225,9 @@
     font-size: 11.5px;
     font-family: inherit;
     cursor: pointer;
-    transition: background 0.15s, transform 0.1s;
+    transition:
+      background 0.15s,
+      transform 0.1s;
     white-space: nowrap;
   }
 
@@ -231,7 +237,7 @@
 
   .ilp-btn-primary {
     background: hsl(220 90% 55%);
-    color: white;
+    color: var(--text);
     padding: 5px 11px;
     font-weight: 600;
     letter-spacing: 0.01em;

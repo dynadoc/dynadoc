@@ -179,26 +179,26 @@
 
 <DetachedPanel title={$_('Meeting Pane')}>
   <!-- <aside
-  class="h-full w-full flex flex-col bg-base-100 border-l border-white/5 font-sans select-none overflow-hidden"
+  class="h-full w-full flex flex-col bg-base-100 border-l border-[var(--line)] font-sans select-none overflow-hidden"
 > -->
   <aside
-    class="meeting-pane h-full w-full flex flex-col border-l border-white/5 font-sans select-none overflow-hidden"
+    class="meeting-pane h-full w-full flex flex-col border-l border-[var(--line)] font-sans select-none overflow-hidden"
   >
-    <div class="flex border-b border-white/5 bg-black/20">
+    <div class="flex border-b border-[var(--line)] bg-black/20">
       {#each ['hub', 'meetings', 'draft', 'tasks'] as tab}
         <button
           onclick={() => (activeTab = tab)}
           class="flex-1 py-3 text-[9px] font-900 uppercase tracking-widest transition-all
         {activeTab === tab
-            ? 'text-base-300 border-b-2 border-base-300'
-            : 'text-base-content/30 hover:text-base-content/60'}"
+            ? 'text-[var(--accent-text)] border-b-2 border-primary'
+            : 'text-[var(--muted)] hover:text-base-content/60'}"
         >
           {tab}
         </button>
       {/each}
     </div>
 
-    <div class="p-3 border-b border-white/5">
+    <div class="p-3 border-b border-[var(--line)]">
       <UpgradeNotice
         title={$_('Meeting Access Control')}
         message={$_(
@@ -212,12 +212,12 @@
     <div class="flex-1 overflow-hidden">
       {#if activeTab === 'hub'}
         <header
-          class="p-5 space-y-4 bg-gradient-to-b from-white/[0.03] to-transparent border-b border-white/5"
+          class="p-5 space-y-4 bg-gradient-to-b from-white/[0.03] to-transparent border-b border-[var(--line)]"
         >
           <div class="flex justify-between items-center">
             <div class="flex items-center gap-2">
-              <i class="ph-light ph-projector-screen text-base-300 text-lg"></i>
-              <h2 class="text-[10px] font-800 uppercase tracking-[0.15em] text-[#888]">
+              <i class="ph-light ph-projector-screen text-[var(--accent-text)] text-lg"></i>
+              <h2 class="text-[10px] font-800 uppercase tracking-[0.15em] text-[var(--muted)]">
                 {$_('Meeting Hub')}
               </h2>
             </div>
@@ -225,7 +225,7 @@
               class="flex items-center gap-2 px-2 py-1 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-full"
             >
               <div class="w-1.5 h-1.5 rounded-full bg-[#2D9D78]"></div>
-              <span class="text-[9px] font-700 text-[#666] uppercase">{$_('Live')}</span>
+              <span class="text-[9px] font-700 text-[var(--muted)] uppercase">{$_('Live')}</span>
             </div>
           </div>
 
@@ -234,32 +234,32 @@
               <div class="flex flex-col gap-2">
                 <button
                   onclick={generateId}
-                  class="flex items-center justify-center gap-2 py-2.5 rounded-md bg-base-300 hover:bg-base-300/10 transition-all shadow-[0_4px_12px_rgba(2,101,210,0.2)] active:scale-95 group"
+                  class="flex items-center justify-center gap-2 py-2.5 rounded-md bg-primary text-[var(--accent-on)] hover:brightness-110 transition-all shadow-[0_4px_12px_rgba(0,190,172,0.2)] active:scale-95 group"
                 >
-                  <i
-                    class="ph-light ph-plus-circle text-base-content group-hover:rotate-90 transition-transform"
-                  ></i>
-                  <span class="text-[11px] font-700 text-base-content">{$_('New Room')}</span>
+                  <i class="ph-light ph-plus-circle group-hover:rotate-90 transition-transform"></i>
+                  <span class="text-[11px] font-700">{$_('New Room')}</span>
                 </button>
 
                 {#if generatedRoomId}
                   <div
-                    class="flex items-center justify-between p-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-base-300/30 rounded text-[10px] text-base-content animate-in fade-in slide-in-from-top-1"
+                    class="flex items-center justify-between p-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-primary/30 rounded text-[10px] text-base-content animate-in fade-in slide-in-from-top-1"
                   >
                     <span>{$_('ID')}: <strong>{generatedRoomId}</strong></span>
                     <button
                       onclick={() => joinMeeting(generatedRoomId)}
-                      class="text-base-300 font-bold hover:underline">{$_('Join Now')}</button
+                      class="text-[var(--accent-text)] font-bold hover:underline"
                     >
+                      {$_('Join Now')}
+                    </button>
                   </div>
                 {/if}
               </div>
 
               <button
                 onclick={() => (showJoinModal = true)}
-                class="flex items-center self-start justify-center gap-2 py-2.5 rounded-md bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 hover:border-base-300/50 transition-all active:scale-95"
+                class="flex items-center self-start justify-center gap-2 py-2.5 rounded-md bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] hover:border-primary/50 transition-all active:scale-95"
               >
-                <i class="ph-light ph-identification-card text-base-300"></i>
+                <i class="ph-light ph-identification-card text-[var(--accent-text)]"></i>
                 <span class="text-[11px] font-700 text-base-content">{$_('Join ID')}</span>
               </button>
             </div>
@@ -276,41 +276,41 @@
         </div>
       {:else if activeTab === 'meetings'}
         <header
-          class="p-5 space-y-4 bg-gradient-to-b from-white/[0.03] to-transparent border-b border-white/5"
+          class="p-5 space-y-4 bg-gradient-to-b from-white/[0.03] to-transparent border-b border-[var(--line)]"
         >
           <div class="flex justify-between items-center">
             <div class="flex items-center gap-2">
-              <i class="ph-light ph-projector-screen text-base-300 text-lg"></i>
-              <h2 class="text-[10px] font-800 uppercase tracking-[0.15em] text-[#888]">
+              <i class="ph-light ph-projector-screen text-[var(--accent-text)] text-lg"></i>
+              <h2 class="text-[10px] font-800 uppercase tracking-[0.15em] text-[var(--muted)]">
                 {$_('Meetings List')}
               </h2>
             </div>
             <!-- <div class="flex items-center gap-2 px-2 py-1 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-full">
               <div class="w-1.5 h-1.5 rounded-full bg-[#2D9D78]"></div>
-              <span class="text-[9px] font-700 text-[#666] uppercase">{$_('Live')}</span>
+              <span class="text-[9px] font-700 text-[var(--muted)] uppercase">{$_('Live')}</span>
             </div> -->
           </div>
 
           <div class="space-y-2">
             <div class="relative group">
               <i
-                class="ph-light ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#444] group-focus-within:text-base-300 transition-colors"
+                class="ph-light ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)] group-focus-within:text-[var(--accent-text)] transition-colors"
               ></i>
               <input
                 bind:value={searchQuery}
                 placeholder={$_('Search sessions...')}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/5 rounded-md py-2 pl-9 pr-4 text-xs text-[#eee] outline-none focus:border-base-300/50 focus:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] transition-all placeholder-[#444]"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] rounded-md py-2 pl-9 pr-4 text-xs text-[var(--text)] outline-none focus:border-primary/50 focus:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] transition-all placeholder-[var(--muted)]"
               />
             </div>
 
-            <div class="flex bg-black/40 p-1 rounded-md border border-white/5">
+            <div class="flex bg-black/40 p-1 rounded-md border border-[var(--line)]">
               {#each ['all', 'video', 'voice'] as type}
                 <button
                   onclick={() => (filterType = type)}
                   class="flex-1 py-1 text-[9px] font-800 uppercase tracking-tighter rounded transition-all
             {filterType === type
                     ? 'bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-base-content shadow-sm'
-                    : 'text-[#555] hover:text-[#888]'}"
+                    : 'text-[var(--muted)] hover:text-[var(--muted)]'}"
                 >
                   {$_(type)}
                 </button>
@@ -323,32 +323,32 @@
               <div class="flex flex-col gap-2">
                 <button
                   onclick={generateId}
-                  class="flex items-center justify-center gap-2 py-2.5 rounded-md bg-base-300 hover:bg-base-300/10 transition-all shadow-[0_4px_12px_rgba(2,101,210,0.2)] active:scale-95 group"
+                  class="flex items-center justify-center gap-2 py-2.5 rounded-md bg-primary text-[var(--accent-on)] hover:brightness-110 transition-all shadow-[0_4px_12px_rgba(0,190,172,0.2)] active:scale-95 group"
                 >
-                  <i
-                    class="ph-light ph-plus-circle text-base-content group-hover:rotate-90 transition-transform"
-                  ></i>
-                  <span class="text-[11px] font-700 text-base-content">{$_('New Room')}</span>
+                  <i class="ph-light ph-plus-circle group-hover:rotate-90 transition-transform"></i>
+                  <span class="text-[11px] font-700">{$_('New Room')}</span>
                 </button>
 
                 {#if generatedRoomId}
                   <div
-                    class="flex items-center justify-between p-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-base-300/30 rounded text-[10px] text-base-content animate-in fade-in slide-in-from-top-1"
+                    class="flex items-center justify-between p-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-primary/30 rounded text-[10px] text-base-content animate-in fade-in slide-in-from-top-1"
                   >
                     <span>{$_('ID')}: <strong>{generatedRoomId}</strong></span>
                     <button
                       onclick={() => joinMeeting(generatedRoomId)}
-                      class="text-base-300 font-bold hover:underline">{$_('Join Now')}</button
+                      class="text-[var(--accent-text)] font-bold hover:underline"
                     >
+                      {$_('Join Now')}
+                    </button>
                   </div>
                 {/if}
               </div>
 
               <button
                 onclick={() => (showJoinModal = true)}
-                class="flex items-center self-start justify-center gap-2 py-2.5 rounded-md bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 hover:border-base-300/50 transition-all active:scale-95"
+                class="flex items-center self-start justify-center gap-2 py-2.5 rounded-md bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] hover:border-primary/50 transition-all active:scale-95"
               >
-                <i class="ph-light ph-identification-card text-base-300"></i>
+                <i class="ph-light ph-identification-card text-[var(--accent-text)]"></i>
                 <span class="text-[11px] font-700 text-base-content">{$_('Join ID')}</span>
               </button>
             </div>
@@ -358,28 +358,30 @@
         <div class="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
           {#each filteredMeetings as meeting (meeting.id)}
             <div
-              class="group relative bg-base-200 border border-white/[0.03] rounded-lg p-4 hover:bg-base-100 transition-all cursor-pointer
+              class="group relative bg-base-200 border border-[var(--line)] rounded-lg p-4 hover:bg-base-100 transition-all cursor-pointer
         {selectedId === meeting.id
-                ? 'border-base-300/50 bg-base-200 shadow-[0_8px_20px_rgba(0,0,0,0.4)]'
+                ? 'border-primary/50 bg-base-200 shadow-[0_8px_20px_rgba(0,0,0,0.4)]'
                 : ''}"
               onclick={() => toggleInspect(meeting.id)}
             >
               <div class="flex justify-between items-start">
                 <div class="flex items-start gap-3">
-                  <div class="mt-1 p-2 rounded-md bg-black/40 border border-white/5">
+                  <div class="mt-1 p-2 rounded-md bg-black/40 border border-[var(--line)]">
                     <i
                       class="ph-light {meeting.type === 'video'
                         ? 'ph-video-camera'
-                        : 'ph-microphone-stage'} text-[#666] group-hover:text-base-300 transition-colors"
+                        : 'ph-microphone-stage'} text-[var(--muted)] group-hover:text-[var(--accent-text)] transition-colors"
                     ></i>
                   </div>
                   <div>
                     <h3
-                      class="text-sm font-700 text-[#ddd] group-hover:text-base-content transition-colors leading-tight"
+                      class="text-sm font-700 text-[var(--text)] group-hover:text-base-content transition-colors leading-tight"
                     >
                       {meeting.name}
                     </h3>
-                    <p class="text-[10px] font-600 text-[#555] mt-1 uppercase tracking-tighter">
+                    <p
+                      class="text-[10px] font-600 text-[var(--muted)] mt-1 uppercase tracking-tighter"
+                    >
                       {meeting.time} • {meeting.peers}
                       {$_('Members')}
                     </p>
@@ -388,9 +390,10 @@
 
                 {#if meeting.active}
                   <div class="flex flex-col items-end gap-1">
-                    <span class="text-[8px] font-900 text-[#2D9D78] bg-[#2D9D78]/10 px-1 rounded"
-                      >{$_('HEALTH')} {meeting.health}%</span
-                    >
+                    <span class="text-[8px] font-900 text-[#2D9D78] bg-[#2D9D78]/10 px-1 rounded">
+                      {$_('HEALTH')}
+                      {meeting.health}%
+                    </span>
                   </div>
                 {/if}
               </div>
@@ -398,11 +401,11 @@
               {#if selectedId === meeting.id}
                 <div
                   transition:slide={{ duration: 300, easing: cubicOut }}
-                  class="pt-4 mt-4 border-t border-white/5 space-y-4"
+                  class="pt-4 mt-4 border-t border-[var(--line)] space-y-4"
                 >
                   <div class="grid grid-cols-2 gap-2">
-                    <div class="p-2 bg-black/40 rounded border border-white/5">
-                      <p class="text-[8px] text-[#555] uppercase font-800 tracking-widest">
+                    <div class="p-2 bg-black/40 rounded border border-[var(--line)]">
+                      <p class="text-[8px] text-[var(--muted)] uppercase font-800 tracking-widest">
                         {$_('Encryption')}
                       </p>
                       <p class="text-[10px] font-700 text-[#2D9D78] flex items-center gap-1">
@@ -410,15 +413,15 @@
                         {$_('E2EE Active')}
                       </p>
                     </div>
-                    <div class="p-2 bg-black/40 rounded border border-white/5">
-                      <p class="text-[8px] text-[#555] uppercase font-800 tracking-widest">
+                    <div class="p-2 bg-black/40 rounded border border-[var(--line)]">
+                      <p class="text-[8px] text-[var(--muted)] uppercase font-800 tracking-widest">
                         {$_('Region')}
                       </p>
-                      <p class="text-[10px] font-700 text-[#eee]">{$_('AWS-West-1')}</p>
+                      <p class="text-[10px] font-700 text-[var(--text)]">{$_('AWS-West-1')}</p>
                     </div>
                   </div>
                   <button
-                    class="w-full py-2.5 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] text-black text-[10px] font-900 uppercase tracking-[0.2em] rounded hover:bg-base-300 hover:text-base-content transition-all"
+                    class="w-full py-2.5 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] text-black text-[10px] font-900 uppercase tracking-[0.2em] rounded hover:bg-primary hover:text-[var(--accent-on)] transition-all"
                   >
                     {$_('Join')}
                   </button>
@@ -427,7 +430,7 @@
             </div>
           {:else}
             <div
-              class="h-48 flex flex-col items-center justify-center border-2 border-dashed border-white/5 rounded-xl opacity-40"
+              class="h-48 flex flex-col items-center justify-center border-2 border-dashed border-[var(--line)] rounded-xl opacity-40"
               in:fade
             >
               <i class="ph-light ph-selection-background text-3xl mb-2"></i>
@@ -450,7 +453,7 @@
     class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
   >
     <div
-      class="w-full max-w-[320px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="w-full max-w-[320px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <h3 class="text-base-content text-lg font-600 mb-1">{$_('Join a Room')}</h3>
       <p class="text-base-content/50 text-[11px] mb-4">
@@ -460,7 +463,7 @@
       <input
         bind:value={inputRoomId}
         placeholder={$_('abc-defg-hij')}
-        class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-base-300 mb-4"
+        class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[13px] focus:outline-none focus:border-primary mb-4"
       />
 
       <div class="flex justify-end gap-2">
@@ -472,7 +475,7 @@
         </button>
         <button
           onclick={() => joinMeeting(inputRoomId)}
-          class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/10"
+          class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
         >
           {$_('Join Now')}
         </button>
@@ -486,7 +489,7 @@
     class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 backdrop-blur-md px-4"
   >
     <div
-      class="w-full max-w-[340px] bg-[#1e1e1e] border border-white/10 rounded-2xl p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-200"
+      class="w-full max-w-[340px] bg-base-100 border border-[var(--line)] rounded-2xl p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-200"
     >
       <div class="mb-6 flex flex-col items-center text-center">
         <h3 class="text-base-content text-xl font-700 tracking-tight mb-2">
@@ -494,16 +497,16 @@
         </h3>
         <p class="text-base-content/50 text-xs leading-relaxed">
           {$_('Would you like to associate this document with')}
-          <span class="text-base-300 font-600"
-            >{$_('Room: {room}', { values: { room: currentRoomId } })}</span
-          >?
+          <span class="text-[var(--accent-text)] font-600">
+            {$_('Room: {room}', { values: { room: currentRoomId } })}
+          </span>?
         </p>
       </div>
 
       <div class="space-y-3">
         <button
           onclick={() => turnCurrentDocumentToMeetingNote()}
-          class="w-full py-3 bg-base-300 rounded-xl text-sm text-base-content font-600 hover:bg-base-300/10 active:scale-[0.98] transition-all"
+          class="w-full py-3 bg-primary rounded-xl text-sm text-[var(--accent-on)] font-600 hover:brightness-110 active:scale-[0.98] transition-all"
         >
           {$_('Yes, sync and join')}
         </button>
@@ -519,7 +522,7 @@
           onclick={() => {
             showTurnCurrentDocumentToMeetingNoteModal = false
           }}
-          class="w-full py-2 text-[11px] text-base-content/30 hover:text-base-content/60 transition-colors"
+          class="w-full py-2 text-[11px] text-[var(--muted)] hover:text-base-content/60 transition-colors"
         >
           {$_('Cancel')}
         </button>
@@ -533,7 +536,7 @@
   <div
     use:dragMinimizedWindow={{ isMinimized, onDragStart: () => (hasBeenDragged = true) }}
     class="fixed z-1000 bg-black/70 overflow-hidden flex items-center justify-center transition-all duration-400 ease-[cubic-bezier(0.2,1,0.2,1)] {isMinimized
-      ? 'top-0 left-0 w-[320px] h-[180px] rd-4 shadow-2xl border-2 border-white/10'
+      ? 'top-0 left-0 w-[320px] h-[180px] rd-4 shadow-2xl border-2 border-[var(--line)]'
       : 'inset-0 w-full h-full backdrop-blur-md shadow-[0_0_0_100vmax_rgba(0,0,0,0.7)]'}"
     style={isMinimized && !hasBeenDragged
       ? `transform: translate3d(${initialX}px, ${initialY}px, 0)`
@@ -582,7 +585,9 @@
         transition:fade={{ duration: 150 }}
         class="absolute inset-0 z-2000 flex items-center justify-center bg-black/80 backdrop-blur-sm rd-6"
       >
-        <div class="bg-base-100 p-6 rd-4 border border-white/10 shadow-2xl max-w-sm text-center">
+        <div
+          class="bg-base-100 p-6 rd-4 border border-[var(--line)] shadow-2xl max-w-sm text-center"
+        >
           <h3 class="text-base-content text-lg font-600 mb-2">{$_('End Meeting?')}</h3>
           <p class="text-base-content/60 text-sm mb-6">
             {$_(
@@ -623,7 +628,7 @@
     {#if isMinimized}
       <div
         transition:fade={{ duration: 200 }}
-        class="absolute bottom-3 -translate-x-1/2 flex items-center gap-2 z-1001 bg-black/40 backdrop-blur-md p-1.5 rd-full border border-white/10"
+        class="absolute bottom-3 -translate-x-1/2 flex items-center gap-2 z-1001 bg-black/40 backdrop-blur-md p-1.5 rd-full border border-[var(--line)]"
       >
         <button
           onclick={toggleMute}
@@ -679,7 +684,7 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(2, 101, 210, 0.2);
+    background: rgba(0, 190, 172, 0.2);
     border-radius: 10px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {

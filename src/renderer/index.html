@@ -5,7 +5,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>dynadoc</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f7f9fc" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <!-- <meta http-equiv="Content-Security-Policy"
@@ -29,6 +29,7 @@
     frame-src 'self' https://meeting.dynadoc.dashmake.com
     https://chat.dynadoc.dashmake.com/ https://www.google.com/ ;
     script-src 'self' 'unsafe-eval' 'unsafe-inline' blob: https:;
+    script-src-attr 'none';
     style-src 'self' 'unsafe-inline';
     img-src 'self' ddoc: blob: data: https:;
     media-src 'self' ddoc: data: https://meeting.dynadoc.dashmake.com
@@ -213,7 +214,6 @@
         background: var(--splash-panel);
         border: 1px solid var(--splash-panel-border);
         box-shadow: 0 24px 60px rgba(0, 0, 0, 0.12);
-        backdrop-filter: blur(18px) saturate(115%);
       }
 
       .splash-title {
@@ -781,8 +781,6 @@
         <div class="splash-locale" id="app-splash-locale">System Language</div>
       </div>
     </div>
-    <div id="presentation-body-wrapper"></div>
-    <div id="presenter-view-body-wrapper"></div>
     <div id="meeting-view-body-wrapper"></div>
     <div id="meeting-laser-pointer-view-body-wrapper"></div>
     <div id="meeting-sharing-toolbar-view-body-wrapper"></div>

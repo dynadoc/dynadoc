@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import DetachedPanel from '../../components/common/DetachedPanel.svelte'
@@ -34,7 +32,11 @@
     { id: 'word', label: 'Word', hint: 'Protect each word in selected/active paragraph' },
     { id: 'sentence', label: 'Sentence', hint: 'Protect sentence chunks in selected scope' },
     { id: 'paragraph', label: 'Paragraph', hint: 'Protect complete intersecting paragraphs' },
-    { id: 'section', label: 'Section', hint: 'Protect all paragraphs between selection boundaries' },
+    {
+      id: 'section',
+      label: 'Section',
+      hint: 'Protect all paragraphs between selection boundaries'
+    },
     { id: 'document', label: 'Document', hint: 'Protect all text blocks in current document' }
   ]
 
@@ -50,7 +52,12 @@
     unavailable?: boolean
   }> = [
     { id: 'none', label: 'No Auth', icon: 'ph-shield', description: 'Visual protection only' },
-    { id: 'password', label: 'Password', icon: 'ph-key', description: 'Password required to unlock' },
+    {
+      id: 'password',
+      label: 'Password',
+      icon: 'ph-key',
+      description: 'Password required to unlock'
+    },
     {
       id: '2fa',
       label: '2-Factor',
@@ -73,7 +80,9 @@
   let secret = $state('')
   let infoMessage = $state('')
   let errorMessage = $state('')
-  let activePolicies = $state<Array<{ id: string; shieldMethod: string; securityMethod: string; preview: string }>>([])
+  let activePolicies = $state<
+    Array<{ id: string; shieldMethod: string; securityMethod: string; preview: string }>
+  >([])
   let activeTab = $state<DocumentTab>('content')
   let contentIncludeUsers = $state('')
   let contentExcludeUsers = $state('')
@@ -188,7 +197,12 @@
         readers: normalizeEmailList(docReaders),
         writers: normalizeEmailList(docWriters)
       }
-      security.ephemeral = security.ephemeral || { enabled: false, rules: [], accessLog: {}, auditLog: [] }
+      security.ephemeral = security.ephemeral || {
+        enabled: false,
+        rules: [],
+        accessLog: {},
+        auditLog: []
+      }
       security.ephemeral.enabled = ephemeralEnabled
 
       const rules = security.ephemeral.rules || []
@@ -272,7 +286,12 @@
 
     infoMessage = `Applied ${protectionType} + ${authMethod.toUpperCase()} on ${selectedScope}.`
     errorMessage = ''
-    __onApplied?.({ mode: 'selection', scope: selectedScope, shieldMethod: protectionType, authMethod })
+    __onApplied?.({
+      mode: 'selection',
+      scope: selectedScope,
+      shieldMethod: protectionType,
+      authMethod
+    })
   }
 
   function updateCurrentNodePolicy() {
@@ -340,7 +359,12 @@
       return
     }
 
-    const next: Array<{ id: string; shieldMethod: string; securityMethod: string; preview: string }> = []
+    const next: Array<{
+      id: string
+      shieldMethod: string
+      securityMethod: string
+      preview: string
+    }> = []
     editor.state.doc.descendants((node, pos) => {
       if (node?.type?.name !== 'shield') return
       const raw = String(node?.attrs?.value || '')
@@ -377,7 +401,6 @@
     contentExcludeGroups = normalizeListValue(__node?.attrs?.excludeGroups)
   })
 
-
   let activeProtections = $state([
     { id: 1, scope: 'Whole Document', type: 'Lock', method: '2FA', target: 'Global' },
     { id: 2, scope: 'Paragraph', type: 'Blur', method: 'Password', target: 'Section 4.2' }
@@ -385,9 +408,8 @@
 </script>
 
 <DetachedPanel title={$_('Protection Pane')}>
-
   <!-- <div
-  class="h-full flex flex-col bg-base-200 text-[#ccc] font-sans select-none overflow-hidden border-l bg-base-400"
+  class="h-full flex flex-col bg-base-200 text-[var(--inert)] font-sans select-none overflow-hidden border-l bg-base-400"
 >
   <header
     class="flex items-center justify-between px-3 py-2 bg-base-200 border-b bg-base-400"
@@ -403,7 +425,7 @@
 
   <div class="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-6">
     <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter"
+      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
         >Protection Scope</label
       >
       <div class="grid grid-cols-2 gap-1">
@@ -411,8 +433,8 @@
           <button
             class="px-2 py-1.5 text-[10px] rounded-sm border transition-all text-left flex items-center justify-between
             {true
-              ? 'bg-primary border-transparent text-base-content'
-              : 'bg-base-100 border-[#3e3e3e] hover:border-[#555]'}"
+              ? 'bg-primary border-transparent text-[var(--accent-on)]'
+              : 'bg-base-100 border-[var(--line)] hover:border-[var(--line)]'}"
           >
             {scope}
             {#if true}<i class={'ph-bold i-icon ph-check text-[10px]'}></i>{/if}
@@ -422,16 +444,16 @@
     </section>
 
     <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter"
+      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
         >Visual Treatment</label
       >
-      <div class="flex bg-base-100 p-0.5 rounded-sm border border-[#3e3e3e]">
+      <div class="flex bg-base-100 p-0.5 rounded-sm border border-[var(--line)]">
         {#each ['Hidden', 'Lock', 'Blur'] as type}
           <button
             class="flex-1 py-1 text-[10px] rounded-[1px] transition-all
             {protectionType === type
               ? 'bg-base-200 text-base-content shadow-sm'
-              : 'text-[#666] hover:text-[#aaa]'}"
+              : 'text-[var(--muted)] hover:text-[var(--inert)]'}"
           >
             {type}
           </button>
@@ -450,7 +472,7 @@
     </section>
 
     <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter"
+      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
         >Authentication Requirement</label
       >
       <div class="space-y-1">
@@ -462,15 +484,15 @@
             class="w-full flex items-center gap-3 px-3 py-2 bg-base-100 border rounded-sm transition-all
             {method.unavailable ? 'opacity-40 cursor-not-allowed' : ''}
             {authMethod === method.id
-              ? 'border-primary bg-[#252a33]'
-              : 'border-[#3e3e3e] hover:bg-base-100'}"
+              ? 'border-primary bg-[var(--hover)]'
+              : 'border-[var(--line)] hover:bg-base-100'}"
           >
             <i
               class={'ph-bold i-icon ' +
                 method.icon +
                 (authMethod === method.id ? ' text-primary' : '')}
             ></i>
-            <span class="text-[11px] {authMethod === method.id ? 'text-base-content' : 'text-[#aaa]'}"
+            <span class="text-[11px] {authMethod === method.id ? 'text-base-content' : 'text-[var(--inert)]'}"
               >{method.label}</span
             >
           </button>
@@ -481,14 +503,14 @@
     <hr class="bg-base-400 mx-[-12px]" />
 
     <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter"
+      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
         >Active Protection Policies</label
       >
       <div class="space-y-1">
         {#each activeProtections as policy}
           <div class="p-2 bg-base-100 border-l-2 border-primary rounded-sm group relative">
             <div class="flex justify-between items-start">
-              <span class="text-[11px] font-bold text-[#eee]">{policy.scope}: {policy.target}</span>
+              <span class="text-[11px] font-bold text-[var(--text)]">{policy.scope}: {policy.target}</span>
               <button class="opacity-0 group-hover:opacity-100 text-red-400 transition-opacity">
                 <i class={'ph-bold i-icon ph-x text-[10px]'}></i>
               </button>
@@ -509,7 +531,7 @@
 
   <footer class="p-3 bg-base-200 border-t bg-base-400">
     <button
-      class="w-full py-2 bg-primary hover:bg-[#1473e6] text-base-content text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-95 shadow-lg"
+      class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-95 shadow-lg"
     >
       <i class={'ph-bold i-icon ph-lock-key-open text-[14px]'}></i>
       Apply Protection
@@ -517,39 +539,59 @@
   </footer>
 </div> -->
 
-
-
-  <div class="h-full flex flex-col bg-base-200 text-base-content/80 font-sans select-none overflow-hidden border-l border-base-content/10">
-    <header class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10">
+  <div
+    class="h-full flex flex-col bg-base-200 text-base-content/80 font-sans select-none overflow-hidden border-l border-base-content/10"
+  >
+    <header
+      class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
+    >
       <div class="flex items-center gap-2">
         <i class="ph-bold i-icon ph-shield-star text-primary text-[14px]"></i>
-        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">{$_('Protection Engine')}</span>
+        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">
+          {$_('Protection Engine')}
+        </span>
       </div>
       <div class="flex items-center gap-2">
         <div class="text-[9px] opacity-60">{$_('Enterprise Policy')}</div>
         <InfoPopover title={$_('What is document protection?')} maxWidth={420}>
           <div>
-            <div class="font-700 text-base-content/85">{$_('Protection is how you control who can read or edit sensitive content.')}</div>
+            <div class="font-700 text-base-content/85">
+              {$_('Protection is how you control who can read or edit sensitive content.')}
+            </div>
             <ul>
-              <li>{$_('Use “Content Protection” to protect specific parts (selection, paragraph, section).')}</li>
-              <li>{$_('Use “Document Security” to set global rules: owners, readers, writers, and expiry policies.')}</li>
+              <li>
+                {$_(
+                  'Use “Content Protection” to protect specific parts (selection, paragraph, section).'
+                )}
+              </li>
+              <li>
+                {$_(
+                  'Use “Document Security” to set global rules: owners, readers, writers, and expiry policies.'
+                )}
+              </li>
             </ul>
             <div class="mt-2 font-700 text-base-content/85">{$_('Concrete examples')}</div>
             <ul>
               <li>{$_('HR: hide salary fields unless the viewer is in the HR group.')}</li>
               <li>{$_('Legal: lock clauses so only approved editors can modify them.')}</li>
-              <li>{$_('Finance: blur account numbers during screen share, then unlock when needed.')}</li>
+              <li>
+                {$_('Finance: blur account numbers during screen share, then unlock when needed.')}
+              </li>
             </ul>
             <div class="mt-2 font-700 text-base-content/85">{$_('Tip')}</div>
             <div>
-              {$_('Start with visual protection (blur/lock), then add authentication (password/2FA) for high‑risk sections.')}
+              {$_(
+                'Start with visual protection (blur/lock), then add authentication (password/2FA) for high‑risk sections.'
+              )}
             </div>
           </div>
         </InfoPopover>
       </div>
     </header>
 
-    <div class="flex items-center gap-1 px-3 py-2 bg-base-200 border-b border-base-content/10 text-[10px] uppercase tracking-widest">
+    <div
+      class="flex items-center gap-1 px-3 py-2 bg-base-200 border-b border-base-content/10 text-[10px] uppercase tracking-widest"
+    >
       <button
         class="px-2 py-1 rounded-sm border {activeTab === 'content'
           ? 'border-primary text-base-content bg-base-content/12'
@@ -570,162 +612,207 @@
 
     <div class="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-5">
       {#if activeTab === 'content'}
-      <section class="space-y-2">
-        <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Protection Scope')}</label>
-        <div class="grid grid-cols-2 gap-1">
-          {#each SCOPES as scope}
-            <button
-              onclick={() => (selectedScope = scope.id)}
-              class="px-2 py-1.5 text-[10px] rounded-sm border transition-all text-left
+        <section class="space-y-2">
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Protection Scope')}
+          </label>
+          <div class="grid grid-cols-2 gap-1">
+            {#each SCOPES as scope}
+              <button
+                onclick={() => (selectedScope = scope.id)}
+                class="px-2 py-1.5 text-[10px] rounded-sm border transition-all text-left
               {selectedScope === scope.id
-                ? 'bg-primary border-transparent text-base-content'
-                : 'bg-base-100 border-base-content/15 hover:border-base-content/30'}"
-              title={scope.hint}
-            >
-              {scope.label}
-            </button>
-          {/each}
-        </div>
-      </section>
-
-      <section class="space-y-2">
-        <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Visual Treatment')}</label>
-        <div class="flex bg-base-100 p-0.5 rounded-sm border border-base-content/15">
-          {#each ['hidden', 'lock', 'blur'] as type}
-            <button
-              onclick={() => (protectionType = type as ShieldMethod)}
-              class="flex-1 py-1 text-[10px] rounded-[1px] transition-all
-              {protectionType === type ? 'bg-base-content/15 text-base-content shadow-sm' : 'text-base-content/35 hover:text-base-content/60'}"
-            >
-              {type}
-            </button>
-          {/each}
-        </div>
-      </section>
-
-      <section class="space-y-2">
-        <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Authentication Requirement')}</label>
-        <div class="space-y-1">
-          {#each AUTH_METHODS as method}
-            <button
-              disabled={method.unavailable}
-              title={method.unavailable ? 'Not implemented yet' : ''}
-              onclick={() => !method.unavailable && (authMethod = method.id)}
-              class="w-full flex items-center justify-between px-3 py-2 bg-base-100 border rounded-sm transition-all
-              {method.unavailable ? 'opacity-40 cursor-not-allowed' : ''}
-              {authMethod === method.id ? 'border-primary bg-primary/10' : 'border-base-content/15 hover:bg-base-content/8'}"
-            >
-              <span class="flex items-center gap-2 text-[11px]">
-                <i class={'ph-bold i-icon ' + method.icon + (authMethod === method.id ? ' text-primary' : '')}></i>
-                {method.label}
-              </span>
-              <span class="text-[9px] opacity-60">{method.description}</span>
-            </button>
-          {/each}
-        </div>
-
-        {#if authMethod !== 'none'}
-          <input
-            bind:value={secret}
-            class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={authMethod === 'password' ? 'Password / key' : 'Shared secret / policy token'}
-          />
-        {/if}
-      </section>
-
-      <section class="space-y-2">
-        <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Policy Access')}</label>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <div class="text-[10px] text-base-content/50">{$_('Include users')}</div>
-            <input
-              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-              placeholder={$_('email1, email2')}
-              bind:value={contentIncludeUsers}
-            />
-          </div>
-          <div class="space-y-1">
-            <div class="text-[10px] text-base-content/50">{$_('Exclude users')}</div>
-            <input
-              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-              placeholder={$_('email1, email2')}
-              bind:value={contentExcludeUsers}
-            />
-          </div>
-          <div class="space-y-1">
-            <div class="text-[10px] text-base-content/50">{$_('Include groups')}</div>
-            <input
-              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-              placeholder={$_('groupA, groupB')}
-              bind:value={contentIncludeGroups}
-            />
-          </div>
-          <div class="space-y-1">
-            <div class="text-[10px] text-base-content/50">{$_('Exclude groups')}</div>
-            <input
-              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-              placeholder={$_('groupA, groupB')}
-              bind:value={contentExcludeGroups}
-            />
-          </div>
-        </div>
-        <div class="text-[9px] text-base-content/35">
-          {$_('Leave empty to allow everyone. Exclusions take priority over inclusions.')}
-        </div>
-      </section>
-
-      {#if errorMessage}
-        <div class="text-[10px] text-red-300 bg-red-500/12 border border-red-500/30 rounded px-2 py-1">{errorMessage}</div>
-      {/if}
-
-      {#if infoMessage}
-        <div class="text-[10px] text-emerald-300 bg-emerald-500/12 border border-emerald-500/30 rounded px-2 py-1">{infoMessage}</div>
-      {/if}
-
-      <section class="space-y-2">
-        <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Active Protection Policies')}</label>
-        {#if activePolicies.length === 0}
-          <div class="text-[10px] text-base-content/45 bg-base-content/6 border border-base-content/10 rounded px-2 py-1">
-            {$_('No secured segments in current document.')}
-          </div>
-        {:else}
-          <div class="space-y-1 max-h-34 overflow-y-auto custom-scrollbar">
-            {#each activePolicies as policy}
-              <div class="text-[10px] bg-base-content/6 border border-base-content/10 rounded px-2 py-1 flex items-center justify-between gap-2">
-                <span class="truncate">{policy.preview || '[secured]'}</span>
-                <span class="opacity-70 whitespace-nowrap">{policy.shieldMethod}/{policy.securityMethod}</span>
-              </div>
+                  ? 'bg-primary border-transparent text-[var(--accent-on)]'
+                  : 'bg-base-100 border-base-content/15 hover:border-base-content/30'}"
+                title={scope.hint}
+              >
+                {scope.label}
+              </button>
             {/each}
           </div>
+        </section>
+
+        <section class="space-y-2">
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Visual Treatment')}
+          </label>
+          <div class="flex bg-base-100 p-0.5 rounded-sm border border-base-content/15">
+            {#each ['hidden', 'lock', 'blur'] as type}
+              <button
+                onclick={() => (protectionType = type as ShieldMethod)}
+                class="flex-1 py-1 text-[10px] rounded-[1px] transition-all
+              {protectionType === type
+                  ? 'bg-base-content/15 text-base-content shadow-sm'
+                  : 'text-[var(--muted)] hover:text-base-content/60'}"
+              >
+                {type}
+              </button>
+            {/each}
+          </div>
+        </section>
+
+        <section class="space-y-2">
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Authentication Requirement')}
+          </label>
+          <div class="space-y-1">
+            {#each AUTH_METHODS as method}
+              <button
+                disabled={method.unavailable}
+                title={method.unavailable ? 'Not implemented yet' : ''}
+                onclick={() => !method.unavailable && (authMethod = method.id)}
+                class="w-full flex items-center justify-between px-3 py-2 bg-base-100 border rounded-sm transition-all
+              {method.unavailable ? 'opacity-40 cursor-not-allowed' : ''}
+              {authMethod === method.id
+                  ? 'border-primary bg-primary/10'
+                  : 'border-base-content/15 hover:bg-base-content/8'}"
+              >
+                <span class="flex items-center gap-2 text-[11px]">
+                  <i
+                    class={'ph-bold i-icon ' +
+                      method.icon +
+                      (authMethod === method.id ? ' text-primary' : '')}
+                  ></i>
+                  {method.label}
+                </span>
+                <span class="text-[9px] opacity-60">{method.description}</span>
+              </button>
+            {/each}
+          </div>
+
+          {#if authMethod !== 'none'}
+            <input
+              bind:value={secret}
+              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+              placeholder={authMethod === 'password'
+                ? 'Password / key'
+                : 'Shared secret / policy token'}
+            />
+          {:else}
+            <p class="flex gap-2 text-[10px] leading-snug text-warning">
+              <i class="ph-bold i-icon ph-warning"></i>
+              {$_(
+                'Without a password this is a visual effect only: the text stays readable inside the file.'
+              )}
+            </p>
+          {/if}
+        </section>
+
+        <section class="space-y-2">
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Policy Access')}
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <div class="text-[10px] text-base-content/50">{$_('Include users')}</div>
+              <input
+                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+                placeholder={$_('email1, email2')}
+                bind:value={contentIncludeUsers}
+              />
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] text-base-content/50">{$_('Exclude users')}</div>
+              <input
+                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+                placeholder={$_('email1, email2')}
+                bind:value={contentExcludeUsers}
+              />
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] text-base-content/50">{$_('Include groups')}</div>
+              <input
+                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+                placeholder={$_('groupA, groupB')}
+                bind:value={contentIncludeGroups}
+              />
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] text-base-content/50">{$_('Exclude groups')}</div>
+              <input
+                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+                placeholder={$_('groupA, groupB')}
+                bind:value={contentExcludeGroups}
+              />
+            </div>
+          </div>
+          <div class="text-[9px] text-[var(--muted)]">
+            {$_('Leave empty to allow everyone. Exclusions take priority over inclusions.')}
+          </div>
+        </section>
+
+        {#if errorMessage}
+          <div
+            class="text-[10px] text-red-300 bg-red-500/12 border border-red-500/30 rounded px-2 py-1"
+          >
+            {errorMessage}
+          </div>
         {/if}
-      </section>
+
+        {#if infoMessage}
+          <div
+            class="text-[10px] text-[var(--accent-text)] bg-primary/12 border border-primary/30 rounded px-2 py-1"
+          >
+            {infoMessage}
+          </div>
+        {/if}
+
+        <section class="space-y-2">
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Active Protection Policies')}
+          </label>
+          {#if activePolicies.length === 0}
+            <div
+              class="text-[10px] text-base-content/45 bg-base-content/6 border border-base-content/10 rounded px-2 py-1"
+            >
+              {$_('No secured segments in current document.')}
+            </div>
+          {:else}
+            <div class="space-y-1 max-h-34 overflow-y-auto custom-scrollbar">
+              {#each activePolicies as policy}
+                <div
+                  class="text-[10px] bg-base-content/6 border border-base-content/10 rounded px-2 py-1 flex items-center justify-between gap-2"
+                >
+                  <span class="truncate">{policy.preview || '[secured]'}</span>
+                  <span class="opacity-70 whitespace-nowrap">
+                    {policy.shieldMethod}/{policy.securityMethod}
+                  </span>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
       {:else}
         <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">{$_('Owner & Exemptions')}</label>
+          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
+            {$_('Owner & Exemptions')}
+          </label>
           <input
             bind:value={docOwnerEmail}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
             placeholder={$_('owner@email.com')}
           />
           <input
             bind:value={docOwnerUsers}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
             placeholder={$_('Owner users (emails or ids)')}
           />
           <input
             bind:value={docOwnerGroups}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
             placeholder={$_('Owner groups (comma-separated)')}
           />
           <input
             bind:value={docExemptUsers}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
             placeholder={$_('Exempt users (comma-separated emails)')}
           />
         </section>
 
         <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter">{$_('Ephemeral Documents')}</label>
+          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
+            {$_('Ephemeral Documents')}
+          </label>
           <label class="flex items-center gap-2 text-[10px]">
             <input type="checkbox" bind:checked={ephemeralEnabled} />
             {$_('Enable auto-deletion rules')}
@@ -733,7 +820,7 @@
           <div class="grid grid-cols-2 gap-2">
             <select
               bind:value={ephemeralMode}
-              class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
             >
               <option value="absolute">{$_('Absolute deadline')}</option>
               <option value="afterCreated">{$_('After creation')}</option>
@@ -744,7 +831,7 @@
               <input
                 type="datetime-local"
                 bind:value={ephemeralDeadline}
-                class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+                class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
               />
             {:else}
               <div class="flex gap-1">
@@ -752,11 +839,11 @@
                   type="number"
                   min="1"
                   bind:value={ephemeralDurationValue}
-                  class="w-16 bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+                  class="w-16 bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
                 />
                 <select
                   bind:value={ephemeralDurationUnit}
-                  class="flex-1 bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+                  class="flex-1 bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
                 >
                   <option value="minute">{$_('Minutes')}</option>
                   <option value="hour">{$_('Hours')}</option>
@@ -773,56 +860,58 @@
               type="number"
               min="1"
               bind:value={ephemeralMaxReads}
-              class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
               placeholder={$_('Max reads')}
             />
             <input
               type="number"
               min="1"
               bind:value={ephemeralMaxWrites}
-              class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
               placeholder={$_('Max writes')}
             />
           </div>
           <input
             bind:value={ephemeralExemptUsers}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
             placeholder={$_('Exempt users for this rule')}
           />
           <label class="flex items-center gap-2 text-[10px]">
             <input type="checkbox" bind:checked={ephemeralDeleteForOwner} />
             {$_('Delete for owner too')}
           </label>
-          <label class="flex items-center gap-2 text-[10px]">
-            <input type="checkbox" bind:checked={ephemeralDeleteOnExpire} />
-            {$_('Delete file on expiration')}
-          </label>
-          <div class="text-[9px] text-[#888] bg-base-200 border border-[#2d3342] rounded px-2 py-1">
-            {$_('Expired documents are deleted on open; audit metadata is kept without content.')}
+          <div
+            class="text-[9px] text-[var(--muted)] bg-base-200 border border-[#2d3342] rounded px-2 py-1"
+          >
+            {$_('Expired documents can no longer be opened. The file itself is not deleted.')}
           </div>
         </section>
 
         <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter">{$_('Access Controls')}</label>
+          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
+            {$_('Access Controls')}
+          </label>
           <div class="grid grid-cols-2 gap-2">
             <input
               bind:value={docReaders}
-              class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
               placeholder={$_('Readers (emails)')}
             />
             <input
               bind:value={docWriters}
-              class="bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
               placeholder={$_('Writers (emails)')}
             />
           </div>
         </section>
 
         <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[#888] tracking-tighter">{$_('Authentication')}</label>
+          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
+            {$_('Authentication')}
+          </label>
           <select
             bind:value={docAuthMethod}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
           >
             <option value="none">{$_('None')}</option>
             <option value="password">{$_('Password')}</option>
@@ -831,7 +920,7 @@
           </select>
           <input
             bind:value={docPasswordHint}
-            class="w-full bg-base-100 border border-[#3e3e3e] rounded-sm px-2 py-1 text-[11px]"
+            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
             placeholder={$_('Password hint / policy label')}
           />
           <label class="flex items-center gap-2 text-[10px] opacity-40 cursor-not-allowed">
@@ -845,7 +934,7 @@
     <footer class="p-3 bg-base-300/55 border-t border-base-content/10 space-y-2">
       {#if activeTab === 'content'}
         <button
-          class="w-full py-2 bg-primary hover:bg-[#1473e6] text-base-content text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
+          class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
           onclick={applyPolicyToSelection}
         >
           {$_('Apply To Selection Scope')}
@@ -867,7 +956,7 @@
         {/if}
       {:else}
         <button
-          class="w-full py-2 bg-primary hover:bg-[#1473e6] text-base-content text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
+          class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
           onclick={applyDocumentSecurity}
         >
           {$_('Apply Document Security')}
@@ -876,6 +965,7 @@
     </footer>
   </div>
 </DetachedPanel>
+
 <style lang="postcss">
   .custom-scrollbar::-webkit-scrollbar {
     width: 4px;

@@ -54,10 +54,13 @@ export function buildNativeMenu(
   return { template, actions }
 }
 
-/** The same entries for the in-app menu: separators become group breaks. */
+/**
+ * The same entries for the in-app menu: separators become group breaks. Groups
+ * start at 1: the menu draws group 0 as a bar of icons, without the labels.
+ */
 export function buildWebMenu(entries: readonly NodeviewMenuEntry[]): WebMenuItem[] {
   const items: WebMenuItem[] = []
-  let group = 0
+  let group = 1
   let breakPending = false
   for (const entry of entries) {
     if (isSeparator(entry)) {

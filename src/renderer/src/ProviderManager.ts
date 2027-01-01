@@ -3,6 +3,11 @@ import { HocuspocusProvider } from '@hocuspocus/provider'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { resolveApiBaseUrl } from './lib/api/shared/baseUrl'
 
+// The editor is not created until the token request settles. Without a bound, a
+// server that is down or unreachable held every document, local ones included,
+// for as long as the system takes to give up on a connection.
+const TOKEN_REQUEST_TIMEOUT_MS = 3000
+
 export interface CollabShareInfo {
   shareId?: string
   docUuid?: string
@@ -21,6 +26,8 @@ export interface CollabConfig {
   token?: string
   wsUrl?: string
   share?: CollabShareInfo
+  /** The session is known and nobody is signed in. Leave out while it is unknown. */
+  signedOut?: boolean
 }
 
 type CollabTokenResponse = {
@@ -103,6 +110,11 @@ export class ProviderManager {
     if (cachedToken) {
       this.clearCachedToken()
     }
+    // Nobody is signed in and the document is not shared, so there is no room to
+    // join. Asking anyway held the editor for the whole timeout above whenever
+    // the server did not answer, on documents that are only on this computer.
+    if (this.config.signedOut && !accessToken && !isSharedDocument(this.config.share)) return null
+
     const payload = {
       docId: this.config.docId,
       role: this.config.role,
@@ -112,8 +124,7 @@ export class ProviderManager {
       },
       ...this.config.share
     }
-    console.log('[collab provider] fetchToken', { payload, "conf": this.config })
-
+    console.log('[collab provider] fetchToken', { payload, conf: this.config })
 
     try {
       const res = await fetch(`${apiBase}/api/collab/token`, {
@@ -122,10 +133,13 @@ export class ProviderManager {
           'Content-Type': 'application/json',
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS)
       })
       if (!res.ok) {
-        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', { res })
+        console.error(`${apiBase}/api/collab/token`, '[collab provider] token failed; error', {
+          res
+        })
 
         return null
       }
@@ -194,6 +208,13 @@ function getAccessToken(): string | null {
   } catch {
     return null
   }
+}
+
+// Every document on this computer has a share context, with an empty id. A shared
+// one has an id, or lies in a folder for shared files when it is opened again.
+function isSharedDocument(share?: CollabShareInfo): boolean {
+  if (!share) return false
+  return Boolean(share.shareId) || /(^|[\\/])(shared|share-cache)[\\/]/.test(share.path || '')
 }
 
 function isJwtExpired(token: string, skewSeconds = 30): boolean {

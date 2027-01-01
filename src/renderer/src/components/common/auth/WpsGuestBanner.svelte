@@ -35,7 +35,7 @@
 </script>
 
 <div class="wps-guest-banner" role="status">
-  <i class="ph-bold ph-warning-circle text-[15px]" style="color: #d9a300"></i>
+  <i class="ph-bold ph-warning-circle wps-guest-icon text-[15px]"></i>
   <span>
     {$_('You are currently in guest mode. Sign in to activate more features and services.')}
   </span>

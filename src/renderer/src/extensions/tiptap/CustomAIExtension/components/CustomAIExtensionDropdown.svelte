@@ -42,27 +42,33 @@
 
 <div
   bind:this={container}
-  class="fixed w-80 flex flex-col bg-base-100 backdrop-blur-2xl border border-white/10 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden font-sans select-none"
+  class="fixed w-80 flex flex-col bg-base-100 backdrop-blur-2xl border border-[var(--line)] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden font-sans select-none"
   style:left="{position?.x ?? 0}px"
   style:top="{position?.y ?? 0}px"
   style:visibility={position?.x ? 'visible' : 'hidden'}
   transition:fade={{ duration: 100 }}
 >
-  <div class="px-3 py-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-white/5 flex items-center justify-between">
+  <div
+    class="px-3 py-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-[var(--line)] flex items-center justify-between"
+  >
     <div class="flex items-center gap-2">
-      <div class="size-2 rounded-full bg-primary animate-pulse shadow-[0_0_8px_#0265D2]"></div>
+      <div
+        class="size-2 rounded-full bg-primary animate-pulse shadow-[0_0_8px_var(--accent)]"
+      ></div>
       <span class="text-[9px] font-black uppercase tracking-[0.15em] text-base-content/40">
         {$_('AI Suggestions')}
       </span>
     </div>
-    <span class="text-[8px] font-mono text-base-content/20">{$_('CTRL + SPACE')}</span>
+    <span class="text-[8px] font-mono text-[var(--muted)]">{$_('CTRL + SPACE')}</span>
   </div>
 
   <div class="max-h-64 overflow-y-auto no-scrollbar p-1.5">
     {#each items as item, i}
       <button
         class="w-full flex flex-col px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-150 group text-left
-               {i === activeIndex ? 'bg-primary' : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+               {i === activeIndex
+          ? 'bg-primary'
+          : 'hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
         onmousedown={(e) => {
           e.preventDefault()
           selectItem(item)
@@ -82,7 +88,7 @@
               <span
                 class="text-[10px] leading-tight {i === activeIndex
                   ? 'text-base-content/70'
-                  : 'text-base-content/30'}"
+                  : 'text-[var(--muted)]'}"
               >
                 {item.description}
               </span>
@@ -103,7 +109,7 @@
           <div class="mt-2 flex gap-1.5" transition:slide>
             {#each item.params as param}
               <span
-                class="px-1.5 py-0.5 rounded-sm bg-black/30 border border-white/10 text-[8px] font-mono text-base-content/60"
+                class="px-1.5 py-0.5 rounded-sm bg-black/30 border border-[var(--line)] text-[8px] font-mono text-base-content/60"
               >
                 {param}
               </span>
@@ -113,19 +119,21 @@
       </button>
     {:else}
       <div class="p-4 text-center">
-        <span class="text-[11px] text-base-content/20 italic font-medium">
+        <span class="text-[11px] text-[var(--muted)] italic font-medium">
           {$_('No commands found...')}
         </span>
       </div>
     {/each}
   </div>
 
-  <div class="px-3 py-2 bg-black/40 border-t border-white/5 flex items-center justify-between">
+  <div
+    class="px-3 py-2 bg-black/40 border-t border-[var(--line)] flex items-center justify-between"
+  >
     <div class="flex items-center gap-1.5">
-      <i class="ph-light ph-keyboard text-[12px] text-base-content/20"></i>
-      <span class="text-[9px] font-bold text-base-content/40 uppercase tracking-tighter"
-        >{$_('Navigate with arrows')}</span
-      >
+      <i class="ph-light ph-keyboard text-[12px] text-[var(--muted)]"></i>
+      <span class="text-[9px] font-bold text-base-content/40 uppercase tracking-tighter">
+        {$_('Navigate with arrows')}
+      </span>
     </div>
     <i class="ph-bold ph-sparkle text-primary text-[11px]"></i>
   </div>

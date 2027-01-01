@@ -34,6 +34,8 @@
  * the stub bridge runs the same code for the web build.
  */
 
+import type { TextMatcher } from '../../renderer/src/shared/textMatch'
+
 /** Character flags in a {@link TextModel}. */
 export const CHAR_SYNTHETIC = 1 // line break or object placeholder, not text in the source
 export const CHAR_PROTECTED = 2 // inside a node the user cannot type into
@@ -495,27 +497,21 @@ export type FindOptions = {
  */
 export function findInTextModel(
   model: TextModel,
-  matcher: RegExp,
+  matcher: TextMatcher,
   options: FindOptions = {}
 ): { matches: TextMatch[]; truncated: boolean } {
   const limit = options.limit ?? Infinity
   const matches: TextMatch[] = []
-  const pattern = matcher.global ? matcher : new RegExp(matcher.source, matcher.flags + 'g')
   const lines = model.text.split('\n')
   let lineOffset = 0
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const lineText = lines[lineIndex]
-    pattern.lastIndex = 0
-    let found: RegExpExecArray | null
-    while ((found = pattern.exec(lineText)) !== null) {
-      const matched = found[0] || ''
-      if (matched.length === 0) {
-        pattern.lastIndex += 1
-        continue
-      }
-      const start = lineOffset + found.index
-      const end = start + matched.length
+    for (const found of matcher(lineText)) {
+      const matched = lineText.slice(found.start, found.end)
+      if (!matched) continue
+      const start = lineOffset + found.start
+      const end = lineOffset + found.end
       // Without the `u` flag, `.` can match half of a character outside the
       // BMP. Replacing half a character would corrupt it: not a match.
       if (isLowSurrogate(model.text, start) || isLowSurrogate(model.text, end)) continue
@@ -531,12 +527,12 @@ export function findInTextModel(
         start,
         end,
         line: lineIndex + 1,
-        column: found.index + 1,
-        before: lineText.slice(0, found.index),
+        column: found.start + 1,
+        before: lineText.slice(0, found.start),
         match: matched,
-        after: lineText.slice(found.index + matched.length),
-        captures: found.slice(1),
-        ...(found.groups ? { groups: { ...found.groups } } : {}),
+        after: lineText.slice(found.end),
+        captures: found.captures,
+        ...(found.groups ? { groups: found.groups } : {}),
         ...(blocked ? { blocked } : {})
       })
       if (matches.length >= limit) return { matches, truncated: true }
@@ -662,7 +658,7 @@ export type ReplacePlan = {
 export function planReplace(
   filePath: string,
   raw: string,
-  matcher: RegExp,
+  matcher: TextMatcher,
   replacement: string,
   options: ReplaceOptions = {}
 ): ReplacePlan {

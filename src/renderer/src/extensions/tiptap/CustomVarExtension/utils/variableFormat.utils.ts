@@ -2,7 +2,7 @@
 // document). Only `ssf` and the pure sheet helpers are imported, so
 // tests/smoke/variable-format.test.mjs can bundle this file on its own.
 import SSF from 'ssf'
-import { toPlainNumber } from './sheetVariables.utils'
+import { plainTextValue, toPlainNumber } from './sheetVariables.utils'
 
 // `.5` and `1.` are decimals too, as Number() read them; `01.` still is not.
 const HALF_DECIMAL = /^[+-]?(?:\.\d+|(?:0|[1-9]\d*)\.)$/
@@ -39,6 +39,26 @@ export function parseIsoDate(value: unknown): Date | null {
   // A date alone is that day where the user is (Date reads it as UTC midnight).
   const date = zone ? new Date(text) : new Date(year, month - 1, day, hours, minutes, seconds)
   return isNaN(date.getTime()) ? null : date
+}
+
+/**
+ * The Excel serial number of the date and time the user reads. SSF's own
+ * conversion compares with a date of 1899 and loses the seconds that the zone's
+ * offset had then: in Africa/Lome or Europe/Madrid a date became the day before.
+ */
+function toExcelSerial(date: Date): number {
+  const shown = Date.UTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds()
+  )
+  const days = (shown - Date.UTC(1899, 11, 30)) / 86_400_000
+  // Excel counts a February 29th, 1900 that did not exist.
+  return days < 61 ? days - 1 : days
 }
 
 /** Whether an Excel format (a string or a built-in ID) shows a date or a time. */
@@ -90,7 +110,11 @@ function formatValue(value: unknown, format: string | number, options: FormatOpt
   }
 
   try {
-    // SSF formats numbers and Date objects alike.
+    if (processingValue instanceof Date) {
+      // Under General, SSF shows a Date with format 14 but a serial as a number.
+      const dateFormat = /^general$/i.test(String(format)) ? 14 : format
+      return SSF.format(dateFormat, toExcelSerial(processingValue))
+    }
     return SSF.format(format, processingValue as number)
   } catch (e) {
     console.error('formatValue error', e)
@@ -114,6 +138,18 @@ export function formatVariableValue(
   now: () => Date = () => new Date()
 ): unknown {
   return formatValue(value, format, { autoUpdate, now })
+}
+
+/**
+ * What a text variable shows, in its chip as in an exported file: plain text as
+ * typed, since the formula engine's `value` of '01234' is 1234, else that
+ * value; then its format.
+ */
+export function formatTextVariable(
+  raw: { type?: unknown; value?: unknown; format?: string | number } | null | undefined,
+  value: unknown
+): unknown {
+  return formatVariableValue(plainTextValue(raw) ?? value, raw?.format ?? '')
 }
 
 /**

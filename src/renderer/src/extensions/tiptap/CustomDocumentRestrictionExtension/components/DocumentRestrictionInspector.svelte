@@ -17,6 +17,7 @@
   import { DocumentConfiguration } from '../../../../models/DocumentInfo'
   import { untrack } from 'svelte'
   import { defaultStats, nodeCounts } from '../stores/restriction.store'
+  import { maximumOf } from '../CustomDocumentRestrictionExtension'
   import UpgradeNotice from '../../../../components/common/upgrade/UpgradeNotice.svelte'
   import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
 
@@ -33,7 +34,7 @@
 
   // 2. Derive the current active ID from the translation path
   // If no translation is active, fallback to the active document editor's ID
-  let currentActiveId  = $derived.by(() => {
+  let currentActiveId = $derived.by(() => {
     if ($activeTranslation) return $activeTranslation.path
 
     // const activeDoc = _$_documentEditorsList.getActiveSync()
@@ -54,7 +55,14 @@
   let isActiveView = $derived(currentActiveId === editorId)
 
   // 2. Only compute stats if we are the active tab (saves performance)
-  let counts = $derived(isActiveView ? $nodeCounts[editorId] || defaultStats : null)
+  // The text of a document is known by its file, the document by its own ID.
+  let counts = $derived(
+    isActiveView
+      ? $nodeCounts[editorId] ||
+          $nodeCounts[$activeDocStore?.document?.getMainFilePath?.()] ||
+          defaultStats
+      : null
+  )
   // let rules = $derived(isActiveView ? loadDocumentRestrictionRules(editorId) : null)
 
   // 2. Derive Rules directly from the Store (Fastest - Memory only)
@@ -77,7 +85,7 @@
     documentRestrictionRulesTypes.filter((t) => {
       const rule = rules?.[t.key]
       if (!rule) return false
-      return rule.min > 0 || (rule.max !== Infinity && rule.max !== null)
+      return rule.min > 0 || maximumOf(rule) !== null
     })
   )
 
@@ -87,16 +95,18 @@
 
   // Update this function to return valid UnoCSS classes and expected labels
   function getStatus(key: string, count: number) {
-    if (!rules || !rules[key]) return { color: 'text-zinc-500', icon: 'ph-circle', label: 'Valid' }
+    if (!rules || !rules[key])
+      return { color: 'text-[var(--muted)]', icon: 'ph-circle', label: 'Valid' }
     const rule = rules[key]
+    const max = maximumOf(rule)
 
-    if ((rule.max && count > rule.max) || (rule.min && count < rule.min))
+    if ((max !== null && count > max) || (rule.min && count < rule.min))
       return { color: 'text-red-500', icon: 'ph-warning-octagon', label: 'Invalid' }
 
-    if (rule.max && count >= rule.max * 0.9)
+    if (max !== null && count >= max * 0.9)
       return { color: 'text-amber-500', icon: 'ph-warning', label: 'Near Limit' }
 
-    return { color: 'text-emerald-500', icon: 'ph-check-circle', label: 'Valid' }
+    return { color: 'text-[var(--accent-text)]', icon: 'ph-check-circle', label: 'Valid' }
   }
 
   // 3. Effect: When the active editor changes, reload the specific limits for that doc
@@ -294,7 +304,9 @@
 
 <UpgradeNotice
   title={$_('Restriction Integrity')}
-  message={$_('In the free plan, restrictions can be bypassed by anyone with edit access. Upgrade to enforce tamper‑proof rules and locked, secured documents.')}
+  message={$_(
+    'In the free plan, restrictions can be bypassed by anyone with edit access. Upgrade to enforce tamper‑proof rules and locked, secured documents.'
+  )}
   highlight="corporate"
   compact={true}
 />
@@ -306,21 +318,31 @@
   <InfoPopover title={$_('What are document restrictions?')} maxWidth={420}>
     <div>
       <div class="font-700 text-base-content/85">
-        {$_('Restrictions are guardrails that keep a document within specific bounds (size, elements, complexity).')}
+        {$_(
+          'Restrictions are guardrails that keep a document within specific bounds (size, elements, complexity).'
+        )}
       </div>
       <ul>
         <li>{$_('They help enforce standards for teams and ensure performance stays smooth.')}</li>
-        <li>{$_('They also prevent accidental “scope creep” in templates and regulated documents.')}</li>
+        <li>
+          {$_('They also prevent accidental “scope creep” in templates and regulated documents.')}
+        </li>
       </ul>
       <div class="mt-2 font-700 text-base-content/85">{$_('Examples')}</div>
       <ul>
         <li>{$_('A classroom template: max 2 pages, max 3 images, max 1 table.')}</li>
         <li>{$_('A pitch deck: max 15 slides, max 10 charts, block external links.')}</li>
-        <li>{$_('A compliance doc: require at least 1 signature block and a minimum word count.')}</li>
+        <li>
+          {$_('A compliance doc: require at least 1 signature block and a minimum word count.')}
+        </li>
       </ul>
       <div class="mt-2 font-700 text-base-content/85">{$_('How to use this pane')}</div>
       <ul>
-        <li>{$_('Set max/min values, then watch the live summary to see where you are relative to the limits.')}</li>
+        <li>
+          {$_(
+            'Set max/min values, then watch the live summary to see where you are relative to the limits.'
+          )}
+        </li>
         <li>{$_('Use “Near limit” as an early warning before a document becomes invalid.')}</li>
       </ul>
     </div>
@@ -328,71 +350,80 @@
 </div>
 
 {#if $activeDocStore}
-  <div class="p-2 mb-2 bg-base-content/6 rd-lg border border-white/5 mx-2 mt-2">
-    <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/5">
-      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40"
-        >{$_('Live Document Summary')}</span
-      >
+  <div class="p-2 mb-2 bg-base-content/6 rd-lg border border-[var(--line)] mx-2 mt-2">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-[var(--line)]">
+      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40">
+        {$_('Live Document Summary')}
+      </span>
       <div class="flex gap-1">
         <span
-          class="px-1.5 py-0.5 rd bg-emerald-500/10 text-emerald-500 text-[8px] font-bold uppercase"
-          >{$_('Live')}</span
+          class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[8px] font-bold uppercase"
         >
+          {$_('Live')}
+        </span>
       </div>
-      <!-- <span class="px-1.5 py-0.5 rd bg-blue-500/10 text-blue-400 text-[9px] font-mono uppercase"
+      <!-- <span class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[9px] font-mono uppercase"
         >Syncing</span
       > -->
     </div>
 
     <div class="grid grid-cols-2 gap-4 mb-3">
-      <div class="flex flex-col border-l-2 border-blue-500/30 pl-2">
+      <div class="flex flex-col border-l-2 border-primary/30 pl-2">
         <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
           {statsMap.words || 0}
         </span>
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">{$_('Total Words')}</span>
+        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest font-600">
+          {$_('Total Words')}
+        </span>
       </div>
       <div class="flex flex-col border-l-2 border-purple-500/30 pl-2">
         <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
           {statsMap.characters || 0}
         </span>
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest font-600">{$_('Characters')}</span>
+        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest font-600">
+          {$_('Characters')}
+        </span>
       </div>
     </div>
 
     {#if activeRestrictions.length > 0}
-      <div class="flex flex-wrap gap-1.5 pt-2 border-t border-white/5">
+      <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--line)]">
         {#each activeRestrictions as t}
           {@const currentVal = statsMap[t.key] || 0}
           {@const status = getStatus(t.key, currentVal)}
 
           <div
-            class="flex items-center gap-1.5 px-2 py-1 rd-md bg-base-content/8 border border-white/5 transition-colors"
-            title="{t.label}: {currentVal} / {rules[t.key].max}"
+            class="flex items-center gap-1.5 px-2 py-1 rd-md bg-base-content/8 border border-[var(--line)] transition-colors"
+            title="{$_(t.label)}: {currentVal} / {maximumOf(rules[t.key]) ?? '∞'}"
           >
             <span class="text-[10px] opacity-50 {status.color}">{@html t.icon}</span>
             <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
-            <div class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"></div>
-            <span class="text-[8px] font-bold text-base-content/40 uppercase">{t.label.split(' ')[0]}</span>
+            <div
+              class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"
+            ></div>
+            <span class="text-[8px] font-bold text-base-content/40 uppercase">
+              {$_(t.label)}
+            </span>
           </div>
         {/each}
       </div>
     {:else}
       <div class="text-center py-1">
-        <span class="text-[8px] text-base-content/20 uppercase tracking-widest italic"
-          >{$_('No active restrictions set')}</span
-        >
+        <span class="text-[8px] text-[var(--muted)] uppercase tracking-widest italic">
+          {$_('No active restrictions set')}
+        </span>
       </div>
     {/if}
   </div>
 {/if}
 
 <!-- {#if $activeDocStore}
-  <div class="p-2 mb-2 bg-zinc-900/50 rd-lg border border-white/5 mx-2 mt-2">
-    <div class="flex items-center justify-between mb-2 pb-2 border-b border-white/5">
+  <div class="p-2 mb-2 bg-[var(--hover)] rd-lg border border-[var(--line)] mx-2 mt-2">
+    <div class="flex items-center justify-between mb-2 pb-2 border-b border-[var(--line)]">
       <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40"
         >Live Document Summary</span
       >
-      <span class="px-1.5 py-0.5 rd bg-blue-500/10 text-blue-400 text-[9px] font-mono uppercase"
+      <span class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[9px] font-mono uppercase"
         >Syncing</span
       >
     </div>
@@ -402,13 +433,13 @@
         <span class="text-[18px] font-mono font-bold text-base-content leading-tight"
           >{statsMap.words || 0}</span
         >
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest">Total Words</span>
+        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest">Total Words</span>
       </div>
       <div class="flex flex-col">
         <span class="text-[18px] font-mono font-bold text-base-content leading-tight"
           >{statsMap.characters || 0}</span
         >
-        <span class="text-[8px] uppercase text-base-content/30 tracking-widest">Characters</span>
+        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest">Characters</span>
       </div>
     </div>
   </div>
@@ -421,19 +452,21 @@
       {@const status = getStatus(t.key, currentVal)}
 
       <div
-        class="bg-base-200 border border-white/5 flex flex-col select-none group mb-1 rd-md overflow-hidden"
+        class="bg-base-200 border border-[var(--line)] flex flex-col select-none group mb-1 rd-md overflow-hidden"
       >
         <div
-          class="flex items-center justify-between px-2 py-1.5 bg-base-content/4 border-b border-white/5"
+          class="flex items-center justify-between px-2 py-1.5 bg-base-content/4 border-b border-[var(--line)]"
         >
           <span
             class="text-base-content/80 text-[10px] font-bold uppercase tracking-widest flex items-center gap-2"
           >
-            <span class="opacity-70 text-blue-500">{@html t.icon}</span>
-            {t.label}
+            <span class="opacity-70 text-[var(--accent-text)]">{@html t.icon}</span>
+            {$_(t.label)}
           </span>
 
-          <div class="flex items-center gap-2 px-1.5 py-0.5 rd bg-base-content/10 border border-white/5">
+          <div
+            class="flex items-center gap-2 px-1.5 py-0.5 rd bg-base-content/10 border border-[var(--line)]"
+          >
             <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
             <i class="ph-bold {status.icon} text-[8px] {status.color}"></i>
           </div>
@@ -442,21 +475,25 @@
         <div class="p-2 flex flex-col gap-2">
           <div class="grid grid-cols-2 gap-2">
             <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-zinc-500 uppercase font-bold">{$_('Min Requirement')}</span>
+              <span class="text-[8px] text-[var(--muted)] uppercase font-bold">
+                {$_('Min Requirement')}
+              </span>
               <input
                 type="number"
-                class="bg-base-content/10 border border-white/10 rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-blue-500/50 transition-all font-mono"
+                class="bg-base-content/10 border border-[var(--line)] rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-primary/50 transition-all font-mono"
                 value={limits[t.key]?.min}
                 on:input={(e) => updateLimit(t.key, 'min', e.currentTarget.value)}
               />
             </div>
 
             <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-zinc-500 uppercase font-bold">{$_('Max Threshold')}</span>
+              <span class="text-[8px] text-[var(--muted)] uppercase font-bold">
+                {$_('Max Threshold')}
+              </span>
               <input
                 type="number"
-                class="bg-base-content/10 border border-white/10 rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-blue-500/50 transition-all font-mono"
-                value={isFinite(limits[t.key]?.max) ? limits[t.key].max : ''}
+                class="bg-base-content/10 border border-[var(--line)] rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-primary/50 transition-all font-mono"
+                value={maximumOf(limits[t.key]) ?? ''}
                 placeholder={$_('∞')}
                 on:input={(e) => updateLimit(t.key, 'max', e.currentTarget.value)}
               />
@@ -477,10 +514,8 @@
           </div>
 
           <div class="flex items-center justify-between">
-            <span class="text-[8px] text-zinc-600 font-mono tracking-tighter">
-              TARGET: {rules?.[t.key]?.min || 0} — {isFinite(rules?.[t.key]?.max)
-                ? rules[t.key].max
-                : '∞'}
+            <span class="text-[8px] text-[var(--muted)] font-mono tracking-tighter">
+              TARGET: {rules?.[t.key]?.min || 0} — {maximumOf(rules?.[t.key]) ?? '∞'}
             </span>
 
             {#if status.label !== 'Valid'}

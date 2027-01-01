@@ -162,6 +162,9 @@ export function buildAssetResponse(
     'x-content-type-options': 'nosniff'
   }
   if (policy === 'document') {
+    // A document's files change on disk under the same URL: a kept copy would
+    // show the old content.
+    headers['cache-control'] = 'no-store'
     // Every document's extracted assets share this one origin, and the scheme
     // is registered as CSP-bypassing, so an HTML asset served here used to run
     // as a first-class origin with no policy of its own -- same-origin with

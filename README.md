@@ -1,10 +1,52 @@
-# Dynadoc
+<p align="center">
+  <a href="https://dynadoc.dashmake.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="resources/img/brand/dynadoc-logo-on-dark.png">
+      <img src="resources/img/brand/dynadoc-logo.png" alt="Dynadoc logo" width="280">
+    </picture>
+  </a>
+</p>
 
-Dynadoc is a document editor built around a single container format. One
-document holds rich text, spreadsheets, slides, a design canvas and embedded
-files, together with the metadata and variables that bind them. Two file types
-exist: `.xddoc` for ordinary documents and `.sddoc` for sealed documents, which
-are encrypted and carry per-recipient access.
+# Dynadoc: open-source document editor and office suite
+
+**Dynadoc is a document editor that keeps rich text, spreadsheets, slides,
+forms and a design canvas in one document.** It runs as a desktop app for
+Windows, macOS and Linux and as a web app, and its client is free software
+under the GPLv3.
+
+[Website](https://dynadoc.dashmake.com) ·
+[Getting started](#getting-started) ·
+[Contributing](CONTRIBUTING.md) ·
+[Discussions](https://github.com/dynadoc/dynadoc/discussions)
+
+![Dynadoc document editor with a formatted text document open](docs/images/dynadoc-document-editor.png)
+
+## Features
+
+- **Word processing**: paginated or continuous pages, styles, headers and
+  footers, footnotes, comments and tracked changes.
+- **Spreadsheets**: formulas, formatting, sorting and filtering, as a document
+  of their own or inside a text document.
+- **Presentations**: slides with layouts, themes, speaker notes and a
+  presenter view.
+- **Design canvas and forms**: draw, and build forms, next to the text they
+  belong to.
+- **Variables**: define a value once and reuse it across the document.
+- **File formats**: open `.xddoc`, `.xlsx`, `.pptx` and `.pdf`, and export to
+  PDF. `.docx` needs a converter that is not in this repository.
+- **Sealed documents**: `.sddoc` files are encrypted, with access per
+  recipient. This needs a Dynadoc account.
+
+|                                                                        |                                                                                      |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ![Dynadoc home screen with recent files](docs/images/dynadoc-home.png) | ![Dynadoc spreadsheet editor in the dark theme](docs/images/dynadoc-spreadsheet.png) |
+
+There are no ready-made installers yet: see [Build](#build) to make one.
+
+## About this repository
+
+Two file types exist: `.xddoc` for ordinary documents and `.sddoc` for sealed
+documents.
 
 This repository contains the **client**: an Electron desktop application and a
 web build, both written in Svelte 5 and TypeScript, plus Capacitor scaffolding
