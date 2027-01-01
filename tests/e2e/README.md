@@ -124,11 +124,22 @@ and runs never write baselines on their own (`updateSnapshots: 'none'`).
 Dynamic areas (connection status, drive statistics, the caret) are masked or
 hidden, and a diff under 1% of the pixels passes.
 
-No baselines are committed yet. To create or update them:
+The baselines are in `__screenshots__/visual.spec.ts/`. `slide.png` is not
+there yet: an empty bullet list on a slide is drawn with two bullets, and a
+baseline must not record a bug as the expected image. The slide test skips
+until that is fixed and its image is made.
 
-- in CI: run the **E2E web** workflow by hand with `update_snapshots` checked,
-  download the `e2e-web-screenshots-*` artifact and commit its files under
-  `tests/e2e/__screenshots__/`;
+Make them again, in the same pull request as the change, when:
+
+- a captured view changes on purpose: commit only the images it changes;
+- `@playwright/test` is bumped: the image in `e2e.yml` changes with it, and so
+  can the browser and the fonts. Regenerate every image.
+
+To create or update them:
+
+- in CI: run the **E2E web** workflow by hand on your branch with
+  `update_snapshots` checked, download the `e2e-web-screenshots-*` artifact and
+  commit its files under `tests/e2e/__screenshots__/`;
 - locally, inside the same image:
 
   ```sh
@@ -140,7 +151,8 @@ No baselines are committed yet. To create or update them:
   This installs the container's `node_modules` into your checkout; run
   `npm ci` again afterwards if your machine is not Linux x64.
 
-Review the images before committing them.
+Review the images before committing them: the right view, fully loaded, no
+dialog over it, the dynamic areas masked, and no known bug on screen.
 
 ## CI
 
