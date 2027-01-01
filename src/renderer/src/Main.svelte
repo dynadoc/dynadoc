@@ -9,7 +9,6 @@
   // import './assets/js/vendor/tailwindcss.js'
   import './assets/css/vendor/themes.css'
   import { _, locale as svelteLocale } from 'svelte-i18n'
-  import './utils/canvasPresentationBridge'
 
   import {
     _$_leftSidebarVisible,
@@ -126,7 +125,7 @@
   import TabList from './components/app/navigation/TabList.svelte'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
   import { DocumentModel } from './models/Document'
-  import PresenterWindowModal from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindowModal.svelte'
+  import ShowRoot from './extensions/tiptap/CustomPresentationExtension/components/ShowRoot.svelte'
   import { meetingStore } from './extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import MeetingWindowWidget from './components/sideBar/secondarySideBar/components/MeetingWindowWidget.svelte'
   import SplitPane from './components/common/layout/splitPane/SplitPane.svelte'
@@ -134,6 +133,10 @@
   import AlertModal from './components/common/modal/AlertModal.svelte'
   import StepUpModal from './components/common/modal/StepUpModal.svelte'
   import SealOptionsModal from './components/common/modal/SealOptionsModal.svelte'
+  import { _$_listDialog } from './stores/listDialog.store'
+  import { _$_edgeDialog } from './stores/headersFooters.store'
+  import { _$_pageNumberDialog } from './stores/pageNumbers.store'
+  import { _$_tableDialog } from './stores/tableDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
   import ShareManagerModal from './components/common/modal/ShareManagerModal.svelte'
@@ -1304,10 +1307,10 @@
 
   <!-- {/if} -->
 
-  <!-- Presentation presenter view window -->
+  <!-- The slide show: presenter view -->
   <!-- {#if !_isMobileScreen} -->
   <div id="presenter-view-window" class="">
-    <PresenterWindowModal />
+    <ShowRoot />
   </div>
 
   <!-- Global meeting window -->
@@ -1348,6 +1351,26 @@
 />
 <UpgradePlanModal />
 <TextInputModal />
+{#if $_$_edgeDialog}
+  {#await import('./components/common/actions/formatting/headerFooter/HeaderFooterDialog.svelte') then { default: HeaderFooterDialog }}
+    <HeaderFooterDialog />
+  {/await}
+{/if}
+{#if $_$_pageNumberDialog}
+  {#await import('./components/common/actions/formatting/pageNumber/PageNumberDialog.svelte') then { default: PageNumberDialog }}
+    <PageNumberDialog {...$_$_pageNumberDialog} />
+  {/await}
+{/if}
+{#if $_$_tableDialog}
+  {#await import('./components/common/actions/formatting/table/TableDialog.svelte') then { default: TableDialog }}
+    <TableDialog />
+  {/await}
+{/if}
+{#if $_$_listDialog}
+  {#await import('./components/common/actions/formatting/list/ListDialog.svelte') then { default: ListDialog }}
+    <ListDialog view={$_$_listDialog} />
+  {/await}
+{/if}
 <ConfirmModal />
 <AlertModal />
 <StepUpModal />

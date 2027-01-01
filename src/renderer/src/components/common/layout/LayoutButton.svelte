@@ -48,12 +48,12 @@
 "
   >
     {#if __direction == Layout.DIRECTION.HORIZONTAL}
-      <LayoutRow {__disabled} {__label} {__icon}>
+      <LayoutRow {__disabled} {__label}>
         <svelte:fragment slot="icon">{@html __icon}</svelte:fragment>
         <svelte:fragment slot="label">{@html __label}</svelte:fragment>
       </LayoutRow>
     {:else if __direction == Layout.DIRECTION.VERTICAL}
-      <LayoutColumn {__disabled} {__label} {__icon}>
+      <LayoutColumn {__disabled} {__label}>
         <svelte:fragment slot="icon">{@html __icon}</svelte:fragment>
         <svelte:fragment slot="label">{@html __label}</svelte:fragment>
       </LayoutColumn>

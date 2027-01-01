@@ -436,19 +436,21 @@ const syncPageBreakComponents = (
     mountedComponents.set(container, { instance, container, props })
   }
 
-  headers.forEach((header) => {
-    const pageBreak = header.closest<HTMLElement>('.rm-page-break')
-    const footer = pageBreak?.querySelector<HTMLElement>('.rm-page-footer')
-    const headerHeight = header?.clientHeight || 0
-    const footerHeight = footer?.clientHeight || 0
-    const container = getOrCreateContainer(header)
-
-    mountComponent(container, {
+  // Every height is read before anything is mounted: a read after a change
+  // lays out the whole document again, once for each page.
+  const heights = headers.map((header) => ({
+    header: header.clientHeight || 0,
+    footer:
+      header.closest('.rm-page-break')?.querySelector<HTMLElement>('.rm-page-footer')
+        ?.clientHeight || 0
+  }))
+  headers.forEach((header, index) => {
+    mountComponent(getOrCreateContainer(header), {
       __editor: editor,
       __pageHeight: options.pageHeight,
       __pageWidth: options.pageWidth,
-      __headerHeight: headerHeight,
-      __footerHeight: footerHeight,
+      __headerHeight: heights[index].header,
+      __footerHeight: heights[index].footer,
       __gap: options.pageGap
     })
   })
@@ -648,94 +650,6 @@ export const CustomPaginationExtension = BasePaginationPlus.extend<CustomPaginat
   addCommands() {
     return {
       ...(this.parent?.() ?? {}),
-
-      updateMargins:
-        (margins) =>
-        ({ editor, dispatch }) => {
-          editor
-            .chain()
-            .focus()
-            // .updatePageHeight(1000)
-            // .updatePageWidth(600)
-            // .updateMargins({ top: 30, bottom: 30, left: 60, right: 60 })
-            .updateHeaderContent('Document Title', 'Page {page}')
-            .updateFooterContent('Confidential', 'Page {page} of {total}')
-            .run()
-
-          return true
-
-          // 1. Update the local extension options
-          this.options.marginTop = margins.top
-          this.options.marginBottom = margins.bottom
-          this.options.marginLeft = margins.left
-          this.options.marginRight = margins.right
-
-          console.log('updateMarginsupdateMargins', { margins })
-          // 2. Optional: If the base PaginationPlus uses storage for margins, update it too
-          // editor.storage.PaginationPlus.marginTop = margins.top;
-
-          // 3. Set a flag to force recalculation in your plugin's view update
-          ;(editor.storage.PaginationPlus as any)._forceRecalc = true
-
-          // 4. Dispatch a "do-nothing" transaction to trigger the plugin's 'update' method
-          if (dispatch) {
-            try {
-              if (editor.view) editor.view.dispatch(editor.state.tr)
-            } catch (e) {
-              // ignore
-            }
-          }
-          console.log('updateMarginsupdateMargins', { margins, editor })
-
-          return true
-        },
-
-      /* updateMargins: (margins) => ({ editor, dispatch }) => {
-        // 1. Update the extension's options
-        this.options.marginTop = margins.top;
-        this.options.marginBottom = margins.bottom;
-        this.options.marginLeft = margins.left;
-        this.options.marginRight = margins.right;
-
-        // 2. IMPORTANT: Force the base plugin to acknowledge the new options
-        // Most pagination plugins store a reference to options in their internal state
-        if (editor.storage.PaginationPlus) {
-          editor.storage.PaginationPlus.marginTop = margins.top;
-          editor.storage.PaginationPlus.marginBottom = margins.bottom;
-          editor.storage.PaginationPlus.marginLeft = margins.left;
-          editor.storage.PaginationPlus.marginRight = margins.right;
-        }
-
-        // 3. Set your force flag for your custom logic
-        (editor.storage.PaginationPlus as any)._forceRecalc = true;
-
-        if (dispatch) {
-          // 4. Create a transaction and metadata
-          const tr = editor.state.tr;
-
-          // This 'meta' call is often what tells the pagination plugin to re-run
-          // its heavy calculation loop (the 'requestAnimationFrame' part)
-          tr.setMeta('PaginationPlus', {
-            type: 'recalculate',
-            margins
-          });
-
-          editor.view.dispatch(tr);
-
-          // 5. Force a DOM update for the Svelte components
-          // Sometimes the PM transaction isn't enough to trigger the View's 'update' 
-          // if the document content hasn't changed.
-          setTimeout(() => {
-            if (!editor.isDestroyed) {
-              // Manually call your internal scheduleSync
-              // You may need to expose scheduleSync or trigger it via a CustomEvent
-              editor.commands.updatePagination(true);
-            }
-          }, 10);
-        }
-
-        return true;
-      }, */
 
       enablePagination:
         (enabled: boolean) =>

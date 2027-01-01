@@ -8,10 +8,13 @@ import { CustomSurveyExtensionProps } from '../CustomSurveyExtension/utils/commo
 import { CustomDesignExtensionProps } from '../CustomDesignExtension/utils/common.utils'
 import { CustomChartExtensionProps } from '../CustomChartExtension/utils/common.utils'
 import { CustomWebviewExtensionProps } from '../CustomWebviewExtension/utils/utils'
-import { Plugin, PluginKey,NodeSelection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, NodeSelection } from '@tiptap/pm/state'
 import { ReplaceStep } from '@tiptap/pm/transform'
 import { nodeApi } from '../../../utils/shims/node'
-import { cleanupSpreadsheetVariablesForPath, cleanupTableCellVariablesForSheet } from '../CustomVarExtension/stores/variableManipulator'
+import {
+  cleanupSpreadsheetVariablesForPath,
+  cleanupTableCellVariablesForSheet
+} from '../CustomVarExtension/stores/variableManipulator'
 import { _$_wysiwygEditorsList } from '../../../stores/editor.store'
 
 export type DeleteWarningOptions = {
@@ -19,47 +22,55 @@ export type DeleteWarningOptions = {
 }
 
 function hasProtectedInRange(state: any, protectedSet: Set<string> | undefined) {
-  if (!state || !protectedSet || !(protectedSet instanceof Set)) return false;
-  
-  const { from, to } = state.selection;
-  let found = false;
-  
+  if (!state || !protectedSet || !(protectedSet instanceof Set)) return false
+
+  const { from, to } = state.selection
+  let found = false
+
   try {
     state.doc.nodesBetween(from, to, (node: any) => {
       if (node && node.type && protectedSet.has(node.type.name)) {
-        found = true;
-        return false;
+        found = true
+        return false
       }
-      return !found;
-    });
+      return !found
+    })
   } catch (error) {
-    console.warn('Error in hasProtectedInRange:', error);
+    console.warn('Error in hasProtectedInRange:', error)
   }
-  
-  return found;
+
+  return found
 }
 
-function hasProtectedAdjacent(state: any, protectedSet: Set<string> | undefined, direction: 'backspace' | 'delete') {
-  if (!state || !protectedSet || !(protectedSet instanceof Set)) return false;
-  
+function hasProtectedAdjacent(
+  state: any,
+  protectedSet: Set<string> | undefined,
+  direction: 'backspace' | 'delete'
+) {
+  if (!state || !protectedSet || !(protectedSet instanceof Set)) return false
+
   try {
-    const { $from } = state.selection;
-    const doc = state.doc;
-    const pos = $from.pos;
+    const { $from } = state.selection
+    const doc = state.doc
+    const pos = $from.pos
     const node =
       direction === 'backspace'
         ? $from.nodeBefore || doc.nodeAt(Math.max(0, pos - 1)) || doc.nodeAt(pos)
-        : $from.nodeAfter || doc.nodeAt(pos) || doc.nodeAt(pos + 1);
-    
-    if (!node || !node.type) return false;
-    return protectedSet.has(node.type.name);
+        : $from.nodeAfter || doc.nodeAt(pos) || doc.nodeAt(pos + 1)
+
+    if (!node || !node.type) return false
+    return protectedSet.has(node.type.name)
   } catch (error) {
-    console.warn('Error in hasProtectedAdjacent:', error);
-    return false;
+    console.warn('Error in hasProtectedAdjacent:', error)
+    return false
   }
 }
 
-function hasProtectedAdjacent1(state: any, protectedSet: Set<string>, direction: 'backspace' | 'delete') {
+function hasProtectedAdjacent1(
+  state: any,
+  protectedSet: Set<string>,
+  direction: 'backspace' | 'delete'
+) {
   const { $from } = state.selection
   const doc = state.doc
 
@@ -67,9 +78,10 @@ function hasProtectedAdjacent1(state: any, protectedSet: Set<string>, direction:
   const currentBlock = $from.node($from.depth)
 
   // 2. Identify the target node based on direction
-  const targetNode = direction === 'backspace'
-    ? ($from.nodeBefore || doc.resolve($from.pos - 1).nodeBefore)
-    : ($from.nodeAfter || doc.resolve($from.pos + 1).nodeAfter)
+  const targetNode =
+    direction === 'backspace'
+      ? $from.nodeBefore || doc.resolve($from.pos - 1).nodeBefore
+      : $from.nodeAfter || doc.resolve($from.pos + 1).nodeAfter
 
   // 3. Verify if that node (or its content) matches our protected set
   if (!targetNode) return false
@@ -127,110 +139,110 @@ async function deleteFileSafe(filePath?: string | null) {
 
 function collectProtectedNodes(editor: any, protectedSet: Set<string> | undefined) {
   if (!editor || !protectedSet || !(protectedSet instanceof Set)) {
-    console.warn('collectProtectedNodes: Invalid editor or protectedSet');
-    return [];
+    console.warn('collectProtectedNodes: Invalid editor or protectedSet')
+    return []
   }
-  
-  const state = editor.state;
-  if (!state || !state.selection) return [];
-  
-  const { from, to, empty } = state.selection;
-  const result: Array<{ type: string; attrs: any }> = [];
+
+  const state = editor.state
+  if (!state || !state.selection) return []
+
+  const { from, to, empty } = state.selection
+  const result: Array<{ type: string; attrs: any }> = []
 
   try {
     if (!empty) {
       state.doc.nodesBetween(from, to, (node: any) => {
         if (node && node.type && protectedSet.has(node.type.name)) {
-          result.push({ type: node.type.name, attrs: node.attrs || {} });
+          result.push({ type: node.type.name, attrs: node.attrs || {} })
         }
-      });
-      return result;
+      })
+      return result
     }
 
-    const { $from } = state.selection;
-    const before = $from.nodeBefore;
-    const after = $from.nodeAfter;
+    const { $from } = state.selection
+    const before = $from.nodeBefore
+    const after = $from.nodeAfter
     if (before && before.type && protectedSet.has(before.type.name)) {
-      result.push({ type: before.type.name, attrs: before.attrs || {} });
+      result.push({ type: before.type.name, attrs: before.attrs || {} })
     }
     if (after && after.type && protectedSet.has(after.type.name)) {
-      result.push({ type: after.type.name, attrs: after.attrs || {} });
+      result.push({ type: after.type.name, attrs: after.attrs || {} })
     }
   } catch (error) {
-    console.warn('Error in collectProtectedNodes:', error);
+    console.warn('Error in collectProtectedNodes:', error)
   }
-  
-  return result;
+
+  return result
 }
 
 async function cleanupEmbeddedAssets(editor: any, protectedSet: Set<string> | undefined) {
-  if (!editor || !protectedSet) return;
-  
-  const embedded = collectProtectedNodes(editor, protectedSet);
-  if (!embedded.length) return;
+  if (!editor || !protectedSet) return
 
-  const editorId = editor?.options?.editorId;
+  const embedded = collectProtectedNodes(editor, protectedSet)
+  if (!embedded.length) return
+
+  const editorId = editor?.options?.editorId
   if (!editorId) {
-    console.warn('cleanupEmbeddedAssets: No editorId found');
-    return;
+    console.warn('cleanupEmbeddedAssets: No editorId found')
+    return
   }
-  
+
   // CRITICAL FIX FOR TASK 2: Get the actual DocumentEditorModel from the store
-  const editorsList = get(_$_wysiwygEditorsList);
-  const documentEditor = editorsList?.get(editorId);
-  
+  const editorsList = get(_$_wysiwygEditorsList)
+  const documentEditor = editorsList?.get(editorId)
+
   for (const node of embedded) {
-    const src = node?.attrs?.src || node?.attrs?.sourcePath || node?.attrs?.path;
-    const nodeUuid = node?.attrs?.uuid || node?.attrs?.id || node?.attrs?.['data-uuid'];
-    
+    const src = node?.attrs?.src || node?.attrs?.sourcePath || node?.attrs?.path
+    const nodeUuid = node?.attrs?.uuid || node?.attrs?.id || node?.attrs?.['data-uuid']
+
     if (node.type === CustomSpreadsheetExtensionProps.name) {
       // Remove spreadsheet persisted state file + its related pointer variables.
       try {
         // FIXED: Pass the actual documentEditor instead of just editorId
         if (documentEditor) {
-          cleanupSpreadsheetVariablesForPath(String(src || ''), documentEditor, nodeUuid || null);
+          cleanupSpreadsheetVariablesForPath(String(src || ''), documentEditor, nodeUuid || null)
         } else {
-          console.warn('No documentEditor found for spreadsheet cleanup');
+          console.warn('No documentEditor found for spreadsheet cleanup')
         }
       } catch (error) {
-        console.warn('Error cleaning up spreadsheet variables:', error);
+        console.warn('Error cleaning up spreadsheet variables:', error)
       }
-      await deleteFileSafe(src);
-      continue;
+      await deleteFileSafe(src)
+      continue
     }
-    
+
     if (node.type === 'table' || node.type === 'customTableNode') {
       const sheetName =
         node?.attrs?.['data-excel-table-sheet'] ||
         node?.attrs?.sheet ||
         node?.attrs?.name ||
         nodeUuid ||
-        '';
+        ''
       try {
         if (sheetName && documentEditor) {
           // FIXED: Pass documentEditor for table cleanup
-          cleanupTableCellVariablesForSheet(String(sheetName), documentEditor);
+          cleanupTableCellVariablesForSheet(String(sheetName), documentEditor)
         }
       } catch (error) {
-        console.warn('Error cleaning up table variables:', error);
+        console.warn('Error cleaning up table variables:', error)
       }
-      await deleteFileSafe(src);
-      continue;
+      await deleteFileSafe(src)
+      continue
     }
-    
+
     if (node.type === CustomSlideExtensionProps.name) {
-      await deleteFileSafe(src);
-      continue;
+      await deleteFileSafe(src)
+      continue
     }
 
     if (node.type === CustomSurveyExtensionProps.name) {
-      await deleteFileSafe(src);
-      continue;
+      await deleteFileSafe(src)
+      continue
     }
-    
+
     // Best-effort cleanup for other embedded assets that store a file path.
     if (typeof src === 'string' && src.trim()) {
-      await deleteFileSafe(src);
+      await deleteFileSafe(src)
     }
   }
 }
@@ -286,8 +298,7 @@ export const CustomDeleteWarningExtension = Extension.create<DeleteWarningOption
         CustomSurveyExtensionProps.name,
         CustomChartExtensionProps.name,
         CustomDesignExtensionProps.name,
-        CustomWebviewExtensionProps.name,
-        'table'
+        CustomWebviewExtensionProps.name
         // add more later
       ]
     }
@@ -335,18 +346,20 @@ export const CustomDeleteWarningExtension = Extension.create<DeleteWarningOption
         const { state } = this.editor
         if (state.selection.empty) return false
         if (!hasProtectedInRange(state, protectedSet)) return false
-        void confirmDelete(this.editor, protectedSet, undefined, { skipDelete: true }).then((ok) => {
-          if (!ok) return
-          if (document?.execCommand) {
-            try {
-              document.execCommand('cut')
-              return
-            } catch {
-              // fallback
+        void confirmDelete(this.editor, protectedSet, undefined, { skipDelete: true }).then(
+          (ok) => {
+            if (!ok) return
+            if (document?.execCommand) {
+              try {
+                document.execCommand('cut')
+                return
+              } catch {
+                // fallback
+              }
             }
+            this.editor.commands.deleteSelection()
           }
-          this.editor.commands.deleteSelection()
-        })
+        )
         return true
       }
     }
@@ -422,292 +435,293 @@ export const CustomDeleteWarningExtension = Extension.create<DeleteWarningOption
     },
    */
 
-    addProseMirrorPlugins() {
-  const protectedSet = new Set(this.options.protectedTypes)
-  const extension = this
+  addProseMirrorPlugins() {
+    const protectedSet = new Set(this.options.protectedTypes)
+    const extension = this
 
-  let pendingTr: any = null
+    let pendingTr: any = null
 
-  return [
-    new Plugin({
-      key: new PluginKey('customDeleteWarningPlugin'),
+    return [
+      new Plugin({
+        key: new PluginKey('customDeleteWarningPlugin'),
 
-      filterTransaction(tr, state) {
-
-        // allow confirmed deletion
-        if (tr.getMeta('bypassWarning')) {
-          return true
-        }
-
-        let isDeleting = false
-        tr.steps.forEach((step) => {
-          if (
-            step instanceof ReplaceStep &&
-            step.from !== step.to &&
-            step.slice?.size === 0
-          ) {
-            isDeleting = true
+        filterTransaction(tr, state) {
+          // allow confirmed deletion
+          if (tr.getMeta('bypassWarning')) {
+            return true
           }
-        })
 
-        if (!isDeleting) return true
-
-        let foundProtected = false
-
-        tr.steps.forEach((step: any) => {
-          state.doc.nodesBetween(step.from, step.to, (node) => {
-            if (protectedSet.has(node.type.name)) {
-              foundProtected = true
-              return false
+          let isDeleting = false
+          tr.steps.forEach((step) => {
+            if (step instanceof ReplaceStep && step.from !== step.to && step.slice?.size === 0) {
+              isDeleting = true
             }
           })
-        })
 
-        if (!foundProtected) return true
+          if (!isDeleting) return true
 
-        // store the blocked transaction
-        pendingTr = tr
+          let foundProtected = false
 
-        setTimeout(async () => {
-          const confirmed = await confirmDelete(extension.editor, protectedSet)
-
-          if (!confirmed || !pendingTr) {
-            pendingTr = null
-            return
-          }
-
-          const { view } = extension.editor
-
-          const replay = view.state.tr
-
-          pendingTr.steps.forEach((step: any) => {
-            replay.step(step)
+          tr.steps.forEach((step: any, index) => {
+            // Each step is about the document that the one before it left.
+            tr.docs[index].nodesBetween(step.from, step.to, (node, pos) => {
+              const isWhole = pos >= step.from && pos + node.nodeSize <= step.to
+              if (isWhole && protectedSet.has(node.type.name)) foundProtected = true
+              return !foundProtected
+            })
           })
 
-          replay.setMeta('bypassWarning', true)
+          if (!foundProtected) return true
 
-          view.dispatch(replay)
+          // store the blocked transaction
+          pendingTr = tr
 
-          pendingTr = null
-        }, 0)
+          setTimeout(async () => {
+            // The change itself is made below: doing it here as well would delete twice.
+            const confirmed = await confirmDelete(extension.editor, protectedSet, undefined, {
+              skipDelete: true
+            })
 
-        return false
-      }
-    })
-  ]
-}
+            if (!confirmed || !pendingTr) {
+              pendingTr = null
+              return
+            }
 
+            const { view } = extension.editor
 
-//   addProseMirrorPlugins() {
-//     const protectedSet = new Set(this.options.protectedTypes);
-//     const extension = this;
+            const replay = view.state.tr
 
-//     return [
-//       new Plugin({
-//         key: new PluginKey('customDeleteWarningPlugin'),
+            // Something else changed the document since: its steps are about other places.
+            if (!view.state.doc.eq(pendingTr.before)) {
+              pendingTr = null
+              return
+            }
+            pendingTr.steps.forEach((step: any) => {
+              replay.step(step)
+            })
 
-//         filterTransaction: (tr, state) => {
+            replay.setMeta('bypassWarning', true)
 
-//   if (tr.getMeta('bypassWarning')) {
-//     return true
-//   }
+            view.dispatch(replay)
 
-//   let isDeleting = false
+            pendingTr = null
+          }, 0)
 
-//   tr.steps.forEach((step) => {
-//     if (step instanceof ReplaceStep && step.from !== step.to) {
-//       isDeleting = true
-//     }
-//   })
+          return false
+        }
+      })
+    ]
+  }
 
-//   if (!isDeleting) return true
+  //   addProseMirrorPlugins() {
+  //     const protectedSet = new Set(this.options.protectedTypes);
+  //     const extension = this;
 
-//   let foundProtected = false
+  //     return [
+  //       new Plugin({
+  //         key: new PluginKey('customDeleteWarningPlugin'),
 
-//   tr.steps.forEach((step: any) => {
-//     state.doc.nodesBetween(step.from, step.to, (node) => {
-//       if (protectedSet.has(node.type.name)) {
-//         foundProtected = true
-//         return false
-//       }
-//     })
-//   })
+  //         filterTransaction: (tr, state) => {
 
-//   if (foundProtected) {
+  //   if (tr.getMeta('bypassWarning')) {
+  //     return true
+  //   }
 
-//     setTimeout(async () => {
+  //   let isDeleting = false
 
-//       const confirmed = await confirmDelete(extension.editor)
+  //   tr.steps.forEach((step) => {
+  //     if (step instanceof ReplaceStep && step.from !== step.to) {
+  //       isDeleting = true
+  //     }
+  //   })
 
-//       if (confirmed) {
-//         extension.editor
-//           .chain()
-//           .focus()
-//           .command(({ tr }) => {
-//             tr.setMeta('bypassWarning', true)
-//             tr.deleteSelection()
-//             return true
-//           })
-//           .run()
-//       }
+  //   if (!isDeleting) return true
 
-//     }, 0)
+  //   let foundProtected = false
 
-//     return false
-//   }
+  //   tr.steps.forEach((step: any) => {
+  //     state.doc.nodesBetween(step.from, step.to, (node) => {
+  //       if (protectedSet.has(node.type.name)) {
+  //         foundProtected = true
+  //         return false
+  //       }
+  //     })
+  //   })
 
-//   return true
-// },
+  //   if (foundProtected) {
 
-//         // THIS is where filterTransaction belongs (at the root of PluginSpec)
-//         // filterTransaction: (tr, state) => {
-//         //   // Check if the transaction deletes content
-//         //   let isDeleting = false;
-//         //   tr.steps.forEach((step: any) => {
-//         //     // Detect if this is a deletion (ReplaceStep)
-//         //     if (step.slice?.size === 0 && step.from !== step.to) {
-//         //       isDeleting = true;
-//         //     }
-//         //   });
+  //     setTimeout(async () => {
 
-//         //   if (!isDeleting) return true;
+  //       const confirmed = await confirmDelete(extension.editor)
 
-//         //   let foundProtected = false;
-//         //   tr.steps.forEach((step: any) => {
-//         //     if (step.from !== undefined && step.to !== undefined) {
-//         //       state.doc.nodesBetween(step.from, step.to, (node) => {
-//         //         if (protectedSet.has(node.type.name)) {
-//         //           foundProtected = true;
-//         //           return false;
-//         //         }
-//         //       });
-//         //     }
-//         //   });
+  //       if (confirmed) {
+  //         extension.editor
+  //           .chain()
+  //           .focus()
+  //           .command(({ tr }) => {
+  //             tr.setMeta('bypassWarning', true)
+  //             tr.deleteSelection()
+  //             return true
+  //           })
+  //           .run()
+  //       }
 
-//         //   /* if (foundProtected) {
-//         //     // Use setTimeout to defer the modal call
-//         //     setTimeout(async () => {
-//         //       const confirmed = await confirmDelete(extension.editor);
-//         //       if (confirmed) {
-//         //         extension.editor.view.dispatch(extension.editor.state.tr.deleteSelection());
-//         //       }
-//         //     }, 0);
+  //     }, 0)
 
-//         //     return false; // Prevent the default deletion
-//         //   } */
+  //     return false
+  //   }
 
-//         //   /* if (foundProtected) {
-//         //     setTimeout(async () => {
-//         //       const confirmed = await confirmDelete(extension.editor);
-//         //       // if (confirmed) {
-//         //       //   // Use the editor command chain instead of manual dispatch
-//         //       //   // This is safer and handles history/selection correctly
-//         //       //   extension.editor.chain().focus().deleteSelection().run();
-//         //       // }
+  //   return true
+  // },
 
-//         //       if (confirmed) {
-//         //         // If selection is empty, select the node before deleting
-//         //         if (extension.editor.state.selection.empty) {
-//         //           extension.editor.commands.selectNodeBackward(); // Or selectNodeForward
-//         //         }
-//         //         extension.editor.chain().focus().deleteSelection().run();
-//         //       }
-//         //     }, 0);
+  //         // THIS is where filterTransaction belongs (at the root of PluginSpec)
+  //         // filterTransaction: (tr, state) => {
+  //         //   // Check if the transaction deletes content
+  //         //   let isDeleting = false;
+  //         //   tr.steps.forEach((step: any) => {
+  //         //     // Detect if this is a deletion (ReplaceStep)
+  //         //     if (step.slice?.size === 0 && step.from !== step.to) {
+  //         //       isDeleting = true;
+  //         //     }
+  //         //   });
 
-//         //     return false;
-//         //   } */
+  //         //   if (!isDeleting) return true;
 
-//         //   // 4. INTERCEPT: Block the deletion and trigger the modal
-//         //   if (foundProtected) {
-//         //     setTimeout(async () => {
-//         //       const t = get(_)
-//         //       const confirmed = await openConfirmModal({
-//         //         title: t('Delete embedded content?'),
-//         //         message: t('Your selection includes embedded content. Deleting it cannot be undone. Continue?'),
-//         //         confirmText: t('Delete'),
-//         //         cancelText: t('Cancel'),
-//         //         destructive: true
-//         //       })
+  //         //   let foundProtected = false;
+  //         //   tr.steps.forEach((step: any) => {
+  //         //     if (step.from !== undefined && step.to !== undefined) {
+  //         //       state.doc.nodesBetween(step.from, step.to, (node) => {
+  //         //         if (protectedSet.has(node.type.name)) {
+  //         //           foundProtected = true;
+  //         //           return false;
+  //         //         }
+  //         //       });
+  //         //     }
+  //         //   });
 
-//         //       /* if (confirmed) {
-//         //         // Execute the deletion with the 'bypassWarning' meta-tag
-//         //         extension.editor.chain().focus().command(({ tr }) => {
-//         //           tr.setMeta('bypassWarning', true)
-//         //           // If atomic, ensure node is selected first
-//         //           if (extension.editor.state.selection.empty) {
-//         //             extension.editor.commands.selectNodeBackward()
-//         //           }
-//         //           tr.deleteSelection()
-//         //           return true
-//         //         }).run()
-//         //       } */
+  //         //   /* if (foundProtected) {
+  //         //     // Use setTimeout to defer the modal call
+  //         //     setTimeout(async () => {
+  //         //       const confirmed = await confirmDelete(extension.editor);
+  //         //       if (confirmed) {
+  //         //         extension.editor.view.dispatch(extension.editor.state.tr.deleteSelection());
+  //         //       }
+  //         //     }, 0);
 
-//         //       /* if (confirmed) {
-//         //         const { selection, doc } = extension.editor.state;
-//         //         const node = selection.$anchor.node();
-//         //         console.log("Deleting node type:", node.type.name);
-//         //         console.log("Is selection empty?", selection.empty);
+  //         //     return false; // Prevent the default deletion
+  //         //   } */
 
-//         //         // 1. Force the selection onto the target if it's currently empty
-//         //         if (extension.editor.state.selection.empty) {
-//         //           extension.editor.commands.selectNodeBackward();
-//         //         }
+  //         //   /* if (foundProtected) {
+  //         //     setTimeout(async () => {
+  //         //       const confirmed = await confirmDelete(extension.editor);
+  //         //       // if (confirmed) {
+  //         //       //   // Use the editor command chain instead of manual dispatch
+  //         //       //   // This is safer and handles history/selection correctly
+  //         //       //   extension.editor.chain().focus().deleteSelection().run();
+  //         //       // }
 
-//         //         // 2. Perform the deletion using a standard transaction
-//         //         // We bypass the chain() to ensure it executes regardless of internal state checks
-//         //         const { view, state } = extension.editor;
-//         //         const tr = state.tr.deleteSelection();
+  //         //       if (confirmed) {
+  //         //         // If selection is empty, select the node before deleting
+  //         //         if (extension.editor.state.selection.empty) {
+  //         //           extension.editor.commands.selectNodeBackward(); // Or selectNodeForward
+  //         //         }
+  //         //         extension.editor.chain().focus().deleteSelection().run();
+  //         //       }
+  //         //     }, 0);
 
-//         //         // 3. Mark the transaction with the bypass flag
-//         //         tr.setMeta('bypassWarning', true);
+  //         //     return false;
+  //         //   } */
 
-//         //         // 4. Dispatch the transaction directly to the view
-//         //         view.dispatch(tr);
+  //         //   // 4. INTERCEPT: Block the deletion and trigger the modal
+  //         //   if (foundProtected) {
+  //         //     setTimeout(async () => {
+  //         //       const t = get(_)
+  //         //       const confirmed = await openConfirmModal({
+  //         //         title: t('Delete embedded content?'),
+  //         //         message: t('Your selection includes embedded content. Deleting it cannot be undone. Continue?'),
+  //         //         confirmText: t('Delete'),
+  //         //         cancelText: t('Cancel'),
+  //         //         destructive: true
+  //         //       })
 
-//         //         // 5. Ensure focus is returned
-//         //         extension.editor.commands.focus();
-//         //       } */
+  //         //       /* if (confirmed) {
+  //         //         // Execute the deletion with the 'bypassWarning' meta-tag
+  //         //         extension.editor.chain().focus().command(({ tr }) => {
+  //         //           tr.setMeta('bypassWarning', true)
+  //         //           // If atomic, ensure node is selected first
+  //         //           if (extension.editor.state.selection.empty) {
+  //         //             extension.editor.commands.selectNodeBackward()
+  //         //           }
+  //         //           tr.deleteSelection()
+  //         //           return true
+  //         //         }).run()
+  //         //       } */
 
-//         //       if (confirmed) {
-//         //         const { state, view } = extension.editor;
-//         //         const { $from } = state.selection;
+  //         //       /* if (confirmed) {
+  //         //         const { selection, doc } = extension.editor.state;
+  //         //         const node = selection.$anchor.node();
+  //         //         console.log("Deleting node type:", node.type.name);
+  //         //         console.log("Is selection empty?", selection.empty);
 
-//         //         // 1. Identify which node is "protected" (the one we want to delete)
-//         //         // We look at the node before or after the cursor
-//         //         const nodeToDelete = $from.nodeBefore || $from.nodeAfter;
+  //         //         // 1. Force the selection onto the target if it's currently empty
+  //         //         if (extension.editor.state.selection.empty) {
+  //         //           extension.editor.commands.selectNodeBackward();
+  //         //         }
 
-//         //         if (nodeToDelete) {
-//         //           // 2. Select the node specifically
-//         //           // We create a new NodeSelection at the position of the protected node
-//         //           const pos = $from.pos - ($from.nodeBefore ? $from.nodeBefore.nodeSize : 0);
-//         //           const tr = state.tr.setSelection(
-//         //            new NodeSelection(state.doc.resolve(pos))
-//         //           );
+  //         //         // 2. Perform the deletion using a standard transaction
+  //         //         // We bypass the chain() to ensure it executes regardless of internal state checks
+  //         //         const { view, state } = extension.editor;
+  //         //         const tr = state.tr.deleteSelection();
 
-//         //           // 3. Mark for bypass so the filter doesn't trigger again
-//         //           tr.setMeta('bypassWarning', true);
-//         //           tr.deleteSelection();
+  //         //         // 3. Mark the transaction with the bypass flag
+  //         //         tr.setMeta('bypassWarning', true);
 
-//         //           view.dispatch(tr);
-//         //         } else {
-//         //           // Fallback: If we can't find it, delete the selection normally
-//         //           extension.editor.chain().focus().deleteSelection().run();
-//         //         }
-//         //       }
-//         //     }, 0)
+  //         //         // 4. Dispatch the transaction directly to the view
+  //         //         view.dispatch(tr);
 
-//         //     return false // Block the transaction
-//         //   }
+  //         //         // 5. Ensure focus is returned
+  //         //         extension.editor.commands.focus();
+  //         //       } */
 
+  //         //       if (confirmed) {
+  //         //         const { state, view } = extension.editor;
+  //         //         const { $from } = state.selection;
 
-//         //   return true;
-//         // },
+  //         //         // 1. Identify which node is "protected" (the one we want to delete)
+  //         //         // We look at the node before or after the cursor
+  //         //         const nodeToDelete = $from.nodeBefore || $from.nodeAfter;
 
-//         // Other props (like event handlers) go here
-//         props: {
-//           // handleKeyDown: ...
-//         }
-//       })
-//     ];
-//   }
+  //         //         if (nodeToDelete) {
+  //         //           // 2. Select the node specifically
+  //         //           // We create a new NodeSelection at the position of the protected node
+  //         //           const pos = $from.pos - ($from.nodeBefore ? $from.nodeBefore.nodeSize : 0);
+  //         //           const tr = state.tr.setSelection(
+  //         //            new NodeSelection(state.doc.resolve(pos))
+  //         //           );
+
+  //         //           // 3. Mark for bypass so the filter doesn't trigger again
+  //         //           tr.setMeta('bypassWarning', true);
+  //         //           tr.deleteSelection();
+
+  //         //           view.dispatch(tr);
+  //         //         } else {
+  //         //           // Fallback: If we can't find it, delete the selection normally
+  //         //           extension.editor.chain().focus().deleteSelection().run();
+  //         //         }
+  //         //       }
+  //         //     }, 0)
+
+  //         //     return false // Block the transaction
+  //         //   }
+
+  //         //   return true;
+  //         // },
+
+  //         // Other props (like event handlers) go here
+  //         props: {
+  //           // handleKeyDown: ...
+  //         }
+  //       })
+  //     ];
+  //   }
 })

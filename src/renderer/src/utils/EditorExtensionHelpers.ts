@@ -53,7 +53,8 @@ import {
   CustomBibliographyExtension,
   CustomCitationExtension
 } from '../extensions/tiptap/CustomCitationExtension/CustomCitationExtension'
-import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension.svelte'
+import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension'
+import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
 import { documentLimits } from '../extensions/tiptap/CustomDocumentRestrictionExtension/documentLimits'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
@@ -62,12 +63,13 @@ import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/Cust
 import { CustomMonacoCodeBlockExtension } from '../extensions/tiptap/CustomMonacoCodeBlockExtension/CustomMonacoCodeBlockExtension'
 import { CustomAIExtension } from '../extensions/tiptap/CustomAIExtension/CustomAIExtension.svelte'
 import { ListItem } from '@tiptap/extension-list-item'
-import { TaskItem } from '@tiptap/extension-task-item'
 import {
   CustomBulletList,
   CustomListItem,
-  CustomOrderedListAutoContinue,
-  CustomTaskList
+  CustomOrderedList,
+  CustomTaskItem,
+  CustomTaskList,
+  ListCommands
 } from '../extensions/tiptap/CustomListStyleExtension/CustomListStyleExtension'
 import { CustomReviewExtension } from '../extensions/tiptap/CustomReviewExtension/CustomReviewExtension.svelte'
 import {
@@ -130,13 +132,11 @@ import {
 } from '../extensions/tiptap/CustomPaginationExtension/CustomPaginationExtension'
 // from 'tiptap-pagination-plus'
 import CustomPageBreakExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageBreakExtension'
+import { PageFieldExtension } from '../extensions/tiptap/CustomPaginationExtension/PageFieldExtension'
+import { HeadersFootersExtension } from '../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
+import { PageNumbersExtension } from '../extensions/tiptap/CustomPaginationExtension/PageNumbersExtension'
 import CustomPageSpacerExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageSpacerExtension'
 import CustomLinkExtension from '../extensions/tiptap/CustomLinkExtension/CustomLinkExtension'
-
-import {
-  PaginationTable
-  // TablePlus
-} from '../extensions/tiptap/tiptap-table-plus/src/index'
 
 import {
   CustomTagExtension,
@@ -158,7 +158,9 @@ import { CustomGrammarCheckExtension } from '../extensions/tiptap/CustomGrammarC
 import { CustomSurveyExtension } from '../extensions/tiptap/CustomSurveyExtension/CustomSurveyExtension'
 import { CustomGalleryExtension } from '../extensions/tiptap/CustomGalleryExtension/CustomGalleryExtension'
 import { TableCell, TableKit } from '@tiptap/extension-table'
-import { CustomTableExtension } from '../extensions/tiptap/CustomTableExtension/CustomTableExtension'
+import { tableNodes } from '../extensions/tiptap/CustomTableExtension/tableNodes'
+import { TableControls } from '../extensions/tiptap/CustomTableExtension/TableControls'
+import { _$_tableDialog } from '../stores/tableDialog.store'
 import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension'
 import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension'
 import { CustomHtmlCommentExtension } from '../extensions/tiptap/CustomHtmlCommentExtension/CustomHtmlCommentExtension'
@@ -300,7 +302,9 @@ export default class EditorExtensionHelpers {
         listItem: false,
         taskList: false,
         taskItem: false,
-        paragraph: false
+        paragraph: false,
+        // `ListCommands` has the keys of lists.
+        listKeymap: false
       }),
 
       CustomHtmlCommentExtension, // handles <!-- --> and /* css */
@@ -331,11 +335,12 @@ export default class EditorExtensionHelpers {
       // FontSize,
       // ListKit,
       CustomBulletList,
-      CustomOrderedListAutoContinue,
+      CustomOrderedList,
       CustomListItem,
       // ListItem,
       CustomTaskList,
-      TaskItem,
+      CustomTaskItem,
+      ListCommands,
       TextStyleKit.configure({
         textStyle: false
       }),
@@ -351,6 +356,18 @@ export default class EditorExtensionHelpers {
       }), */
 
       DragHandle.configure({
+        // A table has a handle of its own.
+        onNodeChange: ({ node, editor, pos }) => {
+          const $pos =
+            pos >= 0 && pos <= editor.state.doc.content.size && editor.state.doc.resolve(pos)
+          const isTable =
+            node?.type.name === 'table' ||
+            (!!$pos &&
+              Array.from({ length: $pos.depth }, (_, i) => $pos.node(i + 1)).some(
+                (parent) => parent.type.name === 'table'
+              ))
+          editor.view.dom.parentElement?.classList.toggle('has-table-under-mouse', isTable)
+        },
         // Optional: Customise the HTML node used as the handle
         render: () => {
           const handle = document.createElement('div')
@@ -492,9 +509,12 @@ export default class EditorExtensionHelpers {
         : []),
 
       // CustomPageSpacerExtension,
-      ...(_paginationOptions && _paginationOptions.enabled !== false
-        ? [CustomPageBreakExtension]
-        : []),
+      // Also without pages, as in a long document while it opens: a break the
+      // schema does not know would be lost.
+      CustomPageBreakExtension,
+      PageFieldExtension,
+      PageNumbersExtension.configure({ initial: _paginationOptions?.pageNumbers ?? null }),
+      HeadersFootersExtension.configure({ initial: _paginationOptions?.headersFooters ?? null }),
 
       /*PaginationPlus.configure(
         _paginationOptions
@@ -562,21 +582,8 @@ export default class EditorExtensionHelpers {
       }), */
       // PaginationTable.TablePlus,
 
-      PaginationTable.TablePlus.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }),
-      /* CustomTableExtension.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }), */
-      PaginationTable.TableRowPlus,
-      PaginationTable.TableCellPlus,
-      PaginationTable.TableHeaderPlus,
-
-      // CustomTableExtension,
+      ...tableNodes(() => _$_tableDialog.set('deleteCells')),
+      TableControls,
 
       /*  CustomTranslationSyncExtension.configure({
         collaborationProvider: _collaborationExtensionProvider
@@ -610,7 +617,7 @@ export default class EditorExtensionHelpers {
       CustomLineParagraphSpacingExtension,
       CustomFormFieldExtension,
       CustomImageExtension,
-      // CustomExcelTableExtension.configure({ editorId: editorId }),
+      CustomExcelTableExtension.configure({ editorId, hostOf: tableHostOf }),
       CustomVarExtension.configure({ editorId: editorId, ..._paginationImpactedExtensionOptions }),
 
       // Heavy nodeviews injected below when needed.

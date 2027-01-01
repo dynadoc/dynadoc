@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import { _ } from 'svelte-i18n'
   import {
     GenericFormatingEditorCommands,
@@ -91,189 +93,47 @@
   ]
 </script>
 
-<div class="editor-animations">
-  <div class="editor-ribbon">
-    <div class="editor-section">
-      {#each sections[0].items as item}
-        <div class="editor-item">
-          <svelte:component this={item.component} {...item.props} {compact} />
-        </div>
+<RibbonScroller>
+  <RibbonGroup items={sections[0].items} {compact} />
+  <RibbonGroup label="Animations">
+    <div class="rb-gallery">
+      {#each effects as effect (effect.id)}
+        <button type="button" on:click={() => applyEffect(effect.id)} title={effect.label}>
+          <i class="ph-bold ph-star effect"></i>
+          <span>{effect.label}</span>
+        </button>
       {/each}
     </div>
-    <div class="editor-separator"></div>
-    <div class="editor-section editor-effect-gallery">
-      <div class="editor-effect-strip">
-        {#each effects as effect}
-          <button
-            class="editor-effect-card"
-            on:click={() => applyEffect(effect.id)}
-            title={effect.label}
-          >
-            <span class="editor-effect-icon">{effect.label[0]}</span>
-            <span class="editor-effect-label">{effect.label}</span>
-          </button>
-        {/each}
-      </div>
-      <button class="editor-effect-more">▾</button>
-    </div>
-    <div class="editor-separator"></div>
-    {#each sections.slice(1) as section, idx}
-      <div class="editor-section">
-        {#if section.id === 'timing'}
-          <div class="editor-timing">
-            <div class="editor-timing-row">
-              <label>{$_('Start')}:</label>
-              {#each section.items.slice(0, 1) as item}
-                <div class="editor-item">
-                  <svelte:component this={item.component} {...item.props} {compact} />
-                </div>
-              {/each}
-            </div>
-            <div class="editor-timing-row">
-              <label>{$_('Duration')}:</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                bind:value={_duration}
-                on:change={applyDuration}
-              />
-            </div>
-            <div class="editor-timing-row">
-              <label>{$_('Delay')}:</label>
-              <input type="number" step="0.01" min="0" bind:value={_delay} on:change={applyDelay} />
-            </div>
-          </div>
-        {:else}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {/if}
-      </div>
-      {#if idx < sections.slice(1).length - 1}
-        <div class="editor-separator"></div>
+  </RibbonGroup>
+  {#each sections.slice(1) as section (section.id)}
+    <RibbonGroup items={section.items} {compact}>
+      {#if section.id === 'timing'}
+        <div class="rb-fields" style="--rb-field-name: 52px">
+          <label class="rb-field">
+            <span>{$_('Duration')}</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              bind:value={_duration}
+              on:change={applyDuration}
+            />
+            <span class="rb-unit">s</span>
+          </label>
+          <label class="rb-field">
+            <span>{$_('Delay')}</span>
+            <input type="number" step="0.01" min="0" bind:value={_delay} on:change={applyDelay} />
+            <span class="rb-unit">s</span>
+          </label>
+        </div>
       {/if}
-    {/each}
-  </div>
-</div>
+    </RibbonGroup>
+  {/each}
+</RibbonScroller>
 
 <style>
-  .editor-animations {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-effect-gallery {
-    flex: 1 1 auto;
-  }
-
-  .editor-effect-strip {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-effect-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    min-width: 64px;
-    padding: 6px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    transition:
-      border-color 0.2s ease,
-      background 0.2s ease;
-  }
-
-  .editor-effect-card:hover {
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
-
-  .editor-effect-icon {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--text) 12%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-  }
-
-  .editor-effect-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--inert);
-  }
-
-  .editor-effect-more {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 4px 6px;
-    font-size: 12px;
-    color: var(--text);
-    background: color-mix(in srgb, var(--text) 4%, transparent);
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  .editor-timing {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: 11px;
-    color: var(--text);
-  }
-
-  .editor-timing-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .editor-timing input {
-    width: 64px;
-    border-radius: 6px;
-    border: 1px solid var(--line);
-    background: var(--field);
-    color: var(--text);
-    padding: 2px 6px;
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
+  .effect {
+    color: var(--color-primary);
+    font-size: 20px;
   }
 </style>

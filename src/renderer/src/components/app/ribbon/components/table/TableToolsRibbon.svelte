@@ -1,298 +1,214 @@
 <script lang="ts">
-  const _ = (key: string) => key
-
-  import Layout from '../../../../common/layout/layout'
+  import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import {
     GenericFormatingEditorCommands,
     GenericFormattingComponentMap,
     TableLayoutFormattingMap
   } from '../../../../common/actions/formatting'
+  import {
+    activeEditor,
+    PX_PER_INCH,
+    setHeight,
+    setVerticalAlign,
+    setWidth,
+    tableStatus,
+    toggleGridlines,
+    toggleMode
+  } from '../../../../common/actions/formatting/table/tableActions'
+  import Layout from '../../../../common/layout/layout'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
 
-  let { compact = false } = $props()
+  let { compact = false }: { compact?: boolean } = $props()
 
-  type RibbonItem = {
-    id: string
-    component: any
-    props: Record<string, any>
+  type Tool = {
+    component: typeof GenericFormattingComponentMap.FontPicker.component
+    props: Record<string, unknown>
   }
-
-  type RibbonSection = {
-    id: string
-    items: RibbonItem[]
+  const of = (
+    map: Record<string, { component: unknown; props: unknown }>,
+    name: string,
+    more = {}
+  ): Tool => {
+    const { component, props } = map[name]
+    const own = typeof props === 'function' ? props({}) : props
+    return { component, props: { ...own, ...more } } as Tool
   }
+  const table = (name: string, more = {}): Tool => of(TableLayoutFormattingMap, name, more)
+  const text = (name: string, layout: string = Layout.LAYOUT.ICON): Tool =>
+    of(GenericFormattingComponentMap as never, name, { __layout: layout })
 
-  let _rowHeight = $state('0.17')
-  let _colWidth = $state('2.96')
-
-  const makeTableItem = (
-    key: keyof typeof TableLayoutFormattingMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = TableLayoutFormattingMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
+  let _status = $state.raw(tableStatus())
+  let frame = 0
+  // Once for all the changes before the page is drawn: the sizes are read from the page.
+  const look = (): void => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(() => (_status = tableStatus() ?? _status))
+  }
+  onMount(() => {
+    const editor = activeEditor()
+    editor?.on('transaction', look)
+    look()
+    return () => {
+      cancelAnimationFrame(frame)
+      editor?.off('transaction', look)
     }
-  }
+  })
 
-  const makeGenericItem = (
-    key: keyof typeof GenericFormattingComponentMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = GenericFormattingComponentMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
-    return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
-    }
-  }
+  const isOn = (on?: boolean): Record<string, unknown> => ({ __class: on ? 'active' : '' })
+  const rows = [
+    ['top', 'Align Top'],
+    ['middle', 'Align Middle'],
+    ['bottom', 'Align Bottom']
+  ] as const
+  const columns = [
+    ['left', 'Align Left', () => GenericFormatingEditorCommands.alignLeft()],
+    ['center', 'Align Center', () => GenericFormatingEditorCommands.alignCenter()],
+    ['right', 'Align Right', () => GenericFormatingEditorCommands.alignRight()]
+  ] as const
 
-  const applyTableAlign = (
-    vertical: 'top' | 'middle' | 'bottom',
-    horizontal: 'left' | 'center' | 'right'
-  ) => {
-    if (horizontal === 'left') GenericFormatingEditorCommands.alignLeft()
-    if (horizontal === 'center') GenericFormatingEditorCommands.alignCenter()
-    if (horizontal === 'right') GenericFormatingEditorCommands.alignRight()
-
-    if (vertical === 'top') GenericFormatingEditorCommands.alignTop()
-    if (vertical === 'middle') GenericFormatingEditorCommands.alignMiddle()
-    if (vertical === 'bottom') GenericFormatingEditorCommands.alignBottom()
-  }
-
-  const sections: RibbonSection[] = [
-    {
-      id: 'table',
-      items: [
-        makeTableItem('TableProperties', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('ViewGridlines', { __layout: Layout.LAYOUT.ROW })
-      ].filter(Boolean)
-    },
-    {
-      id: 'draw',
-      items: [
-        makeTableItem('DrawTable', { __layout: Layout.LAYOUT.COLUMN }),
-        makeTableItem('Eraser', { __layout: Layout.LAYOUT.COLUMN })
-      ].filter(Boolean)
-    },
-    {
-      id: 'rows-columns',
-      items: [
-        makeTableItem('TableDeleteSelect', { __class: 'editor-select' }),
-        makeTableItem('TableInsertSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'merge',
-      items: [
-        makeTableItem('MergeCells', { __class: 'editor-select' }),
-        makeTableItem('SplitCells', { __layout: Layout.LAYOUT.COLUMN }),
-        makeTableItem('SplitTable', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'cell-size',
-      items: [makeTableItem('AutoFit', { __class: 'editor-select' })].filter(Boolean)
-    },
-    {
-      id: 'font',
-      items: [
-        makeGenericItem('FontPicker'),
-        makeGenericItem('FontSizeDecrease', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('FontSizeIncrease', { __layout: Layout.LAYOUT.ICON }),
-        makeGenericItem('TextBold'),
-        makeGenericItem('TextItalic'),
-        makeGenericItem('TextUnderline'),
-        makeGenericItem('TextColorSelect', {
-          __layout: Layout.LAYOUT.SELECT,
-          __class: 'editor-select'
-        })
-      ].filter(Boolean)
-    },
-    {
-      id: 'alignment',
-      items: [makeTableItem('TextDirection', { __layout: Layout.LAYOUT.COLUMN })].filter(Boolean)
-    },
-    {
-      id: 'data',
-      items: [
-        makeTableItem('Formula', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('FastCalculation', { __class: 'editor-select' }),
-        makeTableItem('ConvertTableToText', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('RepeatHeaderRows', { __layout: Layout.LAYOUT.ROW }),
-        makeTableItem('Sort', { __class: 'editor-select' }),
-        makeTableItem('TableSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    }
-  ]
+  const size = (event: Event): number =>
+    (Number((event.currentTarget as HTMLInputElement).value) || 0) * PX_PER_INCH
 </script>
 
-<div class="editor-table-tools">
-  <div class="editor-ribbon">
-    {#each sections as section, idx}
-      <div class="editor-section">
-        {#if section.id === 'cell-size'}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-          <div class="editor-cell-size">
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Height')}</div>
-              <input
-                type="number"
-                step="0.01"
-                bind:value={_rowHeight}
-                on:change={() =>
-                  GenericFormatingEditorCommands.setTableRowHeight(Number(_rowHeight))}
-              />
-              <span>in</span>
-            </div>
-            <div class="editor-size-input">
-              <div class="editor-size-label">{_('Width')}</div>
-              <input
-                type="number"
-                step="0.01"
-                bind:value={_colWidth}
-                on:change={() =>
-                  GenericFormatingEditorCommands.setTableColumnWidth(Number(_colWidth))}
-              />
-              <span>in</span>
-            </div>
-          </div>
-        {:else if section.id === 'alignment'}
-          <div class="editor-align-grid">
-            <button on:click={() => applyTableAlign('top', 'left')}></button>
-            <button on:click={() => applyTableAlign('top', 'center')}></button>
-            <button on:click={() => applyTableAlign('top', 'right')}></button>
-            <button on:click={() => applyTableAlign('middle', 'left')}></button>
-            <button on:click={() => applyTableAlign('middle', 'center')}></button>
-            <button on:click={() => applyTableAlign('middle', 'right')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'left')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'center')}></button>
-            <button on:click={() => applyTableAlign('bottom', 'right')}></button>
-          </div>
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {:else}
-          {#each section.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        {/if}
-      </div>
-      {#if idx < sections.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
+<RibbonScroller>
+  <RibbonGroup
+    stacked
+    items={[
+      table('TableProperties'),
+      table('ViewGridlines', { __onClick: toggleGridlines, ...isOn(_status?.gridlines) })
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    items={[
+      table('DrawTable', {
+        __onClick: () => toggleMode('draw'),
+        ...isOn(_status?.mode === 'draw')
+      }),
+      table('Eraser', { __onClick: () => toggleMode('erase'), ...isOn(_status?.mode === 'erase') }),
+      table('TableDeleteSelect'),
+      table('TableInsertSelect')
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    items={[
+      table('MergeCells', {
+        __label: _status?.canMerge || !_status?.canUnmerge ? 'Merge Cells' : 'Unmerge Cells',
+        __disabled: !_status?.canMerge && !_status?.canUnmerge
+      })
+    ]}
+    {compact}
+  />
+  <RibbonGroup stacked items={[table('SplitTable'), table('SplitCells')]} {compact} />
+  <RibbonGroup items={[table('AutoFit')]} {compact} />
+  <RibbonGroup>
+    <div class="rb-fields" style="--rb-field-name: 40px">
+      <label class="rb-field">
+        <span>{$_('Height')}</span>
+        <input
+          type="number"
+          step="0.05"
+          min="0"
+          value={_status?.row}
+          onchange={(event) => setHeight(size(event))}
+        />
+        <span class="rb-unit">in</span>
+      </label>
+      <label class="rb-field">
+        <span>{$_('Width')}</span>
+        <input
+          type="number"
+          step="0.1"
+          min="0.2"
+          value={_status?.column}
+          onchange={(event) => setWidth(size(event))}
+        />
+        <span class="rb-unit">in</span>
+      </label>
+    </div>
+  </RibbonGroup>
+  <RibbonGroup
+    small
+    items={[
+      of(GenericFormattingComponentMap as never, 'FontPicker'),
+      text('FontSizeDecrease'),
+      text('FontSizeIncrease'),
+      text('TextBold'),
+      text('TextItalic'),
+      of(GenericFormattingComponentMap as never, 'TextUnderline'),
+      text('TextHighlight', Layout.LAYOUT.SELECT),
+      text('TextColorSelect', Layout.LAYOUT.SELECT)
+    ]}
+    {compact}
+  />
+  <RibbonGroup items={[table('TextDirection')]} {compact}>
+    <div class="align-grid">
+      {#each rows as [row, rowName] (row)}
+        {#each columns as [column, columnName, align] (column)}
+          <button
+            type="button"
+            title={`${$_(rowName)}, ${$_(columnName)}`}
+            aria-label={`${$_(rowName)}, ${$_(columnName)}`}
+            onclick={() => {
+              align()
+              setVerticalAlign(row)
+            }}
+          >
+            <i class="ph-light ph-text-align-{column} {row}"></i>
+          </button>
+        {/each}
+      {/each}
+    </div>
+  </RibbonGroup>
+  <RibbonGroup stacked items={[table('Formula'), table('FastCalculation')]} {compact} />
+  <RibbonGroup
+    stacked
+    items={[
+      table('TableSheet', { __disabled: !_status?.canBeSheet, ...isOn(_status?.isSheet) }),
+      table('TableSheets', { __disabled: !_status?.canBeSheet })
+    ]}
+    {compact}
+  />
+  <RibbonGroup
+    stacked
+    items={[
+      table('RepeatHeaderRows', { __disabled: !_status?.canRepeat, ...isOn(_status?.repeats) }),
+      table('ConvertTableToText')
+    ]}
+    {compact}
+  />
+  <RibbonGroup items={[table('Sort'), table('TableSelect')]} {compact} />
+</RibbonScroller>
 
 <style>
-  .editor-table-tools {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-section {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 40px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  .editor-cell-size {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 2px 6px;
-  }
-
-  .editor-size-input {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 2px 6px;
-    font-size: 11px;
-  }
-
-  .editor-size-input input {
-    width: 52px;
-    background: transparent;
-    border: none;
-    color: inherit;
-    font-size: 11px;
-  }
-
-  .editor-size-input input:focus {
-    outline: none;
-  }
-
-  .editor-size-label {
-    opacity: 0.6;
-    font-size: 10px;
-  }
-
-  .editor-align-grid {
+  .align-grid {
     display: grid;
-    grid-template-columns: repeat(3, 18px);
+    grid-template-columns: repeat(3, 24px);
     grid-template-rows: repeat(3, 18px);
-    gap: 2px;
+    margin: 0 5px;
+  }
+  .align-grid button {
+    display: flex;
+    justify-content: center;
     padding: 2px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    font-size: 12px;
   }
-
-  .editor-align-grid button {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--text) 4%, transparent);
+  .align-grid button:hover {
+    background: var(--rb-hover);
   }
-
-  .editor-align-grid button:hover {
-    background: color-mix(in srgb, var(--text) 12%, transparent);
+  .align-grid .top {
+    align-self: flex-start;
   }
-
-  :global(.editor-table-tools .uppercase) {
-    text-transform: none;
+  .align-grid .middle {
+    align-self: center;
   }
-
-  :global(.editor-table-tools .tracking-tighter) {
-    letter-spacing: 0;
+  .align-grid .bottom {
+    align-self: flex-end;
   }
 </style>

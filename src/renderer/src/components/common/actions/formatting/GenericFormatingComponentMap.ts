@@ -26,6 +26,17 @@ import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../store
 import Layout from '../../layout/layout'
 import FontPicker from './FontPicker.svelte'
 import type { Editor } from '@tiptap/core'
+import TableInsertMenu from './table/TableInsertMenu.svelte'
+import * as tableActions from './table/tableActions'
+import {
+  borderItems,
+  calculateItems,
+  deleteItems,
+  directionItems,
+  fitItems,
+  selectItems,
+  splitTableItems
+} from './table/tableMenus'
 import TableGridSelector from '../../../app/ribbon/components/insert/table/TableGridSelector.svelte'
 import { CustomVarExtension } from '../../../../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
 import { CustomProgrammingStyleCommentExtension } from '../../../../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension'
@@ -37,12 +48,12 @@ import { CustomDesignExtensionProps } from '../../../../extensions/tiptap/Custom
 import ColorSwitcher from '../../../../extensions/tiptap/CustomDesignExtension/components/toolBar/verticalToolBar/ColorSwitcher.svelte'
 import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
 import ColorPicker from '../color/ColorPicker/ColorPicker.svelte'
+import { colorStore, lastColor } from '../color/ColorPicker/stores/color.store'
 import { ImageEditingTools } from '../../../../extensions/tiptap/CustomDesignExtension/utils/utils'
 import { ShapeType } from '../../../../utils/canvas.utils'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
 import ListTranslation from '../../../../extensions/tiptap/CustomTranslationExtension/components/ListTranslation.svelte'
 import { openPrimarySearchPane } from '../../../../stores/search.store'
-import { openTextInputModal } from '../../../../stores/textInputModal.store'
 import { openAlertModal } from '../../../../stores/alertModal.store'
 import {
   executeEditorCommand,
@@ -50,6 +61,10 @@ import {
 } from './commands/GenericFormatingEditorCommands.svelte'
 import type { GenericFormattingComponentType } from './types'
 import ListStyleGallery from './list/ListStyleGallery.svelte'
+import { hasEdge, openEdge, removeEdge } from './headerFooter/headerFooterActions'
+import { _$_edgeDialog } from '../../../../stores/headersFooters.store'
+import PageNumberGallery from './pageNumber/PageNumberGallery.svelte'
+import { clickList } from './list/listActions'
 import {
   CHART_TYPE_ORDER,
   getChartTypeLabel
@@ -61,6 +76,16 @@ import {
 // const _ = (key: string) => key
 // const t = get(base_)
 // const t = base_
+/** Icons no icon set of the app has: a few letters, drawn as the tool sets them. */
+const letters = (...texts: [text: string, x: number, y: number, turn?: number][]): string =>
+  `<svg viewBox="0 0 20 20" fill="currentColor" font-family="sans-serif" font-size="9.5" text-anchor="middle">${texts
+    .map(
+      ([text, x, y, turn = 0]) =>
+        `<text transform="translate(${x} ${y}) rotate(${turn})">${text}</text>`
+    )
+    .join('')}</svg>`
+const phosphor = (name: string): string => `<i class="ph-light ph-${name}"></i>`
+
 const _ = (key: string) => {
   try {
     return get(base_)(key)
@@ -640,9 +665,11 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'highlight',
+      __onClick: () =>
+        GenericFormatingEditorCommands.highlight(lastColor(get(colorStore), 'highlight')),
       __selectData: ColorPicker,
       __selectDataProps: {
-        // __mode: 'highlight',
         __mode: 'highlight',
 
         __onSelect: (color: string) => {
@@ -663,6 +690,8 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'text',
+      __onClick: () => GenericFormatingEditorCommands.textColor(lastColor(get(colorStore), 'text')),
       __selectData: ColorPicker,
       __selectDataProps: {
         __mode: 'text',
@@ -692,226 +721,69 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletList}</div>`,
-      __label: _('Bullet'),
-      __description: _(
-        'Bullet — Start or toggle a bulleted list for highlights, checklists, and short points.'
-      ),
+      __label: _('Bullets'),
+      __description: _('Bullets — Start or stop a bulleted list. The arrow shows other bullets.'),
       __layout: Layout.LAYOUT.SELECT,
+      __nodeOrMarkName: 'bulletList',
+      __onClick: () => clickList('bulletList'),
       __selectData: ListStyleGallery,
-      __selectDataProps: {
-        __title: _('Bullet Library'),
-        __compact: true,
-        __items: [
-          {
-            __id: 'bullet_disc',
-            __label: _('Disc'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'default')
-          },
-          {
-            __id: 'bullet_circle',
-            __label: _('Circle'),
-            __preview: { kind: 'bullet', style: 'circle' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('circle', 'default')
-          },
-          {
-            __id: 'bullet_square',
-            __label: _('Square'),
-            __preview: { kind: 'bullet', style: 'square' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('square', 'default')
-          },
-          {
-            __id: 'bullet_dash',
-            __label: _('Dash'),
-            __preview: { kind: 'bullet', style: 'dash' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('"– "', 'default')
-          },
-          {
-            __id: 'bullet_tree',
-            __label: _('Multilevel Tree'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'tree')
-          },
-          {
-            __id: 'bullet_inside',
-            __label: _('Inside'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setBulletListStyle('disc', 'default', 'inside')
-          },
-          {
-            __id: 'bullet_outside',
-            __label: _('Outside'),
-            __preview: { kind: 'bullet', style: 'disc' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setBulletListStyle('disc', 'default', 'outside')
-          }
-        ]
-      }
+      __selectDataProps: { __kind: 'bullet' }
     }
   },
   TextNumberList: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextNumberListLtr}</div>`,
-      __label: _('Number List'),
+      __label: _('Numbering'),
+      __description: _('Numbering — Start or stop a numbered list. The arrow shows other numbers.'),
       __layout: Layout.LAYOUT.SELECT,
+      __nodeOrMarkName: 'orderedList',
+      __onClick: () => clickList('orderedList'),
       __selectData: ListStyleGallery,
-      __selectDataProps: {
-        __title: _('Numbering Library'),
-        __compact: true,
-        __items: [
-          {
-            __id: 'number_decimal',
-            __label: _('1, 2, 3'),
-            __preview: { kind: 'number', style: 'decimal' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'decimal')
-          },
-          {
-            __id: 'number_decimal_zero',
-            __label: _('01, 02, 03'),
-            __preview: { kind: 'number', style: 'decimal' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('decimal-leading-zero', 'default')
-          },
-          {
-            __id: 'number_upper_alpha',
-            __label: _('A, B, C'),
-            __preview: { kind: 'number', style: 'upper-alpha' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-alpha', 'default')
-          },
-          {
-            __id: 'number_lower_alpha',
-            __label: _('a, b, c'),
-            __preview: { kind: 'number', style: 'lower-alpha' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('lower-alpha', 'default')
-          },
-          {
-            __id: 'number_upper_roman',
-            __label: _('I, II, III'),
-            __preview: { kind: 'number', style: 'upper-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'default')
-          },
-          {
-            __id: 'number_lower_roman',
-            __label: _('i, ii, iii'),
-            __preview: { kind: 'number', style: 'lower-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('lower-roman', 'default')
-          },
-          {
-            __id: 'number_legal',
-            __label: _('Legal (1.1.1)'),
-            __preview: { kind: 'legal', style: 'decimal' },
-            __onClick: () => GenericFormatingEditorCommands.setOrderedListStyle('decimal', 'legal')
-          },
-          {
-            __id: 'number_outline',
-            __label: _('Multilevel Outline'),
-            __preview: { kind: 'outline', style: 'upper-roman' },
-            __onClick: () =>
-              GenericFormatingEditorCommands.setOrderedListStyle('upper-roman', 'outline')
-          },
-          {
-            __label: _('Restart Numbering'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.restartOrderedList()
-          },
-          {
-            __label: _('Continue Numbering'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.continueOrderedList()
-          },
-          {
-            __label: _('Continue from Previous List'),
-            __group: 'actions',
-            __onClick: () => GenericFormatingEditorCommands.continueOrderedListFromPrevious()
-          },
-          {
-            __label: _('Start at...'),
-            __group: 'actions',
-            __onClick: async () => {
-              const value = await openTextInputModal({
-                title: _('Start at'),
-                message: _('Enter the number to start from'),
-                placeholder: '1',
-                confirmText: _('Apply')
-              })
-              const parsed = Number.parseInt((value || '').toString(), 10)
-              if (Number.isFinite(parsed)) {
-                GenericFormatingEditorCommands.setOrderedListStart(parsed)
-              }
-            }
-          }
-        ]
-      }
+      __selectDataProps: { __kind: 'number' }
     }
   },
   TextBulletListTree: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-      __label: _('Bullet List Tree'),
-      __description: _(
-        'Bullet List Tree — Start or toggle a bulleted list for highlights, checklists, and short points.'
-      ),
+      __label: _('Multilevel List'),
+      __description: _('Multilevel List — Number a list and its sub-lists: 1, 1.1, 1.1.1.'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Tree (Disc → Circle → Square)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_disc',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('disc', 'tree')
-          },
-          {
-            __label: _('Tree (Circle → Square)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_circle',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('circle', 'tree')
-          },
-          {
-            __label: _('Tree (Square → Dash)'),
-            __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextBulletListTree}</div>`,
-            __value: 'tree_square',
-            __onClick: () => GenericFormatingEditorCommands.setBulletListStyle('square', 'tree')
-          }
-        ]
-      }
+      __selectData: ListStyleGallery,
+      __selectDataProps: { __kind: 'multilevel' }
     }
   },
   TextControlList: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTaskListLtr}</div>`,
-      __label: _('Control List'),
+      __label: _('Checklist'),
+      __description: _('Checklist — Start or stop a list of tasks to tick.'),
+      __nodeOrMarkName: 'taskList',
+      __onClick: () => GenericFormatingEditorCommands.taskList(),
       __layout: Layout.LAYOUT.SELECT,
       __selectDataProps: {
         __items: [
           {
             __label: _('Checkbox'),
             __value: 'task_checkbox',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'checkbox')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('checkbox')
           },
           {
             __label: _('Checkbox (Compact)'),
             __value: 'task_checkbox_compact',
-            __onClick: () =>
-              GenericFormatingEditorCommands.setTaskListStyle('none', 'checkbox-compact')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('checkbox-compact')
           },
           {
             __label: _('Toggle List'),
             __value: 'task_toggle',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'toggle')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('toggle')
           },
           {
             __label: _('Progress List'),
             __value: 'task_progress',
-            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('none', 'progress')
+            __onClick: () => GenericFormatingEditorCommands.setTaskListStyle('progress')
           }
         ]
       }
@@ -1066,7 +938,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignTop: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-top'),
       __label: _('Align Top'),
       __description: _(
         'Align Top — Align selected object(s) to the top edge for consistent vertical layout.'
@@ -1080,7 +952,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignMiddle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-center-vertical'),
       __label: _('Align Middle'),
       __description: _(
         'Align Middle — Align selected object(s) to the vertical center to balance layouts.'
@@ -1094,7 +966,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextAlignBottom: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: phosphor('align-bottom'),
       __label: _('Align Bottom'),
       __description: _(
         'Align Bottom — Align selected object(s) to the bottom edge for consistent vertical layout.'
@@ -1122,7 +994,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextWrapClip: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextWrap}</div>`,
+      __icon: phosphor('crop'),
       __label: _('Clip Text'),
       __description: _(
         'Clip Text — Clip overflowing content so only the area inside the object/frame is visible.'
@@ -1136,7 +1008,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextWrapOverflow: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextWrap}</div>`,
+      __icon: phosphor('arrows-out-line-horizontal'),
       __label: _('Overflow'),
       __description: _(
         'Overflow — Control what happens when content exceeds its container (clip, wrap, or show overflow depending on mode).'
@@ -1150,7 +1022,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateUp: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 9, 10, -90], ['↑', 16, 13]),
       __label: _('Rotate Up'),
       __description: _('Rotate Up — Rotate the selected object/image by a fixed increment.'),
       __layout: Layout.LAYOUT.ICON,
@@ -1162,7 +1034,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateDown: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 6, 10, 90], ['↓', 16, 13]),
       __label: _('Rotate Down'),
       __description: _('Rotate Down — Rotate the selected object/image by a fixed increment.'),
       __layout: Layout.LAYOUT.ICON,
@@ -1174,7 +1046,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
   TextRotateNone: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextDirection}</div>`,
+      __icon: letters(['ab', 10, 11], ['→', 10, 19]),
       __label: _('No Rotation'),
       __description: _(
         'No Rotation — Reset rotation so the selected object returns to 0° (upright).'
@@ -1368,9 +1240,11 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
 
       // __nodeOrMarkName: 'highlight',
       // __onClick: () => { GenericFormatingEditorCommands.highlight() },
+      __colorMode: 'background',
+      __onClick: () =>
+        GenericFormatingEditorCommands.backgroundColor(lastColor(get(colorStore), 'background')),
       __selectData: ColorPicker,
       __selectDataProps: {
-        // __mode: 'highlight',
         __mode: 'background',
         __onSelect: (color: string) => {
           GenericFormatingEditorCommands.backgroundColor(color)
@@ -1517,27 +1391,10 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     props: {
       __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
       __label: _('Page Number'),
-      __description: _(
-        'Insert page numbers — Start or toggle a numbered list for steps, procedures, or ranked items.'
-      ),
+      __description: _('Page Number — Number the pages, at the top or the bottom.'),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Current Position'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberAtCursor()
-          },
-          {
-            __label: _('Top of Page'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberHeader()
-          },
-          {
-            __label: _('Bottom of Page'),
-            __onClick: () => GenericFormatingEditorCommands.insertPageNumberFooter()
-          }
-        ]
-      }
+      __selectData: PageNumberGallery
     }
   },
 
@@ -1553,26 +1410,23 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectDataProps: {
         __items: [
+          { __label: _('Edit Header'), __onClick: () => openEdge('header') },
+          { __label: _('Edit Footer'), __onClick: () => openEdge('footer') },
+          { __type: 'separator' },
           {
-            __label: _('Edit Header'),
-            __onClick: () => GenericFormatingEditorCommands.openHeaderOverlay()
+            __label: _('Header and Footer Options'),
+            __onClick: () => _$_edgeDialog.set(true)
           },
-          {
-            __label: _('Edit Footer'),
-            __onClick: () => GenericFormatingEditorCommands.openFooterOverlay()
-          },
-          {
-            __label: _('Open Header & Footer'),
-            __onClick: () => GenericFormatingEditorCommands.openHeaderFooterOverlay()
-          },
-          { __separator: true },
+          { __type: 'separator' },
           {
             __label: _('Remove Header'),
-            __onClick: () => GenericFormatingEditorCommands.clearHeaderContent()
+            __disabled: () => !hasEdge('header'),
+            __onClick: () => removeEdge('header')
           },
           {
             __label: _('Remove Footer'),
-            __onClick: () => GenericFormatingEditorCommands.clearFooterContent()
+            __disabled: () => !hasEdge('footer'),
+            __onClick: () => removeEdge('footer')
           }
         ]
       }
@@ -2039,15 +1893,12 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     props: {
       __icon: `<div class="text-base-content-600 w-[18px] max-w-[max-content]">${fluentUIcons.fluentUIconColorFill}</div>`,
       __label: _('Shading'),
-      __description: _(
-        'Table Shading — Insert or edit a table to organize information into rows and columns (great for comparisons and structured data).'
-      ),
+      __description: _('Shading'),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
-        __onSelect: (color: string) => GenericFormatingEditorCommands.setTableShadingColor(color)
+        __onSelect: (color: string) => tableActions.shadeCells(color)
       }
     }
   },
@@ -2056,16 +1907,10 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     props: {
       __icon: `<div class="text-base-content-600 w-[18px] max-w-[max-content]">${fluentUIcons.fluentUIconBorderAll}</div>`,
       __label: _('Borders'),
-      __description: _(
-        'Table Borders — Insert or edit a table to organize information into rows and columns (great for comparisons and structured data).'
-      ),
+      __description: _('Borders'),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectData: ColorPicker,
-      __selectDataProps: {
-        __mode: 'background',
-        __onSelect: (color: string) => GenericFormatingEditorCommands.setTableBorderColor(color)
-      }
+      __selectDataProps: { __items: borderItems() }
     }
   },
   TableBorderWeightSelect: {
@@ -2112,7 +1957,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setTableBorderColor(color)
       }
     }
@@ -2208,7 +2052,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setImageBorder(color, 1)
       }
     }
@@ -3049,7 +2892,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setImageBorder(color, 1)
       }
     }
@@ -3319,7 +3161,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setShapeFill(color)
       }
     }
@@ -3336,7 +3177,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectData: ColorPicker,
       __selectDataProps: {
-        __mode: 'background',
         __onSelect: (color: string) => GenericFormatingEditorCommands.setShapeOutline(color)
       }
     }
@@ -6381,31 +6221,10 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableDelete}</div>`,
       __label: _('Delete'),
+      __description: _('Delete'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Delete Cells'),
-            __icon: '<i class="ph-light ph-selection-foreground"></i>' // no Fluent icon exists
-            // __onClick: () => GenericFormatingEditorCommands.deleteColumn()
-          },
-          {
-            __label: _('Delete Columns'),
-            __icon: fluentUIcons.fluentUIconDeleteColumn,
-            __onClick: () => GenericFormatingEditorCommands.deleteColumn()
-          },
-          {
-            __label: _('Delete Rows'),
-            __icon: fluentUIcons.fluentUIconDeleteRow,
-            __onClick: () => GenericFormatingEditorCommands.deleteRow()
-          },
-          {
-            __label: _('Delete Table'),
-            __icon: fluentUIcons.fluentUIconTableDelete,
-            __onClick: () => GenericFormatingEditorCommands.deleteTable()
-          }
-        ]
-      }
+      __class: 'editor-select',
+      __selectDataProps: { __items: deleteItems() }
     }
   },
   TableInsertSelect: {
@@ -6413,32 +6232,10 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableInsertRow}</div>`,
       __label: _('Insert'),
+      __description: _('Insert'),
       __layout: Layout.LAYOUT.SELECT,
-      // __selectData: [
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Insert Above'),
-            __icon: fluentUIcons.fluentUIconTableInsertRowBefore,
-            __onClick: () => GenericFormatingEditorCommands.addRowBefore()
-          },
-          {
-            __label: _('Insert Below'),
-            __icon: fluentUIcons.fluentUIconTableInsertRowAfter,
-            __onClick: () => GenericFormatingEditorCommands.addRowAfter()
-          },
-          {
-            __label: _('Insert Left'),
-            __icon: fluentUIcons.fluentUIconTableInsertColumnLeft,
-            __onClick: () => GenericFormatingEditorCommands.addColumnBefore()
-          },
-          {
-            __label: _('Insert Right'),
-            __icon: fluentUIcons.fluentUIconTableInsertColumnRight,
-            __onClick: () => GenericFormatingEditorCommands.addColumnAfter()
-          }
-        ]
-      }
+      __class: 'editor-select',
+      __selectData: TableInsertMenu
     }
   },
 
@@ -6448,31 +6245,9 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableCellsMerge}</div>`,
       __label: _('Merge Cells'),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Merge All'),
-            __icon: fluentUIcons.fluentUIconTableCellsMerge,
-            __onClick: () => GenericFormatingEditorCommands.mergeCells()
-          },
-          {
-            __label: _('Merge Horizontally'),
-            __icon: fluentUIcons.fluentUIconTableCellsMerge,
-            __onClick: () => GenericFormatingEditorCommands.mergeCellsHorizontal()
-          },
-          {
-            __label: _('Merge Vertically'),
-            __icon: fluentUIcons.fluentUIconTableCellsMerge,
-            __onClick: () => GenericFormatingEditorCommands.mergeCellsVertical()
-          },
-          {
-            __label: _('Unmerge'),
-            __icon: fluentUIcons.fluentUIconTableCellsMerge,
-            __onClick: () => GenericFormatingEditorCommands.splitCell()
-          }
-        ]
-      }
+      __description: _('Merge Cells'),
+      __layout: Layout.LAYOUT.COLUMN,
+      __onClick: () => tableActions.mergeOrSplit()
     }
   },
   SplitCells: {
@@ -6480,10 +6255,9 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableCellsSplit}</div>`,
       __label: _('Split Cells'),
+      __description: _('Split Cells'),
       __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.splitCell()
-      }
+      __onClick: () => tableActions.openTableDialog('split')
     }
   },
   SplitTable: {
@@ -6491,10 +6265,10 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableSplit}</div>`,
       __label: _('Split Table'),
-      __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.splitTable()
-      }
+      __description: _('Split Table'),
+      __layout: Layout.LAYOUT.SELECT,
+      __class: 'editor-select',
+      __selectDataProps: { __items: splitTableItems() }
     }
   },
 
@@ -6504,63 +6278,25 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableResize}</div>`,
       __label: _('AutoFit'),
+      __description: _('AutoFit'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectData: [
-        {
-          __label: _('AutoFit Contents'),
-          __onClick: () => GenericFormatingEditorCommands.fastCalculation()
-        },
-        {
-          __label: _('AutoFit Window'),
-          __onClick: () => GenericFormatingEditorCommands.fastCalculation()
-        },
-        {
-          __label: _('Fixed Column Width'),
-          __onClick: () => GenericFormatingEditorCommands.fastCalculation()
-        }
-      ]
-    }
-  },
-  CellHeight: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconRowHeight}</div>`,
-      __label: _('Row Height'),
-      __layout: Layout.LAYOUT.ROW
-    }
-  },
-  CellWidth: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconColumnWidth}</div>`,
-      __label: _('Column Width'),
-      __layout: Layout.LAYOUT.ROW
+      __class: 'editor-select',
+      __selectDataProps: { __items: fitItems() }
     }
   },
 
   // --- GROUP: Alignment ---
   // Note: Alignment uses a 3x3 grid in the real UI.
   // For the map, we use the specific icons shown in your image.
-  TextAlignMatrix: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTextAlignCenter}</div>`,
-      __label: _('Alignment'),
-      __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.alignCenter()
-      }
-    }
-  },
   TextDirection: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTextDirection}</div>`,
       __label: _('Text Direction'),
-      __layout: Layout.LAYOUT.COLUMN,
-      __onClick: () => {
-        GenericFormatingEditorCommands.rotateText()
-      }
+      __description: _('Text Direction'),
+      __layout: Layout.LAYOUT.SELECT,
+      __class: 'editor-select',
+      __selectDataProps: { __items: directionItems() }
     }
   },
 
@@ -6570,10 +6306,29 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconMathFormula}</div>`,
       __label: _('Formula'),
+      __description: _('Formula'),
       __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.fastCalculation()
-      }
+      __onClick: () => tableActions.openTableDialog('formula')
+    }
+  },
+  TableSheet: {
+    component: GenericFormattingComponent,
+    props: {
+      __icon: `<i class="ph-light ph-calculator"></i>`,
+      __label: _('Calculate in Table'),
+      __description: _('Cells can have formulas, such as =SUM(B2:B5)'),
+      __layout: Layout.LAYOUT.ROW,
+      __onClick: tableActions.toggleSheet
+    }
+  },
+  TableSheets: {
+    component: GenericFormattingComponent,
+    props: {
+      __icon: `<i class="ph-light ph-grid-nine"></i>`,
+      __label: _('Table Sheets'),
+      __description: _('Edit the tables as a spreadsheet'),
+      __layout: Layout.LAYOUT.ROW,
+      __onClick: tableActions.openSheets
     }
   },
   Sort: {
@@ -6581,21 +6336,9 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconArrowSort}</div>`,
       __label: _('Sort'),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Sort A → Z'),
-            __icon: fluentUIcons.fluentUIconArrowSort,
-            __onClick: () => GenericFormatingEditorCommands.sortAscending()
-          },
-          {
-            __label: _('Sort Z → A'),
-            __icon: fluentUIcons.fluentUIconArrowSort,
-            __onClick: () => GenericFormatingEditorCommands.sortDescending()
-          }
-        ]
-      }
+      __description: _('Sort'),
+      __layout: Layout.LAYOUT.COLUMN,
+      __onClick: () => tableActions.openTableDialog('sort')
     }
   },
   FastCalculation: {
@@ -6603,31 +6346,20 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconStarSettings}</div>`,
       __label: _('Fast Calculation'),
+      __description: _('Fast Calculation'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Auto Sum'),
-            __onClick: () => GenericFormatingEditorCommands.fastCalculation()
-          },
-          {
-            __label: _('Average'),
-            __onClick: () => GenericFormatingEditorCommands.fastCalculation()
-          },
-          { __label: _('Count'), __onClick: () => GenericFormatingEditorCommands.fastCalculation() }
-        ]
-      }
+      __class: 'editor-select',
+      __selectDataProps: { __items: calculateItems() }
     }
   },
   ConvertTableToText: {
     component: GenericFormattingComponent,
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTable}</div>`,
-      __label: _('Convert Table to Text'),
+      __label: _('Convert to Text'),
+      __description: _('Convert to Text'),
       __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.convertTableToText()
-      }
+      __onClick: () => tableActions.openTableDialog('toText')
     }
   },
   RepeatHeaderRows: {
@@ -6635,10 +6367,9 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconTableGrid}</div>`,
       __label: _('Repeat Header Rows'),
+      __description: _('Repeat Header Rows'),
       __layout: Layout.LAYOUT.ROW,
-      __onClick: () => {
-        GenericFormatingEditorCommands.repeatHeaderRows()
-      }
+      __onClick: () => tableActions.repeatHeader()
     }
   },
   TableSelect: {
@@ -6646,27 +6377,10 @@ export const TableLayoutFormattingMap: Record<string, GenericFormattingComponent
     props: {
       __icon: `<div class="text-base-content-600 w-[20px]">${fluentUIcons.fluentUIconCursor}</div>`,
       __label: _('Select'),
+      __description: _('Select'),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Select Cell'),
-            __onClick: () => GenericFormatingEditorCommands.selectTableCell()
-          },
-          {
-            __label: _('Select Row'),
-            __onClick: () => GenericFormatingEditorCommands.selectTableRow()
-          },
-          {
-            __label: _('Select Column'),
-            __onClick: () => GenericFormatingEditorCommands.selectTableColumn()
-          },
-          {
-            __label: _('Select Table'),
-            __onClick: () => GenericFormatingEditorCommands.selectTable()
-          }
-        ]
-      }
+      __class: 'editor-select',
+      __selectDataProps: { __items: selectItems() }
     }
   }
 }
@@ -6676,8 +6390,7 @@ export const TranslationFormattingMap: Record<string, GenericFormattingComponent
   TranslationAddNew: {
     component: GenericFormattingComponent,
     props: {
-      __icon:
-        '<i class="ph-bold ph-translate text-[20px]"></i><i class="ph-bold ph-plus text-[13px]"></i>',
+      __icon: '<i class="ph-light ph-translate"></i>',
       __label: _('New translation'),
       __layout: Layout.LAYOUT.SELECT,
       __selectData: AddTranslationPicker,
@@ -7443,7 +7156,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   PercentStyle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: phosphor('percent'),
       __label: _('Percent Style'),
       __description: _(
         'Percent Style — Configure settings for this tool and apply them to your current selection.'
@@ -7457,7 +7170,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   CommaStyle: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['0,00', 10, 13.5]),
       __label: _('Comma Style'),
       __description: _(
         'Comma Style — Configure settings for this tool and apply them to your current selection.'
@@ -7471,7 +7184,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   IncreaseDecimal: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['←.0', 9, 9], ['.00', 12, 19]),
       __label: _('Increase Decimal'),
       __description: _(
         'Increase Decimal — Configure settings for this tool and apply them to your current selection.'
@@ -7485,7 +7198,7 @@ export const ExcelFormattingComponentMap: Record<string, GenericFormattingCompon
   DecreaseDecimal: {
     component: GenericFormattingComponent,
     props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconNumberSymbol}</div>`,
+      __icon: letters(['.00', 8, 9], ['→.0', 11, 19]),
       __label: _('Decrease Decimal'),
       __description: _(
         'Decrease Decimal — Configure settings for this tool and apply them to your current selection.'

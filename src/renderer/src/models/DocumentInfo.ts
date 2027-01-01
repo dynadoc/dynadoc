@@ -17,6 +17,8 @@
  * along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { upgradeSideTexts } from '../extensions/tiptap/CustomPaginationExtension/headersFooters'
+import { upgradePageSettings } from '../extensions/tiptap/CustomPaginationExtension/pageNumbers'
 import {
   defaultDocumentRestrictionRules,
   type DocumentRestrictionRules
@@ -155,7 +157,7 @@ export class DocumentConfiguration {
     form?: DocumentFormConfiguration | null
     language?: string | null
   }) {
-    this.pagination = params.pagination
+    this.pagination = params.pagination && upgradeSideTexts(upgradePageSettings(params.pagination))
     this.restrictionRules = params.restrictionRules ?? null
     this.reviewSettings = params.reviewSettings ?? null
     this.security = params.security ?? null

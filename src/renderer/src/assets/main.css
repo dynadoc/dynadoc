@@ -1,5 +1,6 @@
 /* @import './base.css'; */
 @import './css/editor.css';
+@import './css/tables.css';
 @import './css/wps-tokens.css';
 @import './css/wps-skin.css';
 
@@ -2169,79 +2170,6 @@ svg {
   color: #64748b;
 }
 
-.tiptap table th,
-.tiptap table td {
-  border: var(--table-border-width, 1px) solid var(--table-border-color, transparent);
-}
-
-.tiptap table {
-  --table-border-color: transparent;
-  --table-shading-color: transparent;
-  --table-border-width: 1px;
-}
-
-.tiptap.table-gridlines table th,
-.tiptap.table-gridlines table td {
-  --table-border-color: var(--color-base-200);
-}
-
-.tiptap table[data-shading-color] td,
-.tiptap table[data-shading-color] th {
-  background-color: var(--table-shading-color, transparent);
-}
-
-.tiptap table[data-banded-rows='true'] tr:nth-child(even) td,
-.tiptap table[data-banded-rows='true'] tr:nth-child(even) th {
-  background-color: rgba(148, 163, 184, 0.18);
-}
-
-.tiptap table[data-banded-columns='true'] tr td:nth-child(even),
-.tiptap table[data-banded-columns='true'] tr th:nth-child(even) {
-  background-color: rgba(148, 163, 184, 0.18);
-}
-
-.tiptap table[data-header-row='true'] tr:first-child td,
-.tiptap table[data-header-row='true'] tr:first-child th {
-  background-color: rgba(59, 130, 246, 0.2);
-  font-weight: 600;
-}
-
-.tiptap table[data-total-row='true'] tr:last-child td,
-.tiptap table[data-total-row='true'] tr:last-child th {
-  background-color: rgba(59, 130, 246, 0.16);
-  font-weight: 600;
-}
-
-.tiptap table[data-first-column='true'] tr td:first-child,
-.tiptap table[data-first-column='true'] tr th:first-child {
-  font-weight: 600;
-}
-
-.tiptap table[data-last-column='true'] tr td:last-child,
-.tiptap table[data-last-column='true'] tr th:last-child {
-  font-weight: 600;
-}
-
-.tiptap table[data-style-preset='blue'] tr:first-child td,
-.tiptap table[data-style-preset='blue'] tr:first-child th {
-  background-color: rgba(37, 99, 235, 0.25);
-}
-
-.tiptap table[data-style-preset='emerald'] tr:first-child td,
-.tiptap table[data-style-preset='emerald'] tr:first-child th {
-  background-color: rgba(16, 185, 129, 0.2);
-}
-
-.tiptap table[data-style-preset='rose'] tr:first-child td,
-.tiptap table[data-style-preset='rose'] tr:first-child th {
-  background-color: rgba(244, 63, 94, 0.2);
-}
-
-.tiptap table[data-style-preset='gold'] tr:first-child td,
-.tiptap table[data-style-preset='gold'] tr:first-child th {
-  background-color: rgba(245, 158, 11, 0.2);
-}
-
 .tiptap img {
   max-width: 100%;
 }
@@ -2538,49 +2466,6 @@ html[data-viewport='sm'] body {
 }
 
 /* ===========================================================================
-   Re-theme the legacy "editor-*" ribbon panels (Layout / Review / View /
-   References / Form / Design / Transitions / Animations / Table ...). Their
-   scoped styles were hardcoded for dark mode (white text, navy inputs), which
-   left labels invisible and number inputs as dark boxes in the light theme.
-   Global !important overrides win over the components' scoped non-important
-   rules, fixing them all at once.
-   =========================================================================== */
-.editor-ribbon,
-.editor-layout,
-.editor-review {
-  color: var(--text);
-}
-/* Keep each group's tools on a single row (no vertical stacking) and stop the
-   items from shrinking below their content width (which made labels collide).
-   The ribbon row itself scrolls horizontally when a tab has many tools. */
-.editor-group-body {
-  flex-wrap: nowrap !important;
-}
-.editor-item {
-  flex-shrink: 0 !important;
-}
-.editor-group-label,
-.editor-page-meta,
-.editor-timing {
-  color: var(--muted) !important;
-}
-.editor-page-meta strong {
-  color: var(--text) !important;
-}
-.editor-margins-row {
-  color: var(--text) !important;
-}
-.editor-separator {
-  background: var(--line2) !important;
-}
-.editor-margins-row input,
-.editor-size-input {
-  background: var(--field) !important;
-  color: var(--text) !important;
-  border-color: var(--fieldline) !important;
-}
-
-/* ===========================================================================
    High-Fidelity PDF Print: hide all UI chrome and expose only the document.
    The main process calls event.sender.printToPDF() on the live renderer window,
    so @media print is the only mechanism needed — no HTML serialization.
@@ -2594,9 +2479,7 @@ html[data-viewport='sm'] body {
   .wps-titlebar-chrome,
   .wps-tabband-chrome,
   .wps-guest-banner,
-  .editor-ribbon,
-  .editor-layout,
-  .editor-review,
+  .theme-ribbon-system,
   #primary-side-bar,
   #secondary-side-bar,
   #activity-bar-wrapper,
@@ -2610,6 +2493,7 @@ html[data-viewport='sm'] body {
   .ProseMirror-widget,
   .ProseMirror-gapcursor,
   .ProseMirror-trailingBreak,
+  .ProseMirror .handle,
   .collaboration-cursor__caret,
   .collaboration-cursor__label,
   .lt-error-underline,
@@ -2656,6 +2540,13 @@ html[data-viewport='sm'] body {
     background: transparent !important;
   }
 
+  /* Whatever holds the document: one that clips it cut a long one at its end. */
+  :has(.editor-content) {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   /* The sheet drawn on the screen: its height and the space around it are more
      than a page, and left a blank one at the end. */
   .ProseMirror,
@@ -2689,7 +2580,67 @@ html[data-viewport='sm'] body {
     page-break-before: always !important;
   }
 
+  /* A break is as high as the rest of its page on the screen. */
+  .rm-manual-page-break {
+    height: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    break-after: page !important;
+  }
+  .rm-manual-page-break-blank {
+    height: 1px !important;
+    break-before: page !important;
+  }
+  .rm-manual-page-break::after {
+    content: none !important;
+  }
+
+  /* The pages as they are on the screen (see services/export/printPages.ts) */
+  .print-pages :has(.print-sheets) {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+  /* A layer of its own: what is behind the text is still over the paper. */
+  .print-pages :has(> .print-sheets) {
+    position: relative !important;
+    isolation: isolate;
+  }
+  .print-pages :has(> .print-sheets) > .ProseMirror {
+    padding-top: var(--print-header) !important;
+    padding-bottom: var(--print-footer) !important;
+    orphans: 1;
+    widows: 1;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .print-page-start {
+    break-before: page !important;
+  }
+  span.print-page-start {
+    display: block !important;
+  }
+  .print-sheets {
+    display: block !important;
+  }
+  .print-sheets .ProseMirror-widget {
+    display: block !important;
+  }
+  .print-sheets > div {
+    position: absolute;
+    display: flex;
+    right: 0;
+    left: 0;
+  }
+
   /* ── 7. Export options (see services/export/printSetup.ts) ── */
+  .print-selection-only .rm-manual-page-break {
+    break-before: auto !important;
+    break-after: auto !important;
+  }
   .print-outside-selection {
     display: none !important;
   }
@@ -2714,6 +2665,14 @@ html[data-viewport='sm'] body {
   }
 }
 
-.print-watermark {
+.print-watermark,
+.print-sheets {
   display: none;
+}
+
+/* Eye protection, from the View tab: the paper is a soft green, only on screen. */
+@media screen {
+  .eye-protection-mode .tiptap.ProseMirror.rm-with-pagination {
+    background-color: #c7edcc !important;
+  }
 }

@@ -31,11 +31,11 @@
   } from '../../../../common/actions/formatting'
   import type { Group, Item } from '../utils/utils'
   import GenericRibbon from '../GenericRibbon.svelte'
+  import ToolLines from '../ToolLines.svelte'
   import GenericGroup from '../../../../common/actions/formatting/GenericGroup.svelte'
   import Layout from '../../../../common/layout/layout'
   import ParagraphStylePicker from '../../../../common/actions/formatting/ParagraphStylePicker/ParagraphStylePicker.svelte'
   import { fluentUIcons } from '../../../../common/icons/Icons'
-  import { colorStore } from '../../../../common/actions/color/ColorPicker/stores/color.store'
   import { _$_ribbonContext } from '../../../../../stores/ribbon.store'
   import SlideAutoResizeToggle from './SlideAutoResizeToggle.svelte'
   import SlideQuickStyles from './SlideQuickStyles.svelte'
@@ -68,30 +68,6 @@
   // const dispatch = createEventDispatcher<{ command: { id: string } }>()
 
   // export let compact = false
-
-  let _currentHighlightColorIndicator = $derived(`
-  <div class="flex items-center justify-center gap-1">
-  <div
-    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
-    style="background-color: ${$colorStore.selection.highlight || '#FFFF00'}"
-  ></div>
-</div>`)
-
-  let _currentTextColorIndicator = $derived(`
-  <div class="flex items-center justify-center gap-1">
-  <div
-    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
-    style="background-color: ${$colorStore.selection.text || '#FFFF00'}"
-  ></div>
-</div>`)
-
-  let _currentBackgroundColorIndicator = $derived(`
-  <div class="flex items-center justify-center gap-1">
-  <div
-    class="w-4 h-1 rounded-full border border-[var(--line)] shadow-sm"
-    style="background-color: ${$colorStore.selection.background || '#FFFF00'}"
-  ></div>
-</div>`)
 
   const baseGroups: Group[] = [
     {
@@ -361,9 +337,7 @@
                           id: 'text-highlight',
                           component: GenericFormattingComponentMap.TextHighlight.component,
                           props: {
-                            ...GenericFormattingComponentMap.TextHighlight.props,
-                            // __layout: Layout.LAYOUT.ICON
-                            __label: _currentHighlightColorIndicator
+                            ...GenericFormattingComponentMap.TextHighlight.props
                           }
                         }
                         /* {
@@ -389,9 +363,7 @@
                           id: 'text-color',
                           component: GenericFormattingComponentMap.TextColorSelect.component,
                           props: {
-                            ...GenericFormattingComponentMap.TextColorSelect.props,
-                            // __layout: Layout.LAYOUT.ICON
-                            __label: _currentTextColorIndicator
+                            ...GenericFormattingComponentMap.TextColorSelect.props
                           }
                         }
                       ]
@@ -664,11 +636,7 @@
                           id: 'paint-paragraph',
                           component: GenericFormattingComponentMap.ParagraphBgPaint.component,
                           props: {
-                            ...GenericFormattingComponentMap.ParagraphBgPaint.props,
-
-                            // __layout: Layout.LAYOUT.ICON
-                            __label: _currentBackgroundColorIndicator
-                            // __icon: currentColorIndicator
+                            ...GenericFormattingComponentMap.ParagraphBgPaint.props
                           }
                         }
                         /* {
@@ -839,11 +807,23 @@
       id: 'sheet-number',
       title: _('Number'),
       items: [
-        createExcelItemSafe('NumberFormat'),
-        createExcelItemSafe('PercentStyle'),
-        createExcelItemSafe('CommaStyle'),
-        createExcelItemSafe('IncreaseDecimal'),
-        createExcelItemSafe('DecreaseDecimal')
+        {
+          id: 'sheet-number-lines',
+          body: {
+            component: ToolLines,
+            props: {
+              lines: [
+                [createExcelItemSafe('NumberFormat')],
+                [
+                  createExcelItemSafe('PercentStyle'),
+                  createExcelItemSafe('CommaStyle'),
+                  createExcelItemSafe('IncreaseDecimal'),
+                  createExcelItemSafe('DecreaseDecimal')
+                ]
+              ]
+            }
+          }
+        }
       ]
     },
     {
@@ -870,18 +850,32 @@
       id: 'sheet-alignment',
       title: _('Alignment'),
       items: [
-        createGenericItem('TextAlignLeft'),
-        createGenericItem('TextAlignCenter'),
-        createGenericItem('TextAlignRight'),
-        createGenericItem('TextAlignTop'),
-        createGenericItem('TextAlignMiddle'),
-        createGenericItem('TextAlignBottom'),
-        createGenericItem('TextWrap'),
-        createGenericItem('TextWrapClip'),
-        createGenericItem('TextWrapOverflow'),
-        createGenericItem('TextRotateUp'),
-        createGenericItem('TextRotateDown'),
-        createGenericItem('TextRotateNone'),
+        {
+          id: 'sheet-align',
+          body: {
+            component: ToolLines,
+            props: {
+              lines: [
+                [
+                  createGenericItem('TextAlignTop'),
+                  createGenericItem('TextAlignMiddle'),
+                  createGenericItem('TextAlignBottom'),
+                  createGenericItem('TextRotateUp'),
+                  createGenericItem('TextRotateDown'),
+                  createGenericItem('TextRotateNone')
+                ],
+                [
+                  createGenericItem('TextAlignLeft'),
+                  createGenericItem('TextAlignCenter'),
+                  createGenericItem('TextAlignRight'),
+                  createGenericItem('TextWrap'),
+                  createGenericItem('TextWrapClip'),
+                  createGenericItem('TextWrapOverflow')
+                ]
+              ]
+            }
+          }
+        },
         createTableItem('MergeCells')
       ]
     },

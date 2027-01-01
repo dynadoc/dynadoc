@@ -41,6 +41,26 @@ export function parseIsoDate(value: unknown): Date | null {
   return isNaN(date.getTime()) ? null : date
 }
 
+/**
+ * The Excel serial number of the date and time the user reads. SSF's own
+ * conversion compares with a date of 1899 and loses the seconds that the zone's
+ * offset had then: in Africa/Lome or Europe/Madrid a date became the day before.
+ */
+function toExcelSerial(date: Date): number {
+  const shown = Date.UTC(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds()
+  )
+  const days = (shown - Date.UTC(1899, 11, 30)) / 86_400_000
+  // Excel counts a February 29th, 1900 that did not exist.
+  return days < 61 ? days - 1 : days
+}
+
 /** Whether an Excel format (a string or a built-in ID) shows a date or a time. */
 export function isDateFormat(format: string | number): boolean {
   const code = typeof format === 'number' ? SSF.get_table()[format] : format
@@ -90,7 +110,11 @@ function formatValue(value: unknown, format: string | number, options: FormatOpt
   }
 
   try {
-    // SSF formats numbers and Date objects alike.
+    if (processingValue instanceof Date) {
+      // Under General, SSF shows a Date with format 14 but a serial as a number.
+      const dateFormat = /^general$/i.test(String(format)) ? 14 : format
+      return SSF.format(dateFormat, toExcelSerial(processingValue))
+    }
     return SSF.format(format, processingValue as number)
   } catch (e) {
     console.error('formatValue error', e)

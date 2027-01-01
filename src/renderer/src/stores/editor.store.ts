@@ -1,4 +1,3 @@
-import Utils from '../utils/Utils'
 import { setActiveSheetDocument } from './sheetBridge.store'
 
 /**
@@ -103,37 +102,10 @@ import { nodeApi } from '../utils/shims/node'
 
 import {
   findActiveNodeviewForEditor,
+  findDocumentEditor,
   normalizeEditorId,
   resolveEditorIdentity
 } from '../utils/editorIdentity'
-
-const matchesEditorIdentity = (
-  editor: DocumentEditorModel | null | undefined,
-  idOrUuid?: string | number | null
-): boolean => {
-  const target = normalizeEditorId(idOrUuid)
-  if (!target || !editor) return false
-  const looksLikePath =
-    /[\\/]/.test(target) ||
-    target.endsWith('.html') ||
-    target.endsWith(Utils.DYNADOC_EXTENSIONS.default) ||
-    target.endsWith(Utils.DYNADOC_EXTENSIONS.secured)
-  if (looksLikePath) {
-    return (
-      normalizeEditorId(editor.document?.path) === target ||
-      normalizeEditorId(editor.document?.getMainFilePath?.()) === target ||
-      normalizeEditorId(editor.id) === target ||
-      normalizeEditorId(editor.uuid) === target
-    )
-  }
-  return (
-    normalizeEditorId(editor.uuid) === target ||
-    normalizeEditorId(editor.document?.uuid) === target ||
-    normalizeEditorId(editor.id) === target ||
-    normalizeEditorId(editor.document?.path) === target ||
-    normalizeEditorId(editor.document?.getMainFilePath?.()) === target
-  )
-}
 
 const recentEditorHistory: string[] = []
 const MAX_EDITOR_HISTORY = 50
@@ -178,7 +150,7 @@ function clearEditorHistory() {
 function findPreviousVisitedEditor(availableEditors: DocumentEditorModel[]) {
   for (let i = recentEditorHistory.length - 1; i >= 0; i -= 1) {
     const candidateId = recentEditorHistory[i]
-    const candidate = availableEditors.find((editor) => matchesEditorIdentity(editor, candidateId))
+    const candidate = findDocumentEditor(availableEditors, candidateId)
     if (candidate) {
       return candidate
     }
@@ -902,42 +874,24 @@ export const _$_documentEditorsList = {
       : normalizedEditor
 
     updateDocumentEditors((list) => {
-      const insertOrReplace = (items: DocumentEditorModel[]) => {
-        return items.map((e) => {
-          if (
-            matchesEditorIdentity(e, hydratedEditor.uuid) ||
-            matchesEditorIdentity(e, hydratedEditor.id)
-          ) {
-            return hydratedEditor
-          }
-          return e
-        })
-      }
-
-      let updatedList: DocumentEditorModel[] = []
-
-      // Try matching by internal UID first
-      const existingByUid = list.find((e) => matchesEditorIdentity(e, hydratedEditor.uuid))
-      if (existingByUid) {
-        updatedList = insertOrReplace(list)
-      } else if (
-        hydratedEditor.id &&
-        list.find((e) => matchesEditorIdentity(e, hydratedEditor.id))
-      ) {
-        // Otherwise try matching by ID (legacy behavior)
-        updatedList = insertOrReplace(list)
-      } else {
-        updatedList = [...list, hydratedEditor]
-      }
+      // The files of one document share its id, so an entry is only replaced by
+      // one of the same file.
+      const mainFile = hydratedEditor.document?.getMainFilePath?.()
+      const known = findDocumentEditor(list, hydratedEditor.uuid)
+      const replaced =
+        known?.uuid === hydratedEditor.uuid || known?.document?.getMainFilePath?.() === mainFile
+          ? known
+          : mainFile && findDocumentEditor(list, mainFile)
+      const updatedList = replaced
+        ? list.map((e) => (e === replaced ? hydratedEditor : e))
+        : [...list, hydratedEditor]
 
       // ── STRICT MUTUAL EXCLUSIVITY GUARD ──
       // Enforce that only one document editor is active across the entire collection.
       let hasSeenActive = false
 
       return updatedList.map((e) => {
-        const isTarget =
-          matchesEditorIdentity(e, hydratedEditor.uuid) ||
-          (hydratedEditor.id && matchesEditorIdentity(e, hydratedEditor.id))
+        const isTarget = e === hydratedEditor
 
         if (hydratedEditor.isActive === true) {
           // If the incoming/modified editor is explicitly active, turn off every other editor
@@ -961,72 +915,16 @@ export const _$_documentEditorsList = {
     })
   },
 
-  /* registerOLD(id: string, documentEditor: DocumentEditorModel): void {
-    const targetId = resolveEditorIdentity(documentEditor) || normalizeEditorId(id)
-    const normalizedEditor = new DocumentEditorModel({
-      ...documentEditor,
-      id: targetId || documentEditor.id,
-      uuid: documentEditor.uuid || documentEditor.document?.uuid || targetId
-    })
-    const normalizedDocument = normalizedEditor.document
-      ? new DocumentModel({
-          ...normalizedEditor.document,
-          config: normalizedEditor.document.config
-        })
-      : null
-    const hydratedEditor = normalizedDocument
-      ? new DocumentEditorModel({
-          ...normalizedEditor,
-          document: normalizedDocument
-        })
-      : normalizedEditor
-    updateDocumentEditors((list) => {
-      const insertOrReplace = (items: DocumentEditorModel[]) => {
-        const hasActive = hydratedEditor.isActive === true
-        return items.map((e) => {
-          if (matchesEditorIdentity(e, hydratedEditor.uuid) || matchesEditorIdentity(e, hydratedEditor.id)) {
-            return hydratedEditor
-          }
-          if (hasActive && e.isActive) {
-            return new DocumentEditorModel({ ...e, isActive: false })
-          }
-          return e
-        })
-      }
-
-      // Try matching by internal UID first
-      const existingByUid = list.find((e) => matchesEditorIdentity(e, hydratedEditor.uuid))
-      if (existingByUid) {
-        return insertOrReplace(list)
-      }
-
-      // Otherwise try matching by ID (legacy behavior)
-      if (hydratedEditor.id) {
-        const existing = list.find((e) => matchesEditorIdentity(e, hydratedEditor.id))
-        if (existing) {
-          return insertOrReplace(list)
-        }
-      }
-
-      const result = [...list, hydratedEditor]
-      if (hydratedEditor.isActive === true) {
-        return result.map((e) =>
-          e === hydratedEditor ? e : e.isActive ? new DocumentEditorModel({ ...e, isActive: false }) : e
-        )
-      }
-      return result
-    })
-  }, */
   /* unregister(id: string): void {
     updateDocumentEditors((list) => list.filter((e) => e?.id?.toString() !== id?.toString()))
   }, */
   unregister(idOrUid: string): void {
-    updateDocumentEditors((list) => list.filter((e) => !matchesEditorIdentity(e, idOrUid)))
+    updateDocumentEditors((list) => list.filter((e) => e !== findDocumentEditor(list, idOrUid)))
     removeEditorFromHistory(idOrUid)
   },
   closeTab(idOrUid: string): void {
     const listSnapshot = get(documentEditorStore)
-    const targetIndex = listSnapshot.findIndex((editor) => matchesEditorIdentity(editor, idOrUid))
+    const targetIndex = listSnapshot.indexOf(findDocumentEditor(listSnapshot, idOrUid))
     if (targetIndex < 0) return
 
     const targetEditor = listSnapshot[targetIndex]
@@ -1034,7 +932,9 @@ export const _$_documentEditorsList = {
     const wasActive = Boolean(targetEditor?.isActive)
     const shareIdsToClear = collectShareCacheIds([targetEditor])
 
-    const remaining = listSnapshot.filter((editor) => !matchesEditorIdentity(editor, idOrUid))
+    const remaining = listSnapshot.filter(
+      (editor) => editor !== findDocumentEditor(listSnapshot, idOrUid)
+    )
     setDocumentEditors(remaining)
 
     removeEditorFromHistory(targetIdentity)
@@ -1078,12 +978,12 @@ export const _$_documentEditorsList = {
   },
   closeOthers(idOrUid: string): void {
     const listSnapshot = get(documentEditorStore)
-    const target = listSnapshot.find((editor) => matchesEditorIdentity(editor, idOrUid))
+    const target = findDocumentEditor(listSnapshot, idOrUid)
     if (!target) return
 
     const targetIdentity = resolveEditorIdentity(target)
     const shareIdsToClear = collectShareCacheIds(
-      listSnapshot.filter((editor) => !matchesEditorIdentity(editor, idOrUid))
+      listSnapshot.filter((editor) => editor !== findDocumentEditor(listSnapshot, idOrUid))
     )
     const updated = [
       new DocumentEditorModel({
@@ -1107,7 +1007,7 @@ export const _$_documentEditorsList = {
   },
   closeRight(idOrUid: string): void {
     const listSnapshot = get(documentEditorStore)
-    const targetIndex = listSnapshot.findIndex((editor) => matchesEditorIdentity(editor, idOrUid))
+    const targetIndex = listSnapshot.indexOf(findDocumentEditor(listSnapshot, idOrUid))
     if (targetIndex < 0) return
 
     const target = listSnapshot[targetIndex]
@@ -1174,18 +1074,18 @@ export const _$_documentEditorsList = {
   get2(id: string): DocumentEditorModel | undefined {
     let documentEditor: DocumentEditorModel | undefined
     const unsubscribe = documentEditorStore.subscribe((list) => {
-      documentEditor = list.find((e) => matchesEditorIdentity(e, id))
+      documentEditor = findDocumentEditor(list, id)
     })
     // unsubscribe() // just a one-time read
     return documentEditor
   },
 
   get(id: string): Readable<DocumentEditorModel | undefined> {
-    return derived(documentEditorStore, (list) => list.find((e) => matchesEditorIdentity(e, id)))
+    return derived(documentEditorStore, (list) => findDocumentEditor(list, id))
   },
   getItem(id: string): DocumentEditorModel | undefined {
     const list = get(documentEditorStore)
-    return list.find((e) => matchesEditorIdentity(e, id))
+    return findDocumentEditor(list, id)
   },
   getList(): DocumentEditorModel[] {
     return get(documentEditorStore)
@@ -1235,7 +1135,9 @@ export const _$_documentEditorsList = {
     updateDocumentEditors((list) =>
       list.map((e, idx) => {
         const shouldActivate =
-          typeof indexOrId === 'number' ? idx === indexOrId : matchesEditorIdentity(e, indexOrId)
+          typeof indexOrId === 'number'
+            ? idx === indexOrId
+            : e === findDocumentEditor(list, indexOrId)
         // create a new instance to keep type consistency
         return new DocumentEditorModel({ ...e, isActive: shouldActivate })
       })
@@ -1244,7 +1146,7 @@ export const _$_documentEditorsList = {
     const target =
       typeof indexOrId === 'number'
         ? get(documentEditorStore)[indexOrId]
-        : get(documentEditorStore).find((editor) => matchesEditorIdentity(editor, indexOrId))
+        : findDocumentEditor(get(documentEditorStore), indexOrId)
     if (target) {
       const targetIdentity = resolveEditorIdentity(target)
       if (targetIdentity) {
@@ -1262,7 +1164,7 @@ export const _$_documentEditorsList = {
     const targetEditor =
       typeof indexOrId === 'number'
         ? listSnapshot[indexOrId]
-        : listSnapshot.find((editor) => matchesEditorIdentity(editor, indexOrId))
+        : findDocumentEditor(listSnapshot, indexOrId)
     if (targetEditor) {
       const targetIdentity = resolveEditorIdentity(targetEditor)
       if (targetIdentity) {
@@ -1277,7 +1179,9 @@ export const _$_documentEditorsList = {
       // Check if we even need to update (prevents reactive trigger loops)
       const needsUpdate = list.some((e, idx) => {
         const target =
-          typeof indexOrId === 'number' ? idx === indexOrId : matchesEditorIdentity(e, indexOrId)
+          typeof indexOrId === 'number'
+            ? idx === indexOrId
+            : e === findDocumentEditor(list, indexOrId)
         return e.isActive !== target
       })
 
@@ -1285,7 +1189,9 @@ export const _$_documentEditorsList = {
 
       return list.map((e, idx) => {
         const shouldActivate =
-          typeof indexOrId === 'number' ? idx === indexOrId : matchesEditorIdentity(e, indexOrId)
+          typeof indexOrId === 'number'
+            ? idx === indexOrId
+            : e === findDocumentEditor(list, indexOrId)
         // Only create new instance if the state is actually changing
         if (e.isActive === shouldActivate) return e
         return new DocumentEditorModel({ ...e, isActive: shouldActivate })
@@ -1344,7 +1250,7 @@ export const _$_documentEditorsList = {
       const target =
         typeof indexOrId === 'number'
           ? listSnapshot[indexOrId]
-          : listSnapshot.find((editor) => matchesEditorIdentity(editor, indexOrId))
+          : findDocumentEditor(listSnapshot, indexOrId)
       const targetIdentity = resolveEditorIdentity(target) || normalizeEditorId(indexOrId)
       if (targetIdentity) {
         _$_wysiwygEditorsList.unsetActive(targetIdentity, false)
@@ -1359,7 +1265,7 @@ export const _$_documentEditorsList = {
             ? item.isActive
             : typeof indexOrId === 'number'
               ? idx === indexOrId
-              : matchesEditorIdentity(item, indexOrId)
+              : item === findDocumentEditor(list, indexOrId)
 
         if (shouldUnset) {
           // Deep unset: deactivate editor and all its translations
@@ -1383,9 +1289,7 @@ export const _$_documentEditorsList = {
     content: string
   ): Promise<void> {
     let createdPath: string | null = null
-    const targetEditor = this.getItemsSync().find((editor) =>
-      matchesEditorIdentity(editor, editorId)
-    )
+    const targetEditor = findDocumentEditor<DocumentEditorModel>(this.getItemsSync(), editorId)
     if (!targetEditor) return
 
     const existing = targetEditor.document.documentMainFileTranslations.find(
@@ -1402,7 +1306,7 @@ export const _$_documentEditorsList = {
       if (createdPath) {
         this.update((list) =>
           list.map((editor) =>
-            matchesEditorIdentity(editor, editorId)
+            editor === findDocumentEditor(list, editorId)
               ? new DocumentEditorModel({ ...editor })
               : editor
           )
@@ -1418,16 +1322,14 @@ export const _$_documentEditorsList = {
 
   async deleteTranslation1(editorId: string, filePath: string): Promise<void> {
     if (!filePath) return
-    const targetEditor = this.getItemsSync().find((editor) =>
-      matchesEditorIdentity(editor, editorId)
-    )
+    const targetEditor = findDocumentEditor<DocumentEditorModel>(this.getItemsSync(), editorId)
     if (!targetEditor) return
     const success = await targetEditor.document.deleteTranslationFile(filePath)
     if (!success) return
 
     this.update((list) => {
       return list.map((editor) => {
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         // 1. Check if the file being deleted is the currently active one
         const isActive = editor.activeTranslationPath === filePath
@@ -1451,16 +1353,14 @@ export const _$_documentEditorsList = {
 
   async deleteTranslation(editorId: string, filePath: string): Promise<void> {
     if (!filePath) return
-    const targetEditor = this.getItemsSync().find((editor) =>
-      matchesEditorIdentity(editor, editorId)
-    )
+    const targetEditor = findDocumentEditor<DocumentEditorModel>(this.getItemsSync(), editorId)
     if (!targetEditor) return
     const success = await targetEditor.document.deleteTranslationFile(filePath)
     if (!success) return
 
     this.update((list) => {
       return list.map((editor) => {
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         const isActive = editor.activeTranslationPath === filePath
 
@@ -1506,7 +1406,7 @@ export const _$_documentEditorsList = {
   unsetTranslation(editorId: string, translationPath: string): void {
     updateDocumentEditors((list) =>
       list.map((editor) => {
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         const updatedTranslations = editor.document.documentMainFileTranslations.map((t) => {
           if (t.path === translationPath) {
@@ -1532,7 +1432,7 @@ export const _$_documentEditorsList = {
     updateDocumentEditors((list) =>
       list.map((editor) => {
         // 1. Only process the targeted editor
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         // 2. Clone the editor and update its translations
         const updatedTranslations = editor.document.documentMainFileTranslations.map((t) => {
@@ -1559,7 +1459,7 @@ export const _$_documentEditorsList = {
     updateDocumentEditors((list) =>
       list.map((editor) => {
         // 1. Only target the specific editor
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         // 2. Map through all translations and force isActive to false
         const clearedTranslations = editor.document.documentMainFileTranslations.map(
@@ -1584,7 +1484,7 @@ export const _$_documentEditorsList = {
   addMeetingLink(editorId: string | number, roomId: string): void {
     updateDocumentEditors((list) =>
       list.map((e) => {
-        if (!matchesEditorIdentity(e, editorId)) return e
+        if (e !== findDocumentEditor(list, editorId)) return e
 
         // 1. Create the new meeting links array
         const updatedLinks = Array.from(new Set([...e.document.associatedMeetingLinks, roomId]))
@@ -1608,7 +1508,7 @@ export const _$_documentEditorsList = {
   updateDocumentConfig(editorId: string, updateFn: (doc: DocumentModel) => void): void {
     updateDocumentEditors((list) => {
       return list.map((editor) => {
-        if (!matchesEditorIdentity(editor, editorId)) return editor
+        if (editor !== findDocumentEditor(list, editorId)) return editor
 
         // 1. Run the update logic on the existing document
         updateFn(editor.document)
@@ -1681,7 +1581,7 @@ function restoreLastWorkspaceState() {
   let activeEditor: DocumentEditorModel | undefined
 
   if (lastEditorId) {
-    activeEditor = list.find((editor) => matchesEditorIdentity(editor, lastEditorId))
+    activeEditor = findDocumentEditor(list, lastEditorId)
     if (activeEditor) {
       _$_documentEditorsList.setActive(resolveEditorIdentity(activeEditor))
     }

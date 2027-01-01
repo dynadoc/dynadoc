@@ -1,6 +1,8 @@
 <script lang="ts">
   const _ = (key: string) => key
 
+  import RibbonGroup from '../../RibbonGroup.svelte'
+  import RibbonScroller from '../../RibbonScroller.svelte'
   import { createExcelItemSafe } from '../utils/excelRibbonUtils'
 
   let { compact = false } = $props()
@@ -11,7 +13,7 @@
     props: Record<string, any>
   }
 
-  type RibbonGroup = {
+  type ToolGroup = {
     id: string
     label: string
     items: RibbonItem[]
@@ -29,7 +31,7 @@
     }
   }
 
-  const groups: RibbonGroup[] = [
+  const groups: ToolGroup[] = [
     {
       id: 'function-library',
       label: _('Function Library'),
@@ -83,120 +85,17 @@
   )
 </script>
 
-<div class="editor-formulas">
-  <div class="editor-ribbon">
-    {#each groups as group, idx}
-      <div class="editor-group">
-        <div class="editor-group-body">
-          {#if group.primary}
-            <div class="editor-primary">
-              {#each group.primary as item}
-                <div class="editor-item">
-                  <svelte:component this={item.component} {...item.props} {compact} />
-                </div>
-              {/each}
-            </div>
-          {/if}
-
-          {#if group.grid}
-            <div class="editor-grid">
-              {#each group.grid as item}
-                <div class="editor-item editor-item-compact">
-                  <svelte:component this={item.component} {...item.props} {compact} />
-                </div>
-              {/each}
-            </div>
-          {/if}
-
-          {#if group.items}
-            <div class="editor-row">
-              {#each group.items as item}
-                <div class="editor-item">
-                  <svelte:component this={item.component} {...item.props} {compact} />
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </div>
-        <div class="editor-group-label">{group.label}</div>
-      </div>
-      {#if idx < groups.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
-
-<style>
-  .editor-formulas {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 160px;
-  }
-
-  .editor-group-body {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .editor-primary {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 90px;
-  }
-
-  .editor-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .editor-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(90px, 1fr));
-    gap: 8px 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-item-compact :global(.label) {
-    font-size: 10px;
-  }
-
-  .editor-group-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-</style>
+<RibbonScroller>
+  {#each groups as group (group.id)}
+    {#if group.primary?.length || group.items?.length}
+      <RibbonGroup
+        label={group.label}
+        items={[...(group.primary ?? []), ...(group.items ?? [])]}
+        {compact}
+      />
+    {/if}
+    {#if group.grid?.length}
+      <RibbonGroup items={group.grid} stacked {compact} />
+    {/if}
+  {/each}
+</RibbonScroller>

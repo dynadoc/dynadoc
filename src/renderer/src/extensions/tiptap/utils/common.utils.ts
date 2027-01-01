@@ -1,13 +1,23 @@
-
-import type { FooterClickEvent, FooterOptions, HeaderClickEvent, HeaderOptions, PageNumber, PageSize } from 'tiptap-pagination-plus';
-import { PAGE_SIZES, type PaginationPlusOptions as _PaginationPlusOptions } from 'tiptap-pagination-plus';
+import type { HeadersFooters } from '../CustomPaginationExtension/headersFooters'
+import type { PageNumbers } from '../CustomPaginationExtension/pageNumbers'
+import type {
+  FooterClickEvent,
+  FooterOptions,
+  HeaderClickEvent,
+  HeaderOptions,
+  PageNumber,
+  PageSize
+} from 'tiptap-pagination-plus'
+import {
+  PAGE_SIZES,
+  type PaginationPlusOptions as _PaginationPlusOptions
+} from 'tiptap-pagination-plus'
 // import { PAGE_SIZES, type PageSize } from '../tiptap-pagination-plus/src/constants'
 
 // import { PAGE_SIZES } from "../tiptap-pagination-plus-v1.2.2/src";
 
-
 export const GenericCustomExtensionProps = {
-  tagAttributeId: 'id',
+  tagAttributeId: 'id'
 }
 
 export interface PaginationPlusPageToIgnoreOptions {
@@ -15,29 +25,26 @@ export interface PaginationPlusPageToIgnoreOptions {
   height: number
 }
 
-
 export interface PaginationPlusOptions1 {
-  pageHeight: number;
-  pageWidth: number;
-  pageGap: number;
-  pageBreakBackground: string;
-  pageGapBorderSize: number;
-  footerRight: string;
-  footerLeft: string;
-  headerRight: string;
-  headerLeft: string;
-  marginTop: number;
-  marginBottom: number;
-  marginLeft: number;
-  marginRight: number;
-  contentMarginTop: number;
-  contentMarginBottom: number;
-  pageGapBorderColor: string;
-  enabled: boolean;
+  pageHeight: number
+  pageWidth: number
+  pageGap: number
+  pageBreakBackground: string
+  pageGapBorderSize: number
+  footerRight: string
+  footerLeft: string
+  headerRight: string
+  headerLeft: string
+  marginTop: number
+  marginBottom: number
+  marginLeft: number
+  marginRight: number
+  contentMarginTop: number
+  contentMarginBottom: number
+  pageGapBorderColor: string
+  enabled: boolean
   pagesToIgnore?: Map<number, PaginationPlusPageToIgnoreOptions> | null
 }
-
-
 
 export interface PaginationPlusOptions extends _PaginationPlusOptions {
   /* pageHeight: number;
@@ -60,7 +67,7 @@ export interface PaginationPlusOptions extends _PaginationPlusOptions {
   pageGapBorderColor: string;
   onHeaderClick?: HeaderClickEvent;
   onFooterClick?: FooterClickEvent; */
-  enabled: boolean;
+  enabled: boolean
   pagesToIgnore?: Map<number, PaginationPlusPageToIgnoreOptions> | null
   hiddenPages?: number[]
   pageOrder?: string[]
@@ -68,6 +75,9 @@ export interface PaginationPlusOptions extends _PaginationPlusOptions {
   enableCustomPageBreak?: boolean
   maxPageCount?: number
   minPageContentHeight?: number
+  /** Where the pages have a number, and how it looks. */
+  pageNumbers?: PageNumbers
+  headersFooters?: HeadersFooters
 }
 
 /* export const defaultPaginationOptions: PaginationPlusOptions = {
@@ -121,34 +131,34 @@ export const defaultPaginationOptions: PaginationPlusOptions = {
   pageHeight: PAGE_SIZES.A4.pageHeight, // Height of each page in pixels
   pageWidth: PAGE_SIZES.A4.pageWidth, // Width of each page in pixels
 
-  pageGap: 10,            // Gap between pages in pixels, can be set to 0 for no gap
-  pageGapBorderSize: 1,   // Border size for page gaps
-  pageGapBorderColor: "#e5e5e5", // Border color for page gaps
-  pageBreakBackground: "var(--color-base-100)",  // Background color for page gaps
+  pageGap: 10, // Gap between pages in pixels, can be set to 0 for no gap
+  pageGapBorderSize: 1, // Border size for page gaps
+  pageGapBorderColor: '#e5e5e5', // Border color for page gaps
+  pageBreakBackground: 'var(--color-base-100)', // Background color for page gaps
   // pageBreakBackground: "bg-base-100",  // Background color for page gaps
   // pageBreakBackground: "#ffffff",  // Background color for page gaps
-  footerRight: "",  // Custom HTML content to display in the footer right side
+  footerRight: '', // Custom HTML content to display in the footer right side
   // footerRight: "Made with ❤️ by Romik",  // Custom HTML content to display in the footer right side
-  footerLeft: "",         // Custom HTML content to display in the footer left side
+  footerLeft: '', // Custom HTML content to display in the footer left side
   // footerLeft: "<p><strong>Contact Me :</strong><br>dev.romikmakavana@gmail.com</p>",         // Custom HTML content to display in the footer left side
-  headerRight: "{page}",        // Custom HTML content to display in the header right side
-  headerLeft: "",         // Custom HTML content to display in the header left side
-  marginTop: 20,          // Top margin for pages
-  marginBottom: 20,       // Bottom margin for pages
-  marginLeft: 50,         // Left margin for pages
-  marginRight: 50,        // Right margin for pages
-  contentMarginTop: 10,   // Top margin for content within pages
+  headerRight: '', // Custom HTML content to display in the header right side
+  headerLeft: '', // Custom HTML content to display in the header left side
+  marginTop: 20, // Top margin for pages
+  marginBottom: 20, // Bottom margin for pages
+  marginLeft: 50, // Left margin for pages
+  marginRight: 50, // Right margin for pages
+  contentMarginTop: 10, // Top margin for content within pages
   contentMarginBottom: 10, // Bottom margin for content within pages
   // 3. Visual "Gap" between pages
-      // pageGap: 20,
-      // pageGapBorderColor: "#d1d1d1",
-      // pageGapBorderSize: 1,
-      // pageBreakBackground: "#f3f3f3", // Matches the "Desk" color
+  // pageGap: 20,
+  // pageGapBorderColor: "#d1d1d1",
+  // pageGapBorderSize: 1,
+  // pageBreakBackground: "#f3f3f3", // Matches the "Desk" color
 
-      // // 4. Headers/Footers (Optional)
-      // headerLeft: "Dynadoc Confidential",
-      // footerRight: "Page {pageNumber}",
-  
+  // // 4. Headers/Footers (Optional)
+  // headerLeft: "Dynadoc Confidential",
+  // footerRight: "Page {pageNumber}",
+
   // Optional: Per-page header/footer customization
   // customHeader: {
   //   2: { headerLeft: "Page 2 Header", headerRight: "Page {page}" }
@@ -166,7 +176,7 @@ export const defaultPaginationOptions: PaginationPlusOptions = {
   hiddenPages: [],
   pageOrder: [],
   maxPageCount: 600,
-  minPageContentHeight: 120,
+  minPageContentHeight: 120
 }
 export const defaultPaginationOptionsOld: PaginationPlusOptions1 = {
   enabled: true, // to disable pagination
@@ -195,8 +205,14 @@ export const defaultPaginationOptionsOld: PaginationPlusOptions1 = {
   contentMarginBottom: 10 // Bottom margin for content within pages
 }
 
-export const defaultDesignPaginationOptions: PaginationPlusOptions = { ...defaultPaginationOptions, enabled: false }
-export const defaultSheetPaginationOptions: PaginationPlusOptions = { ...defaultPaginationOptions, enabled: false }
+export const defaultDesignPaginationOptions: PaginationPlusOptions = {
+  ...defaultPaginationOptions,
+  enabled: false
+}
+export const defaultSheetPaginationOptions: PaginationPlusOptions = {
+  ...defaultPaginationOptions,
+  enabled: false
+}
 export const defaultSlidePaginationOptions: PaginationPlusOptions = {
   ...defaultPaginationOptions,
   // One page per slide, at the slide's own 1280x720 so it fits the editor.
@@ -212,7 +228,10 @@ export const defaultSlidePaginationOptions: PaginationPlusOptions = {
   contentMarginBottom: 0
 }
 
-export function getPaginationImpactedExtensionOptions(_paginationOptions: PaginationPlusOptions, __wysiwygEditorId: string) {
+export function getPaginationImpactedExtensionOptions(
+  _paginationOptions: PaginationPlusOptions,
+  __wysiwygEditorId: string
+) {
   /* return {
     maxPageHeight: 100, maxPageWidth: 100,
     wysiwygEditorIdToUpdate: __wysiwygEditorId
@@ -224,12 +243,10 @@ export function getPaginationImpactedExtensionOptions(_paginationOptions: Pagina
       (_paginationOptions.marginBottom +
         _paginationOptions.marginTop +
         _paginationOptions.contentMarginTop +
-        _paginationOptions.contentMarginBottom
-        +
+        _paginationOptions.contentMarginBottom +
         // _paginationOptions.pageHeight * (2 / 100)
-        _paginationOptions.pageHeight * (5 / 100)
-        // _paginationOptions.pageHeight * (20 / 100)
-      ), // Max Height of a file render viewport in pixels
+        _paginationOptions.pageHeight * (5 / 100)),
+    // _paginationOptions.pageHeight * (20 / 100) // Max Height of a file render viewport in pixels
     // 120), // Max Height of a file render viewport in pixels
     maxPageWidth:
       _paginationOptions.pageWidth -
@@ -237,7 +254,10 @@ export function getPaginationImpactedExtensionOptions(_paginationOptions: Pagina
     wysiwygEditorIdToUpdate: __wysiwygEditorId
   }
 
-  console.log('_paginationOptions_paginationOptions getPaginationImpactedExtensionOptions:', { result, _paginationOptions })
+  console.log('_paginationOptions_paginationOptions getPaginationImpactedExtensionOptions:', {
+    result,
+    _paginationOptions
+  })
 
   return result
 

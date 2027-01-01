@@ -1,60 +1,69 @@
 import { BulletList } from '@tiptap/extension-bullet-list'
 import { OrderedList } from '@tiptap/extension-ordered-list'
 import { TaskList } from '@tiptap/extension-task-list'
+import { TaskItem } from '@tiptap/extension-task-item'
 import ListItem from '@tiptap/extension-list-item'
-import { Editor } from '@tiptap/core'
+import { Extension, InputRule, type CommandProps, type Editor } from '@tiptap/core'
 import { Plugin, NodeSelection, TextSelection, PluginKey } from 'prosemirror-state'
+import type { Node as PMNode } from '@tiptap/pm/model'
+import { get } from 'svelte/store'
+import {
+  readLevels,
+  type LevelStyle,
+  type ListKind,
+  type ListLevels,
+  type NumberFormat,
+  type NodeAttrs
+} from './listLevels'
+import { listNumberingPlugin, type ItemMark } from './listNumbering'
+import { autoNumbering } from './listPreferences'
+import {
+  applyLevels,
+  applyStyle,
+  continueNumber,
+  currentItem,
+  indentText,
+  isInList,
+  isPlainText,
+  joinNext,
+  joinPrevious,
+  leaveLevel,
+  moveLevel,
+  removeList,
+  removeNumberAtStart,
+  setLevel,
+  setNumber,
+  toggleList
+} from './listStructure'
 
 export const listMarkerSelectionKey = new PluginKey('listMarkerSelection')
 
-export const CustomListStyleExtensionCommands = {
-  setOrderedListStyle: (editor: Editor, styleType: string, preset: string = 'default') => {
-    if (!editor) return;
-    editor.chain()
-      .focus()
-      // If not in an ordered list, toggle it
-      .command(({ commands, state }) => {
-        if (!editor.isActive('orderedList')) {
-          return commands.toggleOrderedList();
-        }
-        return true;
-      })
-      .updateAttributes('orderedList', { styleType, preset })
-      .run();
-  },
-
-  // REAL Restart at 1 (Sets value on the LI, not the whole OL)
-  /* restartNumbering: (editor: Editor) => {
-    editor.chain().focus().updateAttributes('listItem', { value: 1 }).run();
-  },
-
-  // Set Start Value (For the whole list)
-  setStartValue: (editor: Editor, value: number) => {
-    editor.chain().focus().updateAttributes('orderedList', { start: value }).run();
-  },
-
-  continueNumbering: (editor: Editor) => {
-    // Remove the 'value' override to let it flow naturally
-    editor.chain().focus().updateAttributes('listItem', { value: null }).run();
-  } */
-
-  restartNumbering: (editor: Editor) => {
-    editor.chain().focus().updateAttributes('orderedList', { start: 1, continueAuto: false }).run();
-  },
-
-  setStartValue: (editor: Editor, value: number) => {
-    editor.chain().focus().updateAttributes('orderedList', { start: value, continueAuto: false }).run();
-  },
-  continueNumbering: (editor: Editor) => {
-    editor.chain().focus().updateAttributes('orderedList', { start: null, continueAuto: true }).run();
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    officeLists: {
+      /** One level down in a list; away from the margin for other text. */
+      indent: () => ReturnType
+      outdent: () => ReturnType
+      setListLevel: (level: number) => ReturnType
+      removeList: () => ReturnType
+      /** The look of the level of the cursor, in its whole list. */
+      setListStyle: (
+        kind: 'orderedList' | 'bulletList',
+        styleOf: (level: number, current: LevelStyle | undefined) => LevelStyle
+      ) => ReturnType
+      /** The look of all the levels. */
+      setListLevels: (kind: 'orderedList' | 'bulletList', levels: ListLevels) => ReturnType
+      setListNumber: (value: number) => ReturnType
+      continueListNumber: () => ReturnType
+    }
   }
-};
+}
 
 /**
  * Merges attributes into a clean HTML object.
  * Note: Svelte/Tiptap prefers data-attributes for custom state.
  */
-function normalizeListAttrs(attrs: Record<string, any>) {
+function normalizeListAttrs(attrs: NodeAttrs): NodeAttrs {
   const next = { ...attrs }
   const styles: string[] = []
 
@@ -86,6 +95,7 @@ function normalizeListAttrs(attrs: Record<string, any>) {
 
   // Cleanup internal keys so they don't render as invalid HTML attributes
   delete next.styleType
+  delete next.levels
   delete next.stylePosition
   delete next.preset
   delete next.markerColor
@@ -95,7 +105,47 @@ function normalizeListAttrs(attrs: Record<string, any>) {
   return next
 }
 
-function normalizeListItemAttrs(attrs: Record<string, any>) {
+function readNumber(value: string | null): number | null {
+  const parsed = Number.parseInt(value ?? '', 10)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+/** What every kind of list keeps. */
+const listAttributes = {
+  /** The look of each level; only the outermost list has it. */
+  levels: {
+    default: null as ListLevels | null,
+    parseHTML: (element: HTMLElement) => readLevels(element.getAttribute('data-list-levels')),
+    renderHTML: ({ levels }: NodeAttrs) =>
+      levels ? { 'data-list-levels': JSON.stringify(levels) } : {}
+  },
+  stylePosition: {
+    default: null,
+    parseHTML: (element: HTMLElement) => element.style.listStylePosition || null
+  },
+  markerColor: {
+    default: null,
+    parseHTML: (element: HTMLElement) =>
+      element.style.getPropertyValue('--list-marker-color') || null
+  },
+  markerSize: {
+    default: null,
+    parseHTML: (element: HTMLElement) =>
+      element.style.getPropertyValue('--list-marker-size') || null
+  },
+  markerWeight: {
+    default: null,
+    parseHTML: (element: HTMLElement) =>
+      element.style.getPropertyValue('--list-marker-weight') || null
+  }
+}
+
+const styleTypeAttribute = {
+  default: null,
+  parseHTML: (element: HTMLElement) => element.style.listStyleType || null
+}
+
+function normalizeListItemAttrs(attrs: NodeAttrs): NodeAttrs {
   const next = { ...attrs }
   const styles: string[] = []
 
@@ -155,53 +205,59 @@ export const CustomListItem = ListItem.extend({
       ...this.parent?.(),
       markerColor: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-color') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-color') || null
       },
       markerSize: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-size') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-size') || null
       },
       markerWeight: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-weight') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-weight') || null
       },
       markerFont: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-font') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-font') || null
       },
       markerStyle: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-style') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-style') || null
       },
       markerDecoration: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-decoration') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-decoration') || null
       },
       markerBg: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-bg') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-bg') || null
       },
       markerShadow: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-shadow') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-shadow') || null
       },
       markerTransform: {
         default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-transform') || null
+        parseHTML: (element) => element.style.getPropertyValue('--list-marker-transform') || null
       },
       matchContent: {
         default: true,
-        parseHTML: element => element.getAttribute('data-match-content') !== 'false'
+        parseHTML: (element) => element.getAttribute('data-match-content') !== 'false'
       },
       value: {
         default: null,
-        parseHTML: element => element.getAttribute('value'),
-        renderHTML: attributes => attributes.value ? { value: attributes.value } : {}
+        // The next item counts on: it must not start from the same number.
+        keepOnSplit: false,
+        parseHTML: (element) => readNumber(element.getAttribute('value')),
+        renderHTML: (attributes) => (attributes.value === null ? {} : { value: attributes.value })
       }
     }
   },
   renderHTML({ HTMLAttributes }) {
     return ['li', normalizeListItemAttrs(HTMLAttributes), 0]
+  },
+  // The keys of lists are in `ListCommands`.
+  addKeyboardShortcuts() {
+    return {}
   },
   addProseMirrorPlugins() {
     return [
@@ -222,10 +278,14 @@ export const CustomListItem = ListItem.extend({
         },
         view: (view) => {
           let lastListPos: number | null = null
-          const updateClasses = (listPos: number | null) => {
+          const updateClasses = (listPos: number | null): void => {
             if (lastListPos != null) {
               const prevDom = view.nodeDOM(lastListPos) as HTMLElement | null
-              prevDom?.classList.remove('list-markers-selected', 'orderedList-selected', 'bulletList-selected')
+              prevDom?.classList.remove(
+                'list-markers-selected',
+                'orderedList-selected',
+                'bulletList-selected'
+              )
             }
             if (listPos != null) {
               const nextDom = view.nodeDOM(listPos) as HTMLElement | null
@@ -259,34 +319,7 @@ export const CustomListItem = ListItem.extend({
     ]
   },
   addNodeView() {
-
-
-
-    return ({ node, getPos, editor }) => {
-      /* const container = document.createElement('li')
-      container.className = 'ms-office-li'
-
-      const marker = document.createElement('span')
-      marker.className = 'li-marker'
-      marker.contentEditable = 'false'
-      marker.setAttribute('aria-hidden', 'true')
-
-      marker.addEventListener('mousedown', (event) => {
-        event.preventDefault()
-      })
-
-      marker.addEventListener('click', (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (typeof getPos === 'function') {
-          const pos = getPos()
-          if (typeof pos === 'number') {
-            editor.commands.setNodeSelection(pos)
-          }
-        }
-      }) */
-
-
+    return ({ node, getPos, editor, decorations }) => {
       const container = document.createElement('li')
       container.className = 'ms-office-li'
 
@@ -294,17 +327,31 @@ export const CustomListItem = ListItem.extend({
       marker.className = 'li-marker'
       marker.contentEditable = 'false'
       marker.setAttribute('aria-hidden', 'true')
+      const label = document.createElement('span')
+      label.className = 'li-label'
+      marker.append(label)
 
       // Set the text cursor so the user feels they can "format" it
       marker.style.cursor = 'text'
 
-      marker.addEventListener('mousedown', (event) => {
-        // Prevent default to avoid the browser trying to place a 
-        // real text cursor inside a contentEditable="false" element
-        event.preventDefault()
+      const content = document.createElement('div')
+      content.className = 'li-content'
+
+      // The number is drawn by the first line, before its text: see editor.css.
+      const isOnNumber = ({ target, clientX }: MouseEvent): boolean => {
+        if (target instanceof Node && marker.contains(target)) return true
+        if (target !== content.firstElementChild || !container.matches('.is-inline')) return false
+        const { left, right } = target.getBoundingClientRect()
+        return getComputedStyle(target).direction === 'rtl' ? clientX > right : clientX < left
+      }
+
+      container.addEventListener('mousedown', (event) => {
+        // No text cursor in a number.
+        if (isOnNumber(event)) event.preventDefault()
       })
 
-      marker.addEventListener('click', (event) => {
+      container.addEventListener('click', (event) => {
+        if (!isOnNumber(event)) return
         event.preventDefault()
         event.stopPropagation()
 
@@ -342,8 +389,8 @@ export const CustomListItem = ListItem.extend({
         }
       })
 
-      marker.addEventListener('contextmenu', () => {
-        if (typeof getPos === 'function') {
+      container.addEventListener('contextmenu', (event) => {
+        if (isOnNumber(event) && typeof getPos === 'function') {
           const pos = getPos()
           editor.commands.setNodeSelection(pos)
         }
@@ -355,10 +402,7 @@ export const CustomListItem = ListItem.extend({
         }
       })
 
-      const content = document.createElement('div')
-      content.className = 'li-content'
-
-      const applyAttrs = (attrs: Record<string, any>) => {
+      const applyAttrs = (attrs: NodeAttrs): void => {
         if (attrs.markerColor) {
           container.style.setProperty('--list-marker-color', attrs.markerColor)
         } else {
@@ -410,23 +454,44 @@ export const CustomListItem = ListItem.extend({
         } else {
           container.removeAttribute('data-match-content')
         }
+      }
 
-        if (attrs.value) {
-          container.setAttribute('value', attrs.value.toString())
-        } else {
-          container.removeAttribute('value')
+      const applyMark = (item: PMNode, marks: readonly { spec?: NodeAttrs }[]): void => {
+        const mark = marks.find(({ spec }) => spec?.listItem)?.spec as ItemMark | undefined
+        if (!mark) return
+        label.textContent = mark.label
+        const first = item.firstChild
+        container.classList.toggle('is-carrier', !mark.label)
+        container.classList.toggle('is-inline', !!first?.isTextblock && !first.type.spec.code)
+        container.dataset.align = mark.align
+        container.dataset.follow = mark.follow
+        // "initial" is no value: without it an item would have the one of the item it is in.
+        const looks: Record<string, string> = {
+          '--li-label': JSON.stringify(mark.label),
+          '--li-at': `${mark.at}pt`,
+          '--li-width': `${mark.width}pt`,
+          '--li-font': mark.font,
+          '--li-size': mark.size,
+          '--li-color': mark.color,
+          '--li-weight': mark.bold ? '700' : '',
+          '--li-style': mark.italic ? 'italic' : ''
+        }
+        for (const [name, value] of Object.entries(looks)) {
+          container.style.setProperty(name, value || 'initial')
         }
       }
 
       applyAttrs(node.attrs || {})
+      applyMark(node, decorations)
       container.append(marker, content)
 
       return {
         dom: container,
         contentDOM: content,
-        update: (updatedNode) => {
+        update: (updatedNode, updatedDecorations) => {
           if (updatedNode.type.name !== node.type.name) return false
           applyAttrs(updatedNode.attrs || {})
+          applyMark(updatedNode, updatedDecorations)
           return true
         }
       }
@@ -434,119 +499,61 @@ export const CustomListItem = ListItem.extend({
   }
 })
 
+/** `type` is what programs that only know HTML read. */
+const HTML_TYPES: Record<string, string> = {
+  'upper-alpha': 'A',
+  'lower-alpha': 'a',
+  'upper-roman': 'I',
+  'lower-roman': 'i'
+}
+
 export const CustomOrderedList = OrderedList.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      ...listAttributes,
       preset: {
         default: 'default',
-        parseHTML: element => element.getAttribute('data-list-preset'),
-        renderHTML: attributes => ({ 'data-list-preset': attributes.preset })
+        parseHTML: (element) => element.getAttribute('data-list-preset') || 'default'
       },
       styleType: {
-        default: 'decimal',
-        parseHTML: element => element.style.listStyleType
-      },
-      stylePosition: {
         default: null,
-        parseHTML: element => element.style.listStylePosition || null
+        parseHTML: (element) => {
+          const type = element.getAttribute('type')
+          const named = Object.keys(HTML_TYPES).find((name) => HTML_TYPES[name] === type)
+          return styleTypeAttribute.parseHTML(element) ?? named ?? null
+        }
       },
-      markerColor: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-color') || null
-      },
-      markerSize: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-size') || null
-      },
-      markerWeight: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-weight') || null
-      },
+      type: { default: null, rendered: false },
+      /** The first number, when the list does not start from 1. */
       start: {
-        default: 1,
-        parseHTML: element => {
-          const raw = element.getAttribute('start')
-          const parsed = raw ? Number.parseInt(raw, 10) : 1
-          return Number.isFinite(parsed) ? parsed : 1
-        },
-        renderHTML: attributes => (attributes.start && attributes.start !== 1 ? { start: attributes.start } : {})
+        default: null,
+        parseHTML: (element) => readNumber(element.getAttribute('start')),
+        renderHTML: ({ start }) => (start === null || start === 1 ? {} : { start })
       },
+      /** Goes on from the last number of the list before, at the same level. */
+      continues: {
+        default: false,
+        parseHTML: (element) => element.getAttribute('data-list-continues') === 'true',
+        renderHTML: ({ continues }) => (continues ? { 'data-list-continues': 'true' } : {})
+      },
+      /** Written by older versions, which put a start in sub-lists that has no meaning. */
       continueAuto: {
-        default: true,
-        parseHTML: element => element.getAttribute('data-list-continue') !== 'false',
-        renderHTML: attributes => ({ 'data-list-continue': attributes.continueAuto ? 'true' : 'false' })
+        default: false,
+        parseHTML: (element) => element.getAttribute('data-list-continue') === 'true',
+        renderHTML: ({ continueAuto }) => (continueAuto ? { 'data-list-continue': 'true' } : {})
       }
     }
   },
-  // We override renderHTML to ensure normalizeListAttrs is applied
-  renderHTML({ HTMLAttributes }) {
-    const { start, ...rest } = HTMLAttributes;
-    const attrs = normalizeListAttrs(rest);
-    if (start && start !== 1) {
-      attrs.start = start;
-      attrs.style = [attrs.style, `--list-start:${start}`].filter(Boolean).join('; ')
-    }
-    return ['ol', attrs, 0]
-  }
-})
-
-function countMeaningfulListItems(listNode: any): number {
-  let count = 0
-  listNode.forEach((child: any) => {
-    if (child.type?.name !== 'listItem') return
-    const text = (child.textContent || '').trim()
-    if (text.length > 0) count += 1
-  })
-  return count
-}
-
-function findPreviousOrderedListAtDepth(doc: any, pos: number, depth: number) {
-  let previous: { node: any; pos: number; depth: number } | null = null
-  doc.nodesBetween(0, pos, (node: any, nodePos: number) => {
-    if (node.type?.name === 'orderedList') {
-      const resolved = doc.resolve(nodePos)
-      if (resolved.depth === depth) {
-        previous = { node, pos: nodePos, depth }
-      }
-    }
-  })
-  return previous
-}
-
-export const CustomOrderedListAutoContinue = CustomOrderedList.extend({
-  addProseMirrorPlugins() {
-    const plugins = this.parent?.() ?? []
-    return [
-      ...plugins,
-      new Plugin({
-        appendTransaction: (transactions: any[], oldState: any, newState: any) => {
-          if (!transactions.some((tr) => tr.docChanged)) return null
-          const tr = newState.tr
-          let mutated = false
-
-          newState.doc.descendants((node: any, pos: number) => {
-            if (node.type?.name !== 'orderedList') return
-            if (node.attrs?.continueAuto === false) return
-            if (node.attrs?.start && node.attrs.start !== 1) return
-
-            const depth = newState.doc.resolve(pos).depth
-            const previous = findPreviousOrderedListAtDepth(newState.doc, pos, depth)
-            if (!previous) return
-            const previousCount = countMeaningfulListItems(previous.node)
-            if (!previousCount) return
-            const previousStart = Number.isFinite(previous.node.attrs?.start) ? previous.node.attrs.start : 1
-            const nextStart = previousStart + previousCount
-            if (!nextStart || nextStart <= 1) return
-
-            tr.setNodeMarkup(pos, undefined, { ...node.attrs, start: nextStart })
-            mutated = true
-          })
-
-          return mutated ? tr : null
-        }
-      })
-    ]
+  renderHTML({ node, HTMLAttributes }) {
+    const type = HTML_TYPES[node.attrs.styleType as string]
+    return ['ol', { ...normalizeListAttrs(HTMLAttributes), ...(type ? { type } : {}) }, 0]
+  },
+  addCommands() {
+    return { toggleOrderedList: () => (props) => toggle(props, 'orderedList') }
+  },
+  addInputRules() {
+    return []
   }
 })
 
@@ -554,28 +561,22 @@ export const CustomBulletList = BulletList.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      preset: { default: 'default' },
-      styleType: { default: null },
-      stylePosition: {
-        default: null,
-        parseHTML: element => element.style.listStylePosition || null
+      ...listAttributes,
+      preset: {
+        default: 'default',
+        parseHTML: (element) => element.getAttribute('data-list-preset') || 'default'
       },
-      markerColor: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-color') || null
-      },
-      markerSize: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-size') || null
-      },
-      markerWeight: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-weight') || null
-      }
+      styleType: styleTypeAttribute
     }
   },
   renderHTML({ HTMLAttributes }) {
     return ['ul', normalizeListAttrs(HTMLAttributes), 0]
+  },
+  addCommands() {
+    return { toggleBulletList: () => (props) => toggle(props, 'bulletList') }
+  },
+  addInputRules() {
+    return []
   }
 })
 
@@ -583,26 +584,149 @@ export const CustomTaskList = TaskList.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      preset: { default: 'task' },
-      stylePosition: {
-        default: null,
-        parseHTML: element => element.style.listStylePosition || null
-      },
-      markerColor: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-color') || null
-      },
-      markerSize: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-size') || null
-      },
-      markerWeight: {
-        default: null,
-        parseHTML: element => element.style.getPropertyValue('--list-marker-weight') || null
+      ...listAttributes,
+      preset: {
+        default: 'task',
+        parseHTML: (element) => element.getAttribute('data-list-preset') || 'task'
       }
     }
   },
   renderHTML({ HTMLAttributes }) {
-    return ['ul', normalizeListAttrs(HTMLAttributes), 0]
+    return ['ul', { ...normalizeListAttrs(HTMLAttributes), 'data-type': this.name }, 0]
+  },
+  addCommands() {
+    return { toggleTaskList: () => (props) => toggle(props, 'taskList') }
+  }
+})
+
+export const CustomTaskItem = TaskItem.extend({
+  content: 'block+',
+  addKeyboardShortcuts() {
+    return {}
+  }
+}).configure({ nested: true })
+
+const toggle = ({ state, tr }: CommandProps, kind: ListKind): boolean => toggleList(state, tr, kind)
+
+// Asking a state of Tiptap for `tr` again brings its document up to date.
+const move = ({ state }: CommandProps, step: 1 | -1): boolean => {
+  const hasIndented = indentText(state, state.tr, step)
+  return moveLevel(state, state.tr, step) || hasIndented
+}
+
+/** Number signs typed at the start of a line, as in `1.`, `a)` or `I.` */
+const TYPED_NUMBER = /^(\d{1,3}|[aAiI])([.)])\s$/
+const TYPED_BULLET = /^\s*[-+*]\s$/
+const TYPED_FORMATS: Record<string, NumberFormat> = {
+  a: 'lower-alpha',
+  A: 'upper-alpha',
+  i: 'lower-roman',
+  I: 'upper-roman'
+}
+
+/** The commands and the keys of all lists. */
+export const ListCommands = Extension.create({
+  name: 'listCommands',
+
+  addCommands() {
+    return {
+      indent: () => (props) => move(props, 1),
+      outdent: () => (props) => move(props, -1),
+      setListLevel:
+        (level) =>
+        ({ state, tr }) =>
+          setLevel(state, tr, level),
+      removeList:
+        () =>
+        ({ state, tr }) =>
+          removeList(state, tr),
+      setListStyle:
+        (kind, styleOf) =>
+        ({ state, tr }) =>
+          applyStyle(state, tr, kind, styleOf),
+      setListLevels:
+        (kind, levels) =>
+        ({ state, tr }) =>
+          applyLevels(state, tr, kind, levels),
+      setListNumber:
+        (value) =>
+        ({ state, tr }) =>
+          setNumber(state, tr, value),
+      continueListNumber:
+        () =>
+        ({ state, tr }) =>
+          continueNumber(state, tr)
+    }
+  },
+
+  addKeyboardShortcuts() {
+    const change = (command: (props: CommandProps) => boolean) => (): boolean =>
+      this.editor.commands.command(command)
+    const backspace = change(
+      ({ state, tr }) => removeNumberAtStart(state, tr) || joinPrevious(state, tr)
+    )
+    const remove = change(({ state, tr }) => joinNext(state, tr))
+    // In a list the key must not take the focus to the next button.
+    const tab = (step: 1 | -1) => (): boolean => {
+      if (!isInList(this.editor.state)) return false
+      this.editor.commands.command(({ state, tr }) => moveLevel(state, tr, step))
+      return true
+    }
+    return {
+      Tab: tab(1),
+      'Shift-Tab': tab(-1),
+      Enter: ({ editor }) => {
+        const { $from, empty } = editor.state.selection
+        if (!isInList(editor.state) || !$from.parent.isTextblock || $from.parent.type.spec.code) {
+          return false
+        }
+        if (empty && editor.commands.command(({ state, tr }) => leaveLevel(state, tr))) return true
+        if (isPlainText(editor.state)) return editor.commands.splitBlock()
+        return editor.commands.splitListItem($from.node(-1).type.name)
+      },
+      Backspace: backspace,
+      'Mod-Backspace': backspace,
+      Delete: remove,
+      'Mod-Delete': remove
+    }
+  },
+
+  addInputRules() {
+    const canStart = (editor: Editor): boolean => get(autoNumbering) && !isInList(editor.state)
+    return [
+      new InputRule({
+        find: TYPED_BULLET,
+        handler: ({ state, range }) => {
+          if (!canStart(this.editor)) return null
+          state.tr.delete(range.from, range.to)
+          toggleList(state, state.tr, 'bulletList')
+          return undefined
+        }
+      }),
+      new InputRule({
+        find: TYPED_NUMBER,
+        handler: ({ state, range, match: [, typed, sign] }) => {
+          if (!canStart(this.editor)) return null
+          const format = TYPED_FORMATS[typed] ?? 'decimal'
+          state.tr.delete(range.from, range.to)
+          if (format === 'decimal' && sign === '.') toggleList(state, state.tr, 'orderedList')
+          else {
+            applyStyle(state, state.tr, 'orderedList', (level, current) => ({
+              ...current,
+              format,
+              text: `%${level + 1}${sign}`
+            }))
+          }
+          const first = Number(typed)
+          const { tr } = state
+          if (first > 1 && currentItem(state)?.index === 0) setNumber(state, tr, first)
+          return undefined
+        }
+      })
+    ]
+  },
+
+  addProseMirrorPlugins() {
+    return [listNumberingPlugin()]
   }
 })

@@ -29,6 +29,7 @@ interface FindPluginState {
   query: string
   caseSensitive: boolean
   wholeWord: boolean
+  ignoreAccents: boolean
   currentIdx: number
   matches: Match[]
   decorations: DecorationSet
@@ -106,7 +107,10 @@ export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
   addCommands() {
     return {
       setFindQuery:
-        (query: string, opts: { caseSensitive?: boolean; wholeWord?: boolean } = {}) =>
+        (
+          query: string,
+          opts: { caseSensitive?: boolean; wholeWord?: boolean; ignoreAccents?: boolean } = {}
+        ) =>
         ({ state, dispatch }: any) => {
           if (dispatch)
             dispatch(
@@ -114,6 +118,7 @@ export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
                 query,
                 caseSensitive: opts.caseSensitive ?? false,
                 wholeWord: opts.wholeWord ?? false,
+                ignoreAccents: opts.ignoreAccents ?? false,
                 currentIdx: 0
               })
             )
@@ -199,6 +204,7 @@ export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
               query: '',
               caseSensitive: false,
               wholeWord: false,
+              ignoreAccents: false,
               currentIdx: 0,
               matches: [],
               decorations: DecorationSet.empty,
@@ -208,18 +214,19 @@ export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
           apply(tr, prev, _old, newState): FindPluginState {
             const meta = tr.getMeta(META)
 
-            let { query, caseSensitive, wholeWord, currentIdx } = prev
+            let { query, caseSensitive, wholeWord, ignoreAccents, currentIdx } = prev
 
             if (meta) {
               if (meta.query !== undefined) query = meta.query
               if (meta.caseSensitive !== undefined) caseSensitive = meta.caseSensitive
               if (meta.wholeWord !== undefined) wholeWord = meta.wholeWord
+              if (meta.ignoreAccents !== undefined) ignoreAccents = meta.ignoreAccents
               if (meta.currentIdx !== undefined) currentIdx = meta.currentIdx
             }
 
             const needsRebuild = !!(meta || tr.docChanged)
             const matches = needsRebuild
-              ? findMatches(newState.doc, query, { caseSensitive, wholeWord })
+              ? findMatches(newState.doc, query, { caseSensitive, wholeWord, ignoreAccents })
               : prev.matches
 
             if (currentIdx >= matches.length) currentIdx = 0
@@ -242,7 +249,16 @@ export const CustomFindReplaceExtension = Extension.create<FindReplaceOptions>({
             })
 
             const reveals = meta ? prev.reveals + 1 : prev.reveals
-            return { query, caseSensitive, wholeWord, currentIdx, matches, decorations, reveals }
+            return {
+              query,
+              caseSensitive,
+              wholeWord,
+              ignoreAccents,
+              currentIdx,
+              matches,
+              decorations,
+              reveals
+            }
           }
         },
         view: () => ({

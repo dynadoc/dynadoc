@@ -275,7 +275,7 @@ test('a file that came through as it was shows no panel, and its report is in th
   const warning = page.getByRole('dialog', { name: 'Delete embedded content?' })
   await warning.getByRole('button', { name: 'Delete' }).click()
   await expect(page.locator('.spreadsheet-node-view')).toHaveCount(0)
-  await warning.getByRole('button', { name: 'Cancel' }).click()
+  // It asked a second time once the sheet was gone.
   await expect(warning).toBeHidden()
   await page.getByText('Worksheet', { exact: true }).first().click()
   await page.getByText('Insert New Excel Worksheet').click()
@@ -528,7 +528,7 @@ test.describe('formulas started from the toolbar', () => {
     await expectCellSum(page, 'E8', '7')
 
     // A click on a cell puts its reference in the formula (B1 holds 200).
-    await selectCell(page, 'G12')
+    await selectCell(page, 'G9')
     await autoSum.click()
     await expect(cellInput(page)).toHaveText('=SUM()')
     const grid = await sheetCanvas(page).boundingBox()
@@ -536,7 +536,7 @@ test.describe('formulas started from the toolbar', () => {
     await page.mouse.click(grid.x + 46 + 74 + 37, grid.y + 20 + 10)
     await expect(cellInput(page)).toHaveText('=SUM(B1)')
     await page.keyboard.press('Enter')
-    await expectCellSum(page, 'G12', '200')
+    await expectCellSum(page, 'G9', '200')
 
     // Under numbers, their range is filled in and the caret is after it.
     await enterCell(page, 'D2', '3')
