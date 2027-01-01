@@ -51,6 +51,8 @@ import ColorPicker from '../color/ColorPicker/ColorPicker.svelte'
 import { colorStore, lastColor } from '../color/ColorPicker/stores/color.store'
 import { ImageEditingTools } from '../../../../extensions/tiptap/CustomDesignExtension/utils/utils'
 import { ShapeType } from '../../../../utils/canvas.utils'
+import { isPainting } from '../../../../services/clipboard/formatPainter.svelte'
+import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
 import ListTranslation from '../../../../extensions/tiptap/CustomTranslationExtension/components/ListTranslation.svelte'
 import { openPrimarySearchPane } from '../../../../stores/search.store'
@@ -137,8 +139,9 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __description: _(
         'Format Painter — Copy formatting (font, size, color, styles) from one selection and apply it to another, without copying the text itself.'
       ),
-      __onClick: () => {
-        GenericFormatingEditorCommands.formatPainter()
+      __isActiveFunc: isPainting,
+      __onClick: (event) => {
+        GenericFormatingEditorCommands.formatPainter((event as MouseEvent).detail > 1)
       }
       // __disabled: true
     }
@@ -203,59 +206,45 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __layout: Layout.LAYOUT.SELECT,
       // __nodeOrMarkName: 'bold',
       // __onClick: () => { GenericFormatingEditorCommands.bold() },
+      // The icon pastes, and the arrow shows the ways to paste.
+      __onClick: () => {
+        GenericFormatingEditorCommands.paste()
+      },
       __selectDataProps: {
         __items: [
           {
             __label: _('Keep Source Formatting'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardBrush}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
             __value: 'paste_keep_source_formatting',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __onClick: () => GenericFormatingEditorCommands.paste('source')
           },
           {
             __label: _('Matching Current Format'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardNote}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
             __value: 'paste_matching_current_format',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __onClick: () => GenericFormatingEditorCommands.paste('match')
           },
           {
             __label: _('Unformatted Text'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardLetter}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
+            __keybinding: '⇧⌘V',
             __value: 'paste_unformatted_text',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
+            __onClick: () => GenericFormatingEditorCommands.paste('text')
           },
           {
             __label: _('Paste as Reference'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconDocumentDataLink}</div>`,
-            __keybinding: 'Ctrl+Alt+R',
             __value: 'paste_as_reference',
             __onClick: () => GenericFormatingEditorCommands.pasteAsReference()
-          },
-          {
-            __label: _('Toogle Case'),
-            __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardNote}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_toogle_case',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
           },
           {
             __separator: true
           },
           {
-            __label: _('Paste Special'),
+            __label: _('Paste Special...'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardMore}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_paste_special',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
-          },
-          {
-            __label: _('Set Default Paste'),
-            __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardSettings}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_set_default_paste',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __value: 'paste_special',
+            __onClick: () => _$_isPasteSpecial.set(true)
           }
         ]
         // props

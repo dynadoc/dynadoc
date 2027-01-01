@@ -3,6 +3,7 @@
   import { onMount, onDestroy } from 'svelte'
   import { createDesign, ownDesignStore } from '../collab/collab'
   import { createCanvasCommands, type CanvasCommands } from '../../../../commands/canvasCommands'
+  import { isForCanvas, listenToClipboard } from '../../../../commands/canvasClipboard'
   import { _$_canvasCommands } from '../../../../stores/canvas.store'
   import SkiaCanva from './canvas/SkiaCanva.svelte'
   import { NodeViewWrapper } from 'svelte-tiptap'
@@ -207,6 +208,8 @@
             label: $_('Duplicate'),
             run: () => selectedIds.forEach((id) => _commands?.duplicateShape(id))
           },
+          { label: $_('Cut'), run: () => GenericFormatingEditorCommands.cut() },
+          { label: $_('Copy'), run: () => GenericFormatingEditorCommands.copy() },
           { label: $_('Bring forward'), run: () => _commands?.bringForward() },
           { label: $_('Send backward'), run: () => _commands?.sendBackward() },
           { label: $_('Delete'), run: () => _commands?.deleteSelected() },
@@ -219,6 +222,8 @@
     showNodeviewContextMenu(
       [
         ...objectEntries,
+        { label: $_('Paste'), run: () => GenericFormatingEditorCommands.paste() },
+        { separator: true },
         { label: $_('In line with text'), run: layout('inline') },
         { separator: true },
         { label: $_('Center'), run: layout('center') },
@@ -369,7 +374,17 @@
     }
   })
 
+  const isInFront = (): boolean =>
+    !!_containeEl?.getClientRects().length &&
+    _$_wysiwygEditorsList.getActiveNodeviewOfActiveEditor()?.id === _designId
+
+  const stopClipboard = listenToClipboard(
+    () => (isInFront() ? _commands : null),
+    ({ target }) => isForCanvas(_containeEl, target)
+  )
+
   onDestroy(() => {
+    stopClipboard()
     _pageAreaObserver?.disconnect()
     _pageAreaObserver = null
     _observer?.disconnect()

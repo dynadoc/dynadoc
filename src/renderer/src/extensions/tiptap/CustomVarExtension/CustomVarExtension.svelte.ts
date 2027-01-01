@@ -481,12 +481,9 @@ export const CustomVarExtension = Node.create({
 
   addKeyboardShortcuts() {
     return {
-      'Mod-Shift-v': () => {
-        // 'Mod-v': () => {
-        console.log('addKeyboardShortcuts variable')
-        //   'Mod-Shift-v': () => {
+      // Mod-Shift-v pastes the text alone, as everywhere else.
+      'Mod-Alt-v': () => {
         this.editor.chain().focus().convertSelectionToVariable().run()
-        // this.editor.commands.convertSelectionToVariable().focus()
         return true
       }
     }

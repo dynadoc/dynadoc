@@ -11,6 +11,7 @@ import { awaitDriveReady } from '../../../../../utils/driveReady'
 import { useSheetVariables } from './useSheetVariables'
 import { SHEET_SNAPSHOT_VERSION, toSheetSnapshot, withTabOrder } from '../../utils/sheetSnapshot'
 import { useCellEditorCaret } from './useCellEditorCaret'
+import { keepCopyOutside } from '../../../../../services/clipboard/sheetClipboard'
 import { useDefinedNames } from './useDefinedNames'
 import { GRID_LANGUAGE } from '../../utils/gridLanguage'
 import { seedInitialSelection, withInitialSelection } from '../../utils/initialSelection'
@@ -344,6 +345,8 @@ export default function ReactSpreadsheetEditor({
     }, 1000)
     return () => window.clearInterval(timer)
   }, [ready, readOnly, rootPath])
+
+  useEffect(keepCopyOutside, [])
 
   useEffect(() => {
     if (!ready || !workbookRef.current) return
