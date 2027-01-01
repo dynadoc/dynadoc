@@ -1,3 +1,5 @@
+import { toggle } from '../../../../../stores/common.store'
+import { isTerminalAvailable } from '../../../../../stores/terminal.store'
 import { get } from 'svelte/store'
 import { _ as base_, locale as svelteLocale } from 'svelte-i18n'
 import type { Editor } from '@tiptap/core'
@@ -183,6 +185,25 @@ export function baseCommands(): CommandEntry[] {
       hotkey: 'CmdOrCtrl+R',
       action: () => window.location.reload()
     },
+    {
+      id: 'cmd:toggle-code',
+      title: 'View: Code of the Document',
+      subtitle: 'Edit the document as HTML, live',
+      tags: ['view', 'code', 'html', 'source', 'developer'],
+      action: () => toggle('documentCodeEditor')
+    },
+    ...(isTerminalAvailable
+      ? [
+          {
+            id: 'cmd:toggle-terminal',
+            title: 'View: Terminal',
+            subtitle: 'Show or hide the terminal',
+            tags: ['view', 'terminal', 'shell', 'console', 'developer'],
+            hotkey: 'Ctrl+`',
+            action: () => toggle('terminal')
+          }
+        ]
+      : []),
     {
       id: 'cmd:new-document',
       title: 'File: New Document',

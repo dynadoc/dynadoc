@@ -1,6 +1,7 @@
 <script lang="ts">
   import { _$_alertModal } from '../../../stores/alertModal.store'
   import { isOverlayMode, sendOverlayAction } from '../../../utils/overlayBridge'
+  import { holdFocus } from '../../../utils/holdFocus'
   import { _ } from 'svelte-i18n'
 
   const modal = _$_alertModal
@@ -31,6 +32,7 @@
     class="modal-shell fixed inset-0 z-[1400] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
     onclick={onBackdropClick}
     onkeydown={onKeydown}
+    use:holdFocus
     role="dialog"
     aria-modal="true"
     aria-label={$modal.title || $_('Notice')}

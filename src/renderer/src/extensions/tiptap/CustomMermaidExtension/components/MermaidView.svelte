@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadMonaco } from '../../../../libs/monaco'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import { _ } from 'svelte-i18n'
   import { onDestroy } from 'svelte'
@@ -10,6 +11,7 @@
   import { getVariableDisplayValue } from '../../CustomVarExtension/utils/variableDisplay.utils'
   import EditorHelpers from '../../../../utils/EditorHelpers'
   import { toLocalPath } from '../../../../utils/assetUrl'
+  import { onBeforeSave } from '../../../../services/code/pendingCode'
 
   interface Props {
     node: any
@@ -33,7 +35,7 @@
   let renderError = $state('')
   let isRendering = $state(false)
 
-  let monacoContainer: HTMLDivElement | null = null
+  let monacoContainer = $state<HTMLDivElement | null>(null)
   let monacoEditor: any = null
   let monacoRef: any = null
 
@@ -100,21 +102,24 @@
   async function initMermaidOnce() {
     if (mermaidInit) return
     const mermaid = await ensureMermaid()
+    // Mermaid needs real colors, not the names of ours. The page is white in
+    // both themes, and so is the paper.
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
+      suppressErrorRendering: true,
       theme: 'base',
       themeVariables: {
         fontFamily:
           'ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"',
-        primaryColor: 'var(--color-base-300)',
-        primaryBorderColor: 'rgba(255,255,255,0.14)',
-        primaryTextColor: '#EAF6F4',
-        secondaryColor: '#101418',
-        tertiaryColor: '#0B0F14',
-        background: '#0B0F14',
-        lineColor: 'rgba(255,255,255,0.28)',
-        textColor: 'rgba(255,255,255,0.88)'
+        background: '#ffffff',
+        primaryColor: '#e3f6f4',
+        primaryBorderColor: '#0d9488',
+        primaryTextColor: '#16302e',
+        secondaryColor: '#eef2f7',
+        tertiaryColor: '#f8fafc',
+        lineColor: '#5b6b79',
+        textColor: '#1f2933'
       }
     })
     mermaidInit = true
@@ -144,39 +149,47 @@
     }
   }
 
-  async function renderSvg() {
-    renderError = ''
-    svgContent = ''
+  let drawing = 0
+
+  async function renderSvg(source: string) {
+    const turn = ++drawing
+    const code = source.trim()
+    if (!code) {
+      renderError = ''
+      svgContent = ''
+      return
+    }
     isRendering = true
     try {
       await initMermaidOnce()
-      const code = (resolvedCode || '').trim()
-      if (!code) return
-
-      const renderId = `dynadoc-mermaid-${node?.attrs?.[EditorHelpers.uuidAttributeName] || getPos?.() || 'x'}-${Date.now()}-${Math.random().toString(16).slice(2)}`
+      const renderId = `dynadoc-mermaid-${turn}-${Math.random().toString(16).slice(2)}`
       const res = await mermaidRef.render(renderId, code)
+      if (turn !== drawing) return
       svgContent = res?.svg || ''
+      renderError = ''
     } catch (err: any) {
-      renderError = String(err?.message || err || 'Failed to render Mermaid diagram')
+      // While a line is being written it is often wrong: the last drawing stays.
+      if (turn === drawing) renderError = String(err?.message || err)
     } finally {
-      isRendering = false
+      if (turn === drawing) isRendering = false
     }
   }
 
   const persistCode = debounce((value: string) => {
     updateAttributes({ code: value })
   }, 250)
+  const stopFlush = onBeforeSave(() => persistCode.flush())
 
   async function ensureMonaco() {
     if (monacoRef && monacoEditor) return
     if (!monacoContainer) return
-    const mod = await import('monaco-editor')
+    const mod = await loadMonaco()
+    if (!monacoContainer || monacoEditor) return
     monacoRef = mod
 
     monacoEditor = monacoRef.editor.create(monacoContainer, {
       value: codeAttr || '',
       language: 'markdown',
-      theme: 'vs-dark',
       readOnly: false,
       automaticLayout: true,
       minimap: { enabled: false },
@@ -202,6 +215,7 @@
 
   function toggleEditMode() {
     if (isFileSource) return
+    persistCode.flush()
     isEditing = !isEditing
   }
 
@@ -222,6 +236,8 @@
     } catch {
       // ignore
     }
+    stopFlush()
+    persistCode.cancel()
     destroyMonaco()
   })
 
@@ -247,8 +263,7 @@
   })
 
   $effect(() => {
-    if (isEditing) return
-    void renderSvg()
+    void renderSvg(resolvedCode || '')
   })
 
   $effect(() => {
@@ -270,6 +285,7 @@
         class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/40 px-2 py-1 shadow-md backdrop-blur"
       > -->
       <div
+        data-no-print
         class="mermaid-toolbar absolute right-2 top-2 z-10 flex items-center gap-2 rounded-lg border border-[var(--line)] bg-base-100/90 px-2 py-1 shadow-md"
       >
         {#if !isFileSource}
@@ -320,7 +336,10 @@
     <div class="">
       <!-- <div class="px-4 pb-4 pt-3"> -->
       {#if isEditing && !isFileSource}
-        <div class="mermaid-editor rounded-lg border border-[var(--line)] bg-black/30">
+        <div
+          data-no-print
+          class="mermaid-editor rounded-lg border border-[var(--line)] bg-black/30"
+        >
           <div class="mermaid-editor-header flex items-center justify-between px-3 py-2">
             <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/60">
               {$_('Mermaid Source')}
@@ -331,36 +350,30 @@
           </div>
           <div class="mermaid-monaco" bind:this={monacoContainer}></div>
         </div>
-      {:else}
-        <div class="mermaid-preview">
-          <!-- <div class="mermaid-preview rounded-lg border border-[var(--line)] bg-black/20 p-3"> -->
-          {#if fileStatus === 'loading'}
-            <div class="text-[12px] text-base-content/60">{$_('Loading diagram...')}</div>
-          {:else if fileStatus === 'error'}
-            <div
-              class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200"
-            >
-              <div class="font-semibold">{$_('Could not read file')}</div>
-              <div class="mt-1 break-words text-[11px] opacity-80">{fileError}</div>
-            </div>
-          {:else if renderError}
-            <div
-              class="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200"
-            >
-              <div class="font-semibold">{$_('Mermaid render error')}</div>
-              <div class="mt-1 whitespace-pre-wrap break-words text-[11px] opacity-80">
-                {renderError}
-              </div>
-            </div>
-          {:else if isRendering}
-            <div class="text-[12px] text-base-content/60">{$_('Rendering...')}</div>
-          {:else if svgContent}
-            <div class="mermaid-svg">{@html svgContent}</div>
-          {:else}
-            <div class="text-[12px] text-base-content/60">{$_('No diagram source')}</div>
-          {/if}
-        </div>
       {/if}
+      <div class="mermaid-preview">
+        <!-- <div class="mermaid-preview rounded-lg border border-[var(--line)] bg-black/20 p-3"> -->
+        {#if fileStatus === 'error'}
+          <div class="mermaid-problem" role="alert">
+            <strong>{$_('The file could not be read.')}</strong>
+            <span>{fileError}</span>
+          </div>
+        {:else if renderError}
+          <div class="mermaid-problem" role="alert">
+            <strong>{$_('The diagram has a mistake.')}</strong>
+            <span>{renderError}</span>
+          </div>
+        {/if}
+        {#if svgContent}
+          <div class="mermaid-svg" class:is-old={!!renderError}>{@html svgContent}</div>
+        {:else if renderError || fileStatus === 'error'}
+          <!-- The reason is above. -->
+        {:else if fileStatus === 'loading' || isRendering}
+          <div class="mermaid-note">{$_('Drawing…')}</div>
+        {:else}
+          <div class="mermaid-note">{$_('This diagram is empty.')}</div>
+        {/if}
+      </div>
     </div>
   </div>
 </NodeViewWrapper>
@@ -374,16 +387,48 @@
     width: 100%;
     height: auto;
     display: block;
+    margin: 0 auto;
+  }
+
+  .mermaid-svg.is-old {
+    opacity: 0.45;
+  }
+
+  .mermaid-editor + .mermaid-preview {
+    margin-top: 12px;
+  }
+
+  /* On the page, which is white in both themes. */
+  .mermaid-note {
+    color: #5b6b79;
+    font-size: 12px;
+  }
+
+  .mermaid-problem {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid #f3b4b4;
+    border-radius: 8px;
+    background: #fef3f3;
+    color: #9b1c1c;
+    font-family: var(--font-ui, system-ui, sans-serif);
+    font-size: 12px;
+  }
+
+  .mermaid-problem span {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
   }
 
   /* :global(.node-view-mermaid .mermaid-svg .label) {
     font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial,
       'Apple Color Emoji', 'Segoe UI Emoji' !important;
   } */
-
-  :global(.node-view-mermaid .mermaid-node-view[data-source='internal'] .mermaid-preview) {
-    /* box-shadow: 0 0 0 1px rgba(0, 190, 172, 0.04) inset; */
-  }
 
   :global(.node-view-mermaid .mermaid-toolbar .btn) {
     min-height: 22px;

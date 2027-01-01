@@ -9,6 +9,7 @@
   import { get } from 'svelte/store'
   import { onDestroy, onMount } from 'svelte'
   import debounce from 'lodash/debounce'
+  import { openRecent } from '../../../services/file/fileActions'
   import EditorCommonUtils, { goToNewDocumentScreen } from '../../../utils/common.utils'
   import Utils from '../../../utils/Utils'
   import Platform from '../../../libs/platform'
@@ -542,9 +543,7 @@
 
   async function handleOpenRecent(file: RecentDocumentEntry) {
     if (!file?.path) return
-    await EditorCommonUtils.openDocumentFromInput(file.path, {
-      parentPath: file.parentPath || null
-    })
+    await openRecent(file)
   }
 
   async function handleResumeActive() {

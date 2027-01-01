@@ -17,6 +17,8 @@ import {
 import { backupUnsavedCache } from './utils/unsavedCacheBackup'
 import { grantDialogResult, grantUserChosenPath, requirePath } from './ipc/filesystemPolicyHost'
 import { registerFilesystemIpc } from './ipc/filesystem'
+import { registerTerminalIpc } from './ipc/terminal'
+import { convertOffice } from './conversion/officeServer'
 import { handleDocumentAssetProtocol, registerDocumentAssetScheme } from './protocol/documentAssets'
 import { bundleUrl } from './protocol/documentAssetRequest'
 import { pathToFileURL } from 'url'
@@ -65,7 +67,6 @@ import {
   findVariableUsages,
   normalizeVariableQuery
 } from './search/variableSearch'
-import { loadNodePty } from './utils/optionalNative'
 
 import { spawn, execFile, exec } from 'child_process'
 // const { spawn, execFile, exec } = require('child_process')
@@ -255,12 +256,12 @@ const buildAppMenu = () => {
             { label: 'Word (.docx)', click: () => sendMenuAction('file:export-docx') },
             { label: 'Excel (.xlsx)', click: () => sendMenuAction('file:export-xlsx') },
             { label: 'Picture', click: () => sendMenuAction('file:export-picture') },
-            { label: 'Selection', click: () => sendMenuAction('file:export-selection') },
-            { label: 'Tables', click: () => sendMenuAction('file:export-tables') }
+            { type: 'separator' },
+            { label: 'More Formats…', click: () => sendMenuAction('file:export-more') }
           ]
         },
         { label: 'Share…', click: () => sendMenuAction('file:share') },
-        { label: 'Print…', click: () => sendMenuAction('file:print') },
+        { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => sendMenuAction('file:print') },
         { type: 'separator' },
         { label: 'Close', accelerator: 'CmdOrCtrl+W', click: () => sendMenuAction('file:close') },
         ...(isMac
@@ -289,7 +290,8 @@ const buildAppMenu = () => {
         { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => sendMenuAction('edit:find') },
         {
           label: 'Replace…',
-          accelerator: 'CmdOrCtrl+H',
+          // Cmd+H hides the application on macOS.
+          accelerator: isMac ? 'Cmd+Alt+F' : 'Ctrl+H',
           click: () => sendMenuAction('edit:replace')
         }
       ]
@@ -310,8 +312,7 @@ const buildAppMenu = () => {
           accelerator: 'CmdOrCtrl+/',
           click: () => sendMenuAction('view:ribbon')
         },
-        { label: 'Toggle Sidebar', click: () => sendMenuAction('view:sidebar') },
-        { label: 'Focus Mode', click: () => sendMenuAction('view:focus') }
+        { label: 'Toggle Sidebar', click: () => sendMenuAction('view:sidebar') }
       ]
     },
     {
@@ -319,11 +320,9 @@ const buildAppMenu = () => {
       submenu: [
         { label: 'Table', click: () => sendMenuAction('insert:table') },
         { label: 'Image', click: () => sendMenuAction('insert:image') },
-        { label: 'Video', click: () => sendMenuAction('insert:video') },
-        { label: 'Audio', click: () => sendMenuAction('insert:audio') },
+        { label: 'Video or Audio…', click: () => sendMenuAction('insert:media') },
         { label: 'Link', click: () => sendMenuAction('insert:link') },
         { label: 'Code Block', click: () => sendMenuAction('insert:codeblock') },
-        { label: 'Equation', click: () => sendMenuAction('insert:equation') },
         { label: 'Slide', click: () => sendMenuAction('insert:slide') },
         { label: 'Spreadsheet', click: () => sendMenuAction('insert:spreadsheet') }
       ]
@@ -392,7 +391,7 @@ const buildAppMenu = () => {
       submenu: [
         { label: 'Help Center', click: () => sendMenuAction('help:docs') },
         { label: 'Report Issue', click: () => sendMenuAction('help:report') },
-        { label: 'About', click: () => sendMenuAction('help:about') }
+        ...(isMac ? [] : [{ role: 'about' }])
       ]
     }
   ]
@@ -5690,66 +5689,7 @@ app.whenReady().then(async () => {
      ptyProcess.write(data)
    }) */
 
-  // import { ipcMain } from 'electron'
-  // import { spawn } from 'node-pty'
-  // import os from 'os'
-
-  const terminals = new Map<number, any>()
-  let nextTerminalId = 1
-
-  ipcMain.handle('terminal-open', async (event, folderPath?: string) => {
-    console.log('Opening terminal in folder:', folderPath)
-    const shellNodePtySpawn =
-      process.platform === 'win32' ? 'powershell.exe' : process.env.SHELL || '/bin/bash'
-
-    // const shellNodePtySpawn = process.platform === 'win32' ? 'powershell.exe' : '/bin/bash'
-
-    const cwd = folderPath || os.homedir()
-    const termId = nextTerminalId++
-
-    console.log('Opening terminal in shellNodePtySpawn:', shellNodePtySpawn, { cwd, termId })
-    const { spawn: nodePtySpawn } = await loadNodePty()
-    const ptyProcess = nodePtySpawn(shellNodePtySpawn, [], {
-      name: 'xterm-color',
-      cwd,
-      env: process.env
-
-      // cols: 80,
-      // rows: 30,
-    })
-
-    terminals.set(termId, ptyProcess)
-
-    ptyProcess.onData((data) => {
-      // console.log('terminal in shellNodePtySpawn onData:', { data, ptyProcess })
-      event.sender.send('terminal-output', { id: termId, data })
-    })
-
-    ptyProcess.onExit(() => {
-      // console.log('terminal in shellNodePtySpawn onExit:', { ptyProcess })
-
-      terminals.delete(termId)
-      event.sender.send('terminal-closed', { id: termId })
-    })
-
-    return { id: termId, folderPath: cwd }
-  })
-
-  ipcMain.on('terminal-input', (event, { id, data }) => {
-    // console.log('terminal-input in shellNodePtySpawn onData:', { id, data })
-
-    const term = terminals.get(id)
-    if (term) term.write(data)
-    // console.log('terminal-input in shellNodePtySpawn term:', { term })
-  })
-
-  ipcMain.on('terminal-kill', (event, id) => {
-    // console.log('terminal-kill in shellNodePtySpawn onData:', shellNodePtySpawn, { id })
-
-    const term = terminals.get(id)
-    if (term) term.kill()
-    terminals.delete(id)
-  })
+  registerTerminalIpc()
 
   /* function getBinaryPath() {
     let basePath
@@ -5812,6 +5752,14 @@ app.whenReady().then(async () => {
       }
     })
   }
+
+  ipcMain.handle('convert-office', (_event, kind, bytes) =>
+    convertOffice(kind, bytes, {
+      baseUrl: AUTH_SERVER_BASE_URL,
+      getToken: () => getDriveAuthToken(),
+      fetch: fetchWithHttpFallback
+    })
+  )
 
   ipcMain.handle('convert-docx', async (event, inputPath, outputPath) => {
     // ipcMain.handle('convert-docx-to-html', async (event, inputPath, outputPath) => {
@@ -6799,8 +6747,13 @@ app.on('web-contents-created', (_event, contents) => {
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
-app.on('before-quit', () => {
-  _allowWindowClose = true
+//
+// From the Dock, or when the computer shuts down, this comes before anyone
+// asked about the documents that are not saved.
+app.on('before-quit', (event) => {
+  if (_allowWindowClose) return
+  event.preventDefault()
+  requestMainWindowClose('app-quit')
 })
 
 app.on('window-all-closed', () => {

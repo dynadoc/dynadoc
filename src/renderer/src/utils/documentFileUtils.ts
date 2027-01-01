@@ -1,6 +1,8 @@
 import '../lib/api'
 import Platform from '../libs/platform'
 import Utils from './Utils'
+import { picturesAsFiles, picturesBeside } from '../services/conversion/importedPictures'
+import { withReadableSymbols } from '../services/export/officeShapes'
 import { defaultPaginationOptions } from '../extensions/tiptap/utils/common.utils'
 import { nodeApi } from './shims/node'
 import { pickUniqueName } from './uniqueName'
@@ -377,7 +379,7 @@ export async function convertDocxToHtml(
 
   try {
     let htmlPath = await convertDocxFileToHtml(safeFilePath, resolvedOutput, true)
-    
+
     // If htmlPath is a directory, look for the first .html file
     const stat = await nodeApi.fsPromises.lstat(htmlPath).catch(() => null)
     if (stat?.isDirectory?.()) {
@@ -393,7 +395,7 @@ export async function convertDocxToHtml(
     }
 
     const actualOutputDir = nodeApi.path.dirname(htmlPath)
-    
+
     // Ensure the main file is named 'index.html' for standard structure
     const currentBaseName = nodeApi.path.basename(htmlPath, nodeApi.path.extname(htmlPath))
     if (currentBaseName !== Utils.MAIN_DOCUMENT_FILE_NAME) {
@@ -406,7 +408,11 @@ export async function convertDocxToHtml(
     }
 
     const generatedBaseName = Utils.MAIN_DOCUMENT_FILE_NAME
-    const res = await window.api.readFileContent(htmlPath)
+    const converted = await window.api.readFileContent(htmlPath)
+    const pictures = await picturesBeside(converted, actualOutputDir)
+    const readable = withReadableSymbols(converted)
+    const res = pictures.size ? picturesAsFiles(readable, actualOutputDir, pictures) : readable
+    if (res !== converted) await writeFileEnsuringDirAsync(htmlPath, res, 'utf-8')
     const format = extractPageFormatFromHtml(res)
     if (format?.pageWidth && format?.pageHeight) {
       const infoPath = nodeApi.path.join(
@@ -426,7 +432,10 @@ export async function convertDocxToHtml(
           infoData = {}
         }
       }
-      const originalBaseName = nodeApi.path.basename(safeFilePath, nodeApi.path.extname(safeFilePath))
+      const originalBaseName = nodeApi.path.basename(
+        safeFilePath,
+        nodeApi.path.extname(safeFilePath)
+      )
       const mergedInfo = {
         ...infoData,
         name: infoData.name || originalBaseName,

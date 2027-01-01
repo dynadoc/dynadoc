@@ -1682,7 +1682,7 @@
   "Exported tables to {path}": "Tableaux exportes vers {path}",
   "Print job sent": "Impression envoyee",
   "Form ready": "Formulaire pret",
-  "Not saved yet": "Pas encore enregistre",
+  "Not saved yet": "Pas encore enregistré",
   "Saved locally · {seconds}s ago": "Enregistre localement · il y a {seconds}s",
   "Reset": "Reinitialiser",
   "Send": "Envoyer",

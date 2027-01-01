@@ -3,6 +3,10 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { createLowlight, common as lowlightCommon } from 'lowlight'
 import { mount } from 'svelte';
+import { get } from 'svelte/store'
+import { _ } from 'svelte-i18n'
+import toast from 'svelte-hot-french-toast'
+import { codeBlockKeys } from './codeBlockKeys'
 import { CustomMonacoCodeBlockExtensionProps } from './utils/common.utils';
 import { _$_monacoEditorModal } from './stores/monacoCode.store';
 
@@ -152,9 +156,11 @@ export const CustomMonacoCodeBlockExtension = Node.create({
       // Footer bar — language selector + expand button
       const footer = document.createElement('div')
       footer.className = 'monaco-code-footer'
+      footer.setAttribute('data-no-print', '')
 
       const langSelect = document.createElement('select')
       langSelect.className = 'monaco-lang-select'
+      langSelect.setAttribute('aria-label', get(_)('Language of the code'))
       for (const lang of LANGUAGES) {
         const opt = document.createElement('option')
         opt.value = lang
@@ -181,9 +187,11 @@ export const CustomMonacoCodeBlockExtension = Node.create({
       })
 
       const expandBtn = document.createElement('button')
+      expandBtn.type = 'button'
       expandBtn.className = 'monaco-expand-btn'
-      expandBtn.title = 'Open in Monaco'
-      expandBtn.textContent = '⤢'
+      expandBtn.title = get(_)('Open in the large editor')
+      expandBtn.setAttribute('aria-label', expandBtn.title)
+      expandBtn.innerHTML = '<i class="ph-light ph-arrows-out-simple"></i>'
       expandBtn.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -199,10 +207,12 @@ export const CustomMonacoCodeBlockExtension = Node.create({
           content: n.textContent,
           onSave: (newCode: string) => {
             const { state: s, dispatch } = editor.view
-            const currentN = s.doc.nodeAt(pos)
-            if (!currentN) return
-            const from = pos + 1
-            const to = pos + currentN.nodeSize - 1
+            // Someone else may have written above in the meantime.
+            const at = (typeof getPos === 'function' ? getPos() : null) ?? pos
+            const currentN = s.doc.nodeAt(at)
+            if (currentN?.type.name !== extensionName) return
+            const from = at + 1
+            const to = at + currentN.nodeSize - 1
             const tr = s.tr
             if (newCode) {
               tr.replaceWith(from, to, s.schema.text(newCode))
@@ -218,8 +228,25 @@ export const CustomMonacoCodeBlockExtension = Node.create({
         })
       })
 
-      footer.appendChild(langSelect)
-      footer.appendChild(expandBtn)
+      const copyBtn = document.createElement('button')
+      copyBtn.type = 'button'
+      copyBtn.className = 'monaco-expand-btn'
+      copyBtn.title = get(_)('Copy the code')
+      copyBtn.setAttribute('aria-label', copyBtn.title)
+      copyBtn.innerHTML = '<i class="ph-light ph-copy"></i>'
+      copyBtn.addEventListener('mousedown', (e) => e.preventDefault())
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(codeEl.textContent ?? '')
+          toast.success(get(_)('Copied'))
+        } catch {
+          toast.error(get(_)('The code could not be copied.'))
+        }
+      })
+
+      const tools = document.createElement('span')
+      tools.append(copyBtn, expandBtn)
+      footer.append(langSelect, tools)
       dom.appendChild(footer)
 
       return {
@@ -266,6 +293,10 @@ export const CustomMonacoCodeBlockExtension = Node.create({
         },
       }),
     ]
+  },
+
+  addKeyboardShortcuts() {
+    return codeBlockKeys(this.name)
   },
 
   addCommands() {

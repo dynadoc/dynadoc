@@ -13,6 +13,7 @@
   import { get } from 'svelte/store'
   import { _ } from 'svelte-i18n'
   import Utils from '../../../../utils/Utils'
+  import { openTerminal } from '../../../../stores/terminal.store'
   import { openAlertModal } from '../../../../stores/alertModal.store'
   import { openConfirmModal } from '../../../../stores/confirmModal.store'
   import { openShareModal } from '../../../../stores/shareModal.store'
@@ -1708,12 +1709,9 @@
   }
 
   async function openInTerminal(item: FileNode) {
-    const cwd = getParentDir(item)
-    if (!window.terminal?.open) {
+    if (!openTerminal({ folder: getParentDir(item) })) {
       await showAlert('Terminal API unavailable', 'Terminal')
-      return
     }
-    await window.terminal.open(cwd)
   }
 
   async function revealInOS(item: FileNode) {

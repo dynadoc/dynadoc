@@ -281,6 +281,13 @@ export default class Utils {
     excel: `.${Utils.OFFICE_EXTENSIONS_FORMAT.excel}`,
     powerpoint: `.${Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint}`
   }
+  static OPEN_DOCUMENT_EXTENSIONS = { text: '.odt', presentation: '.odp' }
+  /** Opened as a document of the app, whoever's format it is. */
+  static TEXT_EXTENSIONS = [Utils.OFFICE_EXTENSIONS.word, Utils.OPEN_DOCUMENT_EXTENSIONS.text]
+  static PRESENTATION_EXTENSIONS = [
+    Utils.OFFICE_EXTENSIONS.powerpoint,
+    Utils.OPEN_DOCUMENT_EXTENSIONS.presentation
+  ]
   static LOCK_FILE_EXTENSION = '.lock'
   static PDF_EXTENSION = '.pdf'
 
@@ -295,7 +302,8 @@ export default class Utils {
   ]
   static WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Object.values(Utils.DYNADOC_EXTENSIONS),
-    ...Object.values(Utils.OFFICE_EXTENSIONS)
+    ...Object.values(Utils.OFFICE_EXTENSIONS),
+    ...Object.values(Utils.OPEN_DOCUMENT_EXTENSIONS)
   ]
   static NON_WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST /* Add more later */,
@@ -858,7 +866,7 @@ export default class Utils {
     // const destDir = nodeApi.path.join(outputDir)
     // const destDir = nodeApi.path.join(outputDir, baseName)
 
-    console.log('Unddocifying', inputFile, 'to', destDir, 'baseName', baseName, isSecured)
+    console.log('Unddocifying', inputFile, 'to', destDir, isSecured)
 
     await nodeApi.fsPromises.mkdir(destDir, { recursive: true })
 

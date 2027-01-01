@@ -26,7 +26,8 @@
     _$_primarySidebarVisible,
     _$_rightSidebarVisible,
     _$_secondarySidebarVisible,
-    _$_terminalVisible
+    _$_terminalVisible,
+    _$_documentCodeEditorVisible
   } from '../../../stores/common.store'
   // Imported one by one: the Icons barrel loads close to 200 SVG files.
   import fluentUIconCodeBlock from '../../../assets/fonts/fluentui-system-icons/svg/ic_fluent_code_block_24_regular.svg?raw'
@@ -158,7 +159,12 @@
       class="flex items-center gap-1 px-1 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] rd-md border border-[var(--line)] editor-controls"
     >
       <button
-        class="{btnClass} group code-editor-toggle"
+        class="{btnClass} group code-editor-toggle {$_$_documentCodeEditorVisible
+          ? activeBtnClass
+          : ''}"
+        title={$_('Code of the document')}
+        aria-label={$_('Code of the document')}
+        aria-pressed={!!$_$_documentCodeEditorVisible}
         onclick={() => toggle('documentCodeEditor')}
       >
         <span class="size-4 opacity-60 group-hover:opacity-100 transition-opacity">
@@ -168,6 +174,9 @@
       {#if isDesktopPlatform}
         <button
           class="{btnClass} group console-toggle {terminalActive ? activeBtnClass : ''}"
+          title={`${$_('Terminal')} (Ctrl+\`)`}
+          aria-label={$_('Terminal')}
+          aria-pressed={!!terminalActive}
           onclick={() => toggle('terminal')}
         >
           <span class="size-4 opacity-60 group-hover:opacity-100 transition-opacity">

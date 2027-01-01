@@ -65,6 +65,7 @@ import {
   convertDocxToHtml,
   convertHtmlToDocx
 } from '../utils/documentFileUtils'
+import { askToUseServer, convertOffice, StoppedByUser } from '../services/conversion/officeServer'
 import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
 import { assetFilePaths } from '../utils/assetFiles'
 import { NavigationTab } from './Tab'
@@ -100,6 +101,9 @@ import {
   compareArchive,
   forgetLocalText,
   moveUuidTo,
+  contentOf,
+  fileOfFolder,
+  hasChangesNotInFile,
   rememberArchive,
   uuidForFile,
   workingFolderFor
@@ -412,6 +416,34 @@ async function newFolderForImport(filePath: string): Promise<string> {
       await nodeApi.fsPromises.mkdir(folder, { recursive: true })
       return folder
     }
+  }
+}
+
+/**
+ * Gives `read` a Word or PowerPoint file: the file itself, or for an
+ * OpenDocument file a copy the server made, removed afterwards.
+ */
+async function withMicrosoftFile<T>(
+  filePath: string,
+  workingDir: string,
+  read: (file: string) => Promise<T>
+): Promise<T> {
+  const { dir, ext, name } = nodeApi.path.parse(filePath)
+  if (!Object.values(Utils.OPEN_DOCUMENT_EXTENSIONS).includes(ext)) return read(filePath)
+  if (!(await askToUseServer())) throw new StoppedByUser()
+  const isText = ext === Utils.OPEN_DOCUMENT_EXTENSIONS.text
+  const bytes = new Uint8Array(await nodeApi.fsPromises.readFile(filePath))
+  const converted = await convertOffice(isText ? 'odt-to-docx' : 'odp-to-pptx', bytes)
+  // Beside the working folder, and not in it: what is in there is the document.
+  const folder = nodeApi.path.join(nodeApi.path.dirname(workingDir) || dir, uuidv4())
+  const { word, powerpoint } = Utils.OFFICE_EXTENSIONS
+  const file = nodeApi.path.join(folder, `${name}${isText ? word : powerpoint}`)
+  try {
+    await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+    await nodeApi.fsPromises.writeFile(file, converted)
+    return await read(file)
+  } finally {
+    await nodeApi.fsPromises.rm(folder, { recursive: true, force: true }).catch(() => undefined)
   }
 }
 
@@ -2016,6 +2048,27 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     // nodeApi.path.basename(this.path) !== Utils.MAIN_DOCUMENT_FILE
   }
 
+  /** The file of the user it is in, or was made from (Word, PowerPoint…); '' without one. */
+  getUserFile(): string {
+    const file = (this.isFilePartOfAParentDocument() ? this.parentPath : this.path) || ''
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return file
+    const isWorkingCopy = this.cacheDirPath && file.startsWith(this.cacheDirPath)
+    return isWorkingCopy && this.cachePath ? fileOfFolder(this.cachePath) : file
+  }
+
+  /**
+   * Saved once, and changed since: the file on the disk is behind.
+   * `wasEdited`: by the user, in this session.
+   */
+  async hasChangesNotInFile(wasEdited = true): Promise<boolean> {
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return false
+    const file = this.getUserFile()
+    if (!file) return false
+    const isPacked = Object.values(Utils.DYNADOC_EXTENSIONS).some((ext) => file.endsWith(ext))
+    // The text of an imported file is put in order when it is opened: that is no edit.
+    return isPacked || wasEdited ? hasChangesNotInFile(file) : false
+  }
+
   isUnsavedDocument(): boolean {
     const cacheRoot = this.cacheDirPath || ''
     if (!cacheRoot) return false
@@ -3540,9 +3593,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       // if (sharedBaseOverride) return sharedBaseOverride
       if (baseDocDir) return normalizedBasePath
       if (
-        documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+        Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
         documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-        documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+        Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
       ) {
         const lowered = documentExtension.toLowerCase()
         return normalizedDocPath.replace(new RegExp(`${lowered}$`, 'i'), '')
@@ -3577,8 +3630,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       baseDocDir = ''
     }
     const isConverted =
-      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+      Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
+      Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
     if (!isDesktopPlatform && !isShareCachePath && isConverted) {
       cacheDir = await newFolderForImport(documentPath)
     }
@@ -3596,9 +3649,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     let shouldDeletePackedDoc = false
     const documentName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
     const isOfficeDoc =
-      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+      Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
       documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+      Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
     const tempDocumentFilePath = nodeApi.path.join(
       nodeApi.path.dirname(tempDir),
       `${isOfficeDoc ? Utils.MAIN_DOCUMENT_FILE_NAME : documentName}_${uuidv4()}_temp_pack`
@@ -3628,20 +3681,23 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       documentExtension !== Utils.DYNADOC_EXTENSIONS.default &&
       documentExtension !== Utils.DYNADOC_EXTENSIONS.secured
     ) {
+      const importedFile = documentPath
       var tempFilePath = documentPath
       switch (documentExtension) {
         case Utils.OFFICE_EXTENSIONS.word:
+        case Utils.OPEN_DOCUMENT_EXTENSIONS.text:
           // Convert to HTML first, then ddocify
           // const tempFilePath = nodeApi.path.join(cacheDir, `${documentName}.html`)
           console.log('Converting to HTML first...', documentPath)
           try {
-            tempFilePath = await convertDocxToHtml(documentPath, tempDir, true, {
-              throwOnError: true
-            })
+            tempFilePath = await withMicrosoftFile(documentPath, tempDir, (file) =>
+              convertDocxToHtml(file, tempDir, true, { throwOnError: true })
+            )
           } catch (error) {
             // An empty result used to carry on into an editor with nothing to
             // load, which stayed on "Preparing editor" for good. The open now
             // fails, and says why (see EditorCommonUtils.addNewDocumentEditor).
+            if (error instanceof StoppedByUser) throw error
             const reason = error instanceof Error ? error.message : String(error)
             if (/DocxToHtml/.test(reason) && /ENOENT|not found|no such file/i.test(reason)) {
               throw new Error(`CONVERTER_MISSING::Word (.docx)::DocxToHtml::${documentPath}`)
@@ -3651,20 +3707,28 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // Conversion is centralized through documentFileUtils/officeConversion.service.
           break
         case Utils.OFFICE_EXTENSIONS.powerpoint:
+        case Utils.OPEN_DOCUMENT_EXTENSIONS.presentation:
           console.log('Converting PowerPoint to slides...', documentPath)
           {
             const { convertPptxToSlidesHtml } =
               await import('../extensions/tiptap/CustomSlideExtension/utils/pptxImport')
-            tempFilePath = await convertPptxToSlidesHtml(
-              documentPath,
-              tempDir,
-              // tempDir,
+            try {
               // The imported document is tempDir itself (see isOfficeDoc
               // below): its index.html, index.*.json and assets/ go there.
-              nodeApi.path.join(tempDir, Utils.MAIN_DOCUMENT_FILE_NAME),
-              DocumentModel.getAssetFilePathFromDocument,
-              DocumentModel.AssetType.SLIDE
-            )
+              tempFilePath = await withMicrosoftFile(documentPath, tempDir, (file) =>
+                convertPptxToSlidesHtml(
+                  file,
+                  tempDir,
+                  nodeApi.path.join(tempDir, Utils.MAIN_DOCUMENT_FILE_NAME),
+                  DocumentModel.getAssetFilePathFromDocument,
+                  DocumentModel.AssetType.SLIDE
+                )
+              )
+            } catch (error) {
+              if (error instanceof StoppedByUser) throw error
+              const reason = error instanceof Error ? error.message : String(error)
+              throw new Error(`CONVERSION_FAILED::${documentPath}::${reason}`)
+            }
             console.log('presentationJsonPathpresentationJsonPath tempFilePath:', { tempFilePath })
           }
           break
@@ -3733,7 +3797,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       })
 
       if (tempFilePath) {
-        if (documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint) {
+        if (Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)) {
           try {
             await Utils.waitForStableDirectory(tempDir)
           } catch {
@@ -3756,6 +3820,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             // opens as code, and the Word converter does not always give one.
             await this._getConfigurationFilePathAsync(cacheDir, true)
             await this._getInfoFilePathAsync(cacheDir, true)
+            // What was just made from the file, to know later what the user changed.
+            if (isDesktopPlatform) await rememberArchive(importedFile, cacheDir)
             // Cleanup temp ddoc and lock files if they exist
             /* if (tempDocumentFilePath) {
               const xddocPath = tempDocumentFilePath.endsWith('.xddoc') ? tempDocumentFilePath : `${tempDocumentFilePath}.xddoc`
@@ -4369,8 +4435,10 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // sibling ".tmp" file from here instead was refused by the
           // filesystem policy for every folder the user picked in Save As:
           // the dialog grants the chosen file, not its neighbours.
+          // Read before it is packed: what is typed meanwhile is not in the file.
+          const content = await contentOf(cacheDir)
           const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
-          await rememberArchive(written || outputPath, cacheDir)
+          await rememberArchive(written || outputPath, cacheDir, content)
           moveUuidTo(written || outputPath, this.uuid)
           return written || outputPath
         }

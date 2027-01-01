@@ -4,6 +4,7 @@ import type FileRenderer from '../../fileRenderers/FileRenderer.svelte'
 import type FolderRenderer from '../../fileRenderers/FolderRenderer.svelte'
 import { CustomFileExtensionProps, CustomFolderExtensionProps } from './utils/common.utils'
 import { SvelteNodeViewRenderer } from 'svelte-tiptap'
+import { keepsEvent } from '../utils/ownEvents'
 import { v4 as uuidv4 } from 'uuid'
 import Utils from '../../../utils/Utils'
 import EditorHelpers from '../../../utils/EditorHelpers'
@@ -292,6 +293,7 @@ export function createGenericNode(config: GenericNodeConfig) {
 
                 return {
                     dom,
+                    stopEvent: (event) => keepsEvent(renderer, event),
                     update: (updatedNode) => {
                         if (updatedNode.type !== node.type) return false;
                         // Proxy the update call to the internal Svelte renderer

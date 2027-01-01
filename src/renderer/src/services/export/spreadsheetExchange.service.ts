@@ -1,4 +1,5 @@
 import { get } from 'svelte/store'
+import { _ } from 'svelte-i18n'
 import { v4 as uuidv4 } from 'uuid'
 import { activeSheet } from '../../stores/sheetBridge.store'
 import { _$_documentEditorsList } from '../../stores/editor.store'
@@ -6,6 +7,7 @@ import { openAlertModal } from '../../stores/alertModal.store'
 import { recordDocumentExport } from './exportTracking.service'
 import { openSpreadsheetExportModal } from '../../stores/spreadsheetExportModal.store'
 import { openSpreadsheetImportModal } from '../../stores/spreadsheetImportModal.store'
+import Platform from '../../libs/platform'
 import { nodeApi } from '../../utils/shims/node'
 import { getUploadedFile, getLastUploadedFile } from '../../utils/uploadCache'
 import EditorHelpers from '../../utils/EditorHelpers'
@@ -15,6 +17,8 @@ import { showImportFidelityReport } from '../conversion/importFidelityToast'
 import { storeSheetReport } from '../conversion/importReportStore'
 import { importXlsxFile, withDefinedNamesRestored } from '../conversion/xlsxImport'
 import { collectKeptNames, withFreeSheetNames, withSheetId } from '../conversion/xlsxImportFidelity'
+import { showExportToast } from './export.common.utils'
+import { askWhereToExport, writeExport } from './exportFile'
 import { prepareSheetsForExport } from './spreadsheetExportCells'
 import { applyReplaceAll, planReplaceAll } from './spreadsheetImportPlan'
 
@@ -128,47 +132,6 @@ function showProgressToast(title: string): () => void {
     toast.classList.remove('show')
     setTimeout(() => toast.remove(), 180)
   }
-}
-
-function showExportToast(
-  title: string,
-  path: string,
-  options: { onOpen?: () => void; onReveal?: () => void }
-) {
-  ensureToastStyles()
-  const toast = document.createElement('div')
-  toast.className = 'spreadsheet-export-toast'
-  toast.innerHTML = `
-    <div class="title">${title}</div>
-    <div class="path">${path}</div>
-    <div class="actions">
-      <button class="btn" data-action="open">Open file</button>
-      <button class="btn" data-action="reveal">Show in folder</button>
-    </div>
-  `
-
-  const handleClick = (event: Event) => {
-    const target = event.target as HTMLElement | null
-    if (!target) return
-    const action = target.getAttribute('data-action')
-    if (action === 'open') options.onOpen?.()
-    if (action === 'reveal') options.onReveal?.()
-  }
-
-  toast.addEventListener('click', handleClick)
-  document.body.appendChild(toast)
-
-  requestAnimationFrame(() => toast.classList.add('show'))
-
-  const removeToast = () => {
-    toast.classList.remove('show')
-    setTimeout(() => {
-      toast.removeEventListener('click', handleClick)
-      toast.remove()
-    }, 180)
-  }
-
-  setTimeout(removeToast, 7000)
 }
 
 function getLastExportDir(): string | null {
@@ -350,7 +313,7 @@ export async function exportActiveSheetToFile(
 
   const savePath =
     options.outputPath ||
-    (await window.api.saveDialogFile({
+    (await askWhereToExport({
       title: 'Export Spreadsheet',
       defaultPath,
       // Only the chosen format: the dialog grants the exact name it returns, so
@@ -368,9 +331,8 @@ export async function exportActiveSheetToFile(
     ? savePath
     : `${savePath}.${options.fileType}`
 
-  // Bytes on desktop, base64 on web (the bridge would write a Buffer as its printed form).
   try {
-    await EditorHelpers.writeBinaryFileEnsuringDirAsync(finalPath, bytes)
+    await writeExport(finalPath, bytes)
   } catch (error) {
     console.error('Export spreadsheet failed', error)
     await openAlertModal({
@@ -379,9 +341,13 @@ export async function exportActiveSheetToFile(
     })
     return
   }
+  // The browser shows its own downloads.
+  if (!Platform.isDesktopPlatform) return
   setLastExportDir(nodeApi.path.dirname(finalPath))
 
-  showExportToast('Spreadsheet export ready', finalPath, {
+  showExportToast({
+    title: get(_)('The file is ready'),
+    path: finalPath,
     onOpen: () => window.api.openFile(finalPath),
     onReveal: () => window.api.openFile(nodeApi.path.dirname(finalPath))
   })

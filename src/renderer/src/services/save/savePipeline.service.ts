@@ -1,3 +1,4 @@
+import { flushPendingCode } from '../code/pendingCode'
 import { get } from 'svelte/store'
 import { _ } from 'svelte-i18n'
 import toast from 'svelte-hot-french-toast'
@@ -221,6 +222,7 @@ export function saveActiveDocument(options?: {
   require2fa?: boolean
 }): Promise<unknown> {
   if (saveInFlight) return saveInFlight
+  flushPendingCode()
   const run = runSaveActiveDocument(options).finally(() => {
     if (saveInFlight === run) saveInFlight = null
   })

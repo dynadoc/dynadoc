@@ -177,7 +177,9 @@ Usage example
     isDragging = false
     activeIndex = null
     if (__id) {
-      localStorage.setItem(`layout-size-${__id}`, JSON.stringify(items.map((i) => i.size)))
+      // Kept here as well: a pane that is hidden and shown again has its size back.
+      savedSizes = items.map((i) => i.size)
+      localStorage.setItem(`layout-size-${__id}`, JSON.stringify(savedSizes))
     }
     window.removeEventListener('pointermove', onDrag)
     window.removeEventListener('pointerup', stopDrag)

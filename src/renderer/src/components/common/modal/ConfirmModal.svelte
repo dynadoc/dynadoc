@@ -1,6 +1,7 @@
 <script lang="ts">
   import { _$_confirmModal } from '../../../stores/confirmModal.store'
   import { isOverlayMode, sendOverlayAction } from '../../../utils/overlayBridge'
+  import { holdFocus } from '../../../utils/holdFocus'
   import { _ } from 'svelte-i18n'
 
   const modal = _$_confirmModal
@@ -47,6 +48,7 @@
     class="modal-shell fixed inset-0 z-[1190] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
     onclick={onBackdropClick}
     onkeydown={onKeydown}
+    use:holdFocus
     role="dialog"
     aria-modal="true"
     aria-label={$modal.title || $_('Confirmation')}
@@ -58,7 +60,11 @@
       </p>
 
       <div class="flex justify-end gap-2">
-        <button onclick={decline} class="modal-button modal-button-ghost">
+        <button
+          onclick={decline}
+          class="modal-button modal-button-ghost"
+          data-focus-first={$modal.destructive || undefined}
+        >
           {$modal.cancelText || $_('Cancel')}
         </button>
         {#if $modal.extraActionText}
@@ -73,6 +79,7 @@
         {/if}
         <button
           onclick={accept}
+          data-focus-first={!$modal.destructive || undefined}
           class="modal-button modal-button-solid {$modal.destructive
             ? 'bg-red-600 text-white hover:bg-red-700'
             : 'bg-primary text-[var(--accent-on)] hover:brightness-110'}"

@@ -1,10 +1,14 @@
 import type { Editor } from '@tiptap/core'
 import { get } from 'svelte/store'
+import { _ } from 'svelte-i18n'
 import { _$_documentEditorsList } from '../../../../stores/editor.store'
 import { openAlertModal } from '../../../../stores/alertModal.store'
 import { toLocalPath } from '../../../../utils/assetUrl'
 import { nodeApi } from '../../../../utils/shims/node'
 import { showExportToast } from '../../../../services/export/export.common.utils'
+import { askWhereToExport, writeExport } from '../../../../services/export/exportFile'
+import Platform from '../../../../libs/platform'
+import { askToUseServer, convertOffice } from '../../../../services/conversion/officeServer'
 import { getSlideDeckApi } from '../stores/slide.store'
 import { buildPptx, type PptxImage } from './pptxMapping'
 import { loadDeckData } from './slideRender'
@@ -78,43 +82,53 @@ async function readImage(src: string): Promise<PptxImage | null> {
 }
 
 /**
- * Writes the deck as a .pptx to `outputPath`, or where the user chooses when
+ * Writes the deck as a .pptx (or an .odp, made from it) to `outputPath`, or where the user chooses when
  * it is not given. Returns the path written, or null when cancelled or failed
  * (the failure is shown to the user).
  */
 export async function exportDeckToPptx(
   editor: Editor,
   editorId: string,
-  outputPath?: string
+  outputPath?: string,
+  format: 'pptx' | 'odp' = 'pptx'
 ): Promise<string | null> {
+  if (format === 'odp' && !(await askToUseServer())) return null
+  const t = get(_)
+  const extension = `.${format}`
   const document = get(_$_documentEditorsList.get(editorId))?.document
   const title = String(document?.name || 'Presentation').replace(/\.[^.]+$/, '')
   const dir = document?.dirPath || ''
   outputPath ||=
-    (await window.api.saveDialogFile({
-      title: 'Export to PPTX',
-      defaultPath: dir ? nodeApi.path.join(dir, `${title}.pptx`) : `${title}.pptx`,
-      filters: [{ name: 'PowerPoint Presentation', extensions: ['pptx'] }]
+    (await askWhereToExport({
+      title: t('Export'),
+      defaultPath: dir ? nodeApi.path.join(dir, title + extension) : title + extension,
+      filters: [
+        {
+          name: t(format === 'odp' ? 'OpenDocument Presentation' : 'PowerPoint Presentation'),
+          extensions: [format]
+        }
+      ]
     })) ?? undefined
   if (!outputPath) return null
-  if (!/\.pptx$/i.test(outputPath)) outputPath += '.pptx'
+  if (!outputPath.toLowerCase().endsWith(extension)) outputPath += extension
   try {
     const slides = await loadDeckData(editor, editorId)
-    const bytes = await buildPptx(slides, loadImage, { title })
-    // Written as chosen: the save dialog grants that file, not its folder, so
-    // creating the folder first would be refused outside the app's folders.
-    await nodeApi.fsPromises.writeFile(outputPath, bytes)
+    const pptx = await buildPptx(slides, loadImage, { title })
+    const bytes = format === 'odp' ? await convertOffice('pptx-to-odp', pptx) : pptx
+    await writeExport(outputPath, bytes)
   } catch (error) {
     await openAlertModal({
-      title: 'Export failed',
-      message: `The presentation could not be exported: ${(error as Error)?.message ?? error}`
+      title: t('Export failed'),
+      message: `${t('The presentation could not be exported.')} ${(error as Error)?.message ?? error}`
     })
     return null
   }
   const written = outputPath
+  // The browser shows its own downloads.
+  if (!Platform.isDesktopPlatform) return written
   showExportToast({
     id: 'pptx-export-toast-styles',
-    title: 'PPTX export ready',
+    title: t('The file is ready'),
     path: written,
     onOpen: () => window.api.openFile(written),
     onReveal: () => window.api.openFile(nodeApi.path.dirname(written))
@@ -125,6 +139,6 @@ export async function exportDeckToPptx(
 // The File menu reaches the export through the deck API (see slide.store.ts).
 const deckApi = getSlideDeckApi()
 if (deckApi) {
-  deckApi.exportPptx = (editor, editorId, outputPath): Promise<string | null> =>
-    exportDeckToPptx(editor as Editor, editorId, outputPath)
+  deckApi.exportPptx = (editor, editorId, outputPath, format): Promise<string | null> =>
+    exportDeckToPptx(editor as Editor, editorId, outputPath, format)
 }

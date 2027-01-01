@@ -11,7 +11,7 @@ import {
 import { resolveApiBaseUrl } from '../shared/baseUrl'
 import { CALLBACK_NONCE_PARAM, issueCallbackNonce } from '../web/authCallbackNonce'
 import { webNode } from '../web/node'
-import { convertIntoFolder, convertToDownload } from '../web/convert'
+import { convertIntoFolder, convertOfficeOnServer, convertToDownload } from '../web/convert'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../utils/common.utils'
 import { storeUploadedFile } from '../../../utils/uploadCache'
 import Utils from '../../../utils/Utils'
@@ -424,38 +424,7 @@ const api: AppPlatformAPI & Record<string, any> = {
       outputPath
     })
   },
-  convertHtmlToOdt: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertToDownload({
-      file: blob,
-      fileName,
-      kind: 'html-to-odt',
-      outputPath
-    })
-  },
-  convertOdtToHtml: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(
-      inputPath,
-      'application/vnd.oasis.opendocument.text'
-    )
-    return convertIntoFolder({ file: blob, fileName, kind: 'odt', outputPath })
-  },
-  convertHtmlToOdp: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertToDownload({
-      file: blob,
-      fileName,
-      kind: 'html-to-odp',
-      outputPath
-    })
-  },
-  convertOdpToHtml: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(
-      inputPath,
-      'application/vnd.oasis.opendocument.presentation'
-    )
-    return convertIntoFolder({ file: blob, fileName, kind: 'odp', outputPath })
-  },
+  convertOffice: convertOfficeOnServer,
   // exportDdocToHtml: (cacheDir: string, outputPath: string) =>
   //   invoke('export-ddoc-to-html', cacheDir, outputPath),
   convertPptxToPresentation: async (inputPath: string, outputPath: string) => {
@@ -1339,9 +1308,12 @@ export const WebDriver = {
       throw new Error('Terminal is not available on web.')
     },
     sendInput: (_payload: any) => {},
+    resize: (_payload: any) => {},
+    drawn: (_payload: any) => {},
+    running: async (_id: number) => null,
     onOutput: (_callback: (msg: any) => void) => () => {},
     onClosed: (_callback: (msg: any) => void) => () => {},
-    kill: (_id: string) => {}
+    kill: (_id: number) => {}
   },
   meetingAPI: createMeetingApi(),
   // node: webNode,

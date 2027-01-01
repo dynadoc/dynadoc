@@ -63,6 +63,9 @@ export function claimFolder(filePath: string, folder: string): void {
   setOwner(folderKey(folder), filePath)
 }
 
+/** The file a working folder was made from, a Word file for instance. */
+export const fileOfFolder = (folder: string): string => ownerOf(folderKey(folder))
+
 /** For a tab restored from a session that did not record owners yet. */
 export function claimFolderIfFree(filePath: string, folder: string): void {
   if (!ownerOf(folderKey(folder))) claimFolder(filePath, folder)
@@ -120,7 +123,11 @@ export function moveUuidTo(filePath: string, uuid: string): void {
   if (uuid) setOwner(UUID_OWNER + uuid, filePath)
 }
 
-function readKnownArchive(filePath: string): { current?: string; folder?: string } {
+function readKnownArchive(filePath: string): {
+  current?: string
+  folder?: string
+  content?: string
+} {
   try {
     return JSON.parse(localStorage.getItem(KEY + filePath) || '{}') || {}
   } catch {
@@ -128,13 +135,45 @@ function readKnownArchive(filePath: string): { current?: string; folder?: string
   }
 }
 
+/**
+ * What a working folder holds, in short: the same value later means that nothing
+ * was changed. The dates of a document change without any work on it.
+ */
+export async function contentOf(folder: string): Promise<string> {
+  const { fsPromises, path } = nodeApi
+  const parts: string[] = []
+  const walk = async (from: string, name: string): Promise<void> => {
+    for (const entry of await fsPromises.readdir(from, { withFileTypes: true })) {
+      const part = `${name}${entry.name}`
+      if (entry.name.startsWith('.') || part === 'index.info.json') continue
+      const full = path.join(from, entry.name)
+      const isFolder =
+        typeof entry.isDirectory === 'function' ? entry.isDirectory() : entry.isFolder
+      if (isFolder) await walk(full, `${part}/`)
+      else if (/\.(html|json|css|md|txt)$/i.test(part)) {
+        parts.push(`${part}:${hashText(await fsPromises.readFile(full, 'utf-8'))}`)
+      } else parts.push(`${part}:${(await fsPromises.stat(full)).size}`)
+    }
+  }
+  try {
+    await walk(folder, '')
+    return hashText(parts.sort().join('\n'))
+  } catch {
+    return ''
+  }
+}
+
 /** `folder` is the working copy the file was unpacked into, or packed from. */
-export async function rememberArchive(filePath: string, folder: string): Promise<void> {
+export async function rememberArchive(
+  filePath: string,
+  folder: string,
+  content?: string
+): Promise<void> {
   claimFolder(filePath, folder)
-  const current = await signature(filePath)
+  const [current, held] = await Promise.all([signature(filePath), content ?? contentOf(folder)])
   if (!current) return
   try {
-    localStorage.setItem(KEY + filePath, JSON.stringify({ current, folder }))
+    localStorage.setItem(KEY + filePath, JSON.stringify({ current, folder, content: held }))
   } catch {
     // Storage full or unavailable: the next opening behaves as a first one.
   }
@@ -151,6 +190,18 @@ export async function compareArchive(
   if (known.current !== current) return 'changed'
   const isOwn = known.folder === folder && ownerOf(folderKey(folder)) === filePath
   return isOwn ? 'same' : 'unknown'
+}
+
+/** Whether the working copy has changes that were not saved to `filePath`. */
+export async function hasChangesNotInFile(filePath: string): Promise<boolean> {
+  const { current, folder, content } = readKnownArchive(filePath)
+  if (!folder || !content || ownerOf(folderKey(folder)) !== filePath) return false
+  const inFile = await signature(filePath)
+  // The file was deleted: only the working copy is left.
+  if (!inFile) return isGone(filePath)
+  if (inFile !== current) return false
+  const now = await contentOf(folder)
+  return !!now && now !== content
 }
 
 const TEXT_KEY = 'ddoc.text:'

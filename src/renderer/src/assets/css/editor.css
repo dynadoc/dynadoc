@@ -1057,6 +1057,9 @@ meeting[animate='true'] {
   padding: 2px 8px;
   background: #e8eaed;
   border-top: 1px solid #dfe1e6;
+  color: #42526e;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  user-select: none;
 }
 
 .monaco-lang-select {
@@ -1069,7 +1072,6 @@ meeting[animate='true'] {
   font-weight: 500;
   cursor: pointer;
   padding: 1px 2px;
-  outline: none;
 }
 
 .monaco-lang-select:hover,
@@ -1083,9 +1085,9 @@ meeting[animate='true'] {
 }
 
 .monaco-expand-btn {
-  opacity: 0.35;
+  opacity: 0.7;
   transition: opacity 0.15s;
-  padding: 1px 5px;
+  padding: 2px 5px;
   font-size: 13px;
   line-height: 1;
   border-radius: 3px;
@@ -1127,7 +1129,15 @@ meeting[animate='true'] {
 }
 
 /* A slide fills its page. Safari gives the header more room than Chrome, and the slide went
-   to the next page; the empty line after the last slide made one more, blank. */
-:root[data-doctype='slides'] .tiptap.rm-with-pagination > :is(.rm-first-page-header, p:last-child) {
+   to the next page. */
+:root[data-doctype='slides'] .tiptap.rm-with-pagination > .rm-first-page-header {
+  display: none !important;
+}
+
+/* The empty line after the last slide makes one more page there, blank. With a mouse and a
+   keyboard it stays: text can be written under the slides. */
+:root[data-doctype='slides'][data-touch]
+  .tiptap.rm-with-pagination
+  > p:last-child:has(> br:only-child) {
   display: none !important;
 }
