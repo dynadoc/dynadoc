@@ -83,6 +83,7 @@ test('a text is read on one page or two, and the editor goes on there', async ({
   await expect(count(page, 'page')).toHaveText('Page: 3/3')
 
   await button(page, 'Two-Page Spread').click()
+  await expect(reading.locator('.pages')).toBeFocused()
   await page.keyboard.press('Home')
   await expect(pages).toHaveCount(2)
   await expect(reading.locator('output')).toHaveText('1 - 2 / 3')
