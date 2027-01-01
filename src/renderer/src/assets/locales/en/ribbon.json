@@ -434,5 +434,20 @@
   "Name this cell to use its value anywhere, or go to a cell": "Name this cell to use its value anywhere, or go to a cell",
   "Value or =formula": "Value or =formula",
   "This name is already used.": "This name is already used.",
-  "This name cannot be given to a table.": "This name cannot be given to a table."
+  "This name cannot be given to a table.": "This name cannot be given to a table.",
+  "Go to page": "Go to page",
+  "Page {page} of {pages}": "Page {page} of {pages}",
+  "Characters (no spaces)": "Characters (no spaces)",
+  "Characters (with spaces)": "Characters (with spaces)",
+  "Asian characters": "Asian characters",
+  "Selection": "Selection",
+  "Zoom in": "Zoom in",
+  "Zoom out": "Zoom out",
+  "Fit to the window": "Fit to the window",
+  "Eye Protection": "Eye Protection",
+  "Check Accessibility": "Check Accessibility",
+  "Notifications": "Notifications",
+  "No notifications": "No notifications",
+  "Clear all": "Clear all",
+  "Page size": "Page size"
 }

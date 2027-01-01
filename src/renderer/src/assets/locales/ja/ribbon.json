@@ -434,5 +434,20 @@
   "Name this cell to use its value anywhere, or go to a cell": "セルに名前を付けて値をどこでも使用、またはセルへ移動",
   "Value or =formula": "値または =数式",
   "This name is already used.": "この名前は既に使用されています。",
-  "This name cannot be given to a table.": "この名前は表に使用できません。"
+  "This name cannot be given to a table.": "この名前は表に使用できません。",
+  "Go to page": "ページへ移動",
+  "Page {page} of {pages}": "{pages} ページ中 {page} ページ",
+  "Characters (no spaces)": "文字数 (スペースを含めない)",
+  "Characters (with spaces)": "文字数 (スペースを含める)",
+  "Asian characters": "全角文字",
+  "Selection": "選択範囲",
+  "Zoom in": "拡大",
+  "Zoom out": "縮小",
+  "Fit to the window": "ウィンドウに合わせる",
+  "Eye Protection": "目の保護",
+  "Check Accessibility": "アクセシビリティ チェック",
+  "Notifications": "通知",
+  "No notifications": "通知はありません",
+  "Clear all": "すべて消去",
+  "Page size": "用紙サイズ"
 }

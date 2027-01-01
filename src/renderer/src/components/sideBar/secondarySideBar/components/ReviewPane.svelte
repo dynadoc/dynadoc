@@ -4,6 +4,7 @@
   import { onDestroy } from 'svelte'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../stores/editor.store'
   import { GenericFormatingEditorCommands } from '../../../common/actions/formatting/commands/GenericFormatingEditorCommands.svelte'
+  import { _$_reviewTab } from '../../../../stores/documentView.store'
   import { focusWordComment } from '../../../../extensions/tiptap/CustomWordCommentExtension/stores/commentFocus.store'
 
   type ReviewItem = {
@@ -29,7 +30,7 @@
   const activeDocumentStore = _$_documentEditorsList.getActive()
   const activeWysiwygStore = _$_wysiwygEditorsList.getActive()
 
-  let tab = $state<'changes' | 'comments'>('changes')
+  const tab = $derived($_$_reviewTab)
   let reviewItems: ReviewItem[] = $state([])
   let commentItems: CommentItem[] = $state([])
   let reviewEnabled = $state(false)
@@ -319,7 +320,7 @@
         class="px-3 py-2 text-[10px] font-800 tracking-widest transition-all relative"
         class:opacity-100={tab === t}
         class:opacity-60={tab !== t}
-        onclick={() => (tab = t as any)}
+        onclick={() => _$_reviewTab.set(t as 'changes' | 'comments')}
       >
         {t.toUpperCase()}
         {#if tab === t}

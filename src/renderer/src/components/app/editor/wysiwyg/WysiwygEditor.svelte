@@ -283,6 +283,7 @@
   import { resolveLocalCollabPresence } from '../../../../utils/collabPresence'
   import { isShareCachePath } from '../../../../lib/api/web/node'
   import { nodeApi } from '../../../../utils/shims/node'
+  import { _$_isSlideSorter } from '../../../../stores/documentView.store'
   import SlideSorter from '../../../../extensions/tiptap/CustomSlideExtension/components/deck/SlideSorter.svelte'
   import SlideNotesBar from '../../../../extensions/tiptap/CustomSlideExtension/components/deck/SlideNotesBar.svelte'
   import { isSlideDeckInfo } from '../../../../extensions/tiptap/CustomSlideExtension/stores/slide.store'
@@ -2803,7 +2804,7 @@ if (yXml.length === 0) {
 
   {#if _isSlideDeck && _editor}
     <!-- In the root's left padding (.slide-deck-layout). -->
-    <div class="slide-deck-sorter">
+    <div class="slide-deck-sorter" class:is-whole={$_$_isSlideSorter}>
       <SlideSorter editor={_editor} editorId={__wysiwygEditorId} />
     </div>
   {/if}
@@ -2829,6 +2830,7 @@ if (yXml.length === 0) {
       __pageWidth={_isReflowed || _kind === 'sheets'
         ? 0
         : Number(_editorPaginationOptions?.pageWidth) || (_isSlideDeck ? 1280 : 0)}
+      __pageHeight={Number(_editorPaginationOptions?.pageHeight) || (_isSlideDeck ? 720 : 0)}
     >
       <div class="editor-stage">
         <div bind:this={_editorContainer} class="editor-container relative">
@@ -2966,6 +2968,16 @@ if (yXml.length === 0) {
     bottom: 0;
     left: 0;
     display: flex;
+  }
+  /* The slides alone, to put them in order. */
+  .slide-deck-sorter.is-whole {
+    right: 0;
+    z-index: 30;
+  }
+  /* Under the strip of the mode bar. */
+  :global(.editor-mode-bar-host.is-docked) ~ .slide-deck-sorter.is-whole,
+  .slide-deck-layout:has(> :global(.editor-mode-bar-host.is-docked)) .slide-deck-sorter.is-whole {
+    top: 52px;
   }
   :global(html[data-device='phone']) .editor-shell {
     padding: 12px;

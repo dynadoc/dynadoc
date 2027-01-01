@@ -16,13 +16,9 @@
  You should have received a copy of the GNU General Public License
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
-<!-- TitleBar.svelte -->
 <script lang="ts">
-  import { _ } from 'svelte-i18n'
-  import CommandCenterSearchBar from './commandCenter/CommandCenterSearchBar.svelte'
-  import LeftQuickAccessToolBar from './leftQuickAccess/LeftQuickAccessToolBar.svelte'
-  import RightQuickAccessToolBar from './rightQuickAccess/RightQuickAccessToolBar.svelte'
+  /** The left of the status bar. */
+  import DocumentCounts from '../statusBar/DocumentCounts.svelte'
 </script>
 
-
-
+<DocumentCounts />

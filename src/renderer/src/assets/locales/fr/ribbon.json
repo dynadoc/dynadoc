@@ -434,5 +434,20 @@
   "Name this cell to use its value anywhere, or go to a cell": "Nommez cette cellule pour utiliser sa valeur partout, ou allez à une cellule",
   "Value or =formula": "Valeur ou =formule",
   "This name is already used.": "Ce nom est déjà utilisé.",
-  "This name cannot be given to a table.": "Ce nom ne peut pas être donné à un tableau."
+  "This name cannot be given to a table.": "Ce nom ne peut pas être donné à un tableau.",
+  "Go to page": "Aller à la page",
+  "Page {page} of {pages}": "Page {page} sur {pages}",
+  "Characters (no spaces)": "Caractères (sans espaces)",
+  "Characters (with spaces)": "Caractères (espaces compris)",
+  "Asian characters": "Caractères asiatiques",
+  "Selection": "Sélection",
+  "Zoom in": "Zoom avant",
+  "Zoom out": "Zoom arrière",
+  "Fit to the window": "Adapter à la fenêtre",
+  "Eye Protection": "Protection des yeux",
+  "Check Accessibility": "Vérifier l’accessibilité",
+  "Notifications": "Notifications",
+  "No notifications": "Aucune notification",
+  "Clear all": "Tout effacer",
+  "Page size": "Taille de la page"
 }

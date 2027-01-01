@@ -34,6 +34,14 @@ import { openTranslationPickerModal } from '../../../../../stores/translationPic
 import { openAlertModal } from '../../../../../stores/alertModal.store'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
 import { _$_pasteMode } from '../../../../../stores/pasteMode.store'
+import { _$_isWordCount, _$_isZoomDialog } from '../../../../../stores/documentView.store'
+import {
+  openReading,
+  setPaginated,
+  togglePane,
+  togglePaper,
+  zoomTo
+} from '../../../../../services/view/documentView'
 import type { CanvasCommands } from '../../../../../commands/canvasCommands.types'
 import { canvasInFront } from '../../../../../commands/canvasClipboard'
 import type { PasteMode } from '../../../../../services/clipboard/clipboardData'
@@ -3782,12 +3790,8 @@ const EditorFormattingCommands = {
     return true
   },
   setViewMode: (mode: 'print' | 'outline' | 'web') => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.classList.remove('view-print', 'view-outline', 'view-web')
-    root.classList.add(`view-${mode}`)
+    if (mode === 'outline') togglePane('outline')
+    else setPaginated(mode === 'print')
     return true
   },
   /** Back to the text, as it was selected. */
@@ -3839,68 +3843,23 @@ const EditorFormattingCommands = {
       return false
     }
   },
-  openNavigationPane: async () => {
-    await openAlertModal({
-      title: t('Navigation Pane'),
-      message: t('Navigation pane will be available soon.')
-    })
+  openNavigationPane: () => {
+    togglePane('navigation')
     return true
   },
-  openZoomDialog: async () => {
-    await openAlertModal({
-      title: t('Zoom'),
-      message: t('Zoom settings will be available soon.')
-    })
+  openZoomDialog: () => {
+    _$_isZoomDialog.set(true)
     return true
   },
-  setZoomPercent: (percent: number) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.style.zoom = `${percent}%`
-    root.dataset.zoomMode = 'percent'
-    return true
-  },
-  setZoomPageWidth: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'page-width'
-    await openAlertModal({
-      title: t('Page Width'),
-      message: t('Page width zoom will be available soon.')
-    })
-    return true
-  },
-  setZoomOnePage: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'one-page'
-    await openAlertModal({
-      title: t('One Page'),
-      message: t('One page zoom will be available soon.')
-    })
-    return true
-  },
-  setZoomMultiplePages: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'multiple-pages'
-    await openAlertModal({
-      title: t('Multiple Pages'),
-      message: t('Multiple pages zoom will be available soon.')
-    })
+  setZoomPercent: (percent: number) => zoomTo(percent),
+  setZoomPageWidth: () => zoomTo('width'),
+  setZoomOnePage: () => zoomTo('page'),
+  setZoomMultiplePages: () => {
+    openReading(2)
     return true
   },
   toggleEyeProtection: () => {
-    if (typeof document === 'undefined') return false
-    document.body.classList.toggle('eye-protection-mode')
+    togglePaper('green')
     return true
   },
   rearrangePanes: async () => {
@@ -5762,15 +5721,7 @@ const EditorReviewCommands = {
     return next
   },
   reviewWordCount: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const text = editor.getText({ blockSeparator: ' ' })
-    const words = text.trim().split(/\s+/).filter(Boolean)
-    const chars = text.length
-    openAlertModal({
-      title: t('Document Statistics'),
-      message: `${t('Words')}: ${words.length}\n${t('Characters')}: ${chars}`
-    })
+    _$_isWordCount.set(true)
     return true
   },
   runGrammarCheck: () => {
@@ -5877,7 +5828,7 @@ const EditorReviewCommands = {
       const value = color.trim().toLowerCase()
       if (value.startsWith('rgba')) {
         const parts = value
-          .replace(/rgba\\(|\\)/g, '')
+          .replace(/rgba\(|\)/g, '')
           .split(',')
           .map((v) => v.trim())
         const [r, g, b, a] = parts.map((v) => parseFloat(v))
@@ -5887,7 +5838,7 @@ const EditorReviewCommands = {
       }
       if (value.startsWith('rgb')) {
         const parts = value
-          .replace(/rgb\\(|\\)/g, '')
+          .replace(/rgb\(|\)/g, '')
           .split(',')
           .map((v) => v.trim())
         const [r, g, b] = parts.map((v) => parseFloat(v))
