@@ -56,7 +56,7 @@ import {
 import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension'
 import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
-import { CustomDocumentRestrictionExtension } from '../extensions/tiptap/CustomDocumentRestrictionExtension/CustomDocumentRestrictionExtension.svelte'
+import { documentLimits } from '../extensions/tiptap/CustomDocumentRestrictionExtension/documentLimits'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
 import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
 // import { CustomPageExtension } from '../extensions/tiptap/CustomPageExtension/CustomPageExtension.svelte'
@@ -654,14 +654,8 @@ export default class EditorExtensionHelpers {
         toolbarHTMLContainerRoot: _editorContainerRoot ?? null
       }),
 
-      /* CustomDocumentRestrictionExtension.configure({
-       toolbarHTMLContainerRoot: document.getElementById('status-bar-left'),
-       editorId: editorId,
-       pageHeight: _paginationOptions?.pageHeight
-
-       // toolbarHTMLContainerRoot: document.getElementById('status-bar')
-       // toolbarHTMLContainerRoot: _editorContainerRoot
-     }), */
+      // Not in the text boxes of slides and designs, which have no ID.
+      ...(editorId ? [documentLimits(editorId)] : []),
       // CustomPDFTagExtension,
       ...EditorHelpers.allowedCustomTags.map((tag) => CustomTagExtension(tag)), // add custom tags support like <var/>...
 

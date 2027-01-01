@@ -17,6 +17,7 @@
   import { DocumentConfiguration } from '../../../../models/DocumentInfo'
   import { untrack } from 'svelte'
   import { defaultStats, nodeCounts } from '../stores/restriction.store'
+  import { maximumOf } from '../CustomDocumentRestrictionExtension'
   import UpgradeNotice from '../../../../components/common/upgrade/UpgradeNotice.svelte'
   import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
 
@@ -54,7 +55,14 @@
   let isActiveView = $derived(currentActiveId === editorId)
 
   // 2. Only compute stats if we are the active tab (saves performance)
-  let counts = $derived(isActiveView ? $nodeCounts[editorId] || defaultStats : null)
+  // The text of a document is known by its file, the document by its own ID.
+  let counts = $derived(
+    isActiveView
+      ? $nodeCounts[editorId] ||
+          $nodeCounts[$activeDocStore?.document?.getMainFilePath?.()] ||
+          defaultStats
+      : null
+  )
   // let rules = $derived(isActiveView ? loadDocumentRestrictionRules(editorId) : null)
 
   // 2. Derive Rules directly from the Store (Fastest - Memory only)
@@ -77,7 +85,7 @@
     documentRestrictionRulesTypes.filter((t) => {
       const rule = rules?.[t.key]
       if (!rule) return false
-      return rule.min > 0 || (rule.max !== Infinity && rule.max !== null)
+      return rule.min > 0 || maximumOf(rule) !== null
     })
   )
 
@@ -90,11 +98,12 @@
     if (!rules || !rules[key])
       return { color: 'text-[var(--muted)]', icon: 'ph-circle', label: 'Valid' }
     const rule = rules[key]
+    const max = maximumOf(rule)
 
-    if ((rule.max && count > rule.max) || (rule.min && count < rule.min))
+    if ((max !== null && count > max) || (rule.min && count < rule.min))
       return { color: 'text-red-500', icon: 'ph-warning-octagon', label: 'Invalid' }
 
-    if (rule.max && count >= rule.max * 0.9)
+    if (max !== null && count >= max * 0.9)
       return { color: 'text-amber-500', icon: 'ph-warning', label: 'Near Limit' }
 
     return { color: 'text-[var(--accent-text)]', icon: 'ph-check-circle', label: 'Valid' }
@@ -385,7 +394,7 @@
 
           <div
             class="flex items-center gap-1.5 px-2 py-1 rd-md bg-base-content/8 border border-[var(--line)] transition-colors"
-            title="{t.label}: {currentVal} / {rules[t.key].max}"
+            title="{$_(t.label)}: {currentVal} / {maximumOf(rules[t.key]) ?? '∞'}"
           >
             <span class="text-[10px] opacity-50 {status.color}">{@html t.icon}</span>
             <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
@@ -393,7 +402,7 @@
               class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"
             ></div>
             <span class="text-[8px] font-bold text-base-content/40 uppercase">
-              {t.label.split(' ')[0]}
+              {$_(t.label)}
             </span>
           </div>
         {/each}
@@ -452,7 +461,7 @@
             class="text-base-content/80 text-[10px] font-bold uppercase tracking-widest flex items-center gap-2"
           >
             <span class="opacity-70 text-[var(--accent-text)]">{@html t.icon}</span>
-            {t.label}
+            {$_(t.label)}
           </span>
 
           <div
@@ -484,7 +493,7 @@
               <input
                 type="number"
                 class="bg-base-content/10 border border-[var(--line)] rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-primary/50 transition-all font-mono"
-                value={isFinite(limits[t.key]?.max) ? limits[t.key].max : ''}
+                value={maximumOf(limits[t.key]) ?? ''}
                 placeholder={$_('∞')}
                 on:input={(e) => updateLimit(t.key, 'max', e.currentTarget.value)}
               />
@@ -506,9 +515,7 @@
 
           <div class="flex items-center justify-between">
             <span class="text-[8px] text-[var(--muted)] font-mono tracking-tighter">
-              TARGET: {rules?.[t.key]?.min || 0} — {isFinite(rules?.[t.key]?.max)
-                ? rules[t.key].max
-                : '∞'}
+              TARGET: {rules?.[t.key]?.min || 0} — {maximumOf(rules?.[t.key]) ?? '∞'}
             </span>
 
             {#if status.label !== 'Valid'}
