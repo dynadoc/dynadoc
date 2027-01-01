@@ -131,9 +131,13 @@ until that is fixed and its image is made.
 
 Make them again, in the same pull request as the change, when:
 
-- a captured view changes on purpose: commit only the images it changes;
+- a captured view changes on purpose: commit only the images of that view;
 - `@playwright/test` is bumped: the image in `e2e.yml` changes with it, and so
-  can the browser and the fonts. Regenerate every image.
+  can the browser and the fonts. Commit every image.
+
+Both ways below run `test:e2e:update-snapshots`, which writes every image again,
+`slide.png` included. It passes `--update-snapshots=all`: without `all`,
+Playwright keeps the old image when the difference is under the 1% limit.
 
 To create or update them:
 
