@@ -1,3 +1,5 @@
+import { toggle } from '../../../../../stores/common.store'
+import { isTerminalAvailable } from '../../../../../stores/terminal.store'
 import { get } from 'svelte/store'
 import { _ as base_, locale as svelteLocale } from 'svelte-i18n'
 import type { Editor } from '@tiptap/core'
@@ -17,6 +19,7 @@ import { CustomDesignExtensionProps } from '../../../../../extensions/tiptap/Cus
 import { CustomSpreadsheetExtensionProps } from '../../../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
 import type { ChartType } from '../../../../../extensions/tiptap/CustomChartExtension/utils/chartDataBridge'
 import { getTableSelectionRange } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/chartTableBridge'
+import { sheetEditorOf } from '../../../../../extensions/tiptap/CustomExcelTableExtension/SheetEditor'
 import { extensionAttributeNames } from '../../../../../extensions/tiptap/CustomExcelTableExtension/utils/utils'
 import { findParentNodeOfType } from '../../../../../extensions/tiptap/tiptap-table-plus/src/utilities/utils'
 import type { InsertImageOptions } from '../../../../../extensions/tiptap/CustomImageExtension/CustomImageExtension'
@@ -25,6 +28,8 @@ import EditorCommonUtils, { cryptoRandomUUID } from '../../../../../utils/common
 import { DocumentModel } from '../../../../../models/Document'
 import { ShapeType } from '../../../../../utils/canvas.utils'
 import { openPrimarySearchPane } from '../../../../../stores/search.store'
+import { _$_isTextDocument } from '../../../../../stores/docKind.store'
+import { openReplaceBar } from '../../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
 import { openTextInputModal } from '../../../../../stores/textInputModal.store'
 import { openTranslationPickerModal } from '../../../../../stores/translationPickerModal.store'
 import { openAlertModal } from '../../../../../stores/alertModal.store'
@@ -43,7 +48,8 @@ import {
   _$_ribbonUserVisible
 } from '../../../../../stores/ribbon.store'
 import { _$_wysiwygEditorDynamicReferenceIndexes } from '../../../../../extensions/tiptap/CustomDynamicReferenceNodeExtension/stores/common.store'
-import { activeSheet } from '../../../../../stores/sheetBridge.store'
+import { activeSheet, sheetRegistry } from '../../../../../stores/sheetBridge.store'
+import { redoFor, undoFor } from '../../../../../stores/history.store'
 import {
   _$_activeSecondarySidebarItem,
   _$_secondarySidebarVisible
@@ -86,9 +92,16 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 
 // import {  defaultPaginationOptions } from '../../../../../extensions/tiptap/utils/common.utils'
+import { _$_edgeEdit, _$_edgeTextEditor } from '../../../../../stores/headersFooters.store'
 import { PAGE_SIZES } from 'tiptap-pagination-plus'
 import { notifyAiFreePlanNotice } from '../../../../../utils/ai/aiFreePlanNotice'
 import { GenericFormattingComponentMap } from '../GenericFormatingComponentMap'
+import * as tableActions from '../table/tableActions'
+import {
+  mergeEach,
+  selectPart,
+  tablePlace
+} from '../../../../../extensions/tiptap/CustomTableExtension/tableCommands'
 import { startEditorTour, startHomeTour } from '../../../../../lib/tourManager'
 import { toAssetUrl, toLocalPath } from '../../../../../utils/assetUrl'
 import {
@@ -172,6 +185,25 @@ export function baseCommands(): CommandEntry[] {
       hotkey: 'CmdOrCtrl+R',
       action: () => window.location.reload()
     },
+    {
+      id: 'cmd:toggle-code',
+      title: 'View: Code of the Document',
+      subtitle: 'Edit the document as HTML, live',
+      tags: ['view', 'code', 'html', 'source', 'developer'],
+      action: () => toggle('documentCodeEditor')
+    },
+    ...(isTerminalAvailable
+      ? [
+          {
+            id: 'cmd:toggle-terminal',
+            title: 'View: Terminal',
+            subtitle: 'Show or hide the terminal',
+            tags: ['view', 'terminal', 'shell', 'console', 'developer'],
+            hotkey: 'Ctrl+`',
+            action: () => toggle('terminal')
+          }
+        ]
+      : []),
     {
       id: 'cmd:new-document',
       title: 'File: New Document',
@@ -353,6 +385,14 @@ function walkSelectData(
  * Execute a TipTap command on the currently active editor.
  */
 export function executeEditorCommand(commandName: string, ...args: any): boolean {
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) {
+    const chain = edgeText.chain().focus()
+    if (typeof chain[commandName] === 'function') return chain[commandName](...args).run()
+    // A header has no such thing: it is for the text of the page, which comes back.
+    _$_edgeEdit.set(null)
+  }
+
   // getActiveEntry() resolves via document store, no editor focus required
   let activeWysiwyg =
     _$_wysiwygEditorsList.getActiveEntry() ??
@@ -448,7 +488,16 @@ function applyCommandToSelectedShapes(
   return true
 }
 
+/** The text of a header, a footer or a shape, which has the tools while it is written. */
+function getEdgeTextEditor(): Editor | undefined {
+  const editor = get(_$_edgeTextEditor)
+  return editor && !editor.isDestroyed ? editor : undefined
+}
+
 function getActiveEditorInstance(): Editor | undefined {
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) return edgeText
+
   const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
   if (activeEntry?.editor) return activeEntry.editor
 
@@ -549,6 +598,17 @@ function findSheetNodeById(editor: Editor, id: string) {
       return false
     }
     return true
+  })
+  return found
+}
+
+/** The spreadsheet node the editor's selection is on, if any. */
+function findSelectedSheetNode(editor: Editor): any {
+  let found: any = null
+  const { from, to } = editor.state.selection
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (!found && node.type.name === CustomSpreadsheetExtensionProps.name) found = node
+    return !found
   })
   return found
 }
@@ -665,12 +725,6 @@ const updatePaginationOptionsInStores = (patch: Partial<PaginationPlusOptions>) 
   } else if (activeEditor?.view) {
     activeEditor.view.dispatch(activeEditor.state.tr)
   } */
-}
-
-function emitEditorUiEvent(name: string, detail: Record<string, any> = {}) {
-  if (typeof window === 'undefined') return false
-  window.dispatchEvent(new CustomEvent(name, { detail }))
-  return true
 }
 
 async function insertImageFromDeviceInternal(options: InsertImageOptions = { src: '' }) {
@@ -811,15 +865,8 @@ function moveCursorOutsideSelection(editor: Editor) {
 }
 
 function findTableAtSelection(editor: Editor): { node: any; pos: number } | null {
-  const from = editor.state.selection.$from
-  for (let depth = from.depth; depth > 0; depth--) {
-    const node = from.node(depth)
-    if (node?.type?.name === 'table') {
-      const pos = from.before(depth)
-      return { node, pos }
-    }
-  }
-  return null
+  const place = tablePlace(editor.state)
+  return place && { node: place.table, pos: place.pos }
 }
 
 function findImageAtSelection(editor: Editor): { node: any; pos: number } | null {
@@ -2766,6 +2813,8 @@ function promptNumberInput(
   })
 }
 
+const isNoColor = (color?: string | null): boolean => !color || color === 'transparent'
+
 function applySheetFormat(attr: string, value: any): boolean {
   const methods = getActiveSheetMethods()
   if (!methods) return false
@@ -2794,105 +2843,10 @@ function withSheetMethods<T>(
   return callback(methods)
 }
 
-function applyListStyle1(
-  type: 'bulletList' | 'orderedList' | 'taskList',
-  styleType?: string,
-  preset?: string,
-  position: 'inside' | 'outside' = 'outside'
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-
-  if (!editor.isActive(type)) {
-    switch (type) {
-      case 'bulletList':
-        editor.chain().focus().toggleBulletList().run()
-        break
-      case 'orderedList':
-        editor.chain().focus().toggleOrderedList().run()
-        break
-      case 'taskList':
-        editor.chain().focus().toggleTaskList().run()
-        break
-    }
-  }
-
-  return editor.commands.updateAttributes(type, {
-    listStyleType: styleType || null,
-    listStylePosition: position,
-    listPreset: preset || null
-  })
-}
-
-function applyListStyle(
-  type: 'bulletList' | 'orderedList' | 'taskList',
-  styleType?: string,
-  preset?: string,
-  position: 'inside' | 'outside' = 'outside'
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-
-  const chain = editor.chain().focus()
-
-  // 1. If the current list type is not active, toggle it on.
-  // This ensures we are inside the correct <ul>, <ol>, or task list.
-  if (!editor.isActive(type)) {
-    switch (type) {
-      case 'bulletList':
-        chain.toggleBulletList()
-        break
-      case 'orderedList':
-        chain.toggleOrderedList()
-        break
-      case 'taskList':
-        chain.toggleTaskList()
-        break
-    }
-  }
-
-  /**
-   * 2. Apply the attributes.
-   * Note: We map your arguments to the schema keys:
-   * 'styleType' -> Controls CSS list-style-type
-   * 'preset'    -> Controls data-list-preset for Legal/Outline/Tree
-   * 'position'  -> Controls CSS list-style-position
-   */
-  return chain
-    .updateAttributes(type, {
-      styleType: styleType || null,
-      preset: preset || null,
-      stylePosition: position // Mapping 'position' to 'stylePosition'
-    })
-    .run()
-}
-
-function updateOrderedListStart(
-  start: number | null,
-  continueAuto: boolean | null = null
-): boolean {
-  const editor = getActiveEditorInstance()
-  if (!editor) return false
-  const chain = editor.chain().focus()
-  if (!editor.isActive('orderedList')) {
-    chain.toggleOrderedList()
-  }
-  const attrs: Record<string, any> = {
-    start: start === null ? null : start
-  }
-  if (continueAuto !== null) {
-    attrs.continueAuto = continueAuto
-  }
-  return chain.updateAttributes('orderedList', attrs).run()
-}
-
 function isMarkerSelected(editor: Editor): boolean {
-  console.log('isMarkerSelected')
   const { selection } = editor.state
   if (selection instanceof NodeSelection && selection.node.type?.name === 'listItem') return true
   const markerState = listMarkerSelectionKey.getState(editor.state)
-  console.log('isMarkerSelected', { markerState, selection }, editor.isActive('orderedList'))
-
   if (markerState?.listPos != null) return true
   if (!selection.empty && (editor.isActive('orderedList') || editor.isActive('bulletList')))
     return true
@@ -3022,27 +2976,6 @@ function updateListMarkerStyle(attrs: {
     return updateListItemsInSelection(editor, attrs)
   }
   return editor.chain().focus().updateAttributes('listItem', attrs).run()
-}
-
-function getPreviousOrderedListContinuation(editor: Editor): number | null {
-  const { doc, selection } = editor.state
-  let lastListNode: { node: any; pos: number } | null = null
-
-  doc.nodesBetween(0, selection.from, (node, pos) => {
-    if (node.type.name === 'orderedList') {
-      lastListNode = { node, pos }
-    }
-  })
-
-  if (!lastListNode) return null
-  const listNode = lastListNode.node
-  const start = Number.isFinite(listNode.attrs?.start) ? listNode.attrs.start : 1
-  let count = 0
-  listNode.forEach((child: any) => {
-    if (child.type?.name === 'listItem') count += 1
-  })
-  if (!count) return null
-  return start + count
 }
 
 function runClipboardCommand(command: 'copy' | 'cut' | 'paste'): boolean {
@@ -3270,6 +3203,8 @@ function getActiveEditorContext() {
   }
 
   if (!editor || !activeWysiwyg) return null
+  const edgeText = getEdgeTextEditor()
+  if (edgeText) return { editor: edgeText, activeWysiwyg, activeNodeview: null }
   const activeNodeview = _$_wysiwygEditorsList.getActiveNodeview(activeWysiwyg.id)
   return { editor, activeWysiwyg, activeNodeview }
 }
@@ -3442,7 +3377,7 @@ async function pasteFromClipboardAsText(): Promise<boolean> {
 
 export const EditorTableCommands = {
   insertTable: (rows = 3, cols = 3) =>
-    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: true }),
+    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: false }),
 
   addColumnBefore: () =>
     withSheetMethods((methods) => {
@@ -3503,14 +3438,14 @@ export const EditorTableCommands = {
       if (!range || !methods.mergeCells) return null
       methods.mergeCells([range.range], 'mergeH')
       return true
-    }) || executeEditorCommand('mergeCells'),
+    }) || tableActions.onTable(mergeEach('x')),
   mergeCellsVertical: () =>
     withSheetMethods((methods) => {
       const range = getSheetRangeIndices(methods)
       if (!range || !methods.mergeCells) return null
       methods.mergeCells([range.range], 'mergeV')
       return true
-    }) || executeEditorCommand('mergeCells'),
+    }) || tableActions.onTable(mergeEach('y')),
   splitCell: () =>
     withSheetMethods((methods) => {
       const range = getSheetRangeIndices(methods)
@@ -3527,70 +3462,30 @@ export const EditorTableCommands = {
   setCellAttribute: (attribute: string, value: any) =>
     executeEditorCommand('setCellAttribute', attribute, value),
 
-  setCellBackground: (color: string) =>
-    executeEditorCommand('setCellAttribute', 'backgroundColor', color),
+  setCellBackground: (color: string) => tableActions.shadeCells(color),
 
   goToNextCell: () => executeEditorCommand('goToNextCell'),
   goToPreviousCell: () => executeEditorCommand('goToPreviousCell'),
   fixTables: () => executeEditorCommand('fixTables'),
-  openTableProperties: async () => {
+  openTableProperties: () => tableActions.openTableDialog('properties'),
+  toggleTableGridlines: () => tableActions.toggleGridlines(),
+  drawTableMode: () => tableActions.toggleMode('draw'),
+  tableEraserMode: () => tableActions.toggleMode('erase'),
+  splitTable: () => tableActions.splitTableBy('y'),
+  /** In inches. */
+  setTableRowHeight: (value: number) => tableActions.setHeight(value * tableActions.PX_PER_INCH),
+  setTableColumnWidth: (value: number) => tableActions.setWidth(value * tableActions.PX_PER_INCH),
+  /** The table the caret is in, as it is styled. */
+  getTableStyle: (): Record<string, any> | null => {
     const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    await openAlertModal({
-      title: t('Table Properties'),
-      message: t('Table properties dialog is coming soon.')
-    })
-    return true
+    return (editor && findTableAtSelection(editor)?.node.attrs) || null
   },
-  toggleTableGridlines: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = editor.view?.dom
-    if (!root) return false
-    root.classList.toggle('table-gridlines')
-    return true
-  },
-  drawTableMode: async () => {
-    await openAlertModal({
-      title: t('Draw Table'),
-      message: t('Draw table mode is not available yet.')
-    })
-    return true
-  },
-  tableEraserMode: async () => {
-    await openAlertModal({
-      title: t('Table Eraser'),
-      message: t('Table eraser mode is not available yet.')
-    })
-    return true
-  },
-  splitTable: async () => {
-    await openAlertModal({
-      title: t('Split Table'),
-      message: t('Split table will be supported in a later update.')
-    })
-    return true
-  },
-  setTableRowHeight: async (value: number) => {
-    await openAlertModal({
-      title: t('Row Height'),
-      message: `${t('Set row height to')} ${value}`
-    })
-    return true
-  },
-  setTableColumnWidth: async (value: number) => {
-    await openAlertModal({
-      title: t('Column Width'),
-      message: `${t('Set column width to')} ${value}`
-    })
-    return true
-  },
-  setTableStylePreset: (preset: string) => updateTableAttrs({ stylePreset: preset }),
+  /** `withRows` also turns on what the styles of a color are made for. */
+  setTableStylePreset: (preset: string, withRows = false) =>
+    updateTableAttrs({
+      stylePreset: preset === 'plain' ? null : preset,
+      ...(withRows ? { headerRow: true, bandedRows: true } : {})
+    }),
   toggleTableStyleOption: (option: string) => {
     const editor = getActiveEditorInstance()
     if (!editor) return false
@@ -3606,83 +3501,14 @@ export const EditorTableCommands = {
   setTableBorderColor: (color: string) => updateTableAttrs({ borderColor: color }),
   setTableBorderWeight: (weight: number) => updateTableAttrs({ borderWidth: weight }),
   setTableShadingColor: (color: string) => updateTableAttrs({ shadingColor: color }),
-  clearTableStyle: () =>
-    updateTableAttrs({
-      stylePreset: 'plain',
-      headerRow: false,
-      totalRow: false,
-      firstColumn: false,
-      lastColumn: false,
-      bandedRows: false,
-      bandedColumns: false,
-      borderColor: null,
-      shadingColor: null
-    }),
-  repeatHeaderRows: () => executeEditorCommand('toggleHeaderRow'),
-  convertTableToText: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    const rows: string[] = []
-    target.node.forEach((row) => {
-      const cells: string[] = []
-      row.forEach((cell) => {
-        const text = cell.textBetween(0, cell.content.size, ' ')
-        cells.push(text)
-      })
-      rows.push(cells.join('\t'))
-    })
-    const text = rows.join('\n')
-    const tr = editor.state.tr.delete(target.pos, target.pos + target.node.nodeSize)
-    const nextPos = Math.min(target.pos, tr.doc.content.size)
-    tr.setSelection(TextSelection.create(tr.doc, nextPos))
-    editor.view.dispatch(tr)
-    return editor.chain().focus().insertContent(text).run()
-  },
-  fastCalculation: async () => {
-    await openAlertModal({
-      title: t('Fast Calculation'),
-      message: t('Fast calculation tools will be available soon.')
-    })
-    return true
-  },
-  selectTable: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const target = findTableAtSelection(editor)
-    if (!target) {
-      toast.error(t('Please place the cursor inside a table.'))
-      return false
-    }
-    const tr = editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, target.pos))
-    editor.view.dispatch(tr)
-    return editor.commands.scrollIntoView()
-  },
-  selectTableRow: async () => {
-    await openAlertModal({
-      title: t('Select Row'),
-      message: t('Row selection is coming soon.')
-    })
-    return true
-  },
-  selectTableColumn: async () => {
-    await openAlertModal({
-      title: t('Select Column'),
-      message: t('Column selection is coming soon.')
-    })
-    return true
-  },
-  selectTableCell: async () => {
-    await openAlertModal({
-      title: t('Select Cell'),
-      message: t('Cell selection helpers are coming soon.')
-    })
-    return true
-  },
+  clearTableStyle: () => tableActions.clearStyle(),
+  repeatHeaderRows: () => tableActions.repeatHeader(),
+  convertTableToText: () => tableActions.openTableDialog('toText'),
+  fastCalculation: () => tableActions.fastCalculate('sum'),
+  selectTable: () => tableActions.onTable(selectPart('table')),
+  selectTableRow: () => tableActions.onTable(selectPart('row')),
+  selectTableColumn: () => tableActions.onTable(selectPart('column')),
+  selectTableCell: () => tableActions.onTable(selectPart('cell')),
   setImageAlign: (align: 'left' | 'center' | 'right') => updateImageAttrs({ align }),
   setImageWrap: (wrap: 'inline' | 'square' | 'tight' | 'behind' | 'infront') =>
     updateImageAttrs({ wrap }),
@@ -3928,6 +3754,55 @@ const EditorClipboardCommands = {
   }
 }
 
+/** Whether the editor's text is displayed: a hidden tab, or a document behind its translation, is not. */
+const isOnScreen = (editor?: Editor | null): boolean =>
+  Boolean(editor && !editor.isDestroyed && editor.view.dom.getClientRects().length)
+
+/**
+ * Undo / redo on whatever is being edited: the spreadsheet grid and the text
+ * boxes of a slide or a design, which keep their own history, else the slide or
+ * design canvas or the text, through the history the title bar's buttons use.
+ */
+function runHistoryCommand(action: 'undo' | 'redo'): boolean {
+  // The last editor that took the focus: the document's own, its translation, or a text box.
+  const marked = get(_$_wysiwygEditorsList.getActive())
+  // With a translation open, the document's own editor is hidden: an undo there
+  // would change, and save, a text nobody sees.
+  const entry = [_$_wysiwygEditorsList.getActiveEntry(), marked].find((e) => isOnScreen(e?.editor))
+  if (!entry) return false
+  // The slide, design or spreadsheet last clicked. Entering a text box clears it.
+  const nodeview = _$_wysiwygEditorsList.getActiveNodeview(entry.id)
+
+  if (marked && marked.id !== entry.id && isOnScreen(marked.editor)) {
+    if (marked.editor.isFocused || !nodeview) {
+      return marked.editor.commands[action]?.() ?? false
+    }
+  }
+
+  // The grid of the selected node, by its path. Not activeSheet: it is the
+  // last grid mounted or clicked, which may belong to another document's tab.
+  // The selection stays on a sheet when a design is clicked: the click wins.
+  const isSheetOrText = !nodeview || nodeview.type === CustomSpreadsheetExtensionProps.name
+  if (isSheetOrText && entry.editor.isActive(CustomSpreadsheetExtensionProps.name)) {
+    const src = findSelectedSheetNode(entry.editor)?.attrs?.src
+    const run = src ? sheetRegistry.getSnapshot()[src]?.methods?.[action] : undefined
+    if (!run) return false
+    run()
+    return true
+  }
+
+  const runFor = action === 'undo' ? undoFor : redoFor
+  runFor(entry.id.toString(), nodeview?.id)
+  // The button took the focus: give it back so typing can go on.
+  if (!nodeview) (getEdgeTextEditor() ?? entry.editor).commands.focus()
+  return true
+}
+
+const EditorHistoryCommands = {
+  undo: () => runHistoryCommand('undo'),
+  redo: () => runHistoryCommand('redo')
+}
+
 const EditorNavigationCommands = {
   search: () => {
     if (getActiveSheetMethods()) return false
@@ -3941,6 +3816,10 @@ const EditorNavigationCommands = {
   },
   replace: () => {
     if (getActiveSheetMethods()) return false
+    if (get(_$_isTextDocument) && _$_wysiwygEditorsList.getActiveEntry()?.editor) {
+      openReplaceBar()
+      return true
+    }
     const activeDoc = _$_documentEditorsList.getActiveSync()
     openPrimarySearchPane({
       mode: 'text',
@@ -4010,6 +3889,20 @@ const EditorFormattingCommands = {
     root.classList.remove('view-print', 'view-outline', 'view-web')
     root.classList.add(`view-${mode}`)
     return true
+  },
+  /** Back to the text, as it was selected. */
+  focusEditor: () => getActiveEditorInstance()?.commands.focus() ?? false,
+  startPresentation: (from: 'start' | 'current') =>
+    getActiveEditorInstance()?.commands.startPresentation(from) ?? false,
+  /** What the View tab has to show as switched on for the document in front. */
+  getViewOptions: () => {
+    const editor = getActiveEditorInstance()
+    const root = getEditorContainerRoot(editor)
+    return {
+      ruler: !!root?.classList.contains('view-ruler'),
+      gridlines: !!root?.classList.contains('view-gridlines'),
+      tableGridlines: !!editor?.view?.dom.classList.contains('table-gridlines')
+    }
   },
   toggleRuler: (enabled?: boolean) => {
     const editor = getActiveEditorInstance()
@@ -4223,7 +4116,10 @@ const EditorFormattingCommands = {
     return editor
       .chain()
       .focus()
-      .insertContent({ type: 'pageBreak', attrs: { height, kind: 'section' } })
+      .insertContent({
+        type: 'pageBreak',
+        attrs: { height, kind: 'section', section: crypto.randomUUID() }
+      })
       .run()
   },
   insertBlankPage: () => {
@@ -4281,60 +4177,6 @@ const EditorFormattingCommands = {
       </div>
     `
     return editor.chain().focus().insertContent(coverHtml).run()
-  },
-  insertPageNumberAtCursor: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return editor.chain().focus().insertContent(`Page {page}`).run()
-  },
-  insertPageNumberHeader: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const left = pagination?.headerLeft || ''
-    const right = 'Page {page}'
-    const success = editor.chain().focus().updateHeaderContent(left, right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ headerLeft: left, headerRight: right })
-    }
-    return success
-  },
-  insertPageNumberFooter: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const left = pagination?.footerLeft || ''
-    const right = 'Page {page}'
-    const success = editor.chain().focus().updateFooterContent(left, right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ footerLeft: left, footerRight: right })
-    }
-    return success
-  },
-  openHeaderOverlay: () => emitEditorUiEvent('ddoc-open-header'),
-  openFooterOverlay: () => emitEditorUiEvent('ddoc-open-footer'),
-  openHeaderFooterOverlay: () => emitEditorUiEvent('ddoc-open-header-footer'),
-  clearHeaderContent: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const right = pagination?.headerRight || ''
-    const success = editor.chain().focus().updateHeaderContent('', right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ headerLeft: '' })
-    }
-    return success
-  },
-  clearFooterContent: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const pagination = getActivePaginationOptions() ?? defaultPaginationOptions
-    const right = pagination?.footerRight || ''
-    const success = editor.chain().focus().updateFooterContent('', right).run()
-    if (success) {
-      updatePaginationOptionsInStores({ footerLeft: '' })
-    }
-    return success
   },
   insertScreenshot: async () => insertImageFromDeviceInternal(),
   insertTextBox: () =>
@@ -4693,41 +4535,13 @@ const EditorFormattingCommands = {
   bulletList: () => executeEditorCommand('toggleBulletList'),
   orderedList: () => executeEditorCommand('toggleOrderedList'),
   taskList: () => executeEditorCommand('toggleTaskList'),
-  /* 
-  setBulletListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('bulletList', styleType, preset, position),
-  setOrderedListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('orderedList', styleType, preset, position),
-  setTaskListStyle: (styleType?: string, preset?: string, position: 'inside' | 'outside' = 'outside') =>
-    applyListStyle('taskList', styleType, preset, position), 
-  */
-  setBulletListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('bulletList', styleType, preset, position),
-
-  setOrderedListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('orderedList', styleType, preset, position),
-
-  setTaskListStyle: (
-    styleType?: string,
-    preset?: string,
-    position: 'inside' | 'outside' = 'outside'
-  ) => applyListStyle('taskList', styleType, preset, position),
-  restartOrderedList: () => updateOrderedListStart(1, false),
-  continueOrderedList: () => updateOrderedListStart(null, true),
-  continueOrderedListFromPrevious: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const start = getPreviousOrderedListContinuation(editor)
-    if (!start) return false
-    return updateOrderedListStart(start, false)
+  /** A checklist with another look: `toggle`, `progress`… */
+  setTaskListStyle: (preset: string) => {
+    if (!getActiveEditorInstance()?.isActive('taskList')) executeEditorCommand('toggleTaskList')
+    return executeEditorCommand('updateAttributes', 'taskList', { preset })
   },
-  setOrderedListStart: (value: number) => updateOrderedListStart(value, false),
+  setListNumber: (value: number) => executeEditorCommand('setListNumber', value),
+  continueListNumber: () => executeEditorCommand('continueListNumber'),
   setListMarkerColor: (color: string) =>
     updateListMarkerStyle({ markerColor: color, matchContent: false }),
   setListMarkerSize: (size: string) =>
@@ -4773,9 +4587,9 @@ const EditorFormattingCommands = {
   alignCenter: () => applySheetFormat('ht', 0) || executeEditorCommand('setTextAlign', 'center'),
   alignRight: () => applySheetFormat('ht', 2) || executeEditorCommand('setTextAlign', 'right'),
   alignJustify: () => executeEditorCommand('setTextAlign', 'justify'),
-  alignTop: () => setSheetVerticalAlign('top') || false,
-  alignMiddle: () => setSheetVerticalAlign('middle') || false,
-  alignBottom: () => setSheetVerticalAlign('bottom') || false,
+  alignTop: () => setSheetVerticalAlign('top') || tableActions.setVerticalAlign('top'),
+  alignMiddle: () => setSheetVerticalAlign('middle') || tableActions.setVerticalAlign('middle'),
+  alignBottom: () => setSheetVerticalAlign('bottom') || tableActions.setVerticalAlign('bottom'),
   highlight2: (color: string = '#FFFF00') => executeEditorCommand('toggleHighlight', { color }),
   highlight3: (color: string = '#FFFF00') => {
     if (!color || color === 'transparent') {
@@ -4788,18 +4602,24 @@ const EditorFormattingCommands = {
     if (applySheetFormat('bg', color)) return true
     const editor = getActiveEditorInstance()
     if (editor && executeFormatting(editor, 'highlight', color)) return true
+    if (isNoColor(color)) return executeEditorCommand('unsetHighlight')
     return executeEditorCommand('setHighlight', { color })
   },
   selectAll: () => executeEditorCommand('selectAll'),
   insertDummyContent: (options = {}) => executeEditorCommand('insertDummyContent', options),
   textColor: (color) => {
-    if (applySheetFormat('fc', color)) return true
+    if (applySheetFormat('fc', isNoColor(color) ? '#000000' : color)) return true
     const editor = getActiveEditorInstance()
     if (editor && executeFormatting(editor, 'color', color)) return true
+    // "Automatic": the text was made transparent, so it disappeared.
+    if (isNoColor(color)) return executeEditorCommand('setColor', null)
     return executeEditorCommand('setColor', color)
   },
   backgroundColor: (color) =>
-    applySheetFormat('bg', color) || executeEditorCommand('setHighlight', { color }),
+    applySheetFormat('bg', color) ||
+    (isNoColor(color)
+      ? executeEditorCommand('unsetHighlight')
+      : executeEditorCommand('setHighlight', { color })),
   clearTextBackground: () => executeEditorCommand('unsetHighlight'),
   superscript: () => executeEditorCommand('toggleSuperscript'),
   subscript: () => executeEditorCommand('toggleSubscript'),
@@ -4848,7 +4668,7 @@ const EditorFormattingCommands = {
   blockquote: () => executeEditorCommand('toggleBlockquote'),
   horizontalRule: () => executeEditorCommand('setHorizontalRule'),
   insertTable: (rows, cols, withHeader) =>
-    executeEditorCommand('insertTable', { rows, cols, withHeader }),
+    executeEditorCommand('insertTable', { rows, cols, withHeaderRow: !!withHeader }),
   setLineSpacing: (value: number) => executeEditorCommand('setLineSpacing', value),
   addSpaceBefore: (px = 16) => executeEditorCommand('setSpaceBefore', px),
   removeSpaceAfter: () => executeEditorCommand('setSpaceAfter', 0),
@@ -5218,6 +5038,11 @@ const EditorFormattingCommands = {
     if (!editor) return false
     if (!methods || !sourcePath) {
       const tableSelection = getTableSelectionRange(editor)
+      if (tableSelection && !tableSelection.sheetName) {
+        // The chart finds the table by its name.
+        const name = sheetEditorOf(editor.view)?.nameOf(tableSelection.tablePos)
+        tableSelection.sheetName = name ?? ''
+      }
       if (!tableSelection?.sheetName) {
         const sampleTableId = uuidv4()
         const sampleSheetName = 'Sample Data'
@@ -5249,14 +5074,11 @@ const EditorFormattingCommands = {
         })
         return false
       }
-      const type = editor.schema.nodes?.table
-      if (!type) return false
-      const state = editor.state
-      const from = state.selection.from
-      const to = state.selection.to
-      const found = findParentNodeOfType(state, from, type) || findParentNodeOfType(state, to, type)
-      if (!found?.node) return false
-      const insertPos = placement === 'above' ? found.pos : found.pos + found.node.nodeSize
+      const { tablePos } = tableSelection
+      const insertPos =
+        placement === 'above'
+          ? tablePos
+          : tablePos + (editor.state.doc.nodeAt(tablePos)?.nodeSize ?? 0)
       const payload = {
         id: uuidv4(),
         chartType: options.chartType || 'bar',
@@ -6353,6 +6175,7 @@ const EditorReviewCommands = {
 export const GenericFormatingEditorCommands = {
   ...EditorTableCommands,
   ...EditorClipboardCommands,
+  ...EditorHistoryCommands,
   ...EditorNavigationCommands,
   ...EditorFormattingCommands,
   ...EditorReviewCommands,
@@ -6365,6 +6188,7 @@ export const GenericFormatingEditorCommands = {
 
 export const EditorCommandGroups = {
   clipboard: EditorClipboardCommands,
+  history: EditorHistoryCommands,
   navigation: EditorNavigationCommands,
   formatting: EditorFormattingCommands,
   table: EditorTableCommands,

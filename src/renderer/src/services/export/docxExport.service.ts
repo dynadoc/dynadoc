@@ -1,8 +1,21 @@
+import { writeTableLooks } from './tableLooks'
+import {
+  drawTableLines,
+  firstFonts,
+  sizePictures,
+  unwrapListItems,
+  withoutAddressesAsDescriptions
+} from './officeShapes'
+import { drawPictures, keepCodeLines } from './officeDrawings'
+import { closeVoidTags } from './voidTags'
+import { edgeDistance } from '../../extensions/tiptap/CustomPaginationExtension/edgeDrawing'
+import { bandOf } from '../../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
 import Utils from '../../utils/Utils'
 import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
 import { get } from 'svelte/store'
 import type { Editor } from '@tiptap/core'
+import { withPlainNumbers } from '../../extensions/tiptap/CustomListStyleExtension/listNumbering'
 import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../stores/editor.store'
 import { openAlertModal } from '../../stores/alertModal.store'
 import { openConfirmModal } from '../../stores/confirmModal.store'
@@ -15,21 +28,25 @@ import {
 import EditorCommonUtils from '../../utils/common.utils'
 import {
   convertHtmlFileToDocx,
-  convertHtmlFileToOdt,
-  convertHtmlFileToOdp,
   ensureDocxExtension,
   ensureOdtExtension,
-  ensureOdpExtension,
   maybeDownloadConvertedFile,
   toCompleteOfficeHtml,
   writeFileEnsuringDirAsync
 } from '../conversion/officeConversion.service'
+import { askToUseServer, convertOffice } from '../conversion/officeServer'
 import { recordDocumentExport } from './exportTracking.service'
 import { nodeApi } from '../../utils/shims/node'
 import Platform from '../../libs/platform'
 import { showExportToast } from './export.common.utils'
+import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
+import { CustomFileExtensionProps } from '../../extensions/tiptap/CustomFileFolderExtension/utils/common.utils'
+import { toLocalPath } from '../../utils/assetUrl'
+import { addressOf, bytesAt, dropAddress } from '../../utils/fileAddress'
+import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/utils/variableDisplay.utils'
 
-const $_ = get(_)
+/** In the language of the moment. */
+const $_ = (key: string): string => get(_)(key)
 
 type ActiveEditorContext = {
   activeEntry: ReturnType<typeof _$_wysiwygEditorsList.getActiveEntry>
@@ -37,7 +54,7 @@ type ActiveEditorContext = {
 }
 
 export type OfficeExportOptions = {
-  format?: typeof Utils.OFFICE_EXTENSIONS_FORMAT.word | 'odt' | 'odp'
+  format?: typeof Utils.OFFICE_EXTENSIONS_FORMAT.word | 'odt'
   outputPath?: string | null
   selectionOnly?: boolean
   promptSelection?: boolean
@@ -47,16 +64,15 @@ export type OfficeExportOptions = {
   openAfterExport?: boolean
   revealAfterExport?: boolean
   suggestedName?: string
-  reasonLabel?: string
 }
 
 export type DocxExportOptions = OfficeExportOptions
 
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const LAST_DIR_KEY = 'ui:lastOfficeExportDir'
-const TOAST_STYLE_ID = 'dynadoc-office-export-toast'
 
 function getActiveEditorContext(): ActiveEditorContext | null {
-  const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
+  const activeEntry = _$_wysiwygEditorsList.getDisplayedEntry()
   const activeDocument = _$_documentEditorsList.getActiveSync?.()
   if (!activeEntry || !activeDocument) return null
   return { activeEntry, activeDocument }
@@ -81,7 +97,10 @@ function buildExtensions(context: ActiveEditorContext) {
   ]
 }
 
-function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = false) {
+async function buildActiveEditorHtml(
+  context: ActiveEditorContext,
+  selectionOnly = false
+): Promise<string> {
   const editor = context.activeEntry.editor as Editor
   const editorExtensions = buildExtensions(context)
   if (selectionOnly) {
@@ -92,14 +111,88 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
         type: 'doc',
         content: slice.content.toJSON()
       }
-      return generateHTML(selectionDoc as any, editorExtensions)
+      const part = new DOMParser().parseFromString(
+        generateHTML(selectionDoc as any, editorExtensions),
+        'text/html'
+      )
+      await drawPictures(part, editor.view, from, to)
+      return part.body.innerHTML
     }
   }
-  const json = editor.getJSON()
-  return generateHTML(json, editorExtensions)
+  // The converter counts lists itself: each one tells it where to start.
+  const json = withPlainNumbers(editor.state.doc).toJSON()
+  const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  writeTableLooks(doc, editor.view.dom)
+  await drawPictures(doc, editor.view)
+  // The number of a page is known on the screen only.
+  const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
+    (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
+  )
+  doc.querySelectorAll('[data-page-field]').forEach((field, i) => {
+    field.textContent = shown[i]?.textContent ?? ''
+  })
+  return doc.body.innerHTML
 }
 
-function sanitizeHtmlForOffice(html: string): string {
+/** Word gets its headers, footers and page numbers. Without them the export is still good. */
+async function withHeadersFooters(
+  file: Uint8Array,
+  context: ActiveEditorContext
+): Promise<Uint8Array> {
+  const { storage } = context.activeEntry.editor as Editor
+  const { numbers, pages } = storage.pageNumbers
+  const { settings } = storage.headersFooters
+  if (!numbers.looks.length && !Object.keys(settings.parts).length) return file
+  const { addHeadersFootersToDocx } = await import('./docxHeadersFooters')
+  const box = storage.PaginationPlus as unknown as Parameters<typeof bandOf>[0]
+  const distances = {
+    header: edgeDistance(settings, 'header', bandOf(box, 'header')),
+    footer: edgeDistance(settings, 'footer', bandOf(box, 'footer'))
+  }
+  return addHeadersFootersToDocx(file, numbers, pages, { settings, distances })
+}
+
+/** Adds what the converter leaves out. On the web, the file is an address. */
+async function finishDocx(
+  filePath: string,
+  context: ActiveEditorContext,
+  selectionOnly: boolean
+): Promise<string> {
+  if (!filePath) return filePath
+  const isAddress = filePath.startsWith('blob:')
+  try {
+    const file = isAddress ? await bytesAt(filePath) : await nodeApi.fsPromises.readFile(filePath)
+    const given = new Uint8Array(file as ArrayBuffer)
+    let next = await withoutAddressesAsDescriptions(given)
+    if (!selectionOnly) next = await withHeadersFooters(next, context)
+    if (next === given) return filePath
+    if (isAddress) {
+      dropAddress(filePath)
+      return addressOf(new Blob([next as BlobPart], { type: DOCX_TYPE }))
+    }
+    await nodeApi.fsPromises.writeFile(filePath, next)
+  } catch (error) {
+    console.warn('Word export: the headers, footers and page numbers were not added', error)
+  }
+  return filePath
+}
+
+/** Replaces a temporary Word file with its .odt: on the web, both are addresses. */
+async function docxToOdt(docxPath: string, odtPath: string): Promise<string> {
+  const isAddress = docxPath.startsWith('blob:')
+  try {
+    const docx = isAddress ? await bytesAt(docxPath) : await nodeApi.fsPromises.readFile(docxPath)
+    const odt = await convertOffice('docx-to-odt', new Uint8Array(docx as ArrayBuffer))
+    if (isAddress) return addressOf(new Blob([odt]))
+    await nodeApi.fsPromises.writeFile(odtPath, odt)
+    return odtPath
+  } finally {
+    if (isAddress) dropAddress(docxPath)
+    else await nodeApi.fsPromises.unlink(docxPath).catch(() => undefined)
+  }
+}
+
+function sanitizeHtmlForOffice(html: string, editorId: string): string {
   if (!html) return ''
 
   const parser = new DOMParser()
@@ -121,6 +214,20 @@ function sanitizeHtmlForOffice(html: string): string {
     const elements = doc.querySelectorAll(tag)
     elements.forEach((el) => el.remove())
   })
+
+  // A chip is saved as its `{name}`: the exported file shows its value.
+  const nameAttribute = CustomVarExtensionProps.tagAttributeDataVariable
+  doc.querySelectorAll(`[${nameAttribute}]`).forEach((chip) => {
+    const text = staticVariableText(chip.getAttribute(nameAttribute) || '', editorId)
+    chip.replaceChildren(
+      ...text.split('\n').flatMap((line, i) => (i ? [doc.createElement('br'), line] : [line]))
+    )
+  })
+
+  unwrapListItems(doc)
+  keepCodeLines(doc)
+  firstFonts(doc)
+  drawTableLines(doc)
 
   return doc.body.innerHTML
 }
@@ -146,6 +253,54 @@ function buildOfficeCss(context: ActiveEditorContext): string {
   return chunks.join('\n')
 }
 
+/**
+ * The text's own look, for the page sent to the server: it cannot read a linked
+ * file, and the styles of the application are not the document's. The colour is
+ * left out, being the theme's.
+ */
+function buildTextCss(context: ActiveEditorContext): string {
+  const root = context.activeEntry.editor?.view?.dom
+  if (!(root instanceof HTMLElement)) return ''
+  const { fontFamily, fontSize } = window.getComputedStyle(root)
+  return `body{font-family:${fontFamily};font-size:${fontSize};}`
+}
+
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.webp': 'image/webp'
+}
+
+/** Puts the images in the page: the converter does not see the user's files. */
+async function embedImages(html: string): Promise<string> {
+  const page = new DOMParser().parseFromString(html, 'text/html')
+  const sources = page.querySelectorAll(`img[src], ${CustomFileExtensionProps.tagName}[src]`)
+  await Promise.all(
+    Array.from(sources, async (element) => {
+      const path = toLocalPath(element.getAttribute('src') || '').split('?')[0]
+      const type = IMAGE_MIME_TYPES[nodeApi.path.extname(path).toLowerCase()]
+      if (!type || /^(data|blob|https?):/i.test(path)) return
+      try {
+        const bytes = (await nodeApi.fsPromises.readFile(path)) as unknown as Uint8Array
+        const image = page.createElement('img')
+        image.setAttribute('src', `data:${type};base64,${Buffer.from(bytes).toString('base64')}`)
+        for (const name of ['alt', 'width', 'height']) {
+          const value = element.getAttribute(name)
+          if (value) image.setAttribute(name, value)
+        }
+        element.replaceWith(image)
+      } catch (error) {
+        console.warn('An image is missing from the export', { path, error })
+      }
+    })
+  )
+  sizePictures(page)
+  return page.body.innerHTML
+}
+
 function getLastExportDir(): string | null {
   try {
     return window.localStorage.getItem(LAST_DIR_KEY)
@@ -162,136 +317,12 @@ function setLastExportDir(dir: string) {
   }
 }
 
-/* function ensureToastStyles() {
-  if (document.getElementById(TOAST_STYLE_ID)) return
-  const style = document.createElement('style')
-  style.id = TOAST_STYLE_ID
-  style.textContent = `
-    .office-export-toast {
-      position: fixed;
-      right: 20px;
-      bottom: 24px;
-      z-index: 10000;
-      min-width: 320px;
-      max-width: 420px;
-      background: rgba(20, 20, 20, 0.95);
-      color: #f3f4f6;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px 16px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(10px);
-      opacity: 0;
-      transform: translateY(12px);
-      transition: opacity 160ms ease, transform 160ms ease;
-      font-size: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .office-export-toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .office-export-toast .title {
-      font-weight: 600;
-      letter-spacing: 0.3px;
-      font-size: 13px;
-    }
-    .office-export-toast .path {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.6);
-      word-break: break-all;
-      line-height: 1.3;
-    }
-    .office-export-toast .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .office-export-toast .btn {
-      border: none;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 11px;
-      cursor: pointer;
-      background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
-      transition: background 120ms ease, transform 120ms ease;
-    }
-    .office-export-toast .btn.primary {
-      background: rgba(59, 130, 246, 0.9);
-      color: #fff;
-    }
-    .office-export-toast .btn:hover {
-      background: rgba(255, 255, 255, 0.16);
-      transform: translateY(-1px);
-    }
-    .office-export-toast .btn.primary:hover {
-      background: rgba(37, 99, 235, 0.9);
-    }
-  `
-  document.head.appendChild(style)
-}
-
-export function showExportToast(payload: {
-  title: string
-  path: string
-  onOpen: () => void
-  onReveal: () => void
-}) {
-  ensureToastStyles()
-
-  const toast = document.createElement('div')
-  toast.className = 'office-export-toast'
-  toast.innerHTML = `
-    <div class="title">${payload.title}</div>
-    <div class="path">${payload.path}</div>
-    <div class="actions">
-      <button class="btn primary" data-action="open">Open</button>
-      <button class="btn" data-action="reveal">Show in Folder</button>
-      <button class="btn" data-action="copy">Copy Path</button>
-      <button class="btn" data-action="dismiss">Dismiss</button>
-    </div>
-  `
-
-  const cleanup = () => {
-    toast.classList.remove('show')
-    setTimeout(() => toast.remove(), 160)
-  }
-
-  toast.addEventListener('click', async (event) => {
-    const target = event.target as HTMLElement
-    const action = target?.dataset?.action
-    if (!action) return
-    if (action === 'open') payload.onOpen()
-    if (action === 'reveal') payload.onReveal()
-    if (action === 'copy') {
-      try {
-        await EditorCommonUtils.copyToClipboard(payload.path)
-      } catch {
-        // ignore clipboard failures
-      }
-    }
-    if (action === 'dismiss') cleanup()
-  })
-
-  document.body.appendChild(toast)
-  requestAnimationFrame(() => toast.classList.add('show'))
-  setTimeout(cleanup, 9000)
-} */
-
 export async function exportActiveEditorToDocx(options: OfficeExportOptions = {}) {
   return exportActiveEditorToOffice({ ...options, format: 'docx' })
 }
 
 export async function exportActiveEditorToOdt(options: OfficeExportOptions = {}) {
   return exportActiveEditorToOffice({ ...options, format: 'odt' })
-}
-
-export async function exportActiveEditorToOdp(options: OfficeExportOptions = {}) {
-  return exportActiveEditorToOffice({ ...options, format: 'odp' })
 }
 
 export async function exportActiveEditorToOffice(options: OfficeExportOptions = {}) {
@@ -301,6 +332,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     await openAlertModal({ title: 'Export failed', message: 'No active editor available.' })
     return null
   }
+  if (format === 'odt' && !(await askToUseServer())) return null
   try {
     EditorCommonUtils.toggleDocumentBodyLoading()
 
@@ -309,8 +341,10 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
 
     if (!selectionOnly && options.promptSelection && !editor.state.selection.empty) {
       const choice = await openConfirmModal({
-        title: 'Export selection only?',
-        message: 'You have a selection in the editor. Do you want to export only the selection?'
+        title: $_('Export only the selection?'),
+        message: $_('You have a selection in the document. What do you want to export?'),
+        confirmText: $_('Only the selection'),
+        cancelText: $_('The whole document')
       })
       selectionOnly = choice
     }
@@ -323,7 +357,12 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       return null
     }
 
-    const htmlFragment = sanitizeHtmlForOffice(buildActiveEditorHtml(context, selectionOnly))
+    const htmlFragment = await embedImages(
+      sanitizeHtmlForOffice(
+        await buildActiveEditorHtml(context, selectionOnly),
+        context.activeEntry.id
+      )
+    )
     const docTitle = options.suggestedName || context.activeDocument?.document?.name || 'export'
 
     let outputPath = options.outputPath
@@ -333,12 +372,13 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         lastDir ||
         context.activeDocument?.document?.dirPath ||
         nodeApi.path.dirname(context.activeEntry.filePath)
-      const defaultPath = baseDir ? nodeApi.path.join(baseDir, `${docTitle}.${format}`) : `${docTitle}.${format}`
+      const defaultPath = baseDir
+        ? nodeApi.path.join(baseDir, `${docTitle}.${format}`)
+        : `${docTitle}.${format}`
 
       const filters = {
         docx: [{ name: $_('Word Document'), extensions: ['docx'] }],
-        odt: [{ name: $_('OpenDocument Text'), extensions: ['odt'] }],
-        odp: [{ name: $_('OpenDocument Presentation'), extensions: ['odp'] }]
+        odt: [{ name: $_('OpenDocument Text'), extensions: ['odt'] }]
       }
 
       outputPath = await window.api.saveDialogFile({
@@ -346,14 +386,16 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         defaultPath,
         filters: filters[format]
       })
+      if (!outputPath) return null
     }
 
     const extensionEnsurer = {
       docx: ensureDocxExtension,
-      odt: ensureOdtExtension,
-      odp: ensureOdpExtension
+      odt: ensureOdtExtension
     }
-    const finalOutputPath = outputPath ? extensionEnsurer[format](outputPath) : `${docTitle}.${format}`
+    const finalOutputPath = outputPath
+      ? extensionEnsurer[format](outputPath)
+      : `${docTitle}.${format}`
     const tempFileName = `dynadoc-${format}-export-${Date.now()}`
     const cssFilePathName = `${tempFileName}-styles.css`
 
@@ -366,24 +408,19 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     const tempFilePath = nodeApi.path.join(localStagingDir, `${tempFileName}-${Date.now()}.html`)
     const cssFilePath = nodeApi.path.join(localStagingDir, cssFilePathName)
 
-    const cssContent = buildOfficeCss(context)
+    const cssContent = Platform.isDesktopPlatform ? buildOfficeCss(context) : ''
     if (cssContent.trim()) {
       await writeFileEnsuringDirAsync(cssFilePath, cssContent, 'utf-8')
     }
 
     let fullHtml = toCompleteOfficeHtml(htmlFragment, {
       title: docTitle,
-      styles: cssContent.trim() ? [cssFilePath] : []
+      styles: cssContent.trim() ? [cssFilePath] : [],
+      css: Platform.isDesktopPlatform ? '' : buildTextCss(context)
     })
 
     // Force self-closing tags for common XHTML void elements
-    fullHtml = fullHtml.replace(
-      /<(link|meta|img|br|hr|input|source|track|col|base|param|embed|wbr)([^>]*)>/gi,
-      (match, tag, attrs) => {
-        if (attrs.trim().endsWith('/')) return match
-        return `<${tag}${attrs}/>`
-      }
-    )
+    fullHtml = closeVoidTags(fullHtml)
 
     await writeFileEnsuringDirAsync(tempFilePath, fullHtml, 'utf-8')
 
@@ -394,22 +431,22 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         downloadOnWeb: false
       }
 
-      if (format === 'docx') {
-        resultPath = await convertHtmlFileToDocx(tempFilePath, finalOutputPath, conversionOptions)
-      } else if (format === 'odt') {
-        resultPath = await convertHtmlFileToOdt(tempFilePath, finalOutputPath, conversionOptions)
-      } else if (format === 'odp') {
-        resultPath = await convertHtmlFileToOdp(tempFilePath, finalOutputPath, conversionOptions)
-      }
-
-      if (typeof resultPath === 'string' && resultPath.toLowerCase().includes('error')) {
-        throw new Error(resultPath)
-      }
+      // An .odt is made from the Word file, which has the headers and the footers.
+      const docxPath =
+        format === 'docx'
+          ? finalOutputPath
+          : nodeApi.path.join(localStagingDir, `${tempFileName}.docx`)
+      resultPath = await convertHtmlFileToDocx(tempFilePath, docxPath, conversionOptions)
+      resultPath = await finishDocx(resultPath, context, selectionOnly)
+      if (format === 'odt' && resultPath) resultPath = await docxToOdt(resultPath, finalOutputPath)
     } catch (error) {
       console.error(`${format.toUpperCase()} export failed:`, error)
       await openAlertModal({
         title: 'Export failed',
-        message: `Unable to export the document to ${format.toUpperCase()}. ${String(error)}`.slice(0, 300)
+        message: `Unable to export the document to ${format.toUpperCase()}. ${String(error)}`.slice(
+          0,
+          300
+        )
       })
       return null
     } finally {
@@ -422,7 +459,12 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     }
 
     let resolvedPath = resultPath
-    console.log(`[docx] Exported ${format.toUpperCase()} file path:`, { resultPath, resolvedPath, finalOutputPath, tempFilePath: tempFilePath })
+    console.log(`[docx] Exported ${format.toUpperCase()} file path:`, {
+      resultPath,
+      resolvedPath,
+      finalOutputPath,
+      tempFilePath: tempFilePath
+    })
 
     if (Platform.isDesktopPlatform && resolvedPath && resolvedPath !== finalOutputPath) {
       try {
@@ -434,7 +476,6 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
         // ignore move failure
       }
     }
-
 
     if (!resolvedPath) {
       await openAlertModal({
@@ -453,8 +494,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       else if (options.revealAfterExport) revealFile()
 
       showExportToast({
-        id: TOAST_STYLE_ID,
-        title: options.reasonLabel || `${format.toUpperCase()} export ready`,
+        title: $_('The file is ready'),
         path: resolvedPath,
         onOpen: openFile,
         onReveal: revealFile
@@ -465,7 +505,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
       recordDocumentExport(context.activeDocument, {
         format: format,
         target: format,
-        outputPath: resolvedPath,
+        outputPath: resolvedPath.startsWith('blob:') ? finalOutputPath : resolvedPath,
         selectionOnly,
         scope: selectionOnly ? 'selection' : 'document'
       })
@@ -474,9 +514,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
     await maybeDownloadConvertedFile(resolvedPath, nodeApi.path.basename(finalOutputPath))
 
     return resolvedPath
-
   } finally {
     EditorCommonUtils.toggleDocumentBodyLoading()
   }
 }
-

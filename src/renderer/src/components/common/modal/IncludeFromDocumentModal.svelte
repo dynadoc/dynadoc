@@ -78,16 +78,16 @@
       <header class="adobe-header">
         <div class="flex items-center gap-4">
           <div class="header-glyph">
-            <i class="ph-duotone ph-file-arrow-down text-[18px] text-base-300"></i>
+            <i class="ph-duotone ph-file-arrow-down text-[18px] text-[var(--accent-text)]"></i>
           </div>
           <div class="flex flex-col">
             <span class="eyebrow">{$_('Add from Document')}</span>
             <h2 class="title">{$_('Choose a File to add')}</h2>
           </div>
         </div>
-        <button class="close-btn" onclick={() => modal.cancel()}
-          ><i class="ph-light ph-x"></i></button
-        >
+        <button class="close-btn" onclick={() => modal.cancel()}>
+          <i class="ph-light ph-x"></i>
+        </button>
       </header>
 
       <div class="adobe-body">
@@ -179,7 +179,7 @@
       <footer class="adobe-footer">
         <div class="sync-status">
           <div class="pulse-dot" class:is-sync={includeMode === 'include'}></div>
-          <span class="text-[9px] font-900 tracking-widest text-base-content/30 uppercase">
+          <span class="text-[9px] font-900 tracking-widest text-[var(--muted)] uppercase">
             Mode: {includeMode === 'include' ? 'Dynamic Link (Live)' : 'Static Import (Snapshot)'}
           </span>
         </div>
@@ -205,7 +205,7 @@
   }
   /* .adobe-panel {
     @apply fixed inset-[50% auto auto 50%] -translate-x-1/2 -translate-y-1/2 w-[1100px] h-[720px] 
-           bg-[#1e1e1e] border border-white/10 rd-[6px] shadow-[0_40px_100px_rgba(0,0,0,0.7)]
+           bg-base-100 border border-[var(--line)] rd-[6px] shadow-[0_40px_100px_rgba(0,0,0,0.7)]
            flex flex-col overflow-hidden z-[60];
   } */
 
@@ -217,19 +217,19 @@
 
   /* --- Header --- */
   .adobe-header {
-    @apply flex items-center justify-between px-6 py-4 bg-black/20 border-b border-white/5;
+    @apply flex items-center justify-between px-6 py-4 bg-black/20 border-b border-[var(--line)];
   }
   .header-glyph {
-    @apply size-10 flex items-center justify-center bg-black/40 border border-white/5 rd-[4px];
+    @apply size-10 flex items-center justify-center bg-black/40 border border-[var(--line)] rd-[4px];
   }
   .eyebrow {
-    @apply text-[9px] font-900 tracking-[0.2em] text-[var(--color-base-300)] uppercase;
+    @apply text-[9px] font-900 tracking-[0.2em] text-[var(--accent-text)] uppercase;
   }
   .title {
-    @apply text-[18px] font-700 text-[var(--color-base-content)]/90 tracking-tight;
+    @apply text-[18px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] tracking-tight;
   }
   .close-btn {
-    @apply text-[var(--color-base-content)]/20 hover:text-[var(--color-base-content)] transition-colors;
+    @apply text-[var(--muted)] hover:text-[var(--color-base-content)] transition-colors;
   }
 
   /* --- Body Grid --- */
@@ -238,7 +238,7 @@
   }
 
   .left-pane {
-    @apply border-r border-white/5 flex flex-col bg-black/5;
+    @apply border-r border-[var(--line)] flex flex-col bg-black/5;
   }
   .right-pane {
     @apply flex flex-col p-4 bg-[var(--color-base-200)] overflow-auto;
@@ -246,11 +246,11 @@
 
   /* --- Segmented Controls (Adobe Signature) --- */
   .adobe-segmented-control {
-    @apply flex bg-black/40 p-1 rd-[4px] border border-white/5 mt-3;
+    @apply flex bg-black/40 p-1 rd-[4px] border border-[var(--line)] mt-3;
   }
   .adobe-segmented-control button {
     @apply flex-1 flex items-center justify-center gap-2 py-1.5 text-[10px] 
-           font-800 uppercase tracking-widest text-[var(--color-base-content)]/30 transition-all;
+           font-800 uppercase tracking-widest text-[var(--muted)] transition-all;
   }
   .adobe-segmented-control button.active {
     @apply bg-[var(--color-base-200)] text-[var(--color-base-content)] rd-[3px] shadow-xl;
@@ -258,13 +258,13 @@
 
   /* --- Search & Inputs --- */
   .tool-section {
-    @apply p-4 border-b border-white/5;
+    @apply p-4 border-b border-[var(--line)];
   }
   .adobe-search-box {
-    @apply flex items-center gap-3 bg-black/40 border border-white/5 px-3 py-2 rd-[4px];
+    @apply flex items-center gap-3 bg-black/40 border border-[var(--line)] px-3 py-2 rd-[4px];
   }
   .adobe-search-box input {
-    @apply bg-transparent outline-none text-[11px] text-[var(--color-base-content)]/80 w-full font-mono;
+    @apply bg-transparent outline-none text-[11px] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] w-full font-mono;
   }
 
   .tree-viewport {
@@ -273,10 +273,10 @@
 
   /* --- Preview Area --- */
   .preview-header {
-    @apply flex items-center gap-4 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/5 p-4 rd-[4px] mb-4;
+    @apply flex items-center gap-4 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] p-4 rd-[4px] mb-4;
   }
   .path-string {
-    @apply text-[12px] font-600 text-[var(--color-base-content)]/90 mt-1;
+    @apply text-[12px] font-600 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] mt-1;
   }
 
   @media (max-width: 1024px) {
@@ -306,50 +306,50 @@
     }
     .left-pane {
       border-right: 0;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid var(--line);
     }
     .right-pane {
       padding: 12px;
     }
   }
   .meta-val {
-    @apply text-[11px] font-700 text-[var(--color-base-content)]/60 mt-0.5 tabular-nums;
+    @apply text-[11px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] mt-0.5 tabular-nums;
   }
   .v-sep {
     @apply w-px h-6 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
 
   .preview-viewport {
-    @apply flex-1 bg-black/40 border border-white/5 rd-[4px] overflow-auto;
+    @apply flex-1 bg-black/40 border border-[var(--line)] rd-[4px] overflow-auto;
   }
 
   /* --- Footer & Actions --- */
   .adobe-footer {
-    @apply px-6 py-4 bg-black/20 border-t border-white/5 flex items-center justify-between;
+    @apply px-6 py-4 bg-black/20 border-t border-[var(--line)] flex items-center justify-between;
   }
 
   .adobe-btn-primary {
-    @apply flex items-center gap-3 px-6 py-2 bg-[var(--color-base-300)] text-black font-900 
-           text-[10px] uppercase tracking-widest rd-[3px] hover:bg-[#00D9C5] 
+    @apply flex items-center gap-3 px-6 py-2 bg-[var(--accent)] text-[var(--accent-on)] font-900 
+           text-[10px] uppercase tracking-widest rd-[3px] hover:brightness-110 
            disabled:opacity-20 disabled:grayscale transition-all;
   }
 
   .adobe-btn-secondary {
-    @apply px-4 py-2 text-[10px] font-800 uppercase tracking-widest text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)];
+    @apply px-4 py-2 text-[10px] font-800 uppercase tracking-widest text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[var(--color-base-content)];
   }
 
   .pulse-dot {
     @apply size-2 rd-full bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition-colors;
   }
   .pulse-dot.is-sync {
-    @apply bg-[var(--color-base-300)];
+    @apply bg-[var(--accent)];
   }
   .sync-status {
     @apply flex items-center gap-3;
   }
 
   .adobe-placeholder {
-    @apply flex-1 flex flex-col items-center justify-center text-[var(--color-base-content)]/20 text-center gap-4;
+    @apply flex-1 flex flex-col items-center justify-center text-[var(--muted)] text-center gap-4;
   }
   .placeholder-icon {
     @apply text-[48px] opacity-20;

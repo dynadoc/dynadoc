@@ -152,7 +152,11 @@
     if (!name) return ''
     const resolved = getVariable(name, activeDoc?.document || activeDoc)
     if (resolved === null || resolved === undefined) return ''
-    if (typeof resolved === 'string' || typeof resolved === 'number' || typeof resolved === 'boolean') {
+    if (
+      typeof resolved === 'string' ||
+      typeof resolved === 'number' ||
+      typeof resolved === 'boolean'
+    ) {
       return String(resolved)
     }
     if (typeof resolved === 'object') {
@@ -350,10 +354,10 @@ ${text}
   <div class="flex flex-col bg-base-300/55 border-b border-base-content/10">
     <div class="flex items-center justify-between px-3 pt-3 pb-2">
       <div class="flex items-center gap-2">
-        <i class="ph-light ph-translate text-[var(--color-base-300)] text-[16px]"></i>
-        <span class="text-[10px] font-800 uppercase tracking-[0.15em] text-base-content/50"
-          >{$_('Language Hub')}</span
-        >
+        <i class="ph-light ph-translate text-[var(--accent-text)] text-[16px]"></i>
+        <span class="text-[10px] font-800 uppercase tracking-[0.15em] text-base-content/50">
+          {$_('Language Hub')}
+        </span>
       </div>
       <button
         class="settings-btn"
@@ -372,7 +376,7 @@ ${text}
             class="flex-1 py-1 text-[10px] font-700 uppercase tracking-wider rd-[3px] transition-all
             {activeTab === tab.id
               ? 'bg-base-content/15 text-base-content shadow-sm'
-              : 'text-base-content/35 hover:text-base-content/70'}"
+              : 'text-[var(--muted)] hover:text-base-content/70'}"
           >
             {tab.label}
           </button>
@@ -424,8 +428,7 @@ ${text}
               bind:value={sourceText}
               placeholder={$_('Selection or manual input...')}
               oninput={() => (manualEdit = true)}
-              class="adobe-textarea h-32"
-            ></textarea>
+              class="adobe-textarea h-32"></textarea>
             {#if sourceText}
               <button onclick={() => (sourceText = '')} class="clear-btn">
                 <i class="ph-light ph-x-circle text-[14px]"></i>
@@ -464,11 +467,13 @@ ${text}
           <div
             class="adobe-output-box h-32 {targetText
               ? 'text-base-content/90'
-              : 'text-base-content/25 italic text-[11px]'}"
+              : 'text-[var(--muted)] italic text-[11px]'}"
           >
             {targetText || 'Translation results will appear here...'}
           </div>
-          <div class="flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] text-base-content/40">
+          <div
+            class="flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] text-base-content/40"
+          >
             <span>{$_('Insert')}</span>
             <button
               class="mode-pill {insertMode === 'replace' ? 'active' : ''}"
@@ -610,53 +615,53 @@ ${text}
 
 <style lang="postcss">
   .panel-container {
-    @apply h-full flex flex-col bg-[var(--color-base-200)] text-[var(--color-base-content)] border-l border-[var(--color-base-content)]/10 font-sans select-none;
+    @apply h-full flex flex-col bg-[var(--color-base-200)] text-[var(--color-base-content)] border-l border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] font-sans select-none;
   }
 
   .section-label {
-    @apply text-[9px] font-900 uppercase tracking-[0.12em] text-[var(--color-base-content)]/35;
+    @apply text-[9px] font-900 uppercase tracking-[0.12em] text-[var(--muted)];
   }
 
   .adobe-select {
-    @apply bg-[var(--color-base-100)] border border-[var(--color-base-content)]/10 rd-[2px] px-1.5 py-0.5 text-[10px] font-600
-           outline-none hover:bg-[var(--color-base-100)]/10 text-[var(--color-base-content)]/75 transition-colors;
+    @apply bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rd-[2px] px-1.5 py-0.5 text-[10px] font-600
+           outline-none hover:bg-[color-mix(in_srgb,var(--color-base-100)_10%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_75%,transparent)] transition-colors;
   }
 
   .adobe-textarea {
-    @apply w-full bg-[var(--color-base-100)] border border-[var(--color-base-content)]/10 rd-[4px] p-3 text-[12px] text-[var(--color-base-content)]/90
-           outline-none focus:border-[var(--color-base-300)]/50 transition-all resize-none placeholder:text-[var(--color-base-content)]/20;
+    @apply w-full bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rd-[4px] p-3 text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)]
+           outline-none focus:border-[color-mix(in_srgb,var(--accent)_50%,transparent)] transition-all resize-none placeholder:text-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)];
   }
 
   .auto-pill {
-    @apply px-2 py-0.5 text-[9px] font-800 uppercase tracking-[0.12em] rd-full border border-[var(--color-base-content)]/10
-           text-[var(--color-base-content)]/45 hover:text-[var(--color-base-content)]/75 transition-all;
+    @apply px-2 py-0.5 text-[9px] font-800 uppercase tracking-[0.12em] rd-full border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)]
+           text-[color-mix(in_srgb,var(--color-base-content)_45%,transparent)] hover:text-[color-mix(in_srgb,var(--color-base-content)_75%,transparent)] transition-all;
   }
   .auto-pill.active {
-    @apply bg-[var(--color-base-300)]/20 text-[#7db3ff] border-[var(--color-base-300)]/40;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)];
   }
   .swap-btn {
-    @apply size-6 flex items-center justify-center text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)]/80
-           bg-[var(--color-base-100)]/5 rd-[4px] transition-all;
+    @apply size-6 flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)]
+           bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] rd-[4px] transition-all;
   }
   .mode-pill {
-    @apply px-2 py-0.5 text-[9px] font-800 uppercase tracking-[0.12em] rd-full border border-[var(--color-base-content)]/10
-           text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)]/70 transition-all;
+    @apply px-2 py-0.5 text-[9px] font-800 uppercase tracking-[0.12em] rd-full border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)]
+           text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] transition-all;
   }
   .mode-pill.active {
-    @apply bg-[var(--color-base-300)]/20 text-[#7db3ff] border-[var(--color-base-300)]/40;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)] border-[color-mix(in_srgb,var(--accent)_40%,transparent)];
   }
 
   .settings-btn {
-    @apply size-7 flex items-center justify-center text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)]/80
-           bg-[var(--color-base-100)]/5 rd-[6px] transition-all;
+    @apply size-7 flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)]
+           bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] rd-[6px] transition-all;
   }
 
   .settings-panel {
-    @apply bg-[var(--color-base-100)] border border-[var(--color-base-content)]/10 rd-[6px] p-3 flex flex-col gap-2 text-[10px];
+    @apply bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rd-[6px] p-3 flex flex-col gap-2 text-[10px];
   }
 
   .settings-row {
-    @apply flex items-center gap-2 text-[var(--color-base-content)]/75;
+    @apply flex items-center gap-2 text-[color-mix(in_srgb,var(--color-base-content)_75%,transparent)];
   }
 
   .settings-row input[type='checkbox'] {
@@ -664,26 +669,26 @@ ${text}
   }
 
   .settings-row.muted {
-    @apply text-[var(--color-base-content)]/35 text-[9px];
+    @apply text-[var(--muted)] text-[9px];
   }
 
   .adobe-output-box {
-    @apply w-full bg-[var(--color-base-100)]/5 border border-[var(--color-base-content)]/10 rd-[4px] p-3 text-[12px] leading-relaxed overflow-y-auto;
+    @apply w-full bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rd-[4px] p-3 text-[12px] leading-relaxed overflow-y-auto;
   }
 
   .clear-btn {
-    @apply absolute top-2 right-2 p-1 text-[var(--color-base-content)]/20 hover:text-[var(--color-base-content)] transition-colors;
+    @apply absolute top-2 right-2 p-1 text-[var(--muted)] hover:text-[var(--color-base-content)] transition-colors;
   }
 
   .translate-trigger {
-    @apply size-9 rd-full bg-[var(--color-base-300)] flex items-center justify-center shadow-[0_4px_12px_rgba(2,101,220,0.3)]
-           hover:bg-[#0054B4] active:scale-95 disabled:opacity-30 transition-all;
+    @apply size-9 rd-full bg-[var(--accent)] flex items-center justify-center shadow-[0_4px_12px_rgba(0,190,172,0.3)]
+           hover:brightness-110 active:scale-95 disabled:opacity-30 transition-all;
   }
 
   .primary-action-btn {
-    @apply w-full flex items-center justify-center gap-2.5 py-2.5 bg-[color-mix(in_srgb,var(--color-base-300)_70%,transparent)] border border-[var(--color-base-content)]/10
+    @apply w-full flex items-center justify-center gap-2.5 py-2.5 bg-[color-mix(in_srgb,var(--color-base-300)_70%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)]
            rd-[4px] text-[11px] font-700 text-[var(--color-base-content)] uppercase tracking-widest transition-all
-           hover:(bg-[var(--color-base-100)]/15 border-[var(--color-base-content)]/15) active:scale-[0.98] disabled:opacity-20;
+           hover:(bg-[color-mix(in_srgb,var(--color-base-100)_15%,transparent)] border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)]) active:scale-[0.98] disabled:opacity-20;
   }
 
   .error-container {
@@ -694,25 +699,25 @@ ${text}
     @apply flex flex-col gap-2;
   }
   .history-item {
-    @apply w-full text-left bg-[var(--color-base-100)]/5 border border-[var(--color-base-content)]/10 rd-[6px] p-2 hover:border-[var(--color-base-content)]/20 transition-all;
+    @apply w-full text-left bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] rd-[6px] p-2 hover:border-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)] transition-all;
   }
   .history-meta {
-    @apply flex items-center justify-between text-[9px] uppercase tracking-[0.2em] text-[var(--color-base-content)]/30 mb-1;
+    @apply flex items-center justify-between text-[9px] uppercase tracking-[0.2em] text-[var(--muted)] mb-1;
   }
   .history-text {
     @apply flex flex-col gap-1 text-[11px];
   }
   .history-source {
-    @apply text-[var(--color-base-content)]/55 line-clamp-2;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_55%,transparent)] line-clamp-2;
   }
   .history-target {
-    @apply text-[var(--color-base-content)]/85 line-clamp-2;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_85%,transparent)] line-clamp-2;
   }
   .history-actions {
-    @apply flex items-center gap-2 mt-2 text-[9px] uppercase tracking-[0.2em] text-[var(--color-base-content)]/40;
+    @apply flex items-center gap-2 mt-2 text-[9px] uppercase tracking-[0.2em] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
   .history-action {
-    @apply flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--color-base-content)]/10 hover:border-[var(--color-base-content)]/30;
+    @apply flex items-center gap-1 px-2 py-0.5 rounded-full border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] hover:border-[color-mix(in_srgb,var(--color-base-content)_30%,transparent)];
   }
 
   .no-scrollbar::-webkit-scrollbar {

@@ -25,6 +25,10 @@ import { sharedAliases } from './vite.alias'
 //     "vite-plugin-monaco-editor": "^1.1.0"
 // import monacoEditorPlugin from 'vite-plugin-monaco-editor'
 import UnoCSS from 'unocss/vite'
+import { reuseDevBuild } from './tools/dev-build-reuse.mjs'
+import { cacheSvelteCompile } from './tools/svelte-compile-cache.mjs'
+import { unoContent } from './tools/uno-class-scan.mjs'
+import { copyPdfjsViewer } from './tools/copy-pdfjs-viewer.mjs'
 import fs from 'node:fs'
 // import path from 'node:path';
 // import svg  from 'vite-plugin-svgstring';
@@ -49,9 +53,27 @@ const isRendererDevServer = !process.argv
 // 2. Extract production dependencies (ignore devDependencies to keep startup fast)
 const allDependencies = Object.keys(packageJson.dependencies || {})
 
+// These two run native files from their own folder, so they are the only packages
+// that stay in node_modules, and the only ones electron-builder.yml lets through;
+// keep the lists in step.
+const packagedMainDependencies = ['node-pty', 'font-list']
+
+// A build bundles every other package the main process imports: the packaged app
+// starts from one file and ships without node_modules.
+const bundledMainDependencies = isRendererDevServer
+  ? []
+  : allDependencies.filter((name) => !packagedMainDependencies.includes(name))
+
+const svelteOptions = {
+  hot: false, // disable Svelte HMR
+  compilerOptions: {
+    runes: true
+  }
+}
+
 export default defineConfig({
   // root: "src/public",
-  main: {
+  main: reuseDevBuild('main', {
     build: {
       rollupOptions: {
         input: {
@@ -79,9 +101,9 @@ export default defineConfig({
     //     external: ['monaco-editor']
     //   }
     // },
-    plugins: [externalizeDepsPlugin()]
-  },
-  preload: {
+    plugins: [externalizeDepsPlugin({ exclude: bundledMainDependencies })]
+  }),
+  preload: reuseDevBuild('preload', {
     // plugins: []
     plugins: [externalizeDepsPlugin()],
     build: {
@@ -113,10 +135,19 @@ export default defineConfig({
         }
       }
     } */
-  },
+  }),
   renderer: {
+    // The web dev server uses node_modules/.vite, and Vite discards a dependency
+    // cache written under another config. Sharing the folder meant every switch
+    // between `npm run dev` and `npm run dev:web` started cold. Nested in .vite
+    // so that deleting that folder still clears both.
+    cacheDir: path.resolve(__dirname, 'node_modules/.vite/desktop'),
     server: {
       // host: '127.0.0.1',
+      // Start on the launch modules while Electron itself is still starting.
+      warmup: {
+        clientFiles: ['./src/main.ts', './src/Main.svelte', './src/assets/main.css']
+      },
       hmr: false, // 🚫 disable vite hot module replacement for renderer
       // watch: { usePolling: true } // (optional) if you still want file change detection
       watch: {
@@ -170,75 +201,42 @@ export default defineConfig({
           }
         }
       })(),
-      // pdf.js's standalone viewer is vendored at src/renderer/pdfjs and reached
-      // as ./pdfjs/web/viewer.html by PdfViewer.svelte. Vite copies
-      // src/renderer/public verbatim, but this folder sits beside public/, not
-      // inside it, and no build config has ever copied it -- `git log -S pdfjs`
-      // over the build files turns up only the npm dependency. So out/renderer
-      // has had no pdfjs directory since the folder landed (c74329e8,
-      // 2025-12-03) and the viewer has been a 404 in every packaged build. It
-      // worked in dev only, where Vite serves the renderer root directly.
-      //
-      // Copied rather than moved into public/ so the 394 vendored files stay
-      // where git already has them, and so the exclusions stay visible in one
-      // place: source maps are 9.1 MB of the folder's 20 MB, and
-      // compressed.tracemonkey-pldi-09.pdf is pdf.js's own demo document.
-      (() => {
-        const SOURCE = path.resolve(__dirname, 'src/renderer/pdfjs')
-        const DEMO_PDF = 'compressed.tracemonkey-pldi-09.pdf'
-        let outDir = ''
-        return {
-          name: 'ddoc-copy-pdfjs-viewer',
-          apply: 'build' as const,
-          configResolved(config: { build: { outDir: string } }) {
-            outDir = config.build.outDir
-          },
-          closeBundle(this: { error: (m: string) => void }) {
-            const destination = path.join(outDir, 'pdfjs')
-            fs.cpSync(SOURCE, destination, {
-              recursive: true,
-              filter: (from: string) => !from.endsWith('.map') && path.basename(from) !== DEMO_PDF
-            })
-            // Fail the build rather than ship a viewer that 404s. That is the
-            // bug this plugin exists to fix, and it was invisible for months
-            // precisely because nothing checked.
-            const entry = path.join(destination, 'web', 'viewer.html')
-            const worker = path.join(destination, 'build', 'pdf.worker.mjs')
-            for (const required of [entry, worker]) {
-              if (!fs.existsSync(required)) {
-                this.error(`ddoc-copy-pdfjs-viewer did not produce ${required}`)
-              }
+      // The editor is several hundred modules that the dev server compiles on
+      // demand, so the first document used to wait for all of them. Compile
+      // them in the background a moment after the home screen asks for its last
+      // stylesheet: late enough not to slow the launch, and in the dev server's
+      // memory rather than the app's.
+      {
+        name: 'ddoc-warm-editor',
+        apply: 'serve' as const,
+        configureServer(server) {
+          let warmed = false
+          server.middlewares.use((req, _res, next) => {
+            if (!warmed && req.url?.startsWith('/src/assets/main.css')) {
+              warmed = true
+              setTimeout(() => {
+                for (const file of [
+                  '/src/components/app/editor/Editor.svelte',
+                  '/src/components/app/ribbon/Ribbon.svelte',
+                  '/src/components/titleBar/StatusBar.svelte'
+                ]) {
+                  void server.warmupRequest(file)
+                }
+              }, 2000)
             }
-          }
+            next()
+          })
         }
-      })(),
+      },
+      // Copied rather than moved into public/, so the 394 vendored files stay where
+      // git has them. The source maps and the demo document are left out.
+      copyPdfjsViewer(path.resolve(__dirname, 'src/renderer/pdfjs')),
       // svelte(),
-      svelte({
-        hot: false, // disable Svelte HMR
-        compilerOptions: {
-          runes: true
-        }
-      }),
+      cacheSvelteCompile(svelte(svelteOptions), svelteOptions),
       react(),
       UnoCSS({
         configFile: path.resolve(__dirname, 'uno.config.ts'),
-        // The renderer dev server runs with `hmr: false` (above). UnoCSS
-        // serves its stylesheet from the classes it has seen so far and sends
-        // the rest later over the HMR socket, which does not exist here, so a
-        // freshly started `npm run dev` rendered the shell with most utility
-        // classes missing until a manual reload. Scanning the sources up front
-        // puts every class in the first stylesheet served. Dev server only:
-        // a build sees the whole module graph anyway, and its output stays
-        // exactly as it was.
-        ...(isRendererDevServer
-          ? {
-              content: {
-                filesystem: [
-                  `${path.resolve(__dirname, 'src/renderer/src').replace(/\\/g, '/')}/**/*.{svelte,ts,html}`
-                ]
-              }
-            }
-          : {})
+        content: unoContent
       })
       // monacoEditorPlugin.default({}),
       // svg()
@@ -265,7 +263,22 @@ export default defineConfig({
         'react',
         'react-dom',
         '@fluentui/react-components',
-        'w3c-keyname'
+        'w3c-keyname',
+        // Reached only through panels and documents opened later. Left out, Vite
+        // finds them at that point, re-bundles and invalidates the running page.
+        'fuse.js',
+        'hotkeys-js',
+        'html-to-image',
+        'prosemirror-schema-basic',
+        'tiptap-table-plus',
+        '@assistant-ui/react',
+        '@radix-ui/react-avatar',
+        '@radix-ui/react-slot',
+        '@tiptap/extension-underline',
+        '@xterm/addon-fit',
+        '@xterm/xterm',
+        // Missed by Vite's scan. Also listed in web.vite.config.mts.
+        'process'
         // 3. Force-include everything from  dependencies object at cold start
         // ...allDependencies,
         /* '@fluentui/react-datepicker-compat',
@@ -288,7 +301,10 @@ export default defineConfig({
         'videojs-record',
         'recordrtc' */
       ],
-      exclude: ['latex.js', 'rollup', 'fsevents']
+      exclude: ['latex.js', 'rollup', 'fsevents'],
+      // Source maps of the packages, not of our code: two thirds of what the
+      // first launch had to generate and write.
+      esbuildOptions: { sourcemap: false }
       // force: true  // PERF-FIX RC3: removed — was forcing full dep rebuild on every cold start, destroying V8 bytecode cache
     },
     ssr: {

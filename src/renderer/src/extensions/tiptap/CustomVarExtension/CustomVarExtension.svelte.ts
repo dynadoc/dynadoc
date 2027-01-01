@@ -1,4 +1,4 @@
-import { Node, mergeAttributes, InputRule, Editor, nodeInputRule, type Range } from '@tiptap/core'
+import { Node, InputRule, Editor, nodeInputRule, type Range } from '@tiptap/core'
 import Suggestion, { exitSuggestion } from '@tiptap/suggestion'
 import { computePosition, shift, flip, offset, size } from '@floating-ui/dom'
 import { PluginKey, Plugin, Transaction } from 'prosemirror-state'
@@ -20,7 +20,8 @@ import {
   VariableManipulatorUtils,
   loadAndDefineVariablesOfAllOpenDocumentEditors,
   getVariableType,
-  getVariableId
+  getVariableId,
+  getEditorLanguage
 } from './stores/variableManipulator'
 import CustomVarExtensionVariableChipWidget from './components/CustomVarExtensionVariableChipWidget.svelte'
 import { plainTextValue } from './utils/sheetVariables.utils'
@@ -31,7 +32,13 @@ import { isLinkLikeText, isLinkLikeVariable, type VariableInsertMode } from './u
 import type { DocumentEditorModel } from '../../../models/Document'
 import { CustomVarExtensionProps } from './utils/common.utils'
 import { buildVariablePayload } from './utils/variableForm.utils'
+import {
+  renderVariable,
+  variableAttributes,
+  variableParseRules
+} from './utils/variableMarkup.utils'
 import { buildVarDropdownItems } from './utils/variableDropdown.utils'
+import { staticVariableText } from './utils/variableDisplay.utils'
 import {
   anchorRectFromCoords,
   menuPlacement,
@@ -183,7 +190,6 @@ const defaultOptions = {
 // }
 
 let extensionName = CustomVarExtensionProps.name
-let extensionTagName = CustomVarExtensionProps.tagName
 
 let extensionTagAttributeName = CustomVarExtensionProps.tagAttributeName
 // export let extensionTagAttributeName = VariableManipulatorUtils.VAR_UPDATE_TYPE.name
@@ -202,17 +208,14 @@ export const CustomVarExtension = Node.create({
   isolating: true, // prevent content merging around the node
 
   addAttributes() {
-    return {
-      [extensionTagAttributeName]: { default: '' },
-      [extensionTagAttributeValue]: { default: '' }
-    }
+    return variableAttributes
   },
   addOptions() {
     return defaultOptions
   },
 
   parseHTML() {
-    return [{ tag: extensionTagName }]
+    return variableParseRules
   },
 
   /*  renderHTML({ node, HTMLAttributes }) {
@@ -223,14 +226,7 @@ export const CustomVarExtension = Node.create({
      }, */
 
   renderHTML({ node, HTMLAttributes }) {
-    return [
-      'span',
-      mergeAttributes(HTMLAttributes, {
-        class: extensionTagAttributeClass,
-        [extensionTagAttributeDataVariable]: node.attrs[extensionTagAttributeName]
-      }),
-      `{${node.attrs[extensionTagAttributeName]}}` // text content of the span
-    ]
+    return renderVariable(node.attrs, HTMLAttributes)
   },
 
   renderText({ node }) {
@@ -250,17 +246,18 @@ export const CustomVarExtension = Node.create({
   // ── CUSTOM EXPORT HOOK ──────────────────────────────────────────────────
   // This is a custom property outside of Tiptap's native core keys,
   // accessible via the editor's extension manager.
-  toStaticHTML(element: HTMLElement) {
+  toStaticHTML(element: HTMLElement, options?: { editorId?: string | null }) {
     const varName = element.getAttribute(CustomVarExtensionProps.tagAttributeDataVariable) || ''
 
-    // Fetch the current evaluation value safely out of your data registry
-    const varValue = getVariable(varName, null) || '#REF!'
+    // The value in the language of the document being exported: a translation's
+    // editor is not the active document's.
+    const varValue = staticVariableText(varName, options?.editorId ?? null)
 
     const staticSpan = document.createElement('span')
     staticSpan.className = 'ddoc-print-variable-value'
     // staticSpan.style.fontWeight = '600';
     // staticSpan.style.color = '#111827';
-    staticSpan.textContent = String(varValue)
+    staticSpan.textContent = varValue
 
     element.replaceWith(staticSpan)
   },
@@ -280,6 +277,7 @@ export const CustomVarExtension = Node.create({
         rawValue: {},
         value: '',
         type: '',
+        language: '',
         __maxPageHeight: 0,
         __maxPageWidth: 0
       })
@@ -325,6 +323,7 @@ export const CustomVarExtension = Node.create({
           name: nextName,
           value: val,
           rawValue: getVariable(nextName, this.options.editorId, false) ?? val,
+          language: getEditorLanguage(this.options.editorId),
           type: isInvalid
             ? Utils.getVariableType(null)
             : getVariableType(nextName, this.options.editorId),
@@ -362,6 +361,7 @@ export const CustomVarExtension = Node.create({
               name: nextName,
               value: nextValue,
               rawValue: nextRaw,
+              language: getEditorLanguage(this.options.editorId),
               type: nextType,
               __maxPageHeight: this.options.maxPageHeight,
               __maxPageWidth: this.options.maxPageWidth
@@ -568,30 +568,14 @@ export const CustomVarExtension = Node.create({
         },
 
       addVariableAt:
-        (name = null, value = null, range = 0) =>
-        ({ state, dispatch, editor }) => {
-          // 1. Check if name or value is provided
-          const hasData = name !== null && value !== null
-
-          if (!hasData) {
-            // 2. If no name/value provided, insert the '@' character
-            return (
-              editor
-                .chain()
-                .insertContentAt(range, CustomVarExtensionProps.suggestion.char)
-                // .insertContentAt(range, '@')
-                .run()
-            )
+        (name = null, value = null, range = null) =>
+        ({ commands, state }) => {
+          const at = range ?? state.selection.to
+          // Without a variable, the list of variables opens.
+          if (name === null || value === null) {
+            return commands.insertContentAt(at, CustomVarExtensionProps.suggestion.char)
           }
-
-          // 3. Otherwise, insert the Variable Node as planned
-          return editor
-            .chain()
-            .insertContentAt(range, {
-              type: this.name,
-              attrs: { name, value }
-            })
-            .run()
+          return commands.insertContentAt(at, { type: this.name, attrs: { name, value } })
         },
       addOrReplaceVariableAt:
         (
@@ -783,6 +767,10 @@ export const CustomVarExtension = Node.create({
         lastIndex = match.index + match[0].length
       }
 
+      // No variable here: replacing the text with itself would drop the selection
+      // and add an empty undo step.
+      if (lastIndex === 0) return
+
       // push remaining text after last match
       if (lastIndex < text.length) {
         content.push(editor.state.schema.text(text.slice(lastIndex), marks))
@@ -907,7 +895,11 @@ export const CustomVarExtension = Node.create({
       pluginKey: suggestionPluginKey, // unique plugin key
 
       items: ({ query }) => {
-        return buildVarDropdownItems(listVariables([], this.options.editorId), query)
+        return buildVarDropdownItems(
+          listVariables([], this.options.editorId),
+          query,
+          getEditorLanguage(this.options.editorId)
+        )
       },
       /* shouldShow: ({ query, transaction }) => {
                 if (!query || query.length === 0) return false

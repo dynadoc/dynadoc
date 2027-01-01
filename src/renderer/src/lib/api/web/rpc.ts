@@ -30,7 +30,9 @@ const FS_MUTATING_CHANNELS = new Set([
   'move-file',
   'sync-assets',
   'ddocify',
-  'unddocify'
+  'unddocify',
+  'sync:commit',
+  'sync:rollback'
 ])
 
 export function notifyFsMutated() {
@@ -232,7 +234,8 @@ export async function invokeWithToken<T = any>(
   return result.data as T
 }
 
-export async function convertDocumentMultipart<T = any>(payload: {
+/** `files` holds the converted files, base64, when the server can answer them. */
+export async function convertDocumentMultipart<T = any, F = unknown>(payload: {
   file: Blob
   fileName: string
   kind:
@@ -243,9 +246,10 @@ export async function convertDocumentMultipart<T = any>(payload: {
     | 'odp'
     | string
   outputPath?: string
-}): Promise<T> {
+}): Promise<{ data: T; files?: F[] }> {
   const token = getAccessToken()
   const form = new FormData()
+  form.append('respondWith', 'files')
   form.append('file', payload.file, payload.fileName || 'document')
   form.append('kind', payload.kind)
   if (payload.outputPath) form.append('outputPath', payload.outputPath)
@@ -268,7 +272,7 @@ export async function convertDocumentMultipart<T = any>(payload: {
     throw new Error(result?.error || 'Document conversion failed')
   }
   notifyFsMutated()
-  return result.data as T
+  return { data: result.data, files: result.files }
 }
 // Add a simple interface for the options
 interface InvokeOptions {

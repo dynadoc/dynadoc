@@ -32,19 +32,82 @@
     aria-label={$_('Edit / Styles')}
     onclick={toggleStylesPanel}
   >
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l3.5-1 9-9-2.5-2.5-9 9z"/><path d="M14 6l2.5 2.5"/></svg>
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M5 19l3.5-1 9-9-2.5-2.5-9 9z" /><path d="M14 6l2.5 2.5" />
+    </svg>
   </button>
   <button class="rail-btn" title={$_('Select')} aria-label={$_('Select')}>
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M5 4l13 6-5.5 1.8L11 17z"/></svg>
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    >
+      <path d="M5 4l13 6-5.5 1.8L11 17z" />
+    </svg>
   </button>
   <button class="rail-btn" title={$_('Lock')} aria-label={$_('Lock')}>
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V8a4 4 0 0 1 8 0v2"/></svg>
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linejoin="round"
+    >
+      <rect x="5" y="10" width="14" height="10" rx="2" /><path d="M8 10V8a4 4 0 0 1 8 0v2" />
+    </svg>
   </button>
   <button class="rail-btn" title={$_('History')} aria-label={$_('History')}>
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M12 8v4l3 2"/></svg>
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4" /><path d="M12 8v4l3 2" />
+    </svg>
   </button>
   <button class="rail-btn" title={$_('Apps')} aria-label={$_('Apps')}>
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6" height="6" rx="1.3"/><rect x="14" y="4" width="6" height="6" rx="1.3"/><rect x="4" y="14" width="6" height="6" rx="1.3"/><rect x="14" y="14" width="6" height="6" rx="1.3"/></svg>
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+    >
+      <rect x="4" y="4" width="6" height="6" rx="1.3" /><rect
+        x="14"
+        y="4"
+        width="6"
+        height="6"
+        rx="1.3"
+      /><rect x="4" y="14" width="6" height="6" rx="1.3" /><rect
+        x="14"
+        y="14"
+        width="6"
+        height="6"
+        rx="1.3"
+      />
+    </svg>
   </button>
 </div>
 
@@ -78,6 +141,6 @@
   }
   .rail-btn.active {
     background: var(--accent);
-    color: #fff;
+    color: var(--accent-on);
   }
 </style>

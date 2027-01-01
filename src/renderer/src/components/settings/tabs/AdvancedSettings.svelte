@@ -38,7 +38,7 @@
   <SettingRow title={$_('Logging level')} description={$_('Verbose logs for debugging.')}>
     <SelectField
       value={$_('Normal')}
-      options={[ $_('Silent'), $_('Normal'), $_('Verbose'), $_('Trace') ]}
+      options={[$_('Silent'), $_('Normal'), $_('Verbose'), $_('Trace')]}
     />
   </SettingRow>
 </section>
@@ -68,7 +68,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

@@ -12,6 +12,7 @@ import {
 import { resolveApiBaseUrl } from '../shared/baseUrl'
 import { CALLBACK_NONCE_PARAM, issueCallbackNonce } from '../web/authCallbackNonce'
 import { webNode } from '../web/node'
+import { convertIntoFolder, convertOfficeOnServer, convertToDownload } from '../web/convert'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../utils/common.utils'
 import { storeUploadedFile } from '../../../utils/uploadCache'
 import Utils from '../../../utils/Utils'
@@ -434,52 +435,21 @@ const api: AppPlatformAPI & Record<string, any> = {
 
   convertHtmlToDocx: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'html', outputPath })
+    return convertToDownload({ file: blob, fileName, kind: 'html', outputPath })
   },
   convertDocxToHtml: async (inputPath: string, outputPath: string) => {
     const { blob, fileName } = await blobFromVirtualPath(
       inputPath,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     )
-    return convertDocumentMultipart<string>({
+    return convertIntoFolder({
       file: blob,
       fileName,
       kind: Utils.OFFICE_EXTENSIONS_FORMAT.word,
       outputPath
     })
   },
-  convertHtmlToOdt: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({
-      file: blob,
-      fileName,
-      kind: 'html-to-odt',
-      outputPath
-    })
-  },
-  convertOdtToHtml: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(
-      inputPath,
-      'application/vnd.oasis.opendocument.text'
-    )
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'odt', outputPath })
-  },
-  convertHtmlToOdp: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(inputPath, 'text/html')
-    return convertDocumentMultipart<string>({
-      file: blob,
-      fileName,
-      kind: 'html-to-odp',
-      outputPath
-    })
-  },
-  convertOdpToHtml: async (inputPath: string, outputPath: string) => {
-    const { blob, fileName } = await blobFromVirtualPath(
-      inputPath,
-      'application/vnd.oasis.opendocument.presentation'
-    )
-    return convertDocumentMultipart<string>({ file: blob, fileName, kind: 'odp', outputPath })
-  },
+  convertOffice: convertOfficeOnServer,
   // exportDdocToHtml: (cacheDir: string, outputPath: string) =>
   //   invoke('export-ddoc-to-html', cacheDir, outputPath),
   convertPptxToPresentation: async (inputPath: string, outputPath: string) => {
@@ -487,12 +457,13 @@ const api: AppPlatformAPI & Record<string, any> = {
       inputPath,
       'application/vnd.openxmlformats-officedocument.presentationml.presentation'
     )
-    return convertDocumentMultipart<string>({
+    const { data } = await convertDocumentMultipart<string>({
       file: blob,
       fileName,
       kind: Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint,
       outputPath
     })
+    return data
   },
   latexCompile: (inputPath: string) => invoke('latex:compile', { asResponse: false }, inputPath),
   latexSaveTempTex: (content: string) =>
@@ -1268,14 +1239,17 @@ export const WebDriver = {
         syncDocFolderWeb(payload?.cachePath || payload?.cacheRoot || ''),
       commit: async (payload: any) =>
         syncDocFolderWeb(payload?.cachePath || payload?.cacheRoot || ''),
-      // The rest stay honest. `stop` has no watcher to stop, and history,
-      // rollback and rename are drive-side versioning operations that this
-      // upload path does not implement — answering `ok:false` is correct for
-      // them, where it was a silent lie for the two above.
+      // The history of each file, which the server keeps. `commit` cannot do
+      // both: autosave calls it every few seconds, on protected documents too.
+      record: (payload: { cachePath: string }) =>
+        invoke('sync:commit', { asResponse: false }, payload),
+      history: (payload: { uuid: string }) =>
+        invoke('sync:history', { asResponse: false }, payload),
+      rollback: (payload: { uuid: string; path: string; timestamp: string }) =>
+        invoke('sync:rollback', { asResponse: false }, payload),
+      // The rest keep a local copy up to date: there is none here.
       stop: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
       open: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
-      history: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
-      rollback: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' }),
       rename: async (_payload: any) => ({ ok: false, message: 'Sync is not supported on web.' })
     },
     auth: {
@@ -1374,11 +1348,13 @@ export const WebDriver = {
       throw new Error('Terminal is not available on web.')
     },
     sendInput: (_payload: any) => {},
+    resize: (_payload: any) => {},
+    drawn: (_payload: any) => {},
+    running: async (_id: number) => null,
     onOutput: (_callback: (msg: any) => void) => () => {},
     onClosed: (_callback: (msg: any) => void) => () => {},
-    kill: (_id: string) => {}
+    kill: (_id: number) => {}
   },
-  presentationAPI: createPresentationApi(),
   meetingAPI: createMeetingApi(),
   // node: webNode,
   process: { platform: 'web' }
@@ -1435,150 +1411,6 @@ function withAuthContext(payload?: any) {
     if (!base.client) base.client = 'web'
   }
   return base
-}
-
-function createPresentationApi() {
-  const local = new EventTarget()
-  const channel = new BroadcastChannel('dynadoc:presentation')
-  const lastPayloadKey = 'dynadoc:presentation:lastPayload'
-  const popupBlockedKey = 'dynadoc:presentation:popupBlocked'
-  let lastPayload: any = null
-  let presentationWindow: Window | null = null
-
-  const isPresentationRoute = () =>
-    window.location.pathname === '/presentation' || window.location.hash === '#/presentation'
-
-  const persistPayload = (payload: any | null) => {
-    if (!payload) {
-      localStorage.removeItem(lastPayloadKey)
-      return
-    }
-    try {
-      localStorage.setItem(lastPayloadKey, JSON.stringify(payload))
-    } catch {}
-  }
-
-  const readPayload = () => {
-    if (lastPayload) return lastPayload
-    try {
-      const raw = localStorage.getItem(lastPayloadKey)
-      if (!raw) return null
-      lastPayload = JSON.parse(raw)
-      return lastPayload
-    } catch {
-      return null
-    }
-  }
-
-  const openPresentationWindow = () => {
-    if (presentationWindow && !presentationWindow.closed) {
-      presentationWindow.focus()
-      return
-    }
-    const url = `${window.location.origin}${window.location.pathname}#/presentation`
-    presentationWindow = window.open(
-      url,
-      'dynadoc-presentation',
-      'popup,width=1280,height=720,menubar=no,toolbar=no,location=no,status=no,noopener,noreferrer'
-    )
-    if (!presentationWindow) {
-      // Popup blocked: try a new tab, but keep current view
-      presentationWindow = window.open(url, '_blank', 'noopener,noreferrer')
-      if (!presentationWindow) {
-        try {
-          sessionStorage.setItem(popupBlockedKey, '1')
-        } catch {}
-        return
-      }
-      return
-    }
-    presentationWindow.focus()
-  }
-
-  channel.addEventListener('message', (event) => {
-    const { type, payload } = event.data || {}
-    if (!type) return
-    if (type === 'presentation:start') {
-      lastPayload = payload
-      persistPayload(payload)
-      local.dispatchEvent(new CustomEvent('presentation:data', { detail: payload }))
-      return
-    }
-    if (type === 'presentation:stop') {
-      lastPayload = null
-      persistPayload(null)
-      local.dispatchEvent(new CustomEvent('presentation:stop', { detail: payload }))
-      return
-    }
-    if (type === 'presentation:update') {
-      lastPayload = payload ?? lastPayload
-      persistPayload(lastPayload)
-    }
-    local.dispatchEvent(new CustomEvent(type, { detail: payload }))
-  })
-
-  return {
-    getInitialData: () => {
-      return Promise.resolve(readPayload())
-    },
-    sendData: (ipcKey: string, payload: any) => {
-      if (ipcKey === 'presentation:start') {
-        lastPayload = payload
-        persistPayload(payload)
-        openPresentationWindow()
-        channel.postMessage({ type: ipcKey, payload })
-        local.dispatchEvent(new CustomEvent('presentation:data', { detail: payload }))
-        return
-      }
-      if (ipcKey === 'presentation:stop') {
-        lastPayload = null
-        persistPayload(null)
-        channel.postMessage({ type: ipcKey, payload })
-        local.dispatchEvent(new CustomEvent('presentation:stop', { detail: payload }))
-        return
-      }
-      if (ipcKey === 'presentation:update') {
-        lastPayload = payload ?? lastPayload
-        persistPayload(lastPayload)
-        channel.postMessage({ type: ipcKey, payload: lastPayload })
-      }
-      local.dispatchEvent(new CustomEvent(ipcKey, { detail: payload }))
-    },
-    onData: (cb: (payload: any) => void) => {
-      const handler = (event: Event) => cb((event as CustomEvent).detail)
-      local.addEventListener('presentation:data', handler as EventListener)
-      const cached = readPayload()
-      if (cached) cb(cached)
-    },
-    onUpdate: (cb: (payload: any) => void) => {
-      const handler = (event: Event) => cb((event as CustomEvent).detail)
-      local.addEventListener('presentation:update', handler as EventListener)
-      const cached = readPayload()
-      if (cached) cb(cached)
-    },
-    navigate: (index: number) => {
-      if (!readPayload()) return
-      const max = Math.max(0, (lastPayload.pageCount || 1) - 1)
-      const nextIndex = Math.max(0, Math.min(index, max))
-      lastPayload = { ...lastPayload, currentIndex: nextIndex }
-      persistPayload(lastPayload)
-      channel.postMessage({ type: 'presentation:update', payload: lastPayload })
-      local.dispatchEvent(new CustomEvent('presentation:update', { detail: lastPayload }))
-    },
-    focusOnPresentationWindow: () => {
-      if (presentationWindow && !presentationWindow.closed) {
-        presentationWindow.focus()
-        return
-      }
-      if (!isPresentationRoute()) openPresentationWindow()
-    },
-    stop: (_scope: 'presenter' | 'all' = 'presenter') => {
-      lastPayload = null
-      persistPayload(null)
-      channel.postMessage({ type: 'presentation:stop' })
-      local.dispatchEvent(new CustomEvent('presentation:stop'))
-    }
-  }
 }
 
 function createMeetingApi() {

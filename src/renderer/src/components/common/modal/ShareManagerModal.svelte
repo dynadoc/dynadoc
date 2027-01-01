@@ -38,39 +38,40 @@
   let search = $state('')
   let expandedShareId = $state<string | null>(null)
   let auditLogs = $state<Record<string, any[]>>({})
-  let authAttempted = $state(false)
+  // Plain on purpose: as $state, the effect below read and wrote it and never settled.
+  let authAttempted = false
 
   const canShare = $derived($authStore?.authenticated)
   const accountOrg = $derived($modal.accountOrg || '')
   function withAccount(payload: Record<string, any> = {}) {
     return accountOrg ? { ...payload, accountOrg } : payload
   }
-  const filteredShares  = $derived.by(() => {
+  const filteredShares = $derived.by(() => {
     if (!search) return shares
     const q = search.toLowerCase()
     return shares.filter((share) =>
       [share.name, share.docUuid, share.path, share.link].some((val) =>
-        String(val || '').toLowerCase().includes(q)
+        String(val || '')
+          .toLowerCase()
+          .includes(q)
       )
     )
   })
 
   $effect(() => {
-    if (!$modal.open) return
-    initializeAuthStore()
-    authAttempted = false
-    if (!canShare) {
-      if (authAttempted) return
-      authAttempted = true
-      ;(async () => {
-        const authed = await EditorCommonUtils.ensureAuthenticated()
-        if (authed) {
-          await loadShares()
-        }
-      })()
+    if (!$modal.open) {
+      authAttempted = false
       return
     }
-    void loadShares()
+    if (canShare) {
+      void loadShares()
+      return
+    }
+    if (authAttempted) return
+    authAttempted = true
+    initializeAuthStore()
+    // Signing in flips `canShare`, which runs this effect again and loads the list.
+    void EditorCommonUtils.ensureAuthenticated()
   })
 
   async function loadShares() {
@@ -237,9 +238,11 @@
 </script>
 
 {#if $modal.open}
-  <div class="modal-shell fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
+  <div
+    class="modal-shell fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+  >
     <div
-      class="modal-card w-full max-w-[760px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[760px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <div class="flex items-start justify-between gap-4 mb-4">
         <div>
@@ -254,13 +257,15 @@
       </div>
 
       {#if !canShare}
-        <div class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4 mb-4">
+        <div
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4 mb-4"
+        >
           <p class="text-base-content/70 text-[12px] mb-3">
             {$_('Sign in to manage shares.')}
           </p>
           <button
             onclick={handleSignIn}
-            class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/80"
+            class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
           >
             {$_('Sign In')}
           </button>
@@ -271,11 +276,11 @@
         <input
           bind:value={search}
           placeholder={$_('Search shares...')}
-          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+          class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
         />
         <button
           onclick={loadShares}
-          class="px-3 py-2 text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-md text-base-content/70 hover:text-base-content"
+          class="px-3 py-2 text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-md text-base-content/70 hover:text-base-content"
         >
           <i class="ph-bold ph-arrows-clockwise"></i>
         </button>
@@ -292,7 +297,7 @@
           <div class="text-base-content/40 text-[11px]">{$_('No active shares yet.')}</div>
         {:else}
           {#each filteredShares as share (share.shareId)}
-            <div class="bg-black/20 border border-white/5 rounded-lg p-3 flex flex-col gap-2">
+            <div class="bg-black/20 border border-[var(--line)] rounded-lg p-3 flex flex-col gap-2">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <div class="text-base-content text-[12px] font-600">{share.name}</div>
@@ -305,11 +310,15 @@
               {#if share.analytics}
                 <div class="grid grid-cols-4 gap-2 text-[10px] text-base-content/50">
                   <div>
-                    <div class="text-base-content/70 font-600">{share.analytics.totalViews || 0}</div>
+                    <div class="text-base-content/70 font-600">
+                      {share.analytics.totalViews || 0}
+                    </div>
                     <div>{$_('Total views')}</div>
                   </div>
                   <div>
-                    <div class="text-base-content/70 font-600">{share.analytics.last7Days || 0}</div>
+                    <div class="text-base-content/70 font-600">
+                      {share.analytics.last7Days || 0}
+                    </div>
                     <div>{$_('Last 7 days')}</div>
                   </div>
                   <div>
@@ -323,12 +332,14 @@
                   <div>
                     <div class="text-base-content/70 font-600 truncate">
                       {share.analytics.lastEditor?.userName ||
-                      share.analytics.lastEditor?.userId ||
-                      $_('—')}
+                        share.analytics.lastEditor?.userId ||
+                        $_('—')}
                     </div>
                     <div>
                       {share.analytics.lastEdit?.OccurredAt
-                        ? $_('Last editor') + ' · ' + formatTime(share.analytics.lastEdit.OccurredAt)
+                        ? $_('Last editor') +
+                          ' · ' +
+                          formatTime(share.analytics.lastEdit.OccurredAt)
                         : $_('Last editor')}
                     </div>
                   </div>
@@ -336,27 +347,41 @@
               {/if}
               {#if share.editLocked}
                 <div class="text-[10px] text-amber-300">
-                  {$_('Edit locked')}{share.editLockUntil ? ` · ${formatTime(share.editLockUntil)}` : ''}
+                  {$_('Edit locked')}{share.editLockUntil
+                    ? ` · ${formatTime(share.editLockUntil)}`
+                    : ''}
                 </div>
               {/if}
               <div class="text-[10px] text-base-content/60 truncate">{share.link}</div>
               <div class="flex flex-wrap items-center gap-2">
-                <button onclick={() => handleCopy(share)} class="text-[11px] text-base-300">
+                <button
+                  onclick={() => handleCopy(share)}
+                  class="text-[11px] text-[var(--accent-text)]"
+                >
                   {$_('Copy Link')}
                 </button>
                 <button onclick={() => handleOpen(share)} class="text-[11px] text-base-content/70">
                   {$_('Open')}
                 </button>
-                <button onclick={() => handleRotate(share)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => handleRotate(share)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {$_('Rotate Link')}
                 </button>
-                <button onclick={() => handleEditLock(share)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => handleEditLock(share)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {share.editLocked ? $_('Unlock Edit') : $_('Lock Edit')}
                 </button>
                 <button onclick={() => handleEdit(share)} class="text-[11px] text-base-content/70">
                   {$_('Edit')}
                 </button>
-                <button onclick={() => toggleAudit(share.shareId)} class="text-[11px] text-base-content/70">
+                <button
+                  onclick={() => toggleAudit(share.shareId)}
+                  class="text-[11px] text-base-content/70"
+                >
                   {expandedShareId === share.shareId ? $_('Hide Activity') : $_('View Activity')}
                 </button>
                 <button onclick={() => handleRevoke(share)} class="text-[11px] text-red-300">
@@ -364,12 +389,16 @@
                 </button>
               </div>
               {#if expandedShareId === share.shareId}
-                <div class="mt-2 border-t border-white/5 pt-2 space-y-1 text-[10px] text-base-content/60">
+                <div
+                  class="mt-2 border-t border-[var(--line)] pt-2 space-y-1 text-[10px] text-base-content/60"
+                >
                   {#if auditLogs[share.shareId]?.length}
                     {#each auditLogs[share.shareId] as log}
                       <div class="flex items-center justify-between gap-2">
                         <span class="text-base-content/70 uppercase">{log.Action}</span>
-                        <span class="truncate">{log.ActorType}{log.ActorID ? `:${log.ActorID}` : ''}</span>
+                        <span class="truncate">
+                          {log.ActorType}{log.ActorID ? `:${log.ActorID}` : ''}
+                        </span>
                         <span>{formatTime(log.OccurredAt)}</span>
                       </div>
                     {/each}

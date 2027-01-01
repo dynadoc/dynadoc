@@ -22,7 +22,7 @@
   <SettingRow title={$_('Conflict strategy')} description={$_('How to resolve edit conflicts.')}>
     <SelectField
       value={$_('Merge automatically')}
-      options={[ $_('Merge automatically'), $_('Ask me'), $_('Keep mine') ]}
+      options={[$_('Merge automatically'), $_('Ask me'), $_('Keep mine')]}
     />
   </SettingRow>
 </section>
@@ -43,7 +43,10 @@
 <section>
   <h3>{$_('Team Defaults')}</h3>
   <SettingRow title={$_('Default access')} description={$_('Permission for new collaborators.')}>
-    <SelectField value={$_('Can comment')} options={[ $_('Can comment'), $_('Can edit'), $_('Owner only') ]} />
+    <SelectField
+      value={$_('Can comment')}
+      options={[$_('Can comment'), $_('Can edit'), $_('Owner only')]}
+    />
   </SettingRow>
   <SettingRow
     title={$_('Auto-share insights')}
@@ -62,7 +65,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

@@ -1,6 +1,8 @@
 <script lang="ts">
   const _ = (key: string) => key
 
+  import RibbonGroup from '../../RibbonGroup.svelte'
+  import RibbonScroller from '../../RibbonScroller.svelte'
   import { createExcelItemSafe } from '../utils/excelRibbonUtils'
 
   let { compact = false } = $props()
@@ -11,7 +13,7 @@
     props: Record<string, any>
   }
 
-  type RibbonGroup = {
+  type ToolGroup = {
     id: string
     label: string
     items: RibbonItem[]
@@ -27,7 +29,7 @@
     }
   }
 
-  const groups: RibbonGroup[] = [
+  const groups: ToolGroup[] = [
     {
       id: 'pivot',
       label: _('PivotTable'),
@@ -46,7 +48,9 @@
     {
       id: 'duplicates',
       label: _('Duplicates'),
-      items: [makeExcelItem('HighlightDuplicates'), makeExcelItem('ManageDuplicates')].filter(Boolean)
+      items: [makeExcelItem('HighlightDuplicates'), makeExcelItem('ManageDuplicates')].filter(
+        Boolean
+      )
     },
     {
       id: 'data-tools',
@@ -97,73 +101,8 @@
   ].filter((group) => group.items.length)
 </script>
 
-<div class="editor-data">
-  <div class="editor-ribbon">
-    {#each groups as group, idx}
-      <div class="editor-group">
-        <div class="editor-group-body">
-          {#each group.items as item}
-            <div class="editor-item">
-              <svelte:component this={item.component} {...item.props} {compact} />
-            </div>
-          {/each}
-        </div>
-        <div class="editor-group-label">{group.label}</div>
-      </div>
-      {#if idx < groups.length - 1}
-        <div class="editor-separator"></div>
-      {/if}
-    {/each}
-  </div>
-</div>
-
-<style>
-  .editor-data {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 120px;
-  }
-
-  .editor-group-body {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-group-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
-    text-align: center;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: rgba(255, 255, 255, 0.08);
-  }
-</style>
+<RibbonScroller>
+  {#each groups as group (group.id)}
+    <RibbonGroup label={group.label} items={group.items} {compact} />
+  {/each}
+</RibbonScroller>

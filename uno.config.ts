@@ -18,8 +18,9 @@
  */
 // uno.config.ts
 // https://unocss.dev/integrations/svelte-scoped#configuration
-import { defineConfig, presetIcons, presetUno, transformerDirectives, transformerVariantGroup } from 'unocss'
-import { presetDaisy } from 'unocss-preset-daisy'
+import { defineConfig, presetUno, transformerDirectives, transformerVariantGroup } from 'unocss'
+// Loading this took a second of each dev launch while `presetDaisy` is off below.
+// import { presetDaisy } from 'unocss-preset-daisy'
 // import phIcons from '@iconify-json/ph/icons.json'
 
 // import phIconsJson from '@iconify-json/ph/icons.json'
@@ -29,8 +30,27 @@ import { presetDaisy } from 'unocss-preset-daisy'
 // console.log(Object.keys(phIcons.icons)) // verify keys like 'copy', 'text-align-justify'
 
 export default defineConfig({
+  // Which files are read for classes is set in the Vite configs, with
+  // `unoContent` from tools/uno-class-scan.mjs. It cannot be set here: this file
+  // is also part of the app (pdfExport.service.ts), and whatever `content` it has
+  // replaces the one from the Vite configs.
+
+  // Most candidates found in the sources are script, not classes, and each one
+  // is tried against every rule. Skipping what cannot be a class cuts that pass
+  // from about 2.8 s to 0.7 s for the same stylesheet.
+  blocklist: [
+    /^[^[]*[;{}=,'"`<>?|\\+]/, // code punctuation outside an arbitrary value
+    /^[\w.]*[a-z][A-Z]/, // camelCase identifiers
+    /^(?!\d+xl:)[A-Z_\d.]/, // constants, numbers
+    /^\w+(\.[A-Za-z_]\w*)+/, // property access
+    /^[\w.!]+\(/, // function calls
+    // No background blur anywhere in the app. The browser keeps a copy of all that
+    // is behind the element in graphics memory and blurs it again on each change:
+    // about 100 MB for one overlay. Use a more solid background instead.
+    /(^|[:!])backdrop-blur/
+  ],
   presets: [
-    presetUno(), // ⭐ enables dark: variants and utility classes
+    presetUno() // ⭐ enables dark: variants and utility classes
     /* presetDaisy({
       themes: [
         {
@@ -44,7 +64,7 @@ export default defineConfig({
     }), */
   ],
   transformers: [
-    transformerVariantGroup(), // <-- Add this line
+    transformerVariantGroup() // <-- Add this line
   ],
   // dark: 'class', // ⭐ Enable class-based dark mode (like Tailwind)
   // ...UnoCSS options
@@ -98,7 +118,8 @@ export default defineConfig({
        and the root containers carry `font-sans` — which silently overrode
        --brand-font-sans on almost every element. */
     fontFamily: {
-      sans: 'var(--brand-font-sans)'
+      sans: 'var(--brand-font-sans)',
+      mono: 'var(--brand-font-mono)'
     },
     colors: {
       dark: {
@@ -137,28 +158,31 @@ export default defineConfig({
     // Match classes like w-80px, w-100px etc. Support also syntax like w-2 -> default behavior
     // [/^w-([.\d]+)$/, ([_, num]) => ({ width: `${num}px` })],
 
-    [/^w-([\d.]+)(px)?$/, ([_, num, unit]) => {
-      const val = parseFloat(num)
-      return unit === 'px'
-        ? { width: `${val}px` }
-        : { width: `${val / 4}rem` }
-    }],
+    [
+      /^w-([\d.]+)(px)?$/,
+      ([_, num, unit]) => {
+        const val = parseFloat(num)
+        return unit === 'px' ? { width: `${val}px` } : { width: `${val / 4}rem` }
+      }
+    ],
 
     // Max-Width Rule: Handles max-w-80px and max-w-2
-    [/^max-w-([\d.]+)(px)?$/, ([_, num, unit]) => {
-      const val = parseFloat(num)
-      return unit === 'px'
-        ? { 'max-width': `${val}px` }
-        : { 'max-width': `${val / 4}rem` }
-    }],
+    [
+      /^max-w-([\d.]+)(px)?$/,
+      ([_, num, unit]) => {
+        const val = parseFloat(num)
+        return unit === 'px' ? { 'max-width': `${val}px` } : { 'max-width': `${val / 4}rem` }
+      }
+    ],
 
     // Min-Width Rule: Handles min-w-80px and min-w-2
-    [/^min-w-([\d.]+)(px)?$/, ([_, num, unit]) => {
-      const val = parseFloat(num)
-      return unit === 'px'
-        ? { 'min-width': `${val}px` }
-        : { 'min-width': `${val / 4}rem` }
-    }],
+    [
+      /^min-w-([\d.]+)(px)?$/,
+      ([_, num, unit]) => {
+        const val = parseFloat(num)
+        return unit === 'px' ? { 'min-width': `${val}px` } : { 'min-width': `${val / 4}rem` }
+      }
+    ]
 
     // Match classes like max-w-80px, max-w-100px, etc.
     // [/^max-w-([.\d]+)$/, ([_, num]) => ({ 'max-width': `${num}px` })],
@@ -183,7 +207,5 @@ export default defineConfig({
   /* transformers: [
     transformerDirectives() // allows @apply u-* in component CSS
   ] */
-  transformers: [
-    transformerDirectives()
-  ]
+  transformers: [transformerDirectives()]
 })

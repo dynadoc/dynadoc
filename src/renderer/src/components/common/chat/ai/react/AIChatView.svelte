@@ -1277,7 +1277,7 @@
 <DetachedPanel title={$_('AI Chat')}>
   {#snippet children(isModal)}
     <div
-      class="ai-chat-pane h-full w-full bg-base-100 text-[#d1d1d1] font-sans overflow-hidden flex flex-col border-l border-white/5 shadow-2xl relative"
+      class="ai-chat-pane h-full w-full bg-base-100 text-[var(--text)] font-sans overflow-hidden flex flex-col border-l border-[var(--line)] shadow-2xl relative"
     >
       <div class="flex items-center justify-between px-3 h-11 bg-base-100 border-b border-black/20">
         <div class="flex items-center gap-1">
@@ -1302,10 +1302,10 @@
             </span>
             <i class="ph-bold ph-caret-down text-[10px] opacity-30"></i>
           </button>
-          <span class="ml-3 text-[10px] text-base-content/35 uppercase tracking-[0.12em]">
+          <span class="ml-3 text-[10px] text-[var(--muted)] uppercase tracking-[0.12em]">
             {datasetLabel}
           </span>
-          <span class="ml-2 text-[9px] uppercase tracking-[0.12em] text-base-content/30">
+          <span class="ml-2 text-[9px] uppercase tracking-[0.12em] text-base-content/55">
             {serverSyncing ? $_('Syncing...') : serverSyncError ? $_('Offline') : $_('Synced')}
           </span>
         </div>
@@ -1340,10 +1340,10 @@
 
       {#if exportMenuOpen}
         <div
-          class="absolute right-4 top-13 w-56 bg-[#1b1b1b] border border-white/10 rounded-lg shadow-xl z-20"
+          class="absolute right-4 top-13 w-56 bg-base-100 border border-[var(--line)] rounded-lg shadow-xl z-20"
         >
           <div
-            class="px-3 py-2 border-b border-white/10 text-[10px] uppercase tracking-[0.14em] text-base-content/50"
+            class="px-3 py-2 border-b border-[var(--line)] text-[10px] uppercase tracking-[0.14em] text-base-content/50"
           >
             {$_('Export Chat')}
           </div>
@@ -1366,22 +1366,22 @@
 
       {#if datasetMenuOpen}
         <div
-          class="absolute right-4 top-13 w-72 bg-[#1b1b1b] border border-white/10 rounded-lg shadow-xl z-20"
+          class="absolute right-4 top-13 w-72 bg-base-100 border border-[var(--line)] rounded-lg shadow-xl z-20"
         >
           <div
-            class="px-3 py-2 border-b border-white/10 text-[10px] uppercase tracking-[0.14em] text-base-content/50"
+            class="px-3 py-2 border-b border-[var(--line)] text-[10px] uppercase tracking-[0.14em] text-base-content/50"
           >
             {$_('Workspace Dataset')}
           </div>
           <div class="p-3 space-y-2">
             <div class="flex items-center gap-2">
               <input
-                class="flex-1 bg-transparent border border-white/10 rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
+                class="flex-1 bg-transparent border border-[var(--line)] rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
                 placeholder={$_('Search datasets')}
                 bind:value={datasetSearch}
               />
               <select
-                class="bg-transparent border border-white/10 rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
+                class="bg-transparent border border-[var(--line)] rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
                 bind:value={datasetScope}
                 onchange={() => {
                   datasetPage = 1
@@ -1395,8 +1395,9 @@
             </div>
             <div class="flex items-center justify-between">
               <span class="text-[11px] text-base-content/60">{$_('Selected')}</span>
-              <span class="text-[11px] text-base-content">{datasetIdOverride || $_('Default')}</span
-              >
+              <span class="text-[11px] text-base-content">
+                {datasetIdOverride || $_('Default')}
+              </span>
             </div>
             <button
               class="w-full px-2 py-1 rounded-md text-[11px] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"
@@ -1465,7 +1466,7 @@
 
       <div class="flex flex-1 min-h-0">
         {#if sidebarOpen}
-          <aside class="w-56 border-r border-white/5 bg-base-200 flex flex-col">
+          <aside class="w-56 border-r border-[var(--line)] bg-base-200 flex flex-col">
             <div class="p-3">
               <button
                 class="w-full flex items-center justify-between px-3 py-2 rd-[6px] bg-primary/15 text-primary hover:bg-primary/25 text-[11px] font-800 uppercase tracking-[0.12em] transition"
@@ -1475,7 +1476,7 @@
                 <i class="ph-bold ph-plus text-[14px]"></i>
               </button>
               <input
-                class="mt-3 w-full bg-transparent border border-white/10 rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
+                class="mt-3 w-full bg-transparent border border-[var(--line)] rounded-md px-2 py-1 text-[11px] text-base-content/70 focus:outline-none focus:border-primary/40"
                 placeholder={$_('Search chats')}
                 bind:value={sessionFilter}
               />
@@ -1493,13 +1494,13 @@
                 >
                   <div class="min-w-0">
                     <p class="text-[11px] font-700 truncate">{session.title}</p>
-                    <p class="text-[9px] text-base-content/35 truncate">
+                    <p class="text-[9px] text-[var(--muted)] truncate">
                       {new Date(session.updatedAt).toLocaleString()}
                     </p>
                   </div>
                   <div class="flex items-center gap-1">
                     <button
-                      class="p-1 text-base-content/30 hover:text-base-content"
+                      class="p-1 text-base-content/55 hover:text-base-content"
                       onclick={(e) => {
                         e.stopPropagation()
                         renameSession(session)
@@ -1508,7 +1509,7 @@
                       <i class="ph-bold ph-pencil-simple text-[12px]"></i>
                     </button>
                     <button
-                      class="p-1 text-base-content/30 hover:text-rose-300"
+                      class="p-1 text-base-content/55 hover:text-rose-300"
                       onclick={(e) => {
                         e.stopPropagation()
                         removeSession(session)
@@ -1521,7 +1522,7 @@
               {/each}
             </div>
 
-            <div class="px-3 py-2 text-[9px] text-base-content/35 uppercase tracking-[0.12em]">
+            <div class="px-3 py-2 text-[9px] text-[var(--muted)] uppercase tracking-[0.12em]">
               Workspace: {activeWorkspace}
             </div>
           </aside>
@@ -1534,14 +1535,14 @@
 
       {#if uploadStatus}
         <div
-          class="absolute bottom-4 right-4 bg-black/70 text-base-content text-[10px] px-3 py-2 rounded-md border border-white/10"
+          class="absolute bottom-4 right-4 bg-black/70 text-base-content text-[10px] px-3 py-2 rounded-md border border-[var(--line)]"
         >
           {uploadStatus}
         </div>
       {/if}
       {#if uploadProgress.length}
         <div
-          class="absolute top-13 right-4 w-72 bg-black/70 text-base-content text-[10px] px-3 py-2 rounded-md border border-white/10 space-y-1"
+          class="absolute top-13 right-4 w-72 bg-black/70 text-base-content text-[10px] px-3 py-2 rounded-md border border-[var(--line)] space-y-1"
         >
           {#each uploadProgress as item}
             <div class="flex items-center justify-between">

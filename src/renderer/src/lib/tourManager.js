@@ -138,7 +138,11 @@ function addSvelteStep(tour, StepComponent, options, componentProps = {}) {
   })
 }
 
+// One tour at a time. The last step of the home tour points at the button that
+// creates a document, and doing so starts the editor tour: both used to stay
+// open, one popover over the other.
 function createTour() {
+  Shepherd.activeTour?.cancel()
   return new Shepherd.Tour(DEFAULT_TOUR_OPTIONS)
 }
 
@@ -158,20 +162,9 @@ export function startHomeTour() {
     { __title: 'dynadoc - Privacy First, Performance Oriented' }
   )
 
-  addSvelteStep(
-    tour,
-    HomeThemeStep,
-    {
-      id: 'home-theme',
-      attachTo: { element: '.theme-switcher', on: 'bottom' },
-      buttons: [
-        { text: 'Skip tour', classes: 'shepherd-button-skip', action: () => tour.cancel() },
-        { text: 'Back', classes: 'shepherd-button-secondary', action: () => tour.back() },
-        { text: 'Next', action: () => tour.next() }
-      ]
-    },
-    { __title: 'Theme' }
-  )
+  // A phone has the theme in its account sheet.
+  const hasThemeSwitcher = document.querySelector('.theme-switcher')?.getClientRects().length
+  if (hasThemeSwitcher) addThemeStep(tour)
 
   addSvelteStep(
     tour,
@@ -189,6 +182,23 @@ export function startHomeTour() {
 
   tour.start()
   return tour
+}
+
+function addThemeStep(tour) {
+  addSvelteStep(
+    tour,
+    HomeThemeStep,
+    {
+      id: 'home-theme',
+      attachTo: { element: '.theme-switcher', on: 'bottom' },
+      buttons: [
+        { text: 'Skip tour', classes: 'shepherd-button-skip', action: () => tour.cancel() },
+        { text: 'Back', classes: 'shepherd-button-secondary', action: () => tour.back() },
+        { text: 'Next', action: () => tour.next() }
+      ]
+    },
+    { __title: 'Theme' }
+  )
 }
 
 export function startEditorTour() {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewport } from './stores/viewport.store'
   import { get } from 'svelte/store'
   import { _$_documentEditorsList } from './stores/editor.store'
 
@@ -7,7 +8,6 @@
   import { _, isLoading } from 'svelte-i18n'
 
   import DocumentEditor from './DocumentEditor.svelte'
-  import Ribbon from './components/app/ribbon/Ribbon.svelte'
   // import CodeEditor from './components/app/editor/code/CodeEditor.svelte'
   // import HomeRibbon from './components/app/ribbon/home/HomeRibbon.svelte'
   import TabList from './components/app/navigation/TabList.svelte'
@@ -27,9 +27,7 @@
   import { _$_ribbbonVisible, _$_ribbonContainerHeight } from './stores/ribbon.store'
   import HomeScreen from './components/app/home/HomeScreen.svelte'
   import DocumentNotFound from './components/common/error/DocumentNotFound.svelte'
-  import ContextMenuWidget from './components/common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from './components/common/contextMenu/utils/utils'
-  import BubbleMenuWidget from './components/app/editor/components/formatting/BubbleMenuWidget.svelte'
   import {
     _$_currentView,
     _$_homeScreenVisible,
@@ -44,8 +42,8 @@
     _$_homeTourCompleted,
     _$_editorTourCompleted
   } from './stores/common.store'
+  import { reopenReplacedDocuments } from './services/save/savePipeline.service'
   import EditorCommonUtils, { goToHomeScreen, goToNewDocumentScreen } from './utils/common.utils'
-  import { fluentUIcons } from './components/common/icons/Icons'
   import NewDocumentScreen from './components/app/newDocument/NewDocumentScreen.svelte'
   import { resolveApiBaseUrl } from './lib/api/shared/baseUrl'
   import { authStore } from './stores/auth.store'
@@ -284,6 +282,8 @@
       onDestroy(unsub)
     }
 
+    void reopenReplacedDocuments()
+
     // EditorHelpers.restoreAllDocumentEditors()
     // Notify parent that it's ready
     // dispatch("ready");
@@ -324,6 +324,8 @@
     if (!becameNonEmpty) return
 
     if (get(_$_editorTourCompleted)) return
+    // It shows the ribbon and the panels as they are beside a document.
+    if (get(viewport).hasDrawers) return
 
     void (async () => {
       try {
@@ -339,32 +341,31 @@
     })()
   })
 
-  let _showContextMenu = false
-  let _menuItems: ContextMenuItem[] = []
-  let _contextMenuPositionX = 0
-  let _contextMenuPositionY = 0
-  let _lastMouseX = 0
-  let _lastMouseY = 0
+  // The in-app menu is open while it has items, so closing it also drops them:
+  // without items the widget would show the text editor's own menu.
+  let _menuItems = $state.raw<ContextMenuItem[]>([])
+  let _contextMenuPositionX = $state(0)
+  let _contextMenuPositionY = $state(0)
 
   onMount(() => {
-    const trackMouse = (event: MouseEvent) => {
-      _lastMouseX = event.clientX
-      _lastMouseY = event.clientY
+    // Every caller opens the menu from a `contextmenu` event. Its position is
+    // read here, before the caller runs: it is also right on a touch device or
+    // from the keyboard, where no mouse move comes first.
+    const trackPosition = (event: MouseEvent) => {
+      _contextMenuPositionX = event.clientX
+      _contextMenuPositionY = event.clientY
     }
 
     const handleWebMenu = (event: Event) => {
       const custom = event as CustomEvent<ContextMenuItem[]>
       _menuItems = Array.isArray(custom.detail) ? custom.detail : []
-      _contextMenuPositionX = _lastMouseX
-      _contextMenuPositionY = _lastMouseY
-      _showContextMenu = true
     }
 
-    window.addEventListener('mousemove', trackMouse)
+    window.addEventListener('contextmenu', trackPosition, true)
     window.addEventListener('show-web-menu', handleWebMenu as EventListener)
 
     return () => {
-      window.removeEventListener('mousemove', trackMouse)
+      window.removeEventListener('contextmenu', trackPosition, true)
       window.removeEventListener('show-web-menu', handleWebMenu as EventListener)
     }
   })
@@ -665,12 +666,21 @@
   {#if needsRegionSelection}
     <RegionSelector />
   {:else}
-    <ContextMenuWidget
-      bind:__show={_showContextMenu}
-      __x={_contextMenuPositionX}
-      __y={_contextMenuPositionY}
-      __menuItems={_menuItems}
-    />
+    {#if _menuItems.length > 0}
+      {#await import('./components/common/contextMenu/components/ContextMenuWidget.svelte') then { default: ContextMenuWidget }}
+        <ContextMenuWidget
+          bind:__show={
+            () => _menuItems.length > 0,
+            (show) => {
+              if (!show) _menuItems = []
+            }
+          }
+          __x={_contextMenuPositionX}
+          __y={_contextMenuPositionY}
+          __menuItems={_menuItems}
+        />
+      {/await}
+    {/if}
     <div class="h-full min-h-0 overflow-hidden">
       <!-- {#if $_$_homeScreenVisible} -->
       {#if ($_$_documentEditorsList.length <= 0 && $_$_currentView !== 'new-doc') || $_$_currentView === 'home'}

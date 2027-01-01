@@ -1,25 +1,24 @@
 <script lang="ts">
-import { nodeApi } from '../../utils/shims/node'
+  import { nodeApi } from '../../utils/shims/node'
   import { _ } from 'svelte-i18n'
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
+  import { get } from 'svelte/store'
   import type * as monaco from 'monaco-editor'
   import hljs from 'highlight.js/lib/common'
-  import { debounce } from 'lodash-es'
   import ScrollGuardOverlay from '../../components/common/interaction/ScrollGuardOverlay.svelte'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
-  import { _$_wysiwygEditorsList } from '../../stores/editor.store'
-  import { get } from 'svelte/store'
+  import EditorHelpers from '../../utils/EditorHelpers'
   import { toLocalPath } from '../../utils/assetUrl'
+  import { loadMonaco, MONACO_FONT, type Monaco } from '../../libs/monaco'
+  import Utils from '../../utils/Utils'
+  import { _$_documentEditorsList } from '../../stores/editor.store'
 
   interface Props {
     __value?: string
     __language?: string | null
     __src?: string | null
     __editable?: boolean
-    __theme?: string
     __options?: Record<string, any>
-    __wysiwygEditorId?: string
-    __syncEnabled?: boolean
     __showToolbar?: boolean
     __showStatusBar?: boolean
     __height?: string
@@ -31,22 +30,18 @@ import { nodeApi } from '../../utils/shims/node'
     __language = null,
     __src = null,
     __editable = true,
-    __theme = 'vs-dark',
     __options = {},
-    __wysiwygEditorId = '',
-    __syncEnabled = true,
     __showToolbar = true,
     __showStatusBar = true,
     __height = '100%',
     __guarded = false
   }: Props = $props()
 
-  let container: HTMLDivElement
-  let editor: monaco.editor.IStandaloneCodeEditor | null = null
-  // Loaded on demand — monaco-editor is ~8.5 MB and must not sit on the
-  // first-render critical path for plain text documents.
-  let monacoMod: typeof import('monaco-editor') | null = null
-// const  fs = nodeApi.fs
+  const SAVE_AFTER_MS = 600
+
+  let container = $state<HTMLDivElement | null>(null)
+  let editor = $state.raw<monaco.editor.IStandaloneCodeEditor | null>(null)
+  let monacoMod: Monaco | null = null
   const normalizedPath = $derived.by(() => {
     if (!__src) return ''
     const raw = toLocalPath(__src)
@@ -55,147 +50,163 @@ import { nodeApi } from '../../utils/shims/node'
   const isExternalUrl = $derived.by(() => /^(blob:|data:|https?:)/i.test(__src || ''))
   let exists = $state<boolean | 'checking'>('checking')
 
+  // Only the files of the document are changed from here, and they are saved
+  // as they are typed, like the document. Any other file is only shown: what
+  // was typed in it used to be lost without a word.
+  const canEdit = $derived.by(() => {
+    if (!__editable) return false
+    if (!normalizedPath) return true
+    if (isExternalUrl) return false
+    const folder = get(_$_documentEditorsList.getActive())?.document?.cachePath
+    const slashes = (path: string): string => path.replace(/\\/g, '/')
+    return !!folder && slashes(normalizedPath).startsWith(slashes(folder).replace(/\/$/, '') + '/')
+  })
+
   $effect(() => {
     const currentPath = normalizedPath
-    if (!currentPath) {
-      exists = true
-      return
-    }
-    if (isExternalUrl) {
+    if (!currentPath || isExternalUrl) {
       exists = true
       return
     }
     exists = 'checking'
-    async function checkFile() {
+    let isCurrent = true
+    void (async () => {
+      let found = true
       try {
-        if (nodeApi.fsPromises?.exists) {
-          exists = await nodeApi.fsPromises.exists(currentPath)
-          return
-        }
-        if (nodeApi.fs?.existsSync) {
-          exists = nodeApi.fs.existsSync(currentPath)
-          return
-        }
-        exists = true
+        if (nodeApi.fsPromises?.exists) found = await nodeApi.fsPromises.exists(currentPath)
+        else if (nodeApi.fs?.existsSync) found = nodeApi.fs.existsSync(currentPath)
       } catch {
-        exists = false
+        found = false
       }
-    }
-    void checkFile()
+      if (isCurrent) exists = found
+    })()
+    return () => (isCurrent = false)
   })
 
-  let currentLanguage = $state(__language || 'plaintext')
-  let syncEnabled = $state(__syncEnabled)
-  let minimapEnabled = $state(true)
+  let currentLanguage = $state('plaintext')
+  let minimapEnabled = $state(false)
   let wordWrap = $state<'on' | 'off'>('on')
-  let cursorLabel = $state('LN 1, COL 1')
-  let isDirty = $state(false)
+  let place = $state({ line: 1, column: 1 })
+  let saveState = $state<'none' | 'waiting' | 'saved' | 'failed'>('none')
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  /** Set while this component writes in the editor itself. */
+  let isLoading = false
 
-  const updateWysiwyg = debounce(async (code: string) => {
-    if (!__wysiwygEditorId || !syncEnabled) return
-    const wysiwygEditor = get(_$_wysiwygEditorsList.get(__wysiwygEditorId))
-    if (!wysiwygEditor) return
-    wysiwygEditor.commands.setContent(code, { emitUpdate: false })
-  }, 150)
-
-  function detectLanguage(): string {
-    if (__language) return __language
-    if (__src) {
-      const ext = __src.split('.').pop()?.toLowerCase()
-      const extToLang: Record<string, string> = {
-        js: 'javascript',
-        ts: 'typescript',
-        py: 'python',
-        html: 'html',
-        css: 'css',
-        scss: 'scss',
-        json: 'json',
-        md: 'markdown',
-        yml: 'yaml',
-        yaml: 'yaml',
-        cpp: 'cpp',
-        c: 'c',
-        cs: 'csharp',
-        java: 'java',
-        php: 'php',
-        rb: 'ruby',
-        go: 'go',
-        rs: 'rust',
-        swift: 'swift',
-        kt: 'kotlin',
-        sh: 'shell',
-        tex: 'latex',
-        bib: 'bibtex',
-        sty: 'latex',
-        cls: 'latex'
-      }
-      if (ext && extToLang[ext]) return extToLang[ext]
-    }
+  async function save(): Promise<void> {
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+    if (saveState !== 'waiting' || !editor || !openPath) return
+    const text = editor.getValue()
     try {
-      const result = hljs.highlightAuto(__value || '')
-      if (result.language) return result.language
+      await EditorHelpers.writeFileEnsuringDirAsync(openPath, text, 'utf8')
+      if (editor?.getValue() === text) saveState = 'saved'
+    } catch (error) {
+      console.error('The file could not be saved', error)
+      saveState = 'failed'
+    }
+  }
+
+  const EXTENSIONS: Record<string, string> = {
+    js: 'javascript',
+    mjs: 'javascript',
+    jsx: 'javascript',
+    ts: 'typescript',
+    tsx: 'typescript',
+    py: 'python',
+    html: 'html',
+    htm: 'html',
+    svg: 'xml',
+    xml: 'xml',
+    css: 'css',
+    scss: 'scss',
+    less: 'less',
+    json: 'json',
+    md: 'markdown',
+    yml: 'yaml',
+    yaml: 'yaml',
+    cpp: 'cpp',
+    c: 'c',
+    cs: 'csharp',
+    java: 'java',
+    php: 'php',
+    rb: 'ruby',
+    go: 'go',
+    rs: 'rust',
+    swift: 'swift',
+    kt: 'kotlin',
+    sql: 'sql',
+    sh: 'shell',
+    bash: 'shell',
+    zsh: 'shell',
+    ps1: 'powershell',
+    tex: 'latex',
+    bib: 'bibtex',
+    sty: 'latex',
+    cls: 'latex'
+  }
+
+  function detectLanguage(text: string): string {
+    if (__language) return __language
+    const extension = normalizedPath.split('.').pop()?.toLowerCase()
+    if (extension && EXTENSIONS[extension]) return EXTENSIONS[extension]
+    try {
+      const { language } = hljs.highlightAuto(text.slice(0, 20_000))
+      if (language) return EXTENSIONS[language] || language
     } catch {
       // ignore
     }
     return 'plaintext'
   }
 
-  async function initEditor() {
-    if (!container) return
-    destroyEditor()
-    currentLanguage = detectLanguage()
+  let openPath = ''
 
-    if (normalizedPath && exists !== true) {
-      return
-    }
-
-    let initialValue = __value
-    if (normalizedPath) {
-      initialValue = await window.api.readFileContent(normalizedPath)
-    }
-
-    const monaco = monacoMod ?? (monacoMod = await import('monaco-editor'))
-
-    editor = monaco.editor.create(container, {
-      value: initialValue,
-      language: currentLanguage,
-      theme: __theme,
-      readOnly: !__editable,
-      automaticLayout: true,
-      minimap: { enabled: minimapEnabled },
-      scrollBeyondLastLine: false,
-      wordWrap,
-      fontSize: 13,
-      tabSize: 2,
-      scrollbar: { verticalScrollbarSize: 8 },
-      ...__options
-    })
-
-    editor.onDidChangeModelContent(() => {
-      const next = editor?.getValue() ?? ''
-      isDirty = true
-      __value = next
-      updateWysiwyg(next)
-    })
-
-    editor.onDidChangeCursorPosition(() => {
-      const pos = editor?.getPosition()
-      if (!pos) return
-      cursorLabel = `LN ${pos.lineNumber}, COL ${pos.column}`
-    })
-  }
-
-  function destroyEditor() {
-    if (editor) {
-      editor.dispose()
+  /** Creates the editor for this file or text. Returns what ends it. */
+  function start(target: HTMLDivElement, path: string, editable: boolean): () => void {
+    let isCurrent = true
+    void (async () => {
+      let text = untrack(() => __value) || ''
+      if (path) text = (await window.api.readFileContent(path).catch(() => '')) || ''
+      monacoMod = await loadMonaco()
+      if (!isCurrent) return
+      openPath = path
+      currentLanguage = detectLanguage(text)
+      const created = monacoMod.editor.create(target, {
+        value: text,
+        language: currentLanguage,
+        readOnly: !editable,
+        automaticLayout: true,
+        minimap: { enabled: untrack(() => minimapEnabled) },
+        scrollBeyondLastLine: false,
+        wordWrap: untrack(() => wordWrap),
+        fontFamily: MONACO_FONT,
+        fontSize: 13,
+        tabSize: 2,
+        fixedOverflowWidgets: true,
+        scrollbar: { verticalScrollbarSize: 8, alwaysConsumeMouseWheel: false },
+        ...untrack(() => __options)
+      })
+      created.onDidChangeModelContent(() => {
+        if (isLoading) return
+        __value = created.getValue()
+        if (!path) return
+        saveState = 'waiting'
+        clearTimeout(saveTimer)
+        saveTimer = setTimeout(save, SAVE_AFTER_MS)
+      })
+      created.onDidChangeCursorPosition(({ position }) => {
+        place = { line: position.lineNumber, column: position.column }
+      })
+      saveState = 'none'
+      editor = created
+    })()
+    return () => {
+      isCurrent = false
+      void save()
+      const model = editor?.getModel()
+      editor?.dispose()
+      model?.dispose()
       editor = null
     }
-  }
-
-  function changeLanguage(lang: string) {
-    currentLanguage = lang
-    const model = editor?.getModel()
-    if (model && monacoMod) monacoMod.editor.setModelLanguage(model, lang)
   }
 
   function toggleMinimap() {
@@ -212,55 +223,27 @@ import { nodeApi } from '../../utils/shims/node'
     editor?.getAction('editor.action.formatDocument')?.run()
   }
 
-  onDestroy(destroyEditor)
+  const stopSaving = Utils.registerWriteFlusher(save)
+  onDestroy(stopSaving)
 
   $effect(() => {
-    // Track config — conditionally read `exists` only when we have a path,
-    // so changes to `exists` during initial no-src mount don't cause double-init
+    const target = container
     const path = normalizedPath
-    __src
-    __language
-    __theme
-    __editable
-
-    const resolvedExists = path ? exists : true
-
-    if (!container) return
-    if (path && resolvedExists !== true) {
-      destroyEditor()
-      return
-    }
-    void initEditor()
+    const editable = canEdit
+    void __language
+    if (!target || (path && exists !== true)) return
+    return start(target, path, editable)
   })
 
+  // The text given by the caller changed.
   $effect(() => {
-    if (!editor || !monacoMod) return
-    if (__theme) monacoMod.editor.setTheme(__theme)
-  })
-
-  $effect(() => {
-    if (!editor) return
-    const model = editor.getModel()
-    if (!model) return
-    const detected = detectLanguage()
-    if (detected && detected !== currentLanguage) {
-      changeLanguage(detected)
-    }
-  })
-
-  $effect(() => {
-    if (!editor) return
-    const value = editor.getValue()
-    if (__value !== value) {
-      const position = editor.getPosition()
-      const scrollTop = editor.getScrollTop()
-      editor.setValue(__value || '')
-      if (position) {
-        const lineCount = editor.getModel()?.getLineCount() ?? 1
-        editor.setPosition({ lineNumber: Math.min(position.lineNumber, lineCount), column: position.column })
-        editor.setScrollTop(scrollTop)
-      }
-    }
+    const value = __value
+    if (!editor || normalizedPath || value === editor.getValue()) return
+    isLoading = true
+    const view = editor.saveViewState()
+    editor.setValue(value || '')
+    if (view) editor.restoreViewState(view)
+    isLoading = false
   })
 </script>
 
@@ -271,58 +254,61 @@ import { nodeApi } from '../../utils/shims/node'
     __path={normalizedPath}
   />
 {:else if normalizedPath && exists === 'checking'}
-  <div class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-white/5">
-    <i class="ph-bold ph-circle-notch animate-spin text-white/20"></i>
+  <div
+    class="h-48 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] animate-pulse rounded-lg flex items-center justify-center border border-[var(--line)]"
+  >
+    <i class="ph-bold ph-circle-notch animate-spin text-[var(--muted)]"></i>
   </div>
 {:else}
   <div class="code-editor-core" style={`height: ${__height};`}>
     {#if __showToolbar}
       <div class="core-toolbar">
         <div class="left">
-          <div class="lang-chip">
-            <span class="label">{currentLanguage}</span>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('html')}>HTML</button>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('markdown')}>MD</button>
-            <button class="btn btn-xs btn-ghost" on:click={() => changeLanguage('json')}>JSON</button>
-          </div>
+          <span class="label">{currentLanguage}</span>
+          {#if !canEdit}<span class="quiet">{$_('Read only')}</span>{/if}
         </div>
         <div class="right">
-          {#if __wysiwygEditorId}
-            <label class="toggle-row">
-              <span>{$_('Live Sync')}</span>
-              <input type="checkbox" bind:checked={syncEnabled} class="toggle toggle-primary toggle-xs" />
-            </label>
-          {/if}
-          <button class="btn btn-xs btn-ghost" on:click={toggleWordWrap}>
+          <button type="button" class="core-button" onclick={toggleWordWrap}>
             {wordWrap === 'on' ? $_('Wrap') : $_('No Wrap')}
           </button>
-          <button class="btn btn-xs btn-ghost" on:click={toggleMinimap}>
+          <button type="button" class="core-button" onclick={toggleMinimap}>
             {minimapEnabled ? $_('Hide Minimap') : $_('Show Minimap')}
           </button>
-          <button class="btn btn-xs btn-ghost" on:click={formatDocument}>
-            {$_('Format')}
-          </button>
+          {#if canEdit}
+            <button type="button" class="core-button" onclick={formatDocument}>
+              {$_('Format')}
+            </button>
+          {/if}
         </div>
       </div>
     {/if}
-    {#if __guarded}
-      <ScrollGuardOverlay message="Click to scroll/edit">
-        <div bind:this={container} class="code-surface" />
-      </ScrollGuardOverlay>
-    {:else}
-      <div bind:this={container} class="code-surface" />
-    {/if}
+    <!-- data-own-events: the document leaves the mouse and the keys to this part. -->
+    <div class="code-place" data-own-events>
+      {#if __guarded}
+        <ScrollGuardOverlay message={$_('Click to scroll/edit')} onunlock={() => editor?.focus()}>
+          <div bind:this={container} class="code-surface"></div>
+        </ScrollGuardOverlay>
+      {:else}
+        <div bind:this={container} class="code-surface"></div>
+      {/if}
+    </div>
     {#if __showStatusBar}
       <div class="core-status">
         <div class="left">
           <span>{$_('UTF-8')}</span>
           <span class="dot">•</span>
           <span>{currentLanguage}</span>
-          {#if isDirty}
-            <span class="dirty">{$_('Unsaved')}</span>
+          {#if saveState === 'waiting'}
+            <span>{$_('Saving…')}</span>
+          {:else if saveState === 'saved'}
+            <span class="saved">{$_('Saved')}</span>
+          {:else if saveState === 'failed'}
+            <span class="failed">{$_('The file could not be saved.')}</span>
           {/if}
         </div>
-        <div class="right">{cursorLabel}</div>
+        <div class="right">
+          {$_('Line {line}, column {column}', { values: place })}
+        </div>
       </div>
     {/if}
   </div>
@@ -332,64 +318,60 @@ import { nodeApi } from '../../utils/shims/node'
   .code-editor-core {
     display: flex;
     flex-direction: column;
-    background: #0f1216;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 10px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
     overflow: hidden;
   }
-  .core-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 6px 8px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-  .core-toolbar .right {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .lang-chip {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .lang-chip .label {
-    font-weight: 700;
-    color: #8bb1ff;
-  }
-  .toggle-row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .code-surface {
-    flex: 1;
-    min-height: 200px;
-  }
+  .core-toolbar,
   .core-status {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: rgba(255, 255, 255, 0.04);
     padding: 4px 8px;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.6);
+    background: var(--chrome, var(--panel));
+    font-size: 11px;
+    color: var(--muted);
   }
-  .core-status .left {
+  .core-toolbar {
+    border-bottom: 1px solid var(--line);
+  }
+  .core-status {
+    border-top: 1px solid var(--line);
+  }
+  .left,
+  .right {
     display: flex;
     gap: 8px;
     align-items: center;
   }
-  .core-status .dirty {
-    color: #f7b955;
+  .label {
+    font-weight: 600;
+    color: var(--accent-text);
   }
-  .core-status .dot {
+  .core-button {
+    padding: 3px 8px;
+    border-radius: 5px;
+    color: var(--text);
+  }
+  .core-button:hover {
+    background: var(--hover);
+  }
+  .code-place {
+    flex: 1;
+    min-height: 200px;
+  }
+  .code-surface {
+    height: 100%;
+  }
+  .saved {
+    color: var(--accent-text);
+  }
+  .failed {
+    color: #d9364f;
+  }
+  .dot {
     opacity: 0.4;
   }
 </style>

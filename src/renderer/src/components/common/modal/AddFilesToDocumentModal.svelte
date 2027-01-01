@@ -300,7 +300,7 @@
 
   /* ── Header ───────────────────────────────────────────────────── */
   .afdm-header {
-    @apply flex items-center justify-between px-6 py-4 bg-black/20 border-b border-white/5 shrink-0;
+    @apply flex items-center justify-between px-6 py-4 bg-black/20 border-b border-[var(--line)] shrink-0;
   }
 
   .afdm-header-left {
@@ -308,12 +308,12 @@
   }
 
   .afdm-header-icon {
-    @apply size-9 flex items-center justify-center bg-black/40 border border-white/5 rd-[4px] text-[18px];
-    color: var(--color-base-300);
+    @apply size-9 flex items-center justify-center bg-black/40 border border-[var(--line)] rd-[4px] text-[18px];
+    color: var(--accent-text);
   }
 
   .afdm-title {
-    @apply text-[14px] font-700 text-[var(--color-base-content)]/90 tracking-tight;
+    @apply text-[14px] font-700 text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] tracking-tight;
   }
 
   .afdm-subtitle {
@@ -330,7 +330,7 @@
     opacity: 0.3;
 
     &:hover {
-      @apply bg-white/5;
+      @apply bg-base-content/5;
       opacity: 0.9;
     }
   }
@@ -338,7 +338,7 @@
   /* ── Toolbar ──────────────────────────────────────────────────── */
   .afdm-toolbar {
     @apply flex items-center gap-2 px-4 py-3 shrink-0 flex-wrap bg-black/10;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid var(--line);
   }
 
   .afdm-search {
@@ -399,7 +399,7 @@
     color: black;
 
     &:hover:not(:disabled) {
-      background: #00d9c5;
+      background: var(--accent);
     }
 
     &:disabled {
@@ -408,14 +408,14 @@
   }
 
   .afdm-btn-ghost {
-    @apply border border-white/5;
+    @apply border border-[var(--line)];
     background: rgba(255, 255, 255, 0.03);
     color: var(--color-base-content);
     opacity: 0.5;
 
     &:hover:not(:disabled) {
-      @apply border-white/10;
-      background: rgba(255, 255, 255, 0.06);
+      @apply border-[var(--line)];
+      background: color-mix(in srgb, var(--text) 6%, transparent);
       opacity: 0.9;
     }
 
@@ -429,7 +429,7 @@
     @apply flex items-center gap-2 px-4 py-2 text-[10px] font-800 uppercase tracking-wider shrink-0;
     background: rgba(0, 217, 197, 0.08);
     border-bottom: 1px solid rgba(0, 217, 197, 0.15);
-    color: #00d9c5;
+    color: var(--accent-text);
   }
 
   .afdm-selection-clear {
@@ -464,7 +464,7 @@
 
   /* ── Footer ───────────────────────────────────────────────────── */
   .afdm-footer {
-    @apply flex items-center justify-between gap-3 px-6 py-4 bg-black/20 border-t border-white/5 shrink-0 flex-wrap;
+    @apply flex items-center justify-between gap-3 px-6 py-4 bg-black/20 border-t border-[var(--line)] shrink-0 flex-wrap;
   }
 
   .afdm-footer-left {

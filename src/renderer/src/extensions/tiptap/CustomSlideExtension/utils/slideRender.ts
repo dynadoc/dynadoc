@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core'
-import { getVariable } from '../../CustomVarExtension/stores/variableManipulator'
+import { getEditorLanguage, getVariable } from '../../CustomVarExtension/stores/variableManipulator'
 import { getVariableDisplayValue } from '../../CustomVarExtension/utils/variableDisplay.utils'
 import { listDeckSlides, withSlideCanvas } from './slideDeckCommands'
 import { readSlideData, type SlideData, type VariableResolver } from './slideContent'
@@ -15,7 +15,13 @@ export function makeVariableResolver(editorId: string): VariableResolver {
     const value = getVariable(name, editorId)
     if (value === undefined) return null
     const rawValue = getVariable(name, editorId, false)
-    return getVariableDisplayValue({ value, rawValue }, { plainText: true })
+    return getVariableDisplayValue(
+      { value, rawValue },
+      {
+        plainText: true,
+        language: getEditorLanguage(editorId)
+      }
+    )
   }
 }
 

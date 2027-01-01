@@ -184,11 +184,11 @@
     style="left: {pos.x}px; top: {pos.y}px;"
     transition:fly={{ y: 12, duration: 400, easing: (t) => 1 - Math.pow(1 - t, 4) }}
     class="fixed z-100 w-[320px] flex flex-col overflow-hidden
-           bg-base-100 backdrop-blur-2xl border border-white/10 rounded-2xl
+           bg-base-100 backdrop-blur-2xl border border-[var(--line)] rounded-2xl
            shadow-[0_32px_64px_-16px_rgba(0,0,0,0.7)] text-base-content select-none"
   >
     <header
-      class="flex items-center justify-between px-4 py-2.5 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-white/5"
+      class="flex items-center justify-between px-4 py-2.5 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-[var(--line)]"
     >
       <div class="flex items-center gap-2.5">
         <div class="relative size-2">
@@ -203,7 +203,7 @@
       <button
         onclick={() => (activeError = null)}
         aria-label={$_('Close grammar suggestion')}
-        class="size-5 flex items-center justify-center rounded-full hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition-colors text-base-content/30 hover:text-base-content"
+        class="size-5 flex items-center justify-center rounded-full hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition-colors text-[var(--muted)] hover:text-base-content"
       >
         <i class="i-ph-x-bold text-[10px]"></i>
       </button>
@@ -212,9 +212,9 @@
     <div class="p-4 flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
         <div class="flex items-center gap-2">
-          <span class="text-[9px] font-black text-primary uppercase tracking-widest"
-            >{$_('Diagnostic')}</span
-          >
+          <span class="text-[9px] font-black text-primary uppercase tracking-widest">
+            {$_('Diagnostic')}
+          </span>
           <div class="h-px flex-1 bg-primary/20"></div>
         </div>
         <p
@@ -226,12 +226,12 @@
 
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-[9px] font-black text-base-content/20 uppercase tracking-widest"
-            >{$_('Neural Fixes')}</span
-          >
-          <span class="text-[8px] font-mono text-base-content/10 italic"
-            >{$_('High Confidence')}</span
-          >
+          <span class="text-[9px] font-black text-[var(--muted)] uppercase tracking-widest">
+            {$_('Neural Fixes')}
+          </span>
+          <span class="text-[8px] font-mono text-[var(--muted)] italic">
+            {$_('High Confidence')}
+          </span>
         </div>
 
         <div class="flex flex-col gap-1.5">
@@ -242,7 +242,7 @@
                 onmouseleave={clearGhost}
                 onclick={() => applyFix(repl?.value)}
                 class="group flex items-center justify-between w-full p-3 rounded-xl
-                       bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/5 hover:border-primary/50 hover:bg-primary/[0.08]
+                       bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] hover:border-primary/50 hover:bg-primary/[0.08]
                        transition-all duration-300 active:scale-[0.98]"
               >
                 <span
@@ -252,7 +252,7 @@
                 </span>
                 <div class="flex items-center gap-3">
                   <kbd
-                    class="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-mono text-base-content/20 group-hover:text-primary/60 transition-colors"
+                    class="px-1.5 py-0.5 rounded bg-black/40 border border-[var(--line)] text-[9px] font-mono text-[var(--muted)] group-hover:text-primary/60 transition-colors"
                   >
                     ⌘{i + 1}
                   </kbd>
@@ -264,7 +264,7 @@
             {/each}
           {:else}
             <div
-              class="rounded-xl border border-white/10 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] p-3 text-[13px] text-base-content/60"
+              class="rounded-xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] p-3 text-[13px] text-base-content/60"
             >
               {$_('No grammar suggestions available for this selection.')}
             </div>
@@ -289,7 +289,9 @@
       {/if}
     </div>
 
-    <footer class="flex items-center justify-between px-4 py-3 bg-black/40 border-t border-white/5">
+    <footer
+      class="flex items-center justify-between px-4 py-3 bg-black/40 border-t border-[var(--line)]"
+    >
       <div class="flex gap-4">
         <button
           class="flex items-center gap-2 text-[11px] font-bold text-base-content/40 hover:text-primary transition-all"
@@ -319,7 +321,7 @@
       </div>
 
       <button
-        class="text-[11px] font-bold text-base-content/20 hover:text-amber-300 transition-colors"
+        class="text-[11px] font-bold text-[var(--muted)] hover:text-amber-300 transition-colors"
         onclick={ignoreThis}
       >
         {$_('Ignore')}
@@ -343,7 +345,7 @@
     cursor: pointer;
   }
   /*  :global(.ghost-preview-text) {
-  background-color: rgba(0, 118, 255, 0.15); 
+  background-color: color-mix(in srgb, var(--accent) 15%, transparent); 
   color: transparent !important;
   position: relative;
   border-radius: 2px;
@@ -354,7 +356,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  color: #0076ff;
+  color: var(--accent-text);
   font-weight: 500;
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -381,14 +383,14 @@
     left: 2px;
     top: 0;
     /* Adobe Spectrum 2 Blue */
-    color: #147aff;
+    color: var(--accent-text);
     font-weight: 500;
     white-space: nowrap;
     letter-spacing: -0.01em;
 
     /* Precision Underline */
     text-decoration: underline;
-    text-decoration-color: rgba(20, 122, 255, 0.4);
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
     text-decoration-thickness: 2.5px;
     text-underline-offset: 4px;
     text-decoration-skip-ink: none;
@@ -411,7 +413,7 @@
     content: '';
     position: absolute;
     inset: -1px -4px;
-    background: rgba(20, 122, 255, 0.08);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
     filter: blur(4px);
     border-radius: 8px;
     z-index: -1;
@@ -420,7 +422,7 @@
 
   /* Dark Mode: Adobe Spectrum Midnight */
   :global(.dark .ghost-preview-text::after) {
-    color: #4da3ff;
-    text-decoration-color: rgba(77, 163, 255, 0.5);
+    color: var(--accent-text);
+    text-decoration-color: color-mix(in srgb, var(--accent) 50%, transparent);
   }
 </style>

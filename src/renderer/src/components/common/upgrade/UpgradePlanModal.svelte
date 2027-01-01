@@ -73,7 +73,7 @@
       <header class="adobe-header">
         <div class="flex items-center gap-4">
           <div class="brand-glyph">
-            <i class="ph-fill ph-shield-star text-[24px] text-base-300"></i>
+            <i class="ph-fill ph-shield-star text-[24px] text-[var(--accent-text)]"></i>
           </div>
           <div>
             <div class="adobe-eyebrow">{$_('SYSTEM_UPGRADE_ORCHESTRATOR')}</div>
@@ -108,7 +108,7 @@
               <ul class="plan-highlights">
                 {#each plan.highlights as item}
                   <li>
-                    <i class="ph-bold ph-check-circle text-base-300"></i>
+                    <i class="ph-bold ph-check-circle text-[var(--accent-text)]"></i>
                     <span>{item}</span>
                   </li>
                 {/each}
@@ -127,17 +127,17 @@
 
       <footer class="adobe-footer">
         <div class="footer-note">
-          <i class="ph-light ph-info text-base-300"></i>
+          <i class="ph-light ph-info text-[var(--accent-text)]"></i>
           <span>{$_('Deployment adjustments can be finalized with your account engineer.')}</span>
         </div>
         <div class="flex items-center gap-2">
-          <button class="adobe-ghost-btn" onclick={() => handleChoose('corporate')}
-            >{$_('REQUEST_WALKTHROUGH')}</button
-          >
+          <button class="adobe-ghost-btn" onclick={() => handleChoose('corporate')}>
+            {$_('REQUEST_WALKTHROUGH')}
+          </button>
           <div class="v-divider"></div>
-          <button class="adobe-ghost-btn" onclick={() => handleChoose('pro')}
-            >{$_('COMPARE_DETAILED_SPECS')}</button
-          >
+          <button class="adobe-ghost-btn" onclick={() => handleChoose('pro')}>
+            {$_('COMPARE_DETAILED_SPECS')}
+          </button>
         </div>
       </footer>
     </div>
@@ -171,7 +171,7 @@
     border: 1px solid var(--theme-border-subtle);
   }
   .adobe-eyebrow {
-    @apply text-[9px] font-900 uppercase tracking-[0.3em] text-[var(--color-base-300)];
+    @apply text-[9px] font-900 uppercase tracking-[0.3em] text-[var(--accent-text)];
   }
   .adobe-title {
     @apply text-[20px] font-700 tracking-tight mt-0.5;
@@ -197,7 +197,7 @@
     background: var(--theme-surface-1);
   }
   .adobe-card.is-highlighted {
-    @apply ring-inset ring-1 ring-[var(--color-base-300)]/30;
+    @apply ring-inset ring-1 ring-[color-mix(in_srgb,var(--accent)_30%,transparent)];
     background: var(--theme-surface-2);
   }
 
@@ -211,7 +211,7 @@
     color: rgba(var(--theme-text-rgb), 0.34);
   }
   .plan-badge {
-    @apply text-[8px] font-900 uppercase tracking-widest px-2 py-0.5 rd-[2px] bg-[var(--color-base-300)] text-black;
+    @apply text-[8px] font-900 uppercase tracking-widest px-2 py-0.5 rd-[2px] bg-[var(--accent)] text-[var(--accent-on)];
   }
   /* Valeurs que ce bloc recevait jusqu'ici de la feuille du splash
      (index.html) qui fuyait sur toute l'application ; fixées ici pour que
@@ -239,9 +239,9 @@
 
   /* --- Buttons --- */
   .adobe-cta-btn {
-    @apply w-full mt-4 flex items-center justify-between px-4 py-3 rd-[4px] bg-[var(--color-base-300)] text-black 
+    @apply w-full mt-4 flex items-center justify-between px-4 py-3 rd-[4px] bg-[var(--accent)] text-[var(--accent-on)] 
            text-[12px] font-800 uppercase tracking-widest transition-all
-           hover:(bg-[#00D9C5] translate-y-[-1px]) active:scale-[0.98];
+           hover:(bg-[var(--accent)] translate-y-[-1px]) active:scale-[0.98];
   }
   .is-highlighted .adobe-cta-btn {
     @apply shadow-[0_0_30px_rgba(0,190,172,0.3)];
@@ -262,7 +262,7 @@
     color: rgba(var(--theme-text-rgb), 0.46);
   }
   .adobe-ghost-btn:hover {
-    color: var(--color-base-300);
+    color: var(--accent-text);
   }
   .v-divider {
     @apply w-px h-3;

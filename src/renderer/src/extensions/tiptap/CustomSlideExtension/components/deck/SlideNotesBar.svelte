@@ -63,16 +63,23 @@
     overflow-y: auto;
     /* The status bar is fixed over the bottom 30px of the window. */
     padding: 6px 16px 36px;
-    background: #111827;
-    color: #e5e7eb;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--chrome);
+    color: var(--text);
+    border-top: 1px solid var(--line);
+  }
+  /* A phone has the tools there, and no status bar. */
+  :global(html[data-device='phone']) .slide-notes-bar {
+    padding-bottom: 6px;
+  }
+  :global(html[data-device='phone'][data-keyboard]) .slide-notes-bar:not(:focus-within) {
+    display: none;
   }
   .notes-toggle {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.75);
+    color: var(--inert);
   }
   .slide-notes-bar :global(.slide-notes-panel) {
     margin-top: 6px;

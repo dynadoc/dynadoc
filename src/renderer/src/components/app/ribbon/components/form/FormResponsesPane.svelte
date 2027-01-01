@@ -382,7 +382,7 @@
   })
 </script>
 
-<div class="flex flex-col h-full bg-base-200 text-base-content">
+<div class="responses menu-panel">
   <div class="flex items-center justify-between px-3 py-2 border-b border-base-300">
     <div class="text-[11px] font-semibold uppercase tracking-wider">{$_('Responses')}</div>
     <div class="flex items-center gap-2">
@@ -479,18 +479,14 @@
       <button class="btn btn-xs" onclick={exportCsv}>{$_('Export CSV')}</button>
     </div>
   {/if}
-</div>
 
-{#if previewOpen}
-  <div class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center">
-    <div
-      class="bg-base-100 border border-base-300 rounded-lg w-[70vw] max-w-3xl max-h-[80vh] overflow-hidden"
-    >
+  {#if previewOpen}
+    <div class="preview">
       <div class="flex items-center justify-between px-3 py-2 border-b border-base-300">
         <div class="text-xs font-semibold">{$_('Response Preview')}</div>
         <button class="btn btn-xs" onclick={closePreview}>×</button>
       </div>
-      <div class="p-4 overflow-y-auto max-h-[60vh]">
+      <div class="p-4 flex-1 overflow-y-auto">
         {#if previewItem}
           <div class="text-xs font-semibold mb-2">
             {previewItem.responderName || previewItem.responderId || $_('Anonymous')} · {previewItem.submittedAt ||
@@ -518,5 +514,23 @@
         <button class="btn btn-xs" onclick={nextPreview}>{$_('Next')}</button>
       </div>
     </div>
-  </div>
-{/if}
+  {/if}
+</div>
+
+<style>
+  .responses {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 560px;
+    height: 400px;
+    overflow: hidden;
+  }
+  .preview {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-base-100);
+  }
+</style>

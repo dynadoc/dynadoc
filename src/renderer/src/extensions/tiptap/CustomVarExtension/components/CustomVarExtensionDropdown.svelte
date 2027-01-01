@@ -89,6 +89,7 @@
     displayValue?: string
     type?: string
     source?: string
+    language?: string
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the store's own type
     rawValue?: any
   }
@@ -634,6 +635,13 @@
               >@<bdi>{parts.before}<mark>{parts.match}</mark>{parts.after}</bdi></span
             >
             <span class="var-menu__value"><bdi>{itemValue(item)}</bdi></span>
+            {#if item.language}
+              <span
+                class="var-menu__badge"
+                title={$_('Value in {language}', { values: { language: item.language } })}
+                >{item.language}</span
+              >
+            {/if}
             {#if isAiItem(item)}
               <span class="var-menu__badge var-menu__badge--ai">{$_('AI')}</span>
             {/if}

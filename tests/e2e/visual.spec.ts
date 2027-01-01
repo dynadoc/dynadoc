@@ -86,7 +86,7 @@ test.describe('views @visual', () => {
     await createFromDashboard(page, 'Presentation')
     const stages = page.locator('.konvajs-content')
     await expect(stages.first()).toBeVisible({ timeout: 60_000 })
-    await page.getByTitle('New slide').click()
+    await page.getByTitle('New slide', { exact: true }).click()
     await page.getByRole('menuitem', { name: 'Title and content' }).click()
     await expect(stages).toHaveCount(2)
     const stage = stages.last()

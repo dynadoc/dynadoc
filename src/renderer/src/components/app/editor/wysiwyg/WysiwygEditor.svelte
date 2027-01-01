@@ -92,8 +92,9 @@
   // import SelectedTextModel from './models/SelectedTextModel.js'
   import type { Event } from 'electron'
   import Utils from '../../../../utils/Utils.js'
-  import { prosemirrorToYXmlFragment } from 'y-prosemirror'
-  import { DOMParser } from 'prosemirror-model'
+  import { prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror'
+  import { DOMParser, DOMSerializer } from 'prosemirror-model'
+  import toast from 'svelte-hot-french-toast'
 
   // import { Editor } from '@tiptap/core'
 
@@ -135,10 +136,12 @@
 
     */
 
-  import { Editor } from '@tiptap/core'
+  import { Editor, getHTMLFromFragment } from '@tiptap/core'
   import Collaboration, { isChangeOrigin } from '@tiptap/extension-collaboration'
   import CollaborationCaret from '@tiptap/extension-collaboration-caret'
   import { registerEditorHistory } from '../../../../stores/history.store'
+  import { _$_edgeEdit } from '../../../../stores/headersFooters.store'
+  import { _$_pageNumberEdit } from '../../../../stores/pageNumbers.store'
   import { Color } from '@tiptap/extension-color'
   import { ListItem } from '@tiptap/extension-list-item'
   import { TextStyle, FontSize, FontFamily, TextStyleKit } from '@tiptap/extension-text-style'
@@ -216,7 +219,7 @@
 
   // import FloatingMenu from '../components/formatting/FloatingMenu.svelte'
 
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, untrack } from 'svelte'
   import { debounce } from 'lodash'
   import Platform from '../../../../libs/platform'
   import BubbleMenuWidget from '../components/formatting/BubbleMenuWidget.svelte'
@@ -236,10 +239,9 @@
   import EditorPlaceholder from '../../../../extensions/tiptap/CustomPlaceholderExtension/components/EditorPlaceholder.svelte'
   import { CustomPlaceholderExtension } from '../../../../extensions/tiptap/CustomPlaceholderExtension/CustomPlaceholderExtension'
   import { createVariableStore } from '../../../../stores/variables.store.svelte'
-  import CustomExcelTableExtensionVarLabel from '../../../../extensions/tiptap/CustomExcelTableExtension/components/CustomExcelTableExtensionVarLabel.svelte'
+  import TableFormulaBar from '../../../../extensions/tiptap/CustomExcelTableExtension/components/TableFormulaBar.svelte'
   import { derived, get } from 'svelte/store'
   import UtilityBar from './components/UtilityBar.svelte'
-  import HeaderFooterOverlay from './components/HeaderFooterOverlay.svelte'
   import EditorCommonUtils from '../../../../utils/common.utils'
   import {
     defaultPaginationOptions,
@@ -252,16 +254,30 @@
   import WordCommentGutter from '../../../../extensions/tiptap/CustomWordCommentExtension/components/WordCommentGutter.svelte'
   import FindBar from '../../../../extensions/tiptap/CustomFindReplaceExtension/components/FindBar.svelte'
   import { CustomFindReplaceExtension } from '../../../../extensions/tiptap/CustomFindReplaceExtension/CustomFindReplaceExtension'
+  import {
+    _$_isTextDocument,
+    docKindFromContentType,
+    docKindFromExtension
+  } from '../../../../stores/docKind.store'
   import { _$_findBar } from '../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
   import MeetingFloatingToolbar from '../meeting/MeetingFloatingToolbar.svelte'
   import { CustomMeetingNoteTakingExtension } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/CustomMeetingNoteTakingExtension'
   import { CustomMeetingNoteTakingExtensionProps } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/utils/common.utils'
   import { CustomTranslationExtension } from '../../../../extensions/tiptap/CustomTranslationExtension/CustomTranslationExtension.svelte'
-  import ExportOptionsModal from '../../../common/modal/ExportOptionsModal.svelte'
   import { ProviderManager } from '../../../../ProviderManager'
+  import {
+    hadLiveSession,
+    isFileTextChanged,
+    refreshIfFileChanged,
+    rememberFileText,
+    rememberLiveSession,
+    takeReplaceTextFromFile
+  } from '../../../../utils/localTextState'
   import { getShareLinkContext } from '../../../../stores/shareLink.store'
   import { isGuestMode } from '../../../../utils/authMode'
   import { authStore } from '../../../../stores/auth.store'
+  import { viewport } from '../../../../stores/viewport.store'
+  import { _$_phoneView } from '../../../../stores/mobileView.store'
   import { resolveLocalCollabPresence } from '../../../../utils/collabPresence'
   import { isShareCachePath } from '../../../../lib/api/web/node'
   import { nodeApi } from '../../../../utils/shims/node'
@@ -320,34 +336,12 @@
 
   const _currentPaperHeight = $derived(Math.round(mmToPixels(_currentPaperDimensions.height)))
   const _isReadOnly = $derived(!!__isReadOnly)
+  let _reindexTimer: ReturnType<typeof setTimeout> | undefined
   // Presentations (new, or imported from .pptx) get the slide sorter and notes.
   const _documentEditorStore = _$_documentEditorsList.get(__wysiwygEditorId)
   const _isSlideDeck = $derived(
     !_isReadOnly && isSlideDeckInfo($_documentEditorStore?.document?.info)
   )
-  // A presentation's page (one slide wide) is zoomed down to the width there
-  // is, so the slide is never cut off. CSS zoom, unlike a transform, also
-  // shrinks the layout, so no horizontal scrolling is left.
-  let _deckZoom = $state(1)
-  $effect(() => {
-    const shell = _editorContainerRoot as HTMLElement | null
-    const pageWidth = Number(_editorPaginationOptions?.pageWidth) || 1280
-    if (!_isSlideDeck || !shell) {
-      _deckZoom = 1
-      return
-    }
-    let last = 1
-    const fit = (): void => {
-      // the shell's horizontal padding (px-6) and the page's own frame
-      const available = shell.clientWidth - 96
-      const next = Math.max(0.3, Math.min(1, available / pageWidth))
-      if (Math.abs(next - last) > 0.005) _deckZoom = last = next
-    }
-    const observer = new ResizeObserver(fit)
-    observer.observe(shell)
-    fit()
-    return () => observer.disconnect()
-  })
   // export let handleWysiwygChange = (event, content: string = null): void => {}
   // export let handleWysiwygKeydown = (event): void => {}
   // export let handleWysiwygInput = (event): void => {}
@@ -368,20 +362,9 @@
   let _openTiming: OpenTimingHandle = null
   let _interactivePlaceholderVisible = $state(false)
   let previousEditorContent = ''
-  let _headerEditor: Editor | null = null
-  let _footerEditor: Editor | null = null
-  let _headerEditorEl: HTMLDivElement | null = null
-  let _footerEditorEl: HTMLDivElement | null = null
-  let _isEditingHeader = $state(false)
-  let _isEditingFooter = $state(false)
-  let _headerOverlay = $state({ top: 0, left: 0, width: 0, height: 0 })
-  let _footerOverlay = $state({ top: 0, left: 0, width: 0, height: 0 })
-  let _headerHtml = $state('')
-  let _footerHtml = $state('')
 
   // let editor: Editor
   let _editorContainer: HTMLDivElement, _editorContainerRoot: HTMLDivElement
-  let detachBubbleMenuScrollListener: (() => void) | null = null
   // let _domEditorContent: HTMLDivElement
 
   let _domWysiwygEditor,
@@ -447,8 +430,10 @@
       const coords = { left: event.clientX, top: event.clientY }
       const pos = _editor.view.posAtCoords(coords)
       if (pos?.pos != null) {
-        const { from, to } = _editor.view.state.selection
-        const isInsideSelection = pos.pos >= from && pos.pos <= to
+        // Selected cells are one range each.
+        const isInsideSelection = _editor.view.state.selection.ranges.some(
+          ({ $from, $to }) => pos.pos >= $from.pos && pos.pos <= $to.pos
+        )
         if (!isInsideSelection) {
           const selection = Selection.near(_editor.view.state.doc.resolve(pos.pos), 1)
           const tr = _editor.view.state.tr.setSelection(selection)
@@ -740,7 +725,7 @@
     }
 
     try {
-      await EditorHelpers.saveDocumentEditor(entry, { outputPath })
+      await EditorHelpers.saveDocumentEditor(entry, { outputPath, autosave: true })
     } catch (err) {
       console.warn('Autosave failed', err)
       return
@@ -760,7 +745,21 @@
   let paginationUnsubscribe: (() => void) | null = null
 
   // Now $derived will track $paginationStore correctly!
-  let _editorPaginationOptions = $derived($paginationStore)
+  // A phone shows the lines of a text as long as the screen is wide. The setting of the
+  // document stays what it is.
+  const _kind = $derived(
+    docKindFromContentType($_documentEditorStore?.document?.info?.contentType) ??
+      docKindFromExtension($_documentEditorStore?.document?.extension)
+  )
+  const _isReflowed = $derived(
+    $viewport.isMobile &&
+      $_$_phoneView === 'lines' &&
+      !_isSlideDeck &&
+      (_kind === 'form' || (_kind !== 'sheets' && Boolean($paginationStore?.enabled)))
+  )
+  let _editorPaginationOptions = $derived(
+    _isReflowed && $paginationStore ? { ...$paginationStore, enabled: false } : $paginationStore
+  )
 
   let _paginationImpactedExtensionOptions = getPaginationImpactedExtensionOptions(
     _paginationOptions,
@@ -781,9 +780,15 @@
     return window.setTimeout(callback, 200)
   }
 
+  $effect(() => {
+    _isReflowed
+    if (_isEditorReady) untrack(() => applyPaginationOptions(get(paginationStore)))
+  })
+
   const applyPaginationOptions = (next: PaginationPlusOptions | null) => {
     if (!next || !_editor || _editor.isDestroyed) return
     Object.assign(_paginationOptions, next)
+    if (untrack(() => _isReflowed)) next = { ...next, enabled: false }
 
     // Extension instances are read-only; rely on storage + forced recalculation instead.
 
@@ -804,180 +809,6 @@
       _editor.commands.updatePagination?.()
     }
   }
-
-  const persistPaginationHeaderFooter = (patch: Partial<PaginationPlusOptions>) => {
-    const nextOptions = { ..._paginationOptions, ...patch }
-    _paginationOptions = nextOptions
-    _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, nextOptions)
-    _$_documentEditorsList.updateDocumentConfig(__wysiwygEditorId, (doc) => {
-      doc.config.pagination = {
-        ...(doc.config.pagination || {}),
-        headerLeft: nextOptions.headerLeft,
-        headerRight: nextOptions.headerRight,
-        footerLeft: nextOptions.footerLeft,
-        footerRight: nextOptions.footerRight
-      }
-    })
-  }
-
-  const updateHeaderDebounced = debounce((html: string) => {
-    if (!_editor) return
-    const headerRight = _paginationOptions.headerRight || ''
-    _editor.chain().focus().updateHeaderContent(html, headerRight).run()
-    persistPaginationHeaderFooter({ headerLeft: html })
-  }, 300)
-
-  const updateFooterDebounced = debounce((html: string) => {
-    if (!_editor) return
-    const footerRight = _paginationOptions.footerRight || ''
-    _editor.chain().focus().updateFooterContent(html, footerRight).run()
-    persistPaginationHeaderFooter({ footerLeft: html })
-  }, 300)
-
-  const ensureHeaderFooterEditors = () => {
-    if (!_headerEditor) {
-      _headerEditor = new Editor({
-        extensions: [StarterKit, Image, TextStyle, FontFamily, FontSize, TextAlign],
-        content: _paginationOptions.headerLeft || '<p>Header</p>',
-        onUpdate: ({ editor }) => {
-          _headerHtml = editor.getHTML()
-          updateHeaderDebounced(_headerHtml)
-        }
-      })
-    }
-    if (!_footerEditor) {
-      _footerEditor = new Editor({
-        extensions: [StarterKit, Image, TextStyle, FontFamily, FontSize, TextAlign],
-        content: _paginationOptions.footerLeft || '<p>Footer</p>',
-        onUpdate: ({ editor }) => {
-          _footerHtml = editor.getHTML()
-          updateFooterDebounced(_footerHtml)
-        }
-      })
-    }
-  }
-
-  const getOverlayPosition = (targetEl: HTMLElement) => {
-    if (!_editorContainerRoot) return { top: 0, left: 0, width: 0, height: 0 }
-    const rect = targetEl.getBoundingClientRect()
-    const rootRect = _editorContainerRoot.getBoundingClientRect()
-    return {
-      top: rect.top - rootRect.top + _editorContainerRoot.scrollTop,
-      left: rect.left - rootRect.left + _editorContainerRoot.scrollLeft,
-      width: rect.width,
-      height: rect.height
-    }
-  }
-
-  const openHeaderOverlay = (targetEl: HTMLElement) => {
-    ensureHeaderFooterEditors()
-    _headerOverlay = getOverlayPosition(targetEl)
-    _isEditingHeader = true
-    _isEditingFooter = false
-  }
-
-  const openFooterOverlay = (targetEl: HTMLElement) => {
-    ensureHeaderFooterEditors()
-    _footerOverlay = getOverlayPosition(targetEl)
-    _isEditingFooter = true
-    _isEditingHeader = false
-  }
-
-  const closeHeaderFooterOverlay = () => {
-    _isEditingHeader = false
-    _isEditingFooter = false
-  }
-
-  $effect(() => {
-    if (!_editorContainerRoot || _isReadOnly) return
-    const handler = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null
-      if (!target) return
-      const header = target.closest('.rm-page-header')
-      if (header) {
-        openHeaderOverlay(header as HTMLElement)
-        return
-      }
-      const footer = target.closest('.rm-page-footer')
-      if (footer) {
-        openFooterOverlay(footer as HTMLElement)
-      }
-    }
-    _editorContainerRoot.addEventListener('dblclick', handler)
-    return () => _editorContainerRoot.removeEventListener('dblclick', handler)
-  })
-
-  $effect(() => {
-    if (typeof window === 'undefined') return
-    if (!_editorContainerRoot || _isReadOnly) return
-    const openHeader = () => {
-      const header = _editorContainerRoot?.querySelector('.rm-page-header') as HTMLElement | null
-      if (header) openHeaderOverlay(header)
-    }
-    const openFooter = () => {
-      const footer = _editorContainerRoot?.querySelector('.rm-page-footer') as HTMLElement | null
-      if (footer) openFooterOverlay(footer)
-    }
-    const openHeaderFooter = () => {
-      openHeader()
-      if (!_isEditingHeader) openFooter()
-    }
-    const handleHeader = () => openHeader()
-    const handleFooter = () => openFooter()
-    const handleHeaderFooter = () => openHeaderFooter()
-    window.addEventListener('ddoc-open-header', handleHeader as EventListener)
-    window.addEventListener('ddoc-open-footer', handleFooter as EventListener)
-    window.addEventListener('ddoc-open-header-footer', handleHeaderFooter as EventListener)
-    return () => {
-      window.removeEventListener('ddoc-open-header', handleHeader as EventListener)
-      window.removeEventListener('ddoc-open-footer', handleFooter as EventListener)
-      window.removeEventListener('ddoc-open-header-footer', handleHeaderFooter as EventListener)
-    }
-  })
-
-  $effect(() => {
-    if (_headerEditor && !_isEditingHeader) {
-      const next = _paginationOptions.headerLeft || '<p>Header</p>'
-      if (_headerEditor.getHTML() !== next) {
-        _headerEditor.commands.setContent(next, false)
-      }
-    }
-  })
-
-  $effect(() => {
-    if (_footerEditor && !_isEditingFooter) {
-      const next = _paginationOptions.footerLeft || '<p>Footer</p>'
-      if (_footerEditor.getHTML() !== next) {
-        _footerEditor.commands.setContent(next, false)
-      }
-    }
-  })
-
-  $effect(() => {
-    if (!_headerEditor || !_headerEditorEl) return
-    if (_headerEditor.options.element !== _headerEditorEl) {
-      _headerEditor.setOptions({ element: _headerEditorEl })
-    }
-    if (_headerEditor.view?.dom && _headerEditor.view.dom.parentElement !== _headerEditorEl) {
-      _headerEditorEl.appendChild(_headerEditor.view.dom)
-    }
-    if (_isEditingHeader) {
-      _headerEditor.commands.focus('end')
-    }
-  })
-
-  $effect(() => {
-    if (!_footerEditor || !_footerEditorEl) return
-    if (_footerEditor.options.element !== _footerEditorEl) {
-      _footerEditor.setOptions({ element: _footerEditorEl })
-    }
-    if (_footerEditor.view?.dom && _footerEditor.view.dom.parentElement !== _footerEditorEl) {
-      _footerEditorEl.appendChild(_footerEditor.view.dom)
-    }
-    if (_isEditingFooter) {
-      _footerEditor.commands.focus('end')
-    }
-  })
 
   /* {
     maxPageHeight:
@@ -1527,6 +1358,49 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
     })
   }
 
+  /**
+   * On the web, someone else may have written the file since this browser last
+   * did. The local copy hid that text, and the next keystroke wrote over it.
+   * Whichever of the two is not shown is kept as a version.
+   */
+  async function reconcileWithFile(filePath: string, roomName: string): Promise<void> {
+    const fileText = String((await nodeApi.fsPromises.readFile(filePath, 'utf-8')) ?? '')
+    const isRestored = takeReplaceTextFromFile(filePath)
+    const isChanged = isRestored || isFileTextChanged(filePath, fileText)
+    rememberFileText(filePath, fileText)
+    if (!isChanged || !_editorContent || xmlFragment.length === 0) return
+
+    const schema = EditorExtensionHelpers.getHeadlessSchema(__wysiwygEditorId)
+    const localDoc = yXmlFragmentToProseMirrorRootNode(xmlFragment, schema)
+    const parsedFile = new window.DOMParser().parseFromString(
+      EditorHelpers.sanitizeHtml(_editorContent),
+      'text/html'
+    )
+    const fileDoc = DOMParser.fromSchema(schema).parse(parsedFile.body)
+    const withoutIds = (doc: unknown): string =>
+      JSON.stringify(doc, (key, value) => (key === 'uuid' || key === 'uid' ? undefined : value))
+    if (withoutIds(localDoc.toJSON()) === withoutIds(fileDoc.toJSON())) return
+
+    const keepsRoom =
+      !isRestored && (Boolean(_collaborationExtensionProvider) || hadLiveSession(filePath))
+    if (!isRestored) {
+      const { saveTextVersion } = await import('../../../../services/save/savePipeline.service')
+      const holder = document.createElement('div')
+      holder.append(DOMSerializer.fromSchema(schema).serializeFragment(localDoc.content))
+      await saveTextVersion(__documentToOpen, filePath, keepsRoom ? fileText : holder.innerHTML)
+    }
+    console.info('[document] the file changed elsewhere', { roomName, isRestored, keepsRoom })
+    if (keepsRoom) return
+    // Emptied, then filled from the file by the usual seed below.
+    _collaborationExtensionYDoc.transact(
+      () => xmlFragment.delete(0, xmlFragment.length),
+      'local-initial-seed'
+    )
+    if (!isRestored) {
+      toast(get(_)('documentReplacedOutside', { values: { name: __documentToOpen?.name || '' } }))
+    }
+  }
+
   onMount(async () => {
     try {
       // A document with no main file used to throw here, outside the try, and
@@ -1534,6 +1408,7 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       if (!__filePathToOpenFromDocument) {
         throw new Error('This document has no content file to open.')
       }
+      if (!isDesktopPlatform) await refreshIfFileChanged(__filePathToOpenFromDocument)
       const rawHtml = prepareStyleHtmlForEditor(prepareHtmlForEditor(__filePathToOpenFromDocument))
       _editorContent = await __documentToOpen.getFileContent(rawHtml)
     } catch (err: any) {
@@ -1614,7 +1489,8 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       username: _collaborationExtensionCurrentUser.name,
       color: _collaborationExtensionCurrentUser.color,
       role: _isReadOnly ? 'viewer' : 'editor',
-      share: shareContext || undefined
+      share: shareContext || undefined,
+      signedOut: Boolean(authState && !authState.initializing && !authState.authenticated)
     })
     // A recipient opening a share link cannot write to the room, and has no
     // local copy to fall back on. Making them wait for a live sync — which
@@ -1656,6 +1532,16 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       // ignore persistence sync errors
     }
     _openTiming?.mark('persistence-synced')
+    if (!isDesktopPlatform && !shareContext && !_isReadOnly) {
+      try {
+        await reconcileWithFile(__filePathToOpenFromDocument, collabDocId)
+      } catch (error) {
+        console.warn('The local text could not be compared with the file', error)
+      }
+      const rememberLive = (): void => rememberLiveSession(__filePathToOpenFromDocument)
+      if (_collaborationExtensionProvider?.isSynced) rememberLive()
+      else _collaborationExtensionProvider?.on?.('synced', rememberLive)
+    }
     // A room that holds nothing but empty paragraphs is empty for our
     // purpose: that is what an editor leaves behind in local persistence
     // when it opened on nothing, and it must not block the seed next time.
@@ -2159,10 +2045,9 @@ if (yXml.length === 0) {
         }
       }),
       GhostWrite,
-      CustomPresentationExtension.configure({ pagination: _paginationOptions }),
-      // CustomPresentationExtension.configure(_paginationOptions),
+      CustomPresentationExtension,
       CustomAnimationExtension,
-      CustomFindReplaceExtension
+      CustomFindReplaceExtension.configure({ replaceAvailable: () => get(_$_isTextDocument) })
     ]
 
     _isEditorReady = false
@@ -2236,6 +2121,12 @@ if (yXml.length === 0) {
             [],
             _paginationOptions
           )
+          // The document was made the active one before its editor existed. Without this,
+          // the tools found no editor until a click in the text.
+          const active = _$_documentEditorsList.getActiveSync?.()
+          if ((active?.uuid || active?.document?.uuid || active?.id) === __wysiwygEditorId) {
+            _$_wysiwygEditorsList.setActive(__wysiwygEditorId)
+          }
         }
         console.log(
           'Register the editor instance in the store activeDocumentEditorStore activeDocumentEditor',
@@ -2362,18 +2253,23 @@ if (yXml.length === 0) {
       }, */
 
       onTransaction: ({ editor, transaction }) => {
-        // Force unique ID persistence on remote changes to ensure custom node views stay linked
+        // The index of the references leaves out the text at the cursor. It reads the whole
+        // document, so it waits for a pause.
         if (!isChangeOrigin(transaction) && transaction.docChanged) {
-          // Small delay to let the Yjs transaction settle into the Prosemirror state
-          requestAnimationFrame(() => {
+          clearTimeout(_reindexTimer)
+          _reindexTimer = setTimeout(() => {
             if (!editor.isDestroyed) editor.commands.reindexUUIDs?.()
-          })
+          }, 400)
         }
 
         if (_isReadOnly) return
         if (transaction.docChanged) {
-          // const fileContentToSave = editor.getHTML()
-          const fileContentToSave = decodeStyleBlocksInHtml(getHtmlWithComments(editor))
+          // The document of now, written down when it is saved.
+          const { doc, schema } = editor.state
+          const fileContentToSave = (): string =>
+            decodeStyleBlocksInHtml(
+              getHtmlWithComments({ getHTML: () => getHTMLFromFragment(doc.content, schema) })
+            )
 
           // INNOVATIVE FIX: Don't pass callback on autosave to prevent ribbon closure
           // The callback (handleWysiwygOnSave) should only be used for intentional saves, not background autosaves
@@ -2412,6 +2308,28 @@ if (yXml.length === 0) {
         // console.log('WYSIWYG editor focused')
       }
     })
+
+    const keepPageSettings = (
+      settings: Pick<PaginationPlusOptions, 'pageNumbers' | 'headersFooters'>
+    ): void => {
+      Object.assign(_paginationOptions, settings)
+      const current = _$_wysiwygEditorsList.getPaginationOptions(__wysiwygEditorId)
+      if (current) {
+        _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, { ...current, ...settings })
+      }
+      _$_documentEditorsList.updateDocumentConfig(__wysiwygEditorId, (doc) => {
+        doc.config.pagination = { ...doc.config.pagination, ...settings }
+      })
+    }
+    _editor.storage.pageNumbers.onChange = (pageNumbers) => keepPageSettings({ pageNumbers })
+    _editor.storage.pageNumbers.onOpen = (page, edge) =>
+      _$_pageNumberEdit.set({ editorId: __wysiwygEditorId, page, edge })
+    _editor.storage.headersFooters.onChange = (headersFooters) =>
+      keepPageSettings({ headersFooters })
+    _editor.storage.headersFooters.onOpen = (page, edge) => {
+      _$_pageNumberEdit.set(null)
+      _$_edgeEdit.set({ editorId: __wysiwygEditorId, page, edge })
+    }
 
     paginationUnsubscribe = paginationStore?.subscribe((nextOptions) => {
       if (!nextOptions) return
@@ -2592,21 +2510,6 @@ if (yXml.length === 0) {
 
     const editorDom = _editor.view.dom
 
-    // Match desktop-office behaviour: dismiss the floating formatting menu as
-    // soon as the editor viewport moves, while preserving the selected text.
-    // BubbleMenu closes when the editor blurs; unlike changing the selection,
-    // this leaves the highlighted range intact.
-    const dismissBubbleMenuOnScroll = () => {
-      if (_editor?.isDestroyed || _editor.state.selection.empty) return
-      _editor.commands.blur()
-    }
-    _editorContainerRoot?.addEventListener('scroll', dismissBubbleMenuOnScroll, {
-      passive: true
-    })
-    detachBubbleMenuScrollListener = () => {
-      _editorContainerRoot?.removeEventListener('scroll', dismissBubbleMenuOnScroll)
-    }
-
     editorDom.addEventListener('keypress', (event) => {
       handleWysiwygChange(event)
       console.log('Key pressed in WYSIWYG editor')
@@ -2683,13 +2586,7 @@ if (yXml.length === 0) {
     }
   })
   onDestroy(() => {
-    detachBubbleMenuScrollListener?.()
-    detachBubbleMenuScrollListener = null
     paginationUnsubscribe?.()
-    _headerEditor?.destroy()
-    _footerEditor?.destroy()
-    _headerEditor = null
-    _footerEditor = null
     _providerManager?.destroy()
     _openTiming?.detach()
   })
@@ -2807,9 +2704,6 @@ if (yXml.length === 0) {
     // IMPORTANT: This callback should ONLY be called on intentional/manual saves, NOT on autosave (onTransaction)
     // Calling this during autosave can trigger state changes that close the ribbon UI
     // Reserved for future use with explicit "Save" commands (e.g., Ctrl-S, manual save button)
-
-    // Emit presentation updates if any presentation is currently active
-    _editor.commands.emitPresentationUpdate()
   }
 
   function handleWysiwygFocusOut(event): void {
@@ -2897,11 +2791,16 @@ if (yXml.length === 0) {
     </div>
   {/if}
 
+  {#if _editor && !_isReadOnly}
+    <TableFormulaBar view={_editor.view} />
+  {/if}
+
   <!-- Layout with ruler -->
   <div
     id="editor-{__parentContainerKey}"
     class="editor-shell flex flex-1 min-h-0 w-full overflow-auto px-6 py-8"
     style="width: 100%; margin: 0;"
+    class:is-reflowed={_isReflowed}
     bind:this={_editorContainerRoot}
   >
     <!-- <pdf src="./2.pdf" width="100%" height="600px" type="application/pdf"></pdf> -->
@@ -2910,8 +2809,11 @@ if (yXml.length === 0) {
     <ZoomWrapper
       __zoomControlContainer={document.getElementById('status-bar-right')}
       __zoomKey={__filePathToOpenFromDocument || __wysiwygEditorId}
+      __pageWidth={_isReflowed || _kind === 'sheets'
+        ? 0
+        : Number(_editorPaginationOptions?.pageWidth) || (_isSlideDeck ? 1280 : 0)}
     >
-      <div class="editor-stage" style:zoom={_isSlideDeck && _deckZoom < 1 ? _deckZoom : null}>
+      <div class="editor-stage">
         <div bind:this={_editorContainer} class="editor-container relative">
           {#if $_$_findBar.open && _editor}
             <FindBar editor={_editor} />
@@ -2963,13 +2865,6 @@ if (yXml.length === 0) {
                   <div id="word-comment-gutter-widget">
                     <WordCommentGutter editor={_editor}></WordCommentGutter>
                   </div>
-
-                  <div class="pointer-events-none">
-                    {#each _editor.storage?.excelTable?.items ?? [] as item (item.id)}
-                      <!-- {#each _editor.storage.CustomExcelTableExtension.items as item (item.id)} -->
-                      <CustomExcelTableExtensionVarLabel editor={_editor} {item} />
-                    {/each}
-                  </div>
                 {/if}
               </div>
               <!-- </div> -->
@@ -2982,9 +2877,11 @@ if (yXml.length === 0) {
           {/if}
 
           <div
-            class="relative m-auto {_editorPaginationOptions?.enabled
+            class="page-frame relative m-auto {_editorPaginationOptions?.enabled
               ? 'bg-[white]'
-              : 'bg-checkerboard'} {_isEditorReady ? '' : 'wysiwyg-hidden'}"
+              : _isReflowed
+                ? ''
+                : 'bg-checkerboard'} {_isEditorReady ? '' : 'wysiwyg-hidden'}"
             style:margin-left={!_editorPaginationOptions?.enabled
               ? `-${_editorPaginationOptions?.marginLeft}px`
               : 'none'}
@@ -3011,39 +2908,39 @@ if (yXml.length === 0) {
                 editor={_editor}
                 visible={_interactivePlaceholderVisible && !_isReadOnly}
               />
+              {#if $_$_edgeEdit?.editorId === __wysiwygEditorId}
+                {#await import('../../../common/actions/formatting/headerFooter/HeaderFooterEditor.svelte') then { default: HeaderFooterEditor }}
+                  <HeaderFooterEditor
+                    editor={_editor}
+                    page={$_$_edgeEdit.page}
+                    edge={$_$_edgeEdit.edge}
+                  />
+                {/await}
+              {/if}
+              {#if $_$_pageNumberEdit?.editorId === __wysiwygEditorId}
+                {#await import('../../../common/actions/formatting/pageNumber/PageNumberEditor.svelte') then { default: PageNumberEditor }}
+                  <PageNumberEditor
+                    editor={_editor}
+                    page={$_$_pageNumberEdit.page}
+                    edge={$_$_pageNumberEdit.edge}
+                  />
+                {/await}
+              {/if}
             {/if}
           </div>
 
-          <HeaderFooterOverlay
-            show={_isEditingHeader}
-            title={$_('Edit Header')}
-            hint={$_('Use {page} for page numbers')}
-            position={_headerOverlay}
-            bind:contentEl={_headerEditorEl}
-            onClose={closeHeaderFooterOverlay}
-          />
-
-          <HeaderFooterOverlay
-            show={_isEditingFooter}
-            title={$_('Edit Footer')}
-            hint={$_('Use {page} for page numbers')}
-            position={_footerOverlay}
-            bind:contentEl={_footerEditorEl}
-            onClose={closeHeaderFooterOverlay}
-          />
           <!-- </div> -->
         </div>
         <!-- </div> -->
         <!-- </div> -->
-      </div></ZoomWrapper
-    >
+      </div>
+    </ZoomWrapper>
   </div>
 
   {#if _isSlideDeck && _editor}
     <SlideNotesBar editor={_editor} />
   {/if}
 
-  <ExportOptionsModal />
 
   {#if !_isReadOnly}
     <ContextMenuWidget
@@ -3069,6 +2966,60 @@ if (yXml.length === 0) {
     left: 0;
     display: flex;
   }
+  :global(html[data-device='phone']) .editor-shell {
+    padding: 12px;
+  }
+  /* The lines of a text, as long as the screen is wide. Its page has set sizes inline. */
+  .is-reflowed {
+    background: var(--color-base-100);
+  }
+  .is-reflowed .editor-container {
+    width: 100%;
+    min-width: 0;
+  }
+  .is-reflowed .page-frame {
+    width: 100% !important;
+    min-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+  .is-reflowed :global(.tiptap.ProseMirror) {
+    width: 100% !important;
+    min-height: 60vh !important;
+    padding: 4px 4px 96px !important;
+    border: 0 !important;
+  }
+  .is-reflowed :global(:is(img, video, iframe, canvas)) {
+    max-width: 100%;
+  }
+  .is-reflowed :global(.node-survey .select-none.group) {
+    width: 100% !important;
+  }
+  .is-reflowed :global(.tableWrapper) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .is-reflowed :global(.ms-gutter-system) {
+    display: none;
+  }
+  /* A phone: the slides are in a line under the slide. */
+  :global(html[data-device='phone']) .slide-deck-layout {
+    padding-left: 0;
+    padding-bottom: 158px;
+  }
+  :global(html[data-device='phone']) .slide-deck-sorter {
+    top: auto;
+    right: 0;
+    height: 158px;
+  }
+  /* The keyboard leaves room for the slide only. */
+  :global(html[data-device='phone'][data-keyboard]) .slide-deck-layout {
+    padding-bottom: 0;
+  }
+  :global(html[data-device='phone'][data-keyboard]) .slide-deck-sorter {
+    display: none;
+  }
   /* A deck's comments are per slide (notes bar): the page's comment gutter,
      which sits beyond the page's right edge, would only make it scroll. */
   .slide-deck-layout :global(.ms-gutter-system) {
@@ -3089,7 +3040,7 @@ if (yXml.length === 0) {
   }
 
   .wysiwyg-loader {
-    @apply absolute inset-0 flex items-center justify-center backdrop-blur-[8px] z-40;
+    @apply absolute inset-0 flex items-center justify-center z-40;
     background: radial-gradient(
       circle at top,
       color-mix(in srgb, var(--color-accent, --color-base-300) 8%, transparent),

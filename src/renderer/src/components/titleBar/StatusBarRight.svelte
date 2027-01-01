@@ -37,7 +37,7 @@
 <div
   class="flex items-center h-full text-[11px] font-sans select-none border-l border-base-300 text-base-content/70 bg-base-100"
 >
-  <div class="flex items-center h-full px-1 border-r border-white/5">
+  <div class="flex items-center h-full px-1 border-r border-[var(--line)]">
     <button
       class="flex items-center justify-center w-7 h-full hover:bg-base-200 transition-colors group"
       class:bg-base-200={isPrintLayout}
@@ -66,7 +66,7 @@
   </div>
 
   <div
-    class="flex items-center h-full px-2 border-r border-white/5 group hover:bg-base-200 cursor-pointer"
+    class="flex items-center h-full px-2 border-r border-[var(--line)] group hover:bg-base-200 cursor-pointer"
     onclick={() => (isEyeProtection = !isEyeProtection)}
     title={$_('Eye Protection')}
   >
@@ -79,7 +79,7 @@
   </div>
 
   <div
-    class="hidden xl:flex items-center h-full px-3 border-r border-white/5 opacity-60 hover:opacity-100 transition-opacity"
+    class="hidden xl:flex items-center h-full px-3 border-r border-[var(--line)] opacity-60 hover:opacity-100 transition-opacity"
   >
     <i class="ph-bold ph-check-circle mr-1.5 text-green-500"></i>
     <!-- <span>Accessibility: Good</span> -->

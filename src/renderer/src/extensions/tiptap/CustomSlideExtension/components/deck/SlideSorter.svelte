@@ -239,9 +239,9 @@
         {#if _menu === 'new'}
           <div class="menu" role="menu">
             {#each SLIDE_LAYOUTS as item (item.id)}
-              <button role="menuitem" data-layout={item.id} onclick={() => newSlide(item.id)}
-                >{$_(item.name)}</button
-              >
+              <button role="menuitem" data-layout={item.id} onclick={() => newSlide(item.id)}>
+                {$_(item.name)}
+              </button>
             {/each}
           </div>
         {/if}
@@ -348,9 +348,9 @@
         {#if _menu === 'layout'}
           <div class="menu" role="menu">
             {#each SLIDE_LAYOUTS as item (item.id)}
-              <button role="menuitem" data-layout={item.id} onclick={() => layout(item.id)}
-                >{$_(item.name)}</button
-              >
+              <button role="menuitem" data-layout={item.id} onclick={() => layout(item.id)}>
+                {$_(item.name)}
+              </button>
             {/each}
           </div>
         {/if}
@@ -413,25 +413,33 @@
             title={$_('Move up')}
             data-action="up"
             disabled={index === 0}
-            onclick={() => move(index, -1)}><i class="ph-light ph-arrow-up"></i></button
+            onclick={() => move(index, -1)}
           >
+            <i class="ph-light ph-arrow-up"></i>
+          </button>
           <button
             title={$_('Move down')}
             data-action="down"
             disabled={index === _slides.length - 1}
-            onclick={() => move(index, 1)}><i class="ph-light ph-arrow-down"></i></button
+            onclick={() => move(index, 1)}
           >
+            <i class="ph-light ph-arrow-down"></i>
+          </button>
           <button
             title={$_('Duplicate slide')}
             data-action="duplicate"
-            onclick={() => duplicate(slide.id)}><i class="ph-light ph-copy"></i></button
+            onclick={() => duplicate(slide.id)}
           >
+            <i class="ph-light ph-copy"></i>
+          </button>
           <button
             title={$_('Delete slide')}
             data-action="delete"
             disabled={_slides.length <= 1}
-            onclick={() => remove(slide.id)}><i class="ph-light ph-trash"></i></button
+            onclick={() => remove(slide.id)}
           >
+            <i class="ph-light ph-trash"></i>
+          </button>
         </div>
       </li>
     {/each}
@@ -474,8 +482,8 @@
     background: var(--color-base-200, #e5e7eb);
   }
   .tool.primary {
-    background: var(--brand-tile-presentation, #ea580c);
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-on);
   }
   .tool i {
     font-size: 16px;
@@ -532,10 +540,10 @@
     border-radius: 8px;
   }
   .sorter-item.drop-before {
-    box-shadow: 0 -3px 0 0 var(--brand-tile-presentation, #ea580c);
+    box-shadow: 0 -3px 0 0 var(--accent);
   }
   .sorter-item.drop-after {
-    box-shadow: 0 3px 0 0 var(--brand-tile-presentation, #ea580c);
+    box-shadow: 0 3px 0 0 var(--accent);
   }
   .number {
     width: 16px;
@@ -550,7 +558,7 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
   }
   .sorter-item.current .thumb {
-    border-color: var(--brand-tile-presentation, #ea580c);
+    border-color: var(--accent);
   }
   .item-actions {
     position: absolute;
@@ -577,5 +585,52 @@
   }
   .item-actions button:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* A phone: one line of tools over one line of slides, under the slide. */
+  :global(html[data-device='phone']) .slide-sorter {
+    width: 100%;
+    flex: 1 1 auto;
+    border-right: 0;
+    border-top: 1px solid var(--color-base-300);
+  }
+  :global(html[data-device='phone']) :is(.sorter-toolbar, .tool-group, .sorter-list) {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  :global(html[data-device='phone']) .sorter-toolbar {
+    padding: 4px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(html[data-device='phone']) .tool {
+    height: 36px;
+    min-width: 36px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  :global(html[data-device='phone']) .sorter-list {
+    display: flex;
+    padding: 4px 8px;
+    overflow: auto hidden;
+  }
+  /* The line of tools would cut off a menu that hangs from it. */
+  :global(html[data-device='phone']) .menu {
+    position: fixed;
+    inset: auto 8px calc(env(safe-area-inset-bottom) + 60px);
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  :global(html[data-device='phone']) .menu button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  :global(html[data-touch]) .item-actions button {
+    width: 32px;
+    height: 32px;
+  }
+  /* A finger has no hover: only the slide that is chosen shows its actions. */
+  :global(html[data-touch]) .sorter-item:not(.current) .item-actions {
+    display: none;
   }
 </style>

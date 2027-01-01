@@ -337,8 +337,10 @@
           <button
             class="tf-btn"
             class:active={timeFilter === val}
-            onclick={() => (timeFilter = val as any)}>{lbl}</button
+            onclick={() => (timeFilter = val as any)}
           >
+            {lbl}
+          </button>
         {/each}
       </div>
       <!-- Export -->
@@ -377,7 +379,7 @@
       <div class="kpi-value">{analytics.totalResponses}</div>
       <div class="kpi-label">Total Responses</div>
       <div class="kpi-sub">
-        <i class="ph-light ph-trend-up text-emerald-400"></i>
+        <i class="ph-light ph-trend-up text-[var(--accent-text)]"></i>
         All time
       </div>
     </div>
@@ -492,8 +494,10 @@
                     font-size:{Math.max(10, 18 - i * 0.4)}px;
                     opacity:{Math.max(0.35, 1 - i * 0.04)};
                     color:{PALETTE[i % PALETTE.length]}
-                  ">{resp.length > 40 ? resp.slice(0, 38) + '…' : resp}</span
+                  "
                 >
+                  {resp.length > 40 ? resp.slice(0, 38) + '…' : resp}
+                </span>
               {/each}
             </div>
             <div class="resp-count-note">{stat.latestResponses.length} text responses</div>
@@ -793,7 +797,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 20px 28px 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--line);
     position: relative;
     z-index: 2;
   }
@@ -843,8 +847,8 @@
   /* ─── Time filter ────────────────────────────────────────────────────────── */
   .time-filter {
     display: flex;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border: 1px solid var(--line);
     border-radius: 8px;
     overflow: hidden;
   }
@@ -875,8 +879,8 @@
     gap: 6px;
     padding: 6px 14px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border: 1px solid var(--line);
     color: rgba(245, 240, 232, 0.7);
     font-size: 12px;
     font-weight: 600;
@@ -884,8 +888,8 @@
     transition: all 0.15s;
   }
   .export-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #f5f0e8;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    color: var(--text);
   }
 
   .export-menu {
@@ -893,7 +897,7 @@
     top: calc(100% + 6px);
     right: 0;
     background: #161c2e;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 4px;
     min-width: 180px;
@@ -917,8 +921,8 @@
     transition: all 0.1s;
   }
   .export-menu button:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #f5f0e8;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text);
   }
 
   /* ─── KPI row ────────────────────────────────────────────────────────────── */
@@ -932,8 +936,8 @@
   }
 
   .kpi-card {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 16px 18px;
     transition: border-color 0.2s;
@@ -962,7 +966,7 @@
 
   .kpi-bar-wrap {
     height: 3px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
     border-radius: 2px;
     overflow: hidden;
   }
@@ -978,7 +982,7 @@
     display: flex;
     gap: 2px;
     padding: 0 28px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid var(--line);
     position: relative;
     z-index: 2;
   }
@@ -1030,8 +1034,8 @@
   }
 
   .chart-card {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 18px;
     transition:
@@ -1071,7 +1075,7 @@
   .q-title {
     font-size: 13px;
     font-weight: 600;
-    color: #f5f0e8;
+    color: var(--text);
     line-height: 1.3;
   }
   .q-section {
@@ -1130,10 +1134,10 @@
     transition: background 0.1s;
   }
   .legend-item.hovered {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
   .legend-item:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
 
   .legend-dot {
@@ -1154,7 +1158,7 @@
   .legend-pct {
     font-size: 11px;
     font-weight: 700;
-    color: #f5f0e8;
+    color: var(--text);
   }
   .legend-count {
     font-size: 10px;
@@ -1218,7 +1222,7 @@
     align-items: flex-start;
     gap: 8px;
     padding: 8px 10px;
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
     border-radius: 7px;
     font-size: 12px;
     color: rgba(245, 240, 232, 0.65);
@@ -1313,7 +1317,7 @@
   }
 
   .bq-sidebar {
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    border-right: 1px solid var(--line);
     overflow-y: auto;
     padding-right: 12px;
     padding-top: 4px;
@@ -1334,7 +1338,7 @@
     margin-bottom: 2px;
   }
   .bq-q-item:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
   .bq-q-item.active {
     background: rgba(0, 229, 196, 0.08);
@@ -1361,7 +1365,7 @@
     line-height: 1.3;
   }
   .bq-q-item.active .bq-q-text {
-    color: #f5f0e8;
+    color: var(--text);
   }
 
   .req-dot {
@@ -1400,7 +1404,7 @@
   .bq-detail-title {
     font-size: 15px;
     font-weight: 700;
-    color: #f5f0e8;
+    color: var(--text);
     line-height: 1.3;
   }
   .bq-detail-desc {
@@ -1423,7 +1427,7 @@
   .brr-bar-wrap {
     flex: 1;
     height: 4px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
     border-radius: 2px;
     overflow: hidden;
   }
@@ -1464,7 +1468,7 @@
   }
   .fbr-track {
     height: 8px;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     border-radius: 4px;
     overflow: hidden;
   }
@@ -1476,7 +1480,7 @@
   .fbr-count {
     font-size: 12px;
     font-weight: 700;
-    color: #f5f0e8;
+    color: var(--text);
     text-align: right;
   }
   .fbr-pct {
@@ -1497,8 +1501,8 @@
     gap: 10px;
     align-items: flex-start;
     padding: 10px 12px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
+    border: 1px solid var(--line);
     border-radius: 9px;
   }
   .bq-text-avatar {
@@ -1521,7 +1525,7 @@
 
   /* ─── BQ all answers ─────────────────────────────────────────────────────── */
   .bq-all-answers {
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid var(--line);
     padding-top: 16px;
   }
   .bq-all-header {
@@ -1544,11 +1548,11 @@
     gap: 12px;
     padding: 7px 10px;
     border-radius: 7px;
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
     transition: background 0.1s;
   }
   .bq-ans-row:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
   .bq-ans-meta {
     display: flex;
@@ -1584,7 +1588,7 @@
   }
 
   .ind-sidebar {
-    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    border-right: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1596,8 +1600,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border: 1px solid var(--line);
     border-radius: 8px;
     padding: 6px 10px;
     flex-shrink: 0;
@@ -1610,7 +1614,7 @@
     flex: 1;
     background: none;
     border: none;
-    color: #f5f0e8;
+    color: var(--text);
     font-size: 12px;
     outline: none;
     font-family: inherit;
@@ -1639,7 +1643,7 @@
     transition: all 0.12s;
   }
   .ind-item:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
   }
   .ind-item.active {
     background: rgba(0, 229, 196, 0.07);
@@ -1693,8 +1697,8 @@
   }
 
   .ind-meta-card {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: color-mix(in srgb, var(--text) 3%, transparent);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 16px 18px;
     margin-bottom: 16px;
@@ -1732,13 +1736,13 @@
     gap: 12px;
     align-items: flex-start;
     padding: 12px 14px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
+    border: 1px solid var(--line);
     border-radius: 10px;
     transition: border-color 0.15s;
   }
   .ind-ans-card:hover {
-    border-color: rgba(255, 255, 255, 0.1);
+    border-color: var(--line);
   }
   .ind-ans-card.skipped {
     opacity: 0.45;
@@ -1753,7 +1757,7 @@
     font-size: 9px;
     font-weight: 700;
     color: rgba(245, 240, 232, 0.3);
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
     padding: 2px 7px;
     border-radius: 4px;
   }
@@ -1771,7 +1775,7 @@
   .iac-answer {
     font-size: 13px;
     font-weight: 600;
-    color: #f5f0e8;
+    color: var(--text);
     line-height: 1.4;
   }
   .iac-skipped {
@@ -1789,7 +1793,7 @@
   }
   .iac-ctx-bar {
     height: 3px;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     border-radius: 2px;
     overflow: hidden;
     margin-top: 4px;

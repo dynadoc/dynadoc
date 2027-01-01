@@ -70,6 +70,24 @@ async function load(relPath) {
   const m = await load('src/renderer/src/utils/editorIdentity.ts')
   const path1 = '/data/dynadoc/8d56/New Document/index.html'
   const docEditor = { id: '8d56-uuid', uuid: path1, document: { uuid: '8d56-uuid' } }
+  // Two files of one document share its id: one tab is meant, never both.
+  const file = (path, isActive) => ({
+    id: '8d56-uuid',
+    uuid: path,
+    isActive,
+    document: { uuid: '8d56-uuid', path, getMainFilePath: () => path }
+  })
+  const path2 = path1.replace('index', 'costs')
+  const tabs = [file(path1, false), file(path2, true)]
+  check('a file is found by its path', m.findDocumentEditor(tabs, path1) === tabs[0], true)
+  check('its second file too', m.findDocumentEditor(tabs, path2) === tabs[1], true)
+  check(
+    'the document id means the file worked on',
+    m.findDocumentEditor(tabs, '8d56-uuid') === tabs[1],
+    true
+  )
+  check('an unknown id means no tab', m.findDocumentEditor(tabs, 'other') === undefined, true)
+
   const entries = [
     {
       id: '/data/dynadoc/other/index.html',
@@ -159,11 +177,11 @@ async function load(relPath) {
 
   const web = m.buildWebMenu(entries)
   check(
-    'in-app menu: actions kept, separators become groups',
+    'in-app menu: actions kept, separators become groups, none in the icon bar (group 0)',
     web.map((i) => [i.label, i.group, typeof i.action]),
     [
-      ['Duplicate', 0, 'function'],
-      ['Center', 1, 'function']
+      ['Duplicate', 1, 'function'],
+      ['Center', 2, 'function']
     ]
   )
 

@@ -35,20 +35,29 @@
 <section>
   <h3>{$_('Language & Region')}</h3>
   <SettingRow title={$_('Interface language')} description={$_('Applies after restart.')}>
-    <SelectField bind:value={language} options={[
-      $_('English (US)'),
-      $_('English (UK)'),
-      $_('Français'),
-      $_('Deutsch'),
-      $_('Español'),
-      $_('Português'),
-      $_('Italiano'),
-      $_('日本語'),
-      $_('한국어')
-    ]} />
+    <SelectField
+      bind:value={language}
+      options={[
+        $_('English (US)'),
+        $_('English (UK)'),
+        $_('Français'),
+        $_('Deutsch'),
+        $_('Español'),
+        $_('Português'),
+        $_('Italiano'),
+        $_('日本語'),
+        $_('한국어')
+      ]}
+    />
   </SettingRow>
-  <SettingRow title={$_('Default paper size')} description={$_('Used for new documents and exports.')}>
-    <SelectField value={$_('A4')} options={[ $_('A4'), $_('Letter'), $_('Legal'), $_('A3'), $_('Tabloid') ]} />
+  <SettingRow
+    title={$_('Default paper size')}
+    description={$_('Used for new documents and exports.')}
+  >
+    <SelectField
+      value={$_('A4')}
+      options={[$_('A4'), $_('Letter'), $_('Legal'), $_('A3'), $_('Tabloid')]}
+    />
   </SettingRow>
 </section>
 
@@ -77,7 +86,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

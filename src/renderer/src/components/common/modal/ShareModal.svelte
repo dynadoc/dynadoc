@@ -642,7 +642,7 @@
     aria-modal="true"
   >
     <div
-      class="modal-card w-full max-w-[620px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[620px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <div class="flex items-start justify-between gap-4 mb-4">
         <div>
@@ -658,14 +658,14 @@
 
       {#if !canShare}
         <div
-          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4 mb-4"
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4 mb-4"
         >
           <p class="text-base-content/70 text-[12px] mb-3">
             {$_('Sign in to share documents and manage access.')}
           </p>
           <button
             onclick={handleSignIn}
-            class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/80"
+            class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
           >
             {$_('Sign In')}
           </button>
@@ -674,14 +674,14 @@
 
       <div class="grid grid-cols-1 gap-4">
         <div
-          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4"
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4"
         >
           <div class="flex items-center justify-between mb-2">
             <span class="text-base-content/80 text-[12px] font-600">{$_('Share Scope')}</span>
           </div>
           <select
             bind:value={targetType}
-            class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px]"
+            class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px]"
           >
             <option value="document">{$_('Entire Document')}</option>
             <option value="folder">{$_('Folder')}</option>
@@ -689,7 +689,7 @@
           </select>
         </div>
         {#if isSealedDocument}
-          <div class="rounded-lg bg-white/[0.02] border border-white/5 p-3">
+          <div class="rounded-lg bg-base-content/5 border border-[var(--line)] p-3">
             <span class="text-base-content/80 text-[12px] font-600">
               {$_('This document is sealed')}
             </span>
@@ -701,7 +701,7 @@
           </div>
         {:else}
           <div
-            class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4"
+            class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4"
           >
             <div class="flex items-center justify-between mb-2">
               <span class="text-base-content/80 text-[12px] font-600">
@@ -725,7 +725,7 @@
               <select
                 bind:value={publicRole}
                 disabled={!isPublic}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300 disabled:opacity-50"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary disabled:opacity-50"
               >
                 <option value="viewer">{$_('Anyone with link: View')}</option>
                 <option value="commenter">{$_('Anyone with link: Comment')}</option>
@@ -735,18 +735,18 @@
                 type="password"
                 bind:value={password}
                 placeholder={$_('Optional password')}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               />
               <input
                 type="datetime-local"
                 bind:value={expiresAt}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               />
               <input
                 type="datetime-local"
                 bind:value={deadlineAt}
                 placeholder={$_('Optional deadline')}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               />
               <input
                 type="number"
@@ -754,7 +754,7 @@
                 step="1"
                 bind:value={maxViews}
                 placeholder={$_('Max views (optional)')}
-                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+                class="w-full bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               />
               <label class="flex items-center gap-2 text-[11px] text-base-content/60">
                 <input type="checkbox" bind:checked={disableDownload} />
@@ -766,7 +766,7 @@
 
         <!-- Access is tied to an identity once verification is required, so a
              public link cannot coexist with it: the checkbox below disables it. -->
-        <div class="rounded-lg bg-white/[0.02] border border-white/5 p-3">
+        <div class="rounded-lg bg-base-content/5 border border-[var(--line)] p-3">
           <label class="flex items-start gap-2 text-[12px] text-base-content/80">
             <input type="checkbox" bind:checked={require2FA} class="mt-[2px]" />
             <span>
@@ -781,7 +781,7 @@
         </div>
 
         <div
-          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-4"
+          class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-4"
         >
           <div class="flex items-center justify-between mb-3">
             <span class="text-base-content/80 text-[12px] font-600">{$_('Invite People')}</span>
@@ -791,7 +791,7 @@
             <input
               value={inviteEmail}
               placeholder={$_('Email address')}
-              class="flex-1 min-w-[220px] bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-base-300"
+              class="flex-1 min-w-[220px] bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[12px] focus:outline-none focus:border-primary"
               onfocus={() => {
                 if (principalSuggestions.length) principalsOpen = true
               }}
@@ -808,7 +808,7 @@
             />
             <select
               bind:value={inviteRole}
-              class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-md px-3 py-2 text-[12px] text-base-content"
+              class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-md px-3 py-2 text-[12px] text-base-content"
             >
               <option value="viewer">{$_('Viewer')}</option>
               <option value="commenter">{$_('Commenter')}</option>
@@ -816,13 +816,13 @@
             </select>
             <button
               onclick={() => addInvite(inviteEmail, inviteRole)}
-              class="px-3 py-2 bg-base-300 rounded-md text-[12px] text-base-content font-700 hover:bg-base-300/80"
+              class="px-3 py-2 bg-primary rounded-md text-[12px] text-[var(--accent-on)] font-700 hover:brightness-110"
             >
               {$_('Invite')}
             </button>
             <button
               onclick={addPermission}
-              class="px-3 py-2 text-[12px] text-base-content/60 hover:text-base-content border border-white/10 rounded-md hover:bg-white/5"
+              class="px-3 py-2 text-[12px] text-base-content/60 hover:text-base-content border border-[var(--line)] rounded-md hover:bg-[var(--hover)]"
               title={$_('Add advanced permission')}
             >
               {$_('Advanced')}
@@ -832,7 +832,7 @@
           {#if principalsOpen && (principalSuggestions.length || principalsLoading || principalsError)}
             <div class="relative">
               <div
-                class="absolute z-30 mt-[-6px] w-full max-w-[520px] bg-base-200 border border-white/10 rounded-lg shadow-2xl overflow-hidden"
+                class="absolute z-30 mt-[-6px] w-full max-w-[520px] bg-base-200 border border-[var(--line)] rounded-lg shadow-2xl overflow-hidden"
               >
                 <div
                   class="px-3 py-2 text-[10px] uppercase tracking-[0.14em] text-base-content/40 flex items-center justify-between"
@@ -884,7 +884,7 @@
           <div class="space-y-2">
             {#each permissions as perm, index (index)}
               <div
-                class="flex flex-wrap items-center gap-2 bg-black/20 border border-white/5 rounded-md p-2"
+                class="flex flex-wrap items-center gap-2 bg-black/20 border border-[var(--line)] rounded-md p-2"
               >
                 <select
                   bind:value={perm.subjectType}
@@ -892,7 +892,7 @@
                     updatePermission(index, {
                       subjectType: (e.target as HTMLSelectElement).value as any
                     })}
-                  class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-md px-2 py-1 text-[11px] text-base-content"
+                  class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-md px-2 py-1 text-[11px] text-base-content"
                 >
                   <option value="email">{$_('Email')}</option>
                   <option value="user">{$_('User ID')}</option>
@@ -904,13 +904,13 @@
                   placeholder={perm.subjectType === 'email'
                     ? $_('Email address')
                     : $_('Identifier')}
-                  class="flex-1 min-w-[160px] bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-1 px-2 text-base-content text-[11px]"
+                  class="flex-1 min-w-[160px] bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-1 px-2 text-base-content text-[11px]"
                 />
                 <select
                   bind:value={perm.role}
                   onchange={(e) =>
                     updatePermission(index, { role: (e.target as HTMLSelectElement).value as any })}
-                  class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-md px-2 py-1 text-[11px] text-base-content"
+                  class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-md px-2 py-1 text-[11px] text-base-content"
                 >
                   <option value="viewer">{$_('Viewer')}</option>
                   <option value="commenter">{$_('Commenter')}</option>
@@ -933,7 +933,7 @@
         {/if}
         {#if successMessage}
           <div
-            class="flex items-start gap-2 rounded-md border border-emerald-400/25 bg-emerald-400/10 py-2 px-2.5 text-emerald-200 text-[11px]"
+            class="flex items-start gap-2 rounded-md border border-primary/25 bg-primary/10 py-2 px-2.5 text-[var(--accent-text)] text-[11px]"
             role="status"
             aria-live="polite"
           >
@@ -942,7 +942,7 @@
           </div>
         {/if}
         {#if shareToast}
-          <div class="text-emerald-300 text-[11px]">{shareToast}</div>
+          <div class="text-[var(--accent-text)] text-[11px]">{shareToast}</div>
         {/if}
 
         {#if syncInProgress}
@@ -958,7 +958,7 @@
 
         {#if shareLink}
           <div
-            class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-white/10 rounded-lg p-3 text-[11px] text-base-content/70"
+            class="bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] border border-[var(--line)] rounded-lg p-3 text-[11px] text-base-content/70"
           >
             <div class="flex items-center justify-between gap-3">
               <div class="flex-1 min-w-0">
@@ -966,7 +966,7 @@
                   {$_('Share link')}
                 </div>
                 <div
-                  class="text-[11px] text-base-content/80 truncate bg-black/30 border border-white/10 rounded-md px-2 py-1"
+                  class="text-[11px] text-base-content/80 truncate bg-black/30 border border-[var(--line)] rounded-md px-2 py-1"
                   title={shareLink}
                 >
                   {shareLink}
@@ -975,7 +975,7 @@
               <div class="flex items-center gap-2 shrink-0">
                 <button
                   onclick={handleCopyLink}
-                  class="flex items-center gap-1 text-base-300 hover:text-base-300/80"
+                  class="flex items-center gap-1 text-[var(--accent-text)] hover:text-[color-mix(in_srgb,var(--accent-text)_80%,transparent)]"
                 >
                   <i class="ph-bold ph-copy"></i>
                   {$_('Copy')}
@@ -1014,7 +1014,7 @@
             }
             _$_shareModal.confirm({ link: shareLink, shareId })
           }}
-          class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/80 disabled:opacity-40"
+          class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110 disabled:opacity-40"
         >
           {isSaving
             ? $_('Saving...')

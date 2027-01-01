@@ -33,7 +33,6 @@
     background: color-mix(in srgb, var(--color-base-100) 92%, transparent);
     color: color-mix(in srgb, var(--color-base-content) 62%, transparent);
     box-shadow: 0 2px 10px color-mix(in srgb, black 18%, transparent);
-    backdrop-filter: blur(10px);
     transform: translateY(-50%);
     transition:
       width 160ms ease,

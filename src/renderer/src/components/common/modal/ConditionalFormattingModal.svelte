@@ -76,7 +76,7 @@
     aria-label={$modal.title || $_('Conditional Formatting')}
   >
     <div
-      class="modal-card w-full max-w-[520px] bg-[#1e1e1e] border border-white/10 rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+      class="modal-card w-full max-w-[520px] bg-base-100 border border-[var(--line)] rounded-xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
     >
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-base-content text-lg font-600">
@@ -91,7 +91,7 @@
         <div>
           <label class="text-[11px] text-base-content/60">{$_('Rule Type')}</label>
           <select
-            class="w-full mt-1 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[13px]"
+            class="w-full mt-1 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[13px]"
             bind:value={ruleType}
           >
             <option value="greater">{$_('Greater Than')}</option>
@@ -103,7 +103,7 @@
           <label class="text-[11px] text-base-content/60">{$_('Threshold')}</label>
           <input
             type="number"
-            class="w-full mt-1 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md py-2 px-3 text-base-content text-[13px]"
+            class="w-full mt-1 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md py-2 px-3 text-base-content text-[13px]"
             bind:value={threshold}
             disabled={ruleType === 'duplicates'}
             placeholder={ruleType === 'duplicates' ? $_('Not required') : '0'}
@@ -113,7 +113,7 @@
           <label class="text-[11px] text-base-content/60">{$_('Color')}</label>
           <input
             type="color"
-            class="mt-2 h-10 w-16 rounded-md border border-white/10 bg-transparent"
+            class="mt-2 h-10 w-16 rounded-md border border-[var(--line)] bg-transparent"
             bind:value={color}
           />
         </div>
@@ -135,7 +135,7 @@
           <div class="space-y-2">
             {#each rules as rule (rule.id)}
               <div
-                class="flex items-center justify-between gap-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-white/10 rounded-md px-3 py-2"
+                class="flex items-center justify-between gap-2 bg-[color-mix(in_srgb,var(--color-base-white)_4%,transparent)] border border-[var(--line)] rounded-md px-3 py-2"
               >
                 <div class="flex flex-col gap-1">
                   <div class="text-[12px] text-base-content/80">
@@ -151,7 +151,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <div
-                    class="h-4 w-4 rounded-sm border border-white/20"
+                    class="h-4 w-4 rounded-sm border border-[var(--line)]"
                     style={`background:${rule.color || '#dbeeff'}`}
                   ></div>
                   <button
@@ -182,7 +182,7 @@
             {$_('Cancel')}
           </button>
           <button
-            class="px-4 py-2 bg-base-300 rounded-md text-[11px] text-base-content font-700 hover:bg-base-300/10"
+            class="px-4 py-2 bg-primary rounded-md text-[11px] text-[var(--accent-on)] font-700 hover:brightness-110"
             onclick={submit}
           >
             {$_('Apply')}

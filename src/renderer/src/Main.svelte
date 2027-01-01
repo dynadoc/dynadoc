@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
   import { get, writable } from 'svelte/store'
   import './assets/css/vendor/daisyui@5.css'
@@ -9,7 +9,6 @@
   // import './assets/js/vendor/tailwindcss.js'
   import './assets/css/vendor/themes.css'
   import { _, locale as svelteLocale } from 'svelte-i18n'
-  import './utils/canvasPresentationBridge'
 
   import {
     _$_leftSidebarVisible,
@@ -28,12 +27,6 @@
   // import { register as vueAdvancedChatRegister } from 'vue-advanced-chat'
   import GlobalCodeEditor from './components/app/editor/code/GlobalCodeEditor.svelte'
   import TitleBar from './components/titleBar/TitleBar.svelte'
-  import StatusBar from './components/titleBar/StatusBar.svelte'
-  import ActionBar from './components/sideBar/secondarySideBar/ActionBar.svelte'
-  import SecondarySideBar from './components/sideBar/secondarySideBar/SecondarySideBar.svelte'
-  import Terminal from './components/app/panel/Terminal.svelte'
-  import PrimarySideBar from './components/sideBar/primarySideBar/PrimarySideBar.svelte'
-  import ActivityBar from './components/sideBar/primarySideBar/ActivityBar.svelte'
   import SidebarEdgeHandle from './components/sideBar/SidebarEdgeHandle.svelte'
   import App from './App.svelte'
   import Utils from './utils/Utils'
@@ -127,14 +120,20 @@
     )
   })
   import { viewport } from './stores/viewport.store'
+  import {
+    _$_openDrawer,
+    _$_phoneToolsOpen,
+    closeDrawers,
+    keepOneDrawer
+  } from './stores/mobileView.store'
+  import MobileTopBar from './components/app/mobile/MobileTopBar.svelte'
+  import MobileRibbon from './components/app/ribbon/MobileRibbon.svelte'
   import StatusBarRight from './components/titleBar/StatusBarRight.svelte'
   import StatusBarRightP from './components/titleBar/StatusBarRightP.svelte'
   import TabList from './components/app/navigation/TabList.svelte'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
   import { DocumentModel } from './models/Document'
-  import PresenterWindow from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindow.svelte'
-  import PresenterWindowModal from './extensions/tiptap/CustomPresentationExtension/components/PresenterWindowModal.svelte'
-  import MeetingWindow from './components/app/editor/meeting/MeetingWindow.svelte'
+  import ShowRoot from './extensions/tiptap/CustomPresentationExtension/components/ShowRoot.svelte'
   import { meetingStore } from './extensions/tiptap/CustomMeetingNoteTakingExtension/stores/meeting.store.svelte'
   import MeetingWindowWidget from './components/sideBar/secondarySideBar/components/MeetingWindowWidget.svelte'
   import SplitPane from './components/common/layout/splitPane/SplitPane.svelte'
@@ -144,41 +143,49 @@
   import AlertModal from './components/common/modal/AlertModal.svelte'
   import StepUpModal from './components/common/modal/StepUpModal.svelte'
   import SealOptionsModal from './components/common/modal/SealOptionsModal.svelte'
+  import { _$_listDialog } from './stores/listDialog.store'
+  import { _$_edgeDialog } from './stores/headersFooters.store'
+  import { _$_pageNumberDialog } from './stores/pageNumbers.store'
+  import { _$_tableDialog } from './stores/tableDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
   import ShareManagerModal from './components/common/modal/ShareManagerModal.svelte'
   import ExportOptionsModal from './components/common/modal/ExportOptionsModal.svelte'
   import ExportUpdateModal from './components/common/modal/ExportUpdateModal.svelte'
-  import SettingsModal from './components/settings/SettingsModal.svelte'
-  import FileBackstage from './components/app/backstage/FileBackstage.svelte'
   import toast, { Toaster } from 'svelte-hot-french-toast'
   import DownloadManager from './components/common/download/DownloadManager.svelte'
-  import { initGlobalVarDropdown } from './extensions/tiptap/CustomVarExtension/utils/globalVarDropdown.svelte'
   import { setupOverlaySource } from './utils/overlayBridge'
-  import IncludeFromDocumentModal from './components/common/modal/IncludeFromDocumentModal.svelte'
+  import LazyComponent from './components/common/layout/LazyComponent.svelte'
+  import { _$_addFilesToDocumentModal } from './stores/addFilesToDocumentModal.store'
+  import { _$_includeFromDocumentModal } from './stores/includeFromDocumentModal.store'
+  import { _$_settingsModal } from './stores/settingsModal.store'
+  import { _$_latexProjectModal } from './stores/latexProjectModal.store'
+  import { _$_folderStructureModal } from './stores/folderStructureModal.store'
+  import { _$_variableSuggestions } from './extensions/tiptap/CustomVarExtension/suggestions/suggestions.store'
+  import { _$_spreadsheetEditorModal } from './stores/spreadsheetEditorModal.store'
+  import { _$_chartInspectorModal } from './stores/chartInspectorModal.store'
+  import { _$_fileBackstageOpen } from './stores/fileBackstage.store'
   import UpgradePlanModal from './components/common/upgrade/UpgradePlanModal.svelte'
-  import LatexProjectModal from './components/common/modal/LatexProjectModal.svelte'
   import SpreadsheetExportModal from './components/common/modal/SpreadsheetExportModal.svelte'
   import SpreadsheetImportModal from './components/common/modal/SpreadsheetImportModal.svelte'
-  import SpreadsheetEditorModal from './components/common/modal/SpreadsheetEditorModal.svelte'
-  import ChartInspectorModal from './components/common/modal/ChartInspectorModal.svelte'
   import SessionRecoveryModal from './components/common/modal/SessionRecoveryModal.svelte'
   import ConditionalFormattingModal from './components/common/modal/ConditionalFormattingModal.svelte'
-  import UtilityBar from './components/app/editor/wysiwyg/components/UtilityBar.svelte'
   import { startAutosave, stopAutosave } from './services/save/savePipeline.service'
   import TranslationPickerModal from './components/common/modal/TranslationPickerModal.svelte'
   import LinkPreviewBubble from './components/common/interaction/LinkPreviewBubble.svelte'
   import EditorCommonUtils from './utils/common.utils'
-  import { saveActiveDocument } from './services/save/savePipeline.service'
   import { installSaveShortcut, isMacPlatform } from './services/save/saveShortcut'
-  import { openShareModal } from './stores/shareModal.store'
+  import * as fileActions from './services/file/fileActions'
+  import { openFileBackstage } from './stores/fileBackstage.store'
+  import { openSettingsModal } from './stores/settingsModal.store'
+  import {
+    _$_findBar,
+    openReplaceBar
+  } from './extensions/tiptap/CustomFindReplaceExtension/findBar.store'
   import { openAlertModal } from './stores/alertModal.store'
   import { openConfirmModal } from './stores/confirmModal.store'
-  import { GenericFormatingEditorCommands } from './components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte'
   import { initializeThemeStore } from './stores/theme.store'
   import GrammarSettingsModal from './extensions/tiptap/CustomGrammarCheckExtension/components/GrammarSettingsModal.svelte'
-  import FolderStructureModal from './components/common/modal/FolderStructureModal.svelte'
-  import AddFilesToDocumentModal from './components/common/modal/AddFilesToDocumentModal.svelte'
 
   // import { provideFluentDesignSystem, fluentButton, fluentCard, setTheme } from '@fluentui/web-components'
   // import { provideFluentDesignSystem, allComponents } from '@fluentui/web-components'
@@ -222,6 +229,16 @@
   // const _$_secondarySidebarVisible = writable(false)
   // const _$_terminalVisible = writable(false)
   const renderStart = performance.now()
+  // The editor commands import every editor extension. Nothing on the home
+  // screen needs them, so they load with the first menu action that does.
+  const loadEditorCommands = async (): Promise<
+    typeof import('./components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte').GenericFormatingEditorCommands
+  > =>
+    (
+      await import('./components/common/actions/formatting/commands/GenericFormatingEditorCommands.svelte')
+    ).GenericFormatingEditorCommands
+  let varDropdownCleanup: (() => void) | null = null
+  let varDropdownRequested = false
   let overlayCleanup: (() => void) | null = null
   let themeCleanup: (() => void) | null = null
   const baseTitle = document.title || 'Dynadoc'
@@ -237,38 +254,27 @@
     appCloseFlowPending = true
 
     try {
-      // Edits from the last second are still in their debounce timers. The
-      // session restored at the next launch reads the document folders, so
-      // write them out before the window goes.
-      await Utils.flushPendingWrites().catch((error) => {
-        console.warn('Could not flush pending writes before quitting', error)
-      })
-      const unsavedEditors = _$_documentEditorsList
-        .getList()
-        .filter((entry) => entry?.document?.isUnsavedDocument?.())
+      // This also writes out the edits of the last second: the session restored at
+      // the next launch reads the document folders.
+      const unsavedEditors = await EditorCommonUtils.findUnsaved(_$_documentEditorsList.getList())
 
       if (!unsavedEditors.length) {
         await window.api.respondToAppClose?.({ action: 'quit' })
         return
       }
 
-      const previewNames = unsavedEditors
-        .slice(0, 3)
-        .map((entry) => `• ${entry?.document?.name || 'Untitled'}`)
-        .join('\n')
-      const hiddenCount = Math.max(0, unsavedEditors.length - 3)
+      const t = get(_)
       let quitHandled = false
 
       await openConfirmModal({
-        title: 'Quit with unsaved documents?',
-        message:
-          `${unsavedEditors.length} document${unsavedEditors.length === 1 ? '' : 's'} still need a save location.\n\n` +
-          `${previewNames}${hiddenCount > 0 ? `\n• ${hiddenCount} more` : ''}\n\n` +
-          'Save them now, cancel the quit, or close the app anyway.',
-        confirmText: 'Quit Anyway',
-        cancelText: 'Cancel',
+        title: t('Save your changes before you quit?'),
+        message: t('The last changes of these documents are not in a file yet:\n\n{names}', {
+          values: { names: EditorCommonUtils.listNames(unsavedEditors) }
+        }),
+        confirmText: t('Quit without saving'),
+        cancelText: t('Cancel'),
         destructive: true,
-        extraActionText: 'Save & Quit',
+        extraActionText: t('Save and quit'),
         onExtraAction: async () => {
           const result = await EditorCommonUtils.saveAllUnsavedDocuments()
           if (result.allSaved) {
@@ -277,10 +283,9 @@
             return
           }
 
-          const remaining = Math.max(1, result.attemptedCount - result.savedCount)
           await openAlertModal({
-            title: 'Quit canceled',
-            message: `${remaining} document${remaining === 1 ? '' : 's'} still need attention before quitting.`
+            title: t('dynadoc is still open'),
+            message: t('Some documents were not saved.')
           })
           await window.api.respondToAppClose?.({ action: 'cancel' })
         }
@@ -333,124 +338,85 @@
           const rawPath = parts[1] ? decodeURIComponent(parts[1]) : ''
           const rawParent = parts[2] ? decodeURIComponent(parts[2]) : ''
           if (rawPath) {
-            await EditorCommonUtils.addNewDocumentEditor(rawPath, rawParent || null)
+            const known = $_$_recentDocuments?.find((entry) => entry.path === rawPath)
+            await fileActions.openRecent(
+              known || { id: rawPath, name: '', path: rawPath, parentPath: rawParent || null }
+            )
           }
           return
         }
         switch (id) {
           case 'file:new':
-            await EditorCommonUtils.addNewDocumentEditor(
-              null,
-              null,
-              undefined,
-              'document',
-              'default'
-            )
+            await fileActions.newDocument()
             return
-          case 'file:open': {
-            const paths = await window.api.openDialogFiles([
-              { name: 'All Files', extensions: ['*'] },
-              {
-                name: 'Dynadoc',
-                extensions: [
-                  Utils.DYNADOC_EXTENSIONS_FORMAT.default,
-                  Utils.DYNADOC_EXTENSIONS_FORMAT.secured
-                ]
-              },
-              {
-                name: 'Documents',
-                extensions: [
-                  Utils.OFFICE_EXTENSIONS_FORMAT.word,
-                  Utils.FILE_TYPES.pdf,
-                  Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint,
-                  Utils.OFFICE_EXTENSIONS_FORMAT.excel,
-                  'xls',
-                  'csv',
-                  'html',
-                  'htm',
-                  'txt'
-                ]
-              }
-            ])
-            if (!paths?.length) return
-            for (const filePath of paths) {
-              await EditorCommonUtils.openDocumentFromInput(filePath, { parentPath: null })
-            }
+          case 'file:open':
+            await fileActions.openFromDisk()
             return
-          }
           case 'file:open-recent-clear':
             _$_recentDocuments.set([])
             return
           case 'file:save':
-            await saveActiveDocument()
+            await fileActions.save()
             return
           case 'file:save-as':
-            await saveActiveDocument({ saveAs: true })
+            await fileActions.saveAs()
             return
           case 'file:save-all':
             await EditorCommonUtils.saveAllUnsavedDocuments()
             return
-          case 'file:export-pdf': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport(Utils.FILE_TYPES.pdf)
+          case 'file:export-pdf':
+            await fileActions.exportDocument('pdf')
             return
-          }
-          case 'file:export-docx': {
-            const { exportActiveEditorToDocx } =
-              await import('./services/export/docxExport.service')
-            await exportActiveEditorToDocx({
-              reasonLabel: 'Word export ready',
-              promptSelection: true
-            })
+          case 'file:export-docx':
+            await fileActions.exportDocument('docx')
             return
-          }
-          case 'file:export-xlsx': {
-            const { promptAndExportActiveSheet } =
-              await import('./services/export/spreadsheetExchange.service')
-            await promptAndExportActiveSheet()
+          case 'file:export-xlsx':
+            await fileActions.exportDocument('xlsx')
             return
-          }
-          case 'file:export-picture': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport('picture')
+          case 'file:export-picture':
+            await fileActions.exportDocument('picture')
             return
-          }
-          case 'file:export-selection': {
-            const { exportSelectionToFile } = await import('./services/export/editorExport.service')
-            await exportSelectionToFile({ format: 'html' })
+          case 'file:export-more':
+            openFileBackstage('export')
             return
-          }
-          case 'file:export-tables': {
-            const { exportTablesToFile } = await import('./services/export/editorExport.service')
-            await exportTablesToFile({ format: 'csv', scope: 'all' })
+          case 'file:share':
+            await fileActions.share()
             return
-          }
-          case 'file:share': {
-            const active = _$_documentEditorsList.getActiveSync?.()
-            const doc = active?.document
-            if (doc?.path) {
-              await openShareModal({
-                path: doc.path,
-                name: doc.name || 'Document',
-                source: 'disk',
-                targetType: 'document',
-                docUuid: doc.uuid
-              })
-            }
+          case 'file:print':
+            await fileActions.exportDocument('print')
             return
-          }
-          case 'file:print': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport('print')
+          case 'file:close':
+            await fileActions.closeDocument()
             return
-          }
-          case 'file:close': {
-            const active = _$_documentEditorsList.getActiveSync?.()
-            if (active?.id) {
-              await _$_documentEditorsList.closeTab(active.id)
-            }
+          case 'edit:find':
+            _$_findBar.update((bar) => ({
+              ...bar,
+              open: true,
+              focusRequest: bar.focusRequest + 1
+            }))
             return
-          }
+          case 'edit:replace':
+            openReplaceBar()
+            return
+          case 'app:preferences':
+          case 'tools:settings':
+            openSettingsModal('general')
+            return
+          case 'tools:word-count':
+            openFileBackstage('info')
+            return
+          case 'tools:translate':
+            ;(await loadEditorCommands()).openTranslatePane()
+            return
+          case 'tools:spelling':
+            ;(await loadEditorCommands()).runGrammarCheck()
+            return
+          case 'help:docs':
+            openFileBackstage('help')
+            return
+          case 'help:report':
+            await EditorCommonUtils.openRepo(fileActions.PROBLEMS_PAGE)
+            return
           case 'view:ribbon':
             _$_ribbbonVisible.set(!$_$_ribbbonVisible)
             return
@@ -458,73 +424,79 @@
             _$_primarySidebarVisible.set(!$_$_primarySidebarVisible)
             return
           case 'format:bold':
-            GenericFormatingEditorCommands.bold()
+            ;(await loadEditorCommands()).bold()
             return
           case 'format:italic':
-            GenericFormatingEditorCommands.italic()
+            ;(await loadEditorCommands()).italic()
             return
           case 'format:underline':
-            GenericFormatingEditorCommands.underline()
+            ;(await loadEditorCommands()).underline()
             return
           case 'format:strike':
-            GenericFormatingEditorCommands.strike()
+            ;(await loadEditorCommands()).strike()
             return
           case 'format:h1':
-            GenericFormatingEditorCommands.heading(1)
+            ;(await loadEditorCommands()).heading(1)
             return
           case 'format:h2':
-            GenericFormatingEditorCommands.heading(2)
+            ;(await loadEditorCommands()).heading(2)
             return
           case 'format:paragraph':
-            GenericFormatingEditorCommands.paragraph()
+            ;(await loadEditorCommands()).paragraph()
             return
           case 'format:align-left':
-            GenericFormatingEditorCommands.alignLeft()
+            ;(await loadEditorCommands()).alignLeft()
             return
           case 'format:align-center':
-            GenericFormatingEditorCommands.alignCenter()
+            ;(await loadEditorCommands()).alignCenter()
             return
           case 'format:align-right':
-            GenericFormatingEditorCommands.alignRight()
+            ;(await loadEditorCommands()).alignRight()
             return
           case 'format:bullet':
-            GenericFormatingEditorCommands.bulletList()
+            ;(await loadEditorCommands()).bulletList()
             return
           case 'format:ordered':
-            GenericFormatingEditorCommands.orderedList()
+            ;(await loadEditorCommands()).orderedList()
             return
           case 'review:toggle':
-            GenericFormatingEditorCommands.toggleTrackChanges()
+            ;(await loadEditorCommands()).toggleTrackChanges()
             return
           case 'review:comment':
-            await GenericFormatingEditorCommands.addComment()
+            await (await loadEditorCommands()).addComment()
             return
           case 'review:accept':
-            GenericFormatingEditorCommands.acceptSelection()
+            ;(await loadEditorCommands()).acceptSelection()
             return
           case 'review:reject':
-            GenericFormatingEditorCommands.rejectSelection()
+            ;(await loadEditorCommands()).rejectSelection()
             return
           case 'review:next':
-            GenericFormatingEditorCommands.nextChange()
+            ;(await loadEditorCommands()).nextChange()
             return
           case 'review:prev':
-            GenericFormatingEditorCommands.previousChange()
+            ;(await loadEditorCommands()).previousChange()
             return
           case 'insert:table':
-            GenericFormatingEditorCommands.insertTable()
+            ;(await loadEditorCommands()).insertTable()
             return
           case 'insert:image':
-            await GenericFormatingEditorCommands.insertImageFromDevice()
+            await (await loadEditorCommands()).insertImageFromDevice()
+            return
+          case 'insert:media':
+            await (await loadEditorCommands()).insertFileFromDevice()
+            return
+          case 'insert:link':
+            await (await loadEditorCommands()).insertHyperlink()
             return
           case 'insert:codeblock':
-            GenericFormatingEditorCommands.insertMonacoCodeBlock()
+            ;(await loadEditorCommands()).insertMonacoCodeBlock()
             return
           case 'insert:slide':
-            GenericFormatingEditorCommands.insertSlide()
+            ;(await loadEditorCommands()).insertSlide()
             return
           case 'insert:spreadsheet':
-            GenericFormatingEditorCommands.insertSpreadsheet()
+            ;(await loadEditorCommands()).insertSpreadsheet()
             return
           default:
             return
@@ -541,10 +513,26 @@
       (action) => handler(null, action === 'save-as' ? 'file:save-as' : 'file:save'),
       isMacPlatform(navigator)
     )
-    const cleanupVarDropdown = initGlobalVarDropdown()
-    if (!_isDesktopPlatform) {
-      _$_terminalVisible.set(false)
+    // The browser would open a file of its own, or print the whole application.
+    const onFileKey = (event: KeyboardEvent): void => {
+      const isMac = isMacPlatform(navigator)
+      const isMain = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+      if (!isMain || event.altKey || event.shiftKey || event.isComposing) return
+      const action = { o: 'file:open', p: 'file:print' }[event.key?.toLowerCase()]
+      if (!action) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) void handler(null, action)
     }
+    window.addEventListener('keydown', onFileKey, true)
+    // Ctrl+` shows and hides the terminal, as in other editors.
+    const onTerminalKey = (event: KeyboardEvent): void => {
+      if (!event.ctrlKey || event.metaKey || event.altKey || event.code !== 'Backquote') return
+      event.preventDefault()
+      if (!event.repeat) toggleTerminal()
+    }
+    if (_isDesktopPlatform) window.addEventListener('keydown', onTerminalKey)
+    else _$_terminalVisible.set(false)
 
     console.log('[Main.svelte ] oncreate Main.svelte onMount')
     window.addEventListener('scroll', handleScroll)
@@ -556,9 +544,11 @@
       themeCleanup = null
       menuActionCleanup?.()
       saveShortcutCleanup()
+      window.removeEventListener('keydown', onFileKey, true)
+      window.removeEventListener('keydown', onTerminalKey)
       overlayCleanup?.()
       overlayCleanup = null
-      cleanupVarDropdown?.()
+      varDropdownCleanup?.()
       if (_autosaveId && _autosaveEditor) {
         stopAutosave(_autosaveEditor)
       }
@@ -668,6 +658,17 @@
     _activeEditor = $activeDocumentEditorStore
   })
 
+  // Variables belong to a document: there is nothing to suggest before one opens.
+  $effect(() => {
+    if (!_activeEditor || varDropdownRequested) return
+    varDropdownRequested = true
+    void import('./extensions/tiptap/CustomVarExtension/utils/globalVarDropdown.svelte').then(
+      ({ initGlobalVarDropdown }) => {
+        varDropdownCleanup = initGlobalVarDropdown()
+      }
+    )
+  })
+
   // Drive the WPS-style per-file-type accent: tag <html> with the active
   // document kind so the var(--accent) overrides in main.css recolour the chrome
   // (tab underline, Share, Sign in, badges…). Cleared on the home screen.
@@ -692,14 +693,15 @@
   })
 
   $effect(() => {
-    _isMobileScreen = Boolean($viewport?.isMobile)
-    if (_isMobileScreen) {
-      _$_leftSidebarVisible.set(false)
-      _$_primarySidebarVisible.set(false)
-      _$_secondarySidebarVisible.set(false)
-      _$_rightSidebarVisible.set(false)
-      _$_terminalVisible.set(false)
-    }
+    _isMobileScreen = $viewport.isMobile
+  })
+  $effect(() => keepOneDrawer())
+  // What was opened from a drawer is behind it.
+  const _place = $derived(`${$_$_currentView} ${_activeEditor?.id}`)
+  $effect(() => {
+    void _place
+    untrack(() => $_$_openDrawer && closeDrawers())
+    _$_phoneToolsOpen.set(false)
   })
 
   const componentName = import.meta.url.split('/').pop()
@@ -711,13 +713,6 @@
     const renderEnd = performance.now()
     console.log('Svelte page render time:', renderEnd - renderStart, 'ms')
   }) */
-  function toggleLeftSidebar() {
-    _$_leftSidebarVisible.update((v) => !v)
-  }
-  function toggleRightSidebar() {
-    console.log('toggleRightSidebar 6')
-    _$_rightSidebarVisible.update((v) => !v)
-  }
   function togglePrimarySidebar() {
     _$_primarySidebarVisible.update((v) => !v)
   }
@@ -760,75 +755,7 @@
   </div> -->
 
       {#if _isMobileScreen}
-        <!-- {#if _isMobileScreen && $isLoading} -->
-
-        <!-- Mobile toggle buttons -->
-        <!-- <div class="navbar fixed top-0 left-0 right-0 z-50 bg-base-100 shadow-sm"> -->
-
-        <div
-          class="navbar bg-base-100 shadow-sm fixed top-0 left-0 right-0 z-50 transition-all duration-300"
-          class:py-2={!scrolled}
-          class:py-1={scrolled}
-          class:text-xl={!scrolled}
-          class:text-lg={scrolled}
-        >
-          <div class="flex-1">
-            <ul class="menu menu-horizontal bg-base-200 rounded-box">
-              <li>
-                <a
-                  class="tooltip tooltip-bottom"
-                  data-tip={$_('Left Sidebar')}
-                  on:click={toggleLeftSidebar}
-                >
-                  <i class="ph-light ph-sidebar"></i>
-                </a>
-              </li>
-              <!-- <li>
-            <a
-              class="tooltip tooltip-bottom"
-              data-tip="Primary Sidebar"
-              on:click={togglePrimarySidebar}
-            >
-              <i class="ph-light ph-layout"></i>
-            </a>
-          </li> -->
-              <!-- <li>
-            <a
-              class="tooltip tooltip-bottom"
-              data-tip="Secondary Sidebar"
-              on:click={toggleSecondarySidebar}
-            >
-              <i class="ph-light ph-sidebar inline-block transform scale-x-[-1]"></i>
-            </a>
-          </li> -->
-              <li>
-                <a
-                  class="tooltip tooltip-bottom"
-                  data-tip={$_('Right Sidebar')}
-                  on:click={toggleRightSidebar}
-                >
-                  <i class="ph-light ph-square-half"></i>
-                </a>
-              </li>
-            </ul>
-            <!-- <button class="btn btn-square btn-ghost"> </button> -->
-          </div>
-          <div class="flex-none">
-            <!-- <div class="flex-1"> -->
-            <a class="btn btn-ghost text-xl">{$_('ddoc-office')}</a>
-          </div>
-        </div>
-
-        <!-- Prevent content from hiding under navbar -->
-        <div class="pt-16"></div>
-        <!-- <div class="top-2 left-2 z-50 space-x-2 flex"> -->
-        <!-- <div class="fixed top-2 left-2 z-50 space-x-2 flex"> -->
-        <!-- <button class="btn btn-primary btn-sm" on:click={toggleLeftSidebar}>☰ Left</button>
-      <button class="btn btn-primary btn-sm" on:click={togglePrimarySidebar}>☰ Primary</button>
-      <button class="btn btn-primary btn-sm" on:click={toggleSecondarySidebar}>☰ Secondary</button>
-      <button class="btn btn-primary btn-sm" on:click={toggleRightSidebar}>☰ Right</button> -->
-        <!-- <button class="btn btn-primary btn-sm" on:click={toggleTerminal}>☰ Terminal</button> -->
-        <!-- </div> -->
+        <MobileTopBar />
       {/if}
 
       <!-- <button on:click={() => setLocale('ja')}>日本語</button>
@@ -846,7 +773,10 @@
       <div id="main" class="app-layout-container min-h-0 flex-1 overflow-hidden flex flex-col">
         <!-- <fluent-button appearance="primary" on:click={toggleRightSidebar}>Save</fluent-button> -->
 
-        <div class="navigation-tablist-wrapper bg-base-100 shrink-0 overflow-hidden">
+        <div
+          class="navigation-tablist-wrapper bg-base-100 shrink-0 overflow-hidden"
+          class:hidden={_isMobileScreen}
+        >
           <TabList
             __elements={[
               // ..._documentEditors.map((de) => DocumentModel.toNavigationTab(de.document))
@@ -904,8 +834,8 @@
           <WpsGuestBanner />
         {/if}
 
-        <div class="main-container flex-1 min-h-0 p-x-1 overflow-hidden">
-          <div class="flex -mx-2 h-full min-h-0 overflow-hidden">
+        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-hidden">
+          <div class="flex -mx-2 max-md:mx-0 h-full min-h-0 overflow-hidden">
             <!-- {#if _ischildReadyForRender.activityBar}  -->
             {#if $_$_leftSidebarVisible}
               <!-- <div
@@ -924,7 +854,11 @@
                 out:fly={{ x: -72, duration: 180 }}
               >
                 {#if _ischildReadyForRender.activityBar}
-                  <ActivityBar />
+                  {#await import('./components/sideBar/primarySideBar/ActivityBar.svelte')}
+                    <div class="skeleton h-full w-full"></div>
+                  {:then { default: ActivityBar }}
+                    <ActivityBar />
+                  {/await}
                 {:else}
                   <div class="flex h-full w-full flex-col gap-4">
                     <div class="skeleton h-full w-full"></div>
@@ -948,6 +882,7 @@
                   data-initial="25"
                   data-min="5"
                   data-max="40"
+                  data-overlay={$viewport.hasDrawers ? 'left' : undefined}
                   class="h-full min-h-0 overflow-hidden"
                 >
                   <!-- <div
@@ -968,7 +903,11 @@
                   >
                     <!-- {#if $childReady} -->
                     {#if _ischildReadyForRender.primarySideBar}
-                      <PrimarySideBar />
+                      {#await import('./components/sideBar/primarySideBar/PrimarySideBar.svelte')}
+                        <div class="skeleton h-full w-full"></div>
+                      {:then { default: PrimarySideBar }}
+                        <PrimarySideBar />
+                      {/await}
                     {:else}
                       <div class="flex h-full w-full flex-col gap-4">
                         <div class="skeleton h-full w-full"></div>
@@ -1042,7 +981,11 @@
                           class="h-full min-h-0 overflow-hidden"
                         >
                           {#if _isDesktopPlatform && _ischildReadyForRender.terminal}
-                            <Terminal />
+                            {#await import('./components/app/panel/Terminal.svelte')}
+                              <div class="skeleton h-full w-full"></div>
+                            {:then { default: Terminal }}
+                              <Terminal />
+                            {/await}
                             <!-- <Terminal __codeEditorId={1} __wysiwygEditorId={1} /> -->
                           {:else}
                             <div class="flex h-full w-full flex-col gap-4">
@@ -1063,6 +1006,7 @@
                       data-initial="25"
                       data-min="5"
                       data-max="40"
+                      data-overlay={$viewport.hasDrawers ? 'right' : undefined}
                       class="h-full min-h-0 overflow-hidden"
                     >
                       <!-- <div
@@ -1078,7 +1022,11 @@
                       >
                         <!-- <SecondarySideBar /> -->
                         {#if _ischildReadyForRender.secondarySideBar}
-                          <SecondarySideBar />
+                          {#await import('./components/sideBar/secondarySideBar/SecondarySideBar.svelte')}
+                            <div class="skeleton h-full w-full"></div>
+                          {:then { default: SecondarySideBar }}
+                            <SecondarySideBar />
+                          {/await}
                         {:else}
                           <div class="flex h-full w-full flex-col gap-4">
                             <div class="skeleton h-full w-full"></div>
@@ -1120,7 +1068,11 @@
                 out:fly={{ x: 72, duration: 180 }}
               >
                 {#if _ischildReadyForRender.actionBar}
-                  <ActionBar />
+                  {#await import('./components/sideBar/secondarySideBar/ActionBar.svelte')}
+                    <div class="skeleton h-full w-full"></div>
+                  {:then { default: ActionBar }}
+                    <ActionBar />
+                  {/await}
                 {:else}
                   <div class="flex h-full w-full flex-col gap-4">
                     <div class="skeleton h-full w-full"></div>
@@ -1131,7 +1083,7 @@
           </div>
         </div>
 
-        {#if !_isMobileScreen && !$_$_leftSidebarVisible}
+        {#if !_isMobileScreen && !$_$_openDrawer && !$_$_leftSidebarVisible}
           <SidebarEdgeHandle
             side="left"
             onExpand={() => {
@@ -1140,7 +1092,7 @@
             }}
           />
         {/if}
-        {#if !_isMobileScreen && !$_$_rightSidebarVisible}
+        {#if !_isMobileScreen && !$_$_openDrawer && !$_$_rightSidebarVisible}
           <SidebarEdgeHandle
             side="right"
             onExpand={() => {
@@ -1165,7 +1117,9 @@
             >
               <!-- <div id="status-bar-left" class="flex items-center flex-1 min-w-0 h-full overflow-auto"> -->
               <!-- <LimitToolbar /> -->
-              <StatusBar />
+              {#await import('./components/titleBar/StatusBar.svelte') then { default: StatusBar }}
+                <StatusBar />
+              {/await}
             </div>
 
             <div
@@ -1174,7 +1128,11 @@
             >
               <span class="i-carbon-script"></span>
               <span class="status-document-label truncate">{$_('Main Document')}</span>
-              <div class="status-utility-bar"><UtilityBar /></div>
+              <div class="status-utility-bar">
+                {#await import('./components/app/editor/wysiwyg/components/UtilityBar.svelte') then { default: UtilityBar }}
+                  <UtilityBar />
+                {/await}
+              </div>
               <!-- <UtilityBar {_editorPaginationOptions} {_editor} {__wysiwygEditorId} /> -->
             </div>
 
@@ -1216,7 +1174,9 @@
             <!-- Left -->
             <!-- <div id="status-bar-left" class=""> -->
             <div id="status-bar-left" class="flex items-center flex-1 min-w-0">
-              <StatusBar />
+              {#await import('./components/titleBar/StatusBar.svelte') then { default: StatusBar }}
+                <StatusBar />
+              {/await}
             </div>
 
             <!-- Center -->
@@ -1239,28 +1199,14 @@
         </div>
       {/if}
 
-      {#if _isMobileScreen && _activeEditor}
-        <div
-          id="status-bar-mobile"
-          class="fixed bottom-[calc(var(--mobile-bottom-bar)+76px)] right-3 z-[90] bg-base-100/90 border border-white/10 text-base-content/70 text-[10px] px-3 py-1 rounded-full shadow-lg backdrop-blur"
-        >
-          <span class="truncate">{_activeEditor?.document?.name || $_('Document')}</span>
-        </div>
+      {#if _isMobileScreen && _activeEditor && $_$_currentView === 'editor'}
+        <MobileRibbon />
       {/if}
 
-      <!-- Overlay to close sidebars on mobile -->
-      <!-- {#if _isMobileScreen && ($_$_leftSidebarVisible || $_$_primarySidebarVisible || $_$_secondarySidebarVisible || $_$_rightSidebarVisible || $_$_terminalVisible)}
-    <div
-      class="overlay"
-      on:click={() => {
-        _$_leftSidebarVisible.set(false)
-        _$_primarySidebarVisible.set(false)
-        _$_secondarySidebarVisible.set(false)
-        _$_rightSidebarVisible.set(false)
-        _$_terminalVisible.set(false)
-      }}
-    ></div>
-  {/if} -->
+      {#if $_$_openDrawer}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="drawer-back" onclick={closeDrawers}></div>
+      {/if}
     {/if}
   </div>
 
@@ -1272,10 +1218,10 @@
 
   <!-- {/if} -->
 
-  <!-- Presentation presenter view window -->
+  <!-- The slide show: presenter view -->
   <!-- {#if !_isMobileScreen} -->
   <div id="presenter-view-window" class="">
-    <PresenterWindowModal />
+    <ShowRoot />
   </div>
 
   <!-- Global meeting window -->
@@ -1297,12 +1243,45 @@
   </div>
 {/key}
 
-<Toaster position="bottom-start" />
+<Toaster
+  position={$viewport.isMobile ? 'top-center' : 'bottom-start'}
+  toastOptions={{
+    class: 'ddoc-toast',
+    success: { iconTheme: { primary: 'var(--accent)', secondary: 'var(--accent-on)' } },
+    error: { iconTheme: { primary: '#e0483d', secondary: '#ffffff' } }
+  }}
+/>
 
-<AddFilesToDocumentModal />
-<IncludeFromDocumentModal />
+<LazyComponent
+  __when={$_$_addFilesToDocumentModal.open}
+  __load={() => import('./components/common/modal/AddFilesToDocumentModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_includeFromDocumentModal.open}
+  __load={() => import('./components/common/modal/IncludeFromDocumentModal.svelte')}
+/>
 <UpgradePlanModal />
 <TextInputModal />
+{#if $_$_edgeDialog}
+  {#await import('./components/common/actions/formatting/headerFooter/HeaderFooterDialog.svelte') then { default: HeaderFooterDialog }}
+    <HeaderFooterDialog />
+  {/await}
+{/if}
+{#if $_$_pageNumberDialog}
+  {#await import('./components/common/actions/formatting/pageNumber/PageNumberDialog.svelte') then { default: PageNumberDialog }}
+    <PageNumberDialog {...$_$_pageNumberDialog} />
+  {/await}
+{/if}
+{#if $_$_tableDialog}
+  {#await import('./components/common/actions/formatting/table/TableDialog.svelte') then { default: TableDialog }}
+    <TableDialog />
+  {/await}
+{/if}
+{#if $_$_listDialog}
+  {#await import('./components/common/actions/formatting/list/ListDialog.svelte') then { default: ListDialog }}
+    <ListDialog view={$_$_listDialog} />
+  {/await}
+{/if}
 <ConfirmModal />
 <AlertModal />
 <OrgVariableConflictDialog />
@@ -1312,23 +1291,45 @@
 <ShareManagerModal />
 <ExportOptionsModal />
 <ExportUpdateModal />
-<SettingsModal />
-<ExportOptionsModal />
-<LatexProjectModal />
+<LazyComponent
+  __when={$_$_settingsModal.open}
+  __load={() => import('./components/settings/SettingsModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_latexProjectModal.open}
+  __load={() => import('./components/common/modal/LatexProjectModal.svelte')}
+/>
 <SessionRecoveryModal />
 <TranslationPickerModal />
-<FolderStructureModal />
+<LazyComponent
+  __when={$_$_folderStructureModal.open}
+  __load={() => import('./components/common/modal/FolderStructureModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_variableSuggestions.open}
+  __load={() =>
+    import('./extensions/tiptap/CustomVarExtension/suggestions/VariableSuggestionsModal.svelte')}
+/>
 
 <SpreadsheetExportModal />
 <SpreadsheetImportModal />
-<SpreadsheetEditorModal />
-<ChartInspectorModal />
+<LazyComponent
+  __when={$_$_spreadsheetEditorModal.open}
+  __load={() => import('./components/common/modal/SpreadsheetEditorModal.svelte')}
+/>
+<LazyComponent
+  __when={$_$_chartInspectorModal.open}
+  __load={() => import('./components/common/modal/ChartInspectorModal.svelte')}
+/>
 <ConditionalFormattingModal />
 <LinkPreviewBubble />
 
 <DownloadManager />
 <GrammarSettingsModal />
-<FileBackstage />
+<LazyComponent
+  __when={$_$_fileBackstageOpen}
+  __load={() => import('./components/app/backstage/FileBackstage.svelte')}
+/>
 
 <style lang="postcss">
   .main-container {

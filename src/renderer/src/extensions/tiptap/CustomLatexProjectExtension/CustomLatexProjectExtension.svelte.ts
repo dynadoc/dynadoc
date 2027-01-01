@@ -91,7 +91,6 @@ export const CustomLatexProjectExtension = Node.create({
 
           if (editor.isDestroyed) return false
 
-          console.log("insertLatexProjectinsertLatexProject")
 
           editor
             .chain()
@@ -110,7 +109,6 @@ export const CustomLatexProjectExtension = Node.create({
               }
             })
             .run()
-                      console.log("insertLatexProjectinsertLatexProject end")
  
           return true
         }

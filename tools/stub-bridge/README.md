@@ -136,6 +136,10 @@ channel, so the client's existing error path handles it unchanged. The channel
 name is also logged to the stub's terminal, so you can watch what the client is
 asking for.
 
+Every failed call also carries its reason in the `X-Dynadoc-Stub-Error` header,
+in base64. It is for the e2e suite: when a test reloads the page, the body of an
+answer in flight is lost and its headers are not. The real bridge does not send it.
+
 What the stub will never do is answer an empty list, a `false`, or a cheerful
 `true` in place of a feature it does not have. A stub that silently pretended to
 seal a document, or quietly returned nothing where the real bridge returns data,
@@ -150,19 +154,19 @@ oversight to tidy up.
 
 All fourteen filesystem channels, against real files:
 
-| Channel                        | Behaviour                                                         |
-| ------------------------------ | ----------------------------------------------------------------- |
-| `fs:readFile`                  | reads the file and returns it as a string                          |
-| `fs:writeFile`, `writeFileSync`| writes, creating parent directories                                |
-| `fs:existsSync`                | `true` or `false`                                                  |
-| `fs:statSync`, `fs:lstatSync`  | one drive entry                                                    |
-| `fs:readdir`, `fs:readdirSync` | a list of drive entries                                            |
-| `fs:mkdirSync`                 | creates the directory and its parents                              |
-| `fs:open`                      | echoes the path back, which is all the bridge does over HTTP       |
-| `fs:unlinkSync`                | deletes                                                            |
-| `fs:move`                      | renames, and answers with `from` and `to` at the top level         |
-| `fs:copy`                      | copies, directories included                                       |
-| `fs:serveAsset`                | streams the file with a content type, for the asset loader         |
+| Channel                         | Behaviour                                                    |
+| ------------------------------- | ------------------------------------------------------------ |
+| `fs:readFile`                   | reads the file and returns it as a string                    |
+| `fs:writeFile`, `writeFileSync` | writes, creating parent directories                          |
+| `fs:existsSync`                 | `true` or `false`                                            |
+| `fs:statSync`, `fs:lstatSync`   | one drive entry                                              |
+| `fs:readdir`, `fs:readdirSync`  | a list of drive entries                                      |
+| `fs:mkdirSync`                  | creates the directory and its parents                        |
+| `fs:open`                       | echoes the path back, which is all the bridge does over HTTP |
+| `fs:unlinkSync`                 | deletes                                                      |
+| `fs:move`                       | renames, and answers with `from` and `to` at the top level   |
+| `fs:copy`                       | copies, directories included                                 |
+| `fs:serveAsset`                 | streams the file with a content type, for the asset loader   |
 
 Plus the constants the client asks for at boot, which are paths and nothing
 else: `os:homedir`, `os:tmpdir`, `get-storage-dir`, `get-temp-dir`,
@@ -180,6 +184,9 @@ Plus three more that are local despite their names:
   `drive:get-root` is the constant `"/"`. Only the argument shape differs: a
   `{ path }` map instead of a bare string. Answering `fs:readdir` while
   refusing its twin would have been the arbitrary choice.
+- `sync:commit`, `sync:history` and `sync:rollback`, the history of each file
+  of a document. As in the bridge, a hidden `.<name>.<uuid>` file beside each
+  file names its history, and the versions are kept under `home/.history`.
 
 Plus the five organization variable channels, `vars:org:list`, `vars:org:get`,
 `vars:org:set`, `vars:org:delete` and `vars:org:history`, by the contract in
@@ -238,7 +245,7 @@ Every other `auth:` channel refuses.
 A bridge that works is the easy case. The failures that have actually cost
 documents are a bridge that refuses a call, and a bridge that answers a wrong
 negative, and neither is reachable by running the stub normally. The stub can
-produce both, by rule, so that a change can be *shown* to survive them.
+produce both, by rule, so that a change can be _shown_ to survive them.
 
 ```sh
 # the bridge refuses one read, the way it did in production

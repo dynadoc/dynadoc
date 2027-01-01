@@ -113,16 +113,16 @@
 </script>
 
 <div
-  class="bg-base-100 border border-white/10 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] font-sans {embedded
+  class="bg-base-100 border border-[var(--line)] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] font-sans {embedded
     ? 'w-full'
     : 'w-[600px]'}"
 >
   <div
-    class="p-4 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-white/10 flex items-center justify-between"
+    class="p-4 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border-b border-[var(--line)] flex items-center justify-between"
   >
     <div>
       <h2 class="text-sm font-bold text-base-content flex items-center gap-2">
-        <i class="ph-fill ph-translate text-base-300"></i>
+        <i class="ph-fill ph-translate text-[var(--accent-text)]"></i>
         {$_('Project Localization')}
       </h2>
       <p class="text-[10px] text-base-content/40 uppercase tracking-widest mt-0.5">
@@ -131,7 +131,7 @@
     </div>
     <button
       on:click={onClose}
-      class="text-base-content/20 hover:text-base-content transition-colors"
+      class="text-[var(--muted)] hover:text-base-content transition-colors"
     >
       <i class="ph-bold ph-x text-lg"></i>
     </button>
@@ -139,9 +139,9 @@
 
   <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
     {#if existingTranslations.length === 0}
-      <div class="py-12 text-center border-2 border-dashed border-white/5 rounded-lg">
-        <i class="ph-light ph-files text-3xl text-base-content/10 mb-2 block"></i>
-        <p class="text-xs text-base-content/30">
+      <div class="py-12 text-center border-2 border-dashed border-[var(--line)] rounded-lg">
+        <i class="ph-light ph-files text-3xl text-[var(--muted)] mb-2 block"></i>
+        <p class="text-xs text-[var(--muted)]">
           {$_('No regional variants found for this document.')}
         </p>
       </div>
@@ -149,7 +149,7 @@
       <div class="grid gap-2">
         {#each existingTranslations as t}
           <div
-            class="group flex items-center justify-between p-3 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] border border-white/5 rounded-lg hover:border-base-300/30 transition-all"
+            class="group flex items-center justify-between p-3 bg-[color-mix(in_srgb,var(--color-base-white)_2%,transparent)] border border-[var(--line)] rounded-lg hover:border-primary/30 transition-all"
           >
             <div class="flex items-center gap-4">
               <!-- <img src={getFlagEmoji(t.language)} alt="" class="w-5 rounded-sm opacity-80 group-hover:opacity-100" /> -->
@@ -157,10 +157,10 @@
                 {getFlagEmoji(t.language)}
               </span>
               <div class="flex flex-col">
-                <span class="text-xs font-bold text-base-content/90 uppercase tracking-tighter"
-                  >{t.language}</span
-                >
-                <span class="text-[9px] text-base-content/30 font-mono truncate w-40">
+                <span class="text-xs font-bold text-base-content/90 uppercase tracking-tighter">
+                  {t.language}
+                </span>
+                <span class="text-[9px] text-[var(--muted)] font-mono truncate w-40">
                   {t.path.split(/[/\\]/).pop()}
                 </span>
               </div>
@@ -168,7 +168,7 @@
               <div
                 class="h-1 w-16 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rounded-full overflow-hidden ml-4"
               >
-                <div class="h-full bg-base-300 w-[65%]"></div>
+                <div class="h-full bg-primary w-[65%]"></div>
               </div>
             </div>
 
@@ -180,7 +180,7 @@
                   _$_documentEditorsList.setActiveTranslation(activeDoc.id, t.path)
                   __closeContextMenu?.()
                 }}
-                class="p-2 hover:bg-base-300/20 text-base-300 rounded-md"
+                class="p-2 hover:bg-primary/20 text-[var(--accent-text)] rounded-md"
                 title={$_('Open')}
               >
                 <i class="ph-bold ph-arrow-square-out text-base"></i>
@@ -201,21 +201,21 @@
 
   <AddTranslationPicker />
 
-  <!-- <div class="p-4 bg-black/20 border-t border-white/10">
+  <!-- <div class="p-4 bg-black/20 border-t border-[var(--line)]">
     <div class="relative">
-      <i class="ph-light ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-base-content/20"
+      <i class="ph-light ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]"
       ></i>
       <input
         type="text"
         placeholder="Search for a language to add..."
         bind:value={searchQuery}
-        class="w-full bg-[#222] border border-white/10 rounded-lg py-2 pl-9 pr-4 text-xs text-base-content focus:border-base-300/50 outline-none transition-all"
+        class="w-full bg-base-200 border border-[var(--line)] rounded-lg py-2 pl-9 pr-4 text-xs text-base-content focus:border-primary/50 outline-none transition-all"
       />
 
       {#if searchQuery.length > 0}
         <div
           transition:slide
-          class="absolute bottom-full left-0 w-full bg-base-100 border border-white/10 rounded-lg mb-2 shadow-2xl max-h-48 overflow-y-auto z-50 p-1"
+          class="absolute bottom-full left-0 w-full bg-base-100 border border-[var(--line)] rounded-lg mb-2 shadow-2xl max-h-48 overflow-y-auto z-50 p-1"
         >
           {#each filteredLanguages as lang}
             {@const exists = existingTranslations.some((t) => t.language === lang.code)}
@@ -230,7 +230,7 @@
               </span>
                 <span class="text-xs text-base-content/80">{lang.name}</span>
               </div>
-              <span class="text-[9px] font-mono text-base-content/20">{lang.code}</span>
+              <span class="text-[9px] font-mono text-[var(--muted)]">{lang.code}</span>
             </button>
           {/each}
         </div>
@@ -244,7 +244,7 @@
     width: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 10px;
   }
 </style>

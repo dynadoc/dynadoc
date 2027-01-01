@@ -19,7 +19,6 @@
 
 import { writable, get, derived } from 'svelte/store'
 import type { ComponentType } from 'svelte'
-import Platform from '../libs/platform'
 import { createUiPersistedStore } from './uiPersistence'
 
 const ui = (key: string) => `ui:${key}`
@@ -46,6 +45,7 @@ export const RibbonType = {
   table_style: 'table_style',
   picture_tools: 'picture_tools',
   drawing_tools: 'drawing_tools',
+  header_footer: 'header_footer',
   formulas: 'formulas'
 } as const
 
@@ -83,12 +83,10 @@ export const _$_ribbonContainer = writable<HTMLElement>()
 export const _$_ribbonContainerHeight = writable(0)
 // export const _$_ribbbonVisible = writable(false)
 
-export const _isMobileScreen = Platform.isMobileScreen()
-
 // Not persisted: the ribbon is deployed by default on every launch. The chevron
 // can still hide it within the session, but that choice is not remembered across
 // restarts (it kept reopening hidden otherwise).
-export const _$_ribbonUserVisible = writable<boolean>(!_isMobileScreen)
+export const _$_ribbonUserVisible = writable(true)
 // Auto-hidden only for non-editable media previews (PDF, image, video, audio).
 export const _$_ribbonAutoHidden = writable(false)
 export const _$_ribbbonVisible = derived(
@@ -102,7 +100,8 @@ export const _$_ribbonActiveTab = createUiPersistedStore<keyof typeof RibbonType
 )
 
 export type RibbonDisplayPreferences = {
-  showGroupNames: boolean
+  /** Names under the groups, as Word has. WPS has none. */
+  groupNames: boolean
   centerButtons: boolean
   autoCollapse: boolean
 }
@@ -110,7 +109,7 @@ export type RibbonDisplayPreferences = {
 export const _$_ribbonDisplayPreferences = createUiPersistedStore<RibbonDisplayPreferences>(
   ui('ribbonDisplayPreferences'),
   {
-    showGroupNames: true,
+    groupNames: false,
     centerButtons: true,
     autoCollapse: false
   }

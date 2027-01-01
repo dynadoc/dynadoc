@@ -94,12 +94,11 @@ export const ALLOWED_STUB_FAILURES: Array<{
 }> = [
   {
     channel: 'fs:readFile',
-    arg: /\.(config|info)\.json$/,
+    arg: /^home\/.*\.(config|info)\.json$/,
     error: /^ENOENT/,
     why:
       'a new document is opened before its sidecar files are read back; the app falls back ' +
-      'to defaults. Some of these probes resolve against the drive root ("New Document.config.json"), ' +
-      'which is worth a look in the app but is not what these specs guard.'
+      'to defaults. Only in the home folder: a read at the drive root is the bug of #70.'
   },
   {
     channel: 'fs:readFile',
@@ -112,15 +111,6 @@ export const ALLOWED_STUB_FAILURES: Array<{
     arg: /(^|\/)assets\/(sheet|design|slides?)$/,
     error: /^ENOENT/,
     why: 'an embedded sheet, design or deck listing its assets before it has any.'
-  },
-  {
-    channel: 'fs:writeFile',
-    arg: /(^|\/)assets\/sheet\/sheet\.json$/,
-    error: /write payload that is not a string/,
-    why:
-      'KNOWN BUG, not harmless: the spreadsheet saves its sheet data as an object, relative to ' +
-      'the drive root. The stub refuses it; the real bridge stringifies it to "[object Object]". ' +
-      'Listed so the suite can run the sheet scenarios; remove this entry once the save is fixed.'
   },
   {
     channel: 'fs:readFile',
@@ -138,6 +128,7 @@ export class Guard {
   readonly issues: string[] = []
   private readonly extraConsole: AllowEntry[] = []
   private readonly extraStubFailures: typeof ALLOWED_STUB_FAILURES = []
+  private readonly extraPageErrors: AllowEntry[] = []
   private readonly pending: Promise<void>[] = []
   readonly stubCalls: Array<{ channel: string; arg: string }> = []
 
@@ -146,14 +137,26 @@ export class Guard {
     this.extraConsole.push({ pattern, why })
   }
 
-  /** Allow one more failed stub call for this test only, with a reason. */
-  allowStubFailure(entry: (typeof ALLOWED_STUB_FAILURES)[number]): void {
-    this.extraStubFailures.push(entry)
+  /**
+   * Allow one uncaught page error for this test only, matched against its
+   * message and stack, with a reason. Only for a KNOWN BUG outside what the
+   * test is about, so the test can still guard the rest.
+   */
+  allowPageError(pattern: RegExp, why: string): void {
+    this.extraPageErrors.push({ pattern, why })
+  }
+
+  /** Allow one more failed stub call for this test only (a failure it injects), with a reason. */
+  allowStubFailure(channel: string, arg: RegExp, error: RegExp, why: string): void {
+    this.extraStubFailures.push({ channel, arg, error, why })
   }
 
   attach(page: Page): void {
     page.on('pageerror', (error) => {
-      const where = (error.stack || '').split('\n').slice(1, 4).join(' | ').trim()
+      const message = `${error.name}: ${error.message}`
+      const stack = error.stack || ''
+      if (this.extraPageErrors.some((entry) => entry.pattern.test(`${message}\n${stack}`))) return
+      const where = stack.split('\n').slice(1, 4).join(' | ').trim()
       this.issues.push(`page error: ${error.name}: ${error.message}${where ? ` at ${where}` : ''}`)
     })
     page.on('console', (message) => {
@@ -172,7 +175,7 @@ export class Guard {
     page.on('response', (response) => {
       if (response.status() < 400) return
       if (isStubCall(response.url())) {
-        this.pending.push(this.checkFailedResponse(response))
+        this.pending.push(this.checkFailedResponse(withBodyLimit(response)))
       } else if (isOwnAsset(response.url(), page)) {
         // A chunk, a stylesheet or a font of the app itself that is missing.
         this.issues.push(`app asset failed: ${response.status()} ${response.url()}`)
@@ -190,12 +193,17 @@ export class Guard {
   private async checkFailedResponse(response: Response): Promise<void> {
     const request = response.request()
     const { channel, arg } = describeCall(request.postData())
-    let error = ''
-    try {
-      const body = await response.json()
-      error = String(body?.error ?? '')
-    } catch {
-      // The page may be gone by now; the status alone is then all we know.
+    // The stub gives its reason in a header too: when a test reloads the page
+    // while a call is in flight, the body is lost and the headers are not.
+    const reason = response.headers()['x-dynadoc-stub-error']
+    let error = reason ? Buffer.from(reason, 'base64').toString('utf8') : ''
+    if (!error) {
+      try {
+        const body = await response.json()
+        error = String(body?.error ?? '')
+      } catch {
+        // The page may be gone by now; the status alone is then all we know.
+      }
     }
     const failure: StubFailure = {
       route: `${request.method()} ${new URL(response.url()).pathname}`,
@@ -218,6 +226,26 @@ export class Guard {
   async settle(): Promise<void> {
     await Promise.allSettled(this.pending)
   }
+}
+
+/** How long to wait for the text of a failed call. */
+const BODY_LIMIT_MS = 10_000
+
+/**
+ * The same answer, but its text is given up after a while. A reload can lose it
+ * for good: waiting for it would hang the test until its own timeout, which says
+ * nothing of the call that failed. The stub's answers do not need it, their
+ * reason is in a header; this is for the others, such as a proxy error.
+ */
+function withBodyLimit(response: Response): Response {
+  const json = (): Promise<unknown> => {
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no text')), BODY_LIMIT_MS)
+    })
+    return Promise.race([response.json(), late]).finally(() => clearTimeout(timer))
+  }
+  return Object.create(response, { json: { value: json } }) as Response
 }
 
 /** A file served by the web app itself (same origin, outside /api). */
@@ -298,10 +326,13 @@ export const test = base.extend<{ guard: Guard; secondPage: { page: Page; guard:
     )
   },
   guard: [
-    async ({ page }, use, testInfo) => {
+    async ({ page, context }, use, testInfo) => {
       copyFileSync(path.join(__dirname, 'settings.seed.json'), SETTINGS_FILE)
       const guard = new Guard()
       guard.attach(page)
+      // Windows the app opens (the slideshow, #150) are watched too: an error
+      // there is as real as one in the main page.
+      context.on('page', (popup) => guard.attach(popup))
       await use(guard)
       await guard.settle()
       if (guard.issues.length) {

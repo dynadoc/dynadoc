@@ -34,6 +34,9 @@ import { onMount } from 'svelte'
 import { debounce } from 'lodash'
 import { nodeApi } from './shims/node'
 import { isFileUnreadable } from './unreadableFiles'
+import { rememberFileText } from './localTextState'
+import { checkDocumentWrite, guardedKindName } from './documentContentGuard'
+import { openAlertModal } from '../stores/alertModal.store'
 // import { _$_translationPairsMap } from '../extensions/tiptap/CustomTranslationExtension/stores/translationSync.store'
 // import { get } from 'svelte/store'
 // import { pathToFileURL } from 'url'
@@ -278,6 +281,13 @@ export default class Utils {
     excel: `.${Utils.OFFICE_EXTENSIONS_FORMAT.excel}`,
     powerpoint: `.${Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint}`
   }
+  static OPEN_DOCUMENT_EXTENSIONS = { text: '.odt', presentation: '.odp' }
+  /** Opened as a document of the app, whoever's format it is. */
+  static TEXT_EXTENSIONS = [Utils.OFFICE_EXTENSIONS.word, Utils.OPEN_DOCUMENT_EXTENSIONS.text]
+  static PRESENTATION_EXTENSIONS = [
+    Utils.OFFICE_EXTENSIONS.powerpoint,
+    Utils.OPEN_DOCUMENT_EXTENSIONS.presentation
+  ]
   static LOCK_FILE_EXTENSION = '.lock'
   static PDF_EXTENSION = '.pdf'
 
@@ -292,7 +302,8 @@ export default class Utils {
   ]
   static WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Object.values(Utils.DYNADOC_EXTENSIONS),
-    ...Object.values(Utils.OFFICE_EXTENSIONS)
+    ...Object.values(Utils.OFFICE_EXTENSIONS),
+    ...Object.values(Utils.OPEN_DOCUMENT_EXTENSIONS)
   ]
   static NON_WYSIWYG_FILE_EXTENSIONS_LIST = [
     ...Utils.PROGRAMMING_LANGUAGE_EXTENSIONS_LIST /* Add more later */,
@@ -454,9 +465,32 @@ export default class Utils {
         )
         return false
       }
+      // A spreadsheet document whose content lost its <sheet> element no
+      // longer points to its workbook (dynadoc#133); the same for <slide> and
+      // <design>. Keep the file on disk, which is the last good version, and
+      // say so once.
+      const check = checkDocumentWrite(safePath, content)
+      if (check.ok === false) {
+        const kind = guardedKindName(check.contentType)
+        console.warn(
+          `saveToFile: refusing to write a ${kind} document without its ${kind}.`,
+          safePath,
+          String(content).slice(0, 200)
+        )
+        if (check.firstRefusal) {
+          void openAlertModal({
+            title: 'Document not saved',
+            message: `The ${kind} was removed from this document. Nothing was written: the last saved version is kept. Undo (Ctrl+Z) to bring the ${kind} back, or reopen the document.`
+          })
+        }
+        return false
+      }
       if (nodeApi.fsPromises?.writeFile) {
         const write: Promise<void> = nodeApi.fsPromises
           .writeFile(safePath, content, 'utf-8')
+          .then(() => {
+            if (safePath.endsWith('.html')) rememberFileText(safePath, content)
+          })
           .catch((err: any) => {
             console.error('Error writing file:', err)
           })
@@ -479,13 +513,21 @@ export default class Utils {
    * the pending write of one file whenever another file was edited within the
    * same second (typing in one tab, then in another, or a translation pane
    * next to its document).
+   *
+   * A content that takes time to write down can be a function: it is asked for
+   * once, when the file is saved, and not for every key.
    */
-  public static saveToFileDebounced(filePath: string, content: string, onSave?: () => void): void {
+  public static saveToFileDebounced(
+    filePath: string,
+    content: string | (() => string),
+    onSave?: () => void
+  ): void {
     let writer = debouncedFileWriters.get(filePath)
     if (!writer) {
-      writer = debounce((latest: string, callback?: () => void) => {
+      writer = debounce((latest: string | (() => string), callback?: () => void) => {
         debouncedFileWriters.delete(filePath)
-        const saved = Utils.saveToFile(filePath, latest) // Save the content to the file
+        const text = typeof latest === 'function' ? latest() : latest
+        const saved = Utils.saveToFile(filePath, text) // Save the content to the file
         if (saved) {
           callback?.()
         }
@@ -824,7 +866,7 @@ export default class Utils {
     // const destDir = nodeApi.path.join(outputDir)
     // const destDir = nodeApi.path.join(outputDir, baseName)
 
-    console.log('Unddocifying', inputFile, 'to', destDir, 'baseName', baseName, isSecured)
+    console.log('Unddocifying', inputFile, 'to', destDir, isSecured)
 
     await nodeApi.fsPromises.mkdir(destDir, { recursive: true })
 
@@ -1087,7 +1129,7 @@ export default class Utils {
   }
 
   public static async saveEncryptedDdoc(pipelineStream, cacheDir, outputPath, password) {
-    console.log('outputPath saveEncryptedDdoc ', cacheDir, outputPath, password)
+    console.log('outputPath saveEncryptedDdoc ', cacheDir, outputPath)
     //  let topFolderName = nodeApi.path.basename(folderPath)
     // const tempEncryptedDir = nodeApi.path.join("enc_tmp", window.getTempDir());
     const tempEncryptedDir = nodeApi.path.join(
@@ -1122,7 +1164,7 @@ export default class Utils {
     // const tempUnzip = nodeApi.path.join(outputCacheDir,"..", "enc_unzip_tmp");
     // const tempUnzip = nodeApi.path.join(outputCacheDir, "enc_unzip_tmp");
     await nodeApi.fsPromises.mkdir(tempUnzip, { recursive: true })
-    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir, password)
+    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir)
     // const tempUnzip = outputCacheDir + "_unzip_tmp"
 
     // const pipelineAsync = promisify(pipeline)
@@ -1136,7 +1178,7 @@ export default class Utils {
     // await SecurityHelpers.decryptDirectoryRecursive(unzipDir, outputCacheDir, password)
 
     // await nodeApi.fsPromises.rm(tempUnzip, { recursive: true, force: true })
-    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip, password)
+    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip)
 
     // return unzipDir
     return outputCacheDir
@@ -1147,7 +1189,7 @@ export default class Utils {
     const tempUnzip = nodeApi.path.join(outputCacheDir, '..', 'enc_unzip_tmp')
     // const tempUnzip = nodeApi.path.join(outputCacheDir, "enc_unzip_tmp");
     await nodeApi.fsPromises.mkdir(tempUnzip, { recursive: true })
-    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir, password)
+    console.log('outputPath loadEncryptedSddoc ', sddocPath, outputCacheDir)
     // const tempUnzip = outputCacheDir + "_unzip_tmp"
 
     // const pipelineAsync = promisify(pipeline)
@@ -1166,7 +1208,7 @@ export default class Utils {
     // await SecurityHelpers.decryptDirectoryRecursive(unzipDir, outputCacheDir, password)
 
     // await nodeApi.fsPromises.rm(tempUnzip, { recursive: true, force: true })
-    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip, password)
+    console.log('outputPath end loadEncryptedSddoc ', unzipDir, tempUnzip)
 
     // return unzipDir
     return outputCacheDir

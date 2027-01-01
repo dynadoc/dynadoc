@@ -118,7 +118,7 @@
   .secured-content-trigger {
     display: inline-flex;
     align-items: center;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 0 4px;
     background: rgba(0, 0, 0, 0.06);
@@ -138,7 +138,7 @@
   }
 
   .secured-content-trigger.mode-blur {
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--text) 8%, transparent);
   }
 
   .secured-content-trigger.mode-lock {
@@ -188,7 +188,7 @@
     padding: 2px 4px;
     border-radius: 999px;
     background: rgba(15, 23, 42, 0.44);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     opacity: 0;
     pointer-events: none;
     transform: translateY(4px);

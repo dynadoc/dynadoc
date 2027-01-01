@@ -1,147 +1,245 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte'
+  // The large editor for one piece of code: a code block, or a file of the
+  // document. Nothing is kept until it is saved.
+
+  import { onDestroy, onMount, tick } from 'svelte'
   import { _ } from 'svelte-i18n'
-  import { get } from 'svelte/store'
   import type * as monaco from 'monaco-editor'
-  import { _$_monacoEditorModal } from '../../../../extensions/tiptap/CustomMonacoCodeBlockExtension/stores/monacoCode.store'
+  import toast from 'svelte-hot-french-toast'
+  import {
+    _$_monacoEditorModal,
+    type MonacoModalData
+  } from '../../../../extensions/tiptap/CustomMonacoCodeBlockExtension/stores/monacoCode.store'
   import EditorHelpers from '../../../../utils/EditorHelpers'
-import { nodeApi } from '../../../../utils/shims/node'
+  import { nodeApi } from '../../../../utils/shims/node'
+  import { loadMonaco, MONACO_FONT } from '../../../../libs/monaco'
+  import { openConfirmModal } from '../../../../stores/confirmModal.store'
+  import { isTerminalAvailable, openTerminal } from '../../../../stores/terminal.store'
+
+  const SHELLS = ['shell', 'bash', 'sh', 'zsh', 'powershell', 'bat']
 
   let dialogEl: HTMLDialogElement
-  let editorContainer: HTMLDivElement
+  let host = $state<HTMLDivElement | null>(null)
   let editor: monaco.editor.IStandaloneCodeEditor | null = null
-  let code = ''
+  let data = $state.raw<MonacoModalData | null>(null)
+  let original = ''
+  let isChanged = $state(false)
+  let isSaving = false
 
-  let visible = false
-  let filePath = ''
-  let fileRelativePath = ''
-  let language = ''
-  let inlineContent = ''
-  let onSave: ((newCode: string, filePath: string, fileRelativePath: string) => void) | undefined
-  let onClose: ((newCode: string, filePath: string, fileRelativePath: string) => void) | undefined
-  const t = get(_)
+  let title = $derived(
+    data?.fileRelativePath
+      ? $_('Editing {fileRelativePath}', { values: { fileRelativePath: data.fileRelativePath } })
+      : data?.filePath
+        ? data.filePath.split(/[\\/]/).pop()
+        : $_('Code editor')
+  )
+  let isShell = $derived(isTerminalAvailable && SHELLS.includes(data?.language || ''))
 
-  // Re-entrancy guard — prevents subscriber→closeModal→store→subscriber loops
-  let _closing = false
-
-  const unsubscribeVisible = _$_monacoEditorModal.visible.subscribe((v) => {
-    visible = v
-    if (visible) showModal()
-    else closeModal()
-  })
-
-  const unsubscribeData = _$_monacoEditorModal.data.subscribe((data) => {
-    if (data) {
-      filePath = data.filePath
-      fileRelativePath = data.fileRelativePath
-      language = data.language
-      inlineContent = data.content ?? ''
-      onSave = data.onSave
-      onClose = data.onClose
-    } else {
-      filePath = ''
-      fileRelativePath = ''
-      language = ''
-      inlineContent = ''
-      onSave = undefined
-      onClose = undefined
-    }
-  })
-
-  async function showModal() {
-    if (!dialogEl) return
-
-    if (filePath) {
-      try {
-        code = await nodeApi.fsPromises?.exists(filePath)
-          ? await nodeApi.fsPromises.readFile(filePath, 'utf8') || ''
-          : t('New {language} file', { values: { language } })
-      } catch (err) {
-        console.error('[GlobalCodeEditor] failed to read file:', filePath, err)
-        return
-      }
-    } else {
-      code = inlineContent
-    }
-
-    dialogEl.showModal()
-
-    const monaco = await import('monaco-editor')
-    setTimeout(() => {
-      if (editor) { editor.dispose(); editor = null }
-      editor = monaco.editor.create(editorContainer, {
-        value: code,
-        language,
-        theme: 'vs-dark',
-        automaticLayout: true,
-        formatOnPaste: false,
-        formatOnType: false,
-      })
-    }, 50)
+  async function readOriginal(asked: MonacoModalData): Promise<string> {
+    if (!asked.filePath) return asked.content ?? ''
+    if (!(await nodeApi.fsPromises?.exists(asked.filePath))) return ''
+    return (await nodeApi.fsPromises.readFile(asked.filePath, 'utf8')) || ''
   }
 
-  function doClose(newCode: string) {
-    if (_closing) return
-    _closing = true
-    // Capture before _$_monacoEditorModal.close() clears data subscriber
-    const _filePath = filePath
-    const _fileRelativePath = fileRelativePath
-    const _onClose = onClose
+  async function open(asked: MonacoModalData): Promise<void> {
+    data = asked
+    isChanged = false
     try {
-      if (dialogEl?.open) dialogEl.close()
-      if (editor) { editor.dispose(); editor = null }
+      original = await readOriginal(asked)
+    } catch (error) {
+      console.error('[GlobalCodeEditor] failed to read file:', asked.filePath, error)
+      toast.error($_('The file could not be read.'))
       _$_monacoEditorModal.close()
-    } finally {
-      _closing = false
+      return
     }
-    _onClose?.(newCode, _filePath, _fileRelativePath)
+    if (data !== asked) return
+    if (!dialogEl.open) dialogEl.showModal()
+    const loaded = await loadMonaco()
+    await tick()
+    if (data !== asked || !host) return
+    end()
+    editor = loaded.editor.create(host, {
+      value: original,
+      language: asked.language,
+      automaticLayout: true,
+      fontFamily: MONACO_FONT,
+      fontSize: 13,
+      tabSize: 2,
+      scrollBeyondLastLine: false,
+      minimap: { enabled: false },
+      padding: { top: 10, bottom: 10 }
+    })
+    editor.onDidChangeModelContent(() => (isChanged = editor?.getValue() !== original))
+    editor.focus()
   }
 
-  async function saveAndClose() {
-    if (!editor) return
-    const newCode = editor.getValue()
-    if (filePath) {
-      try {
-        await EditorHelpers.writeFileEnsuringDirAsync(filePath, newCode, 'utf8')
-      } catch (err) {
-        console.error('[GlobalCodeEditor] failed to save file:', filePath, err)
+  function end(): void {
+    const model = editor?.getModel()
+    editor?.dispose()
+    model?.dispose()
+    editor = null
+  }
+
+  function leave(code: string): void {
+    const closed = data
+    data = null
+    end()
+    if (dialogEl?.open) dialogEl.close()
+    _$_monacoEditorModal.close()
+    closed?.onClose?.(code, closed.filePath, closed.fileRelativePath)
+  }
+
+  async function save(): Promise<void> {
+    if (!editor || !data || isSaving) return
+    const { filePath, fileRelativePath, onSave } = data
+    const code = editor.getValue()
+    isSaving = true
+    try {
+      if (filePath) await EditorHelpers.writeFileEnsuringDirAsync(filePath, code, 'utf8')
+    } catch (error) {
+      console.error('[GlobalCodeEditor] failed to save file:', filePath, error)
+      toast.error($_('The file could not be saved.'))
+      return
+    } finally {
+      isSaving = false
+    }
+    onSave?.(code, filePath, fileRelativePath)
+    leave(code)
+  }
+
+  async function cancel(): Promise<void> {
+    if (isChanged) {
+      // A dialog of the browser lies above everything: it waits below the question.
+      dialogEl.close()
+      const discard = await openConfirmModal({
+        title: $_('Discard the changes?'),
+        message: $_('The code you changed is not saved.'),
+        confirmText: $_('Discard'),
+        cancelText: $_('Keep editing'),
+        destructive: true
+      })
+      if (!discard) {
+        dialogEl.showModal()
+        editor?.focus()
         return
       }
     }
-    onSave?.(newCode, filePath, fileRelativePath)
-    doClose(newCode)
+    leave(original)
   }
 
-  function closeModal() {
-    doClose(editor?.getValue() ?? '')
+  function sendToTerminal(): void {
+    const selection = editor?.getSelection()
+    const selected = selection && editor?.getModel()?.getValueInRange(selection)
+    const text = (selected || editor?.getValue() || '').trimEnd()
+    if (!text) return
+    void save()
+    openTerminal({ text })
+  }
+
+  function onKey(event: KeyboardEvent): void {
+    const isSave = (event.metaKey || event.ctrlKey) && !event.altKey && event.code === 'KeyS'
+    if (!dialogEl?.open || !isSave) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    void save()
   }
 
   onMount(() => {
-    // Prevent Chrome 132+ light-dismiss from auto-closing the dialog
-    // e.preventDefault() stops the native close; we handle it ourselves
-    dialogEl.addEventListener('cancel', (e) => {
-      e.preventDefault()
-      closeModal()
+    const unsubscribe = _$_monacoEditorModal.data.subscribe((next) => {
+      if (next && next !== data) void open(next)
+      else if (!next && data) leave(original)
     })
+    return unsubscribe
   })
-
-  onDestroy(() => {
-    unsubscribeVisible()
-    unsubscribeData()
-    if (editor) { editor.dispose(); editor = null }
-  })
+  onDestroy(end)
 </script>
 
-<dialog bind:this={dialogEl} class="modal">
-  <div class="modal-box max-w-5xl w-full" onclick={(e) => e.stopPropagation()}>
-    <h3 class="font-bold text-lg mb-3">
-      {fileRelativePath ? $_('Editing {fileRelativePath}', { values: { fileRelativePath } }) : filePath ? filePath.split('/').at(-1) : $_('Code Editor')}
-    </h3>
-    <div bind:this={editorContainer} class="h-[60vh] w-full border border-base-200"></div>
+<svelte:window onkeydowncapture={onKey} />
 
-    <div class="modal-action">
-      <button class="btn btn-primary" onclick={saveAndClose}>{$_('Save')}</button>
-      <button class="btn" onclick={closeModal}>{$_('Cancel')}</button>
-    </div>
+<dialog
+  bind:this={dialogEl}
+  class="modal"
+  oncancel={(event) => {
+    event.preventDefault()
+    void cancel()
+  }}
+>
+  <div class="modal-box code-dialog">
+    <header>
+      <i class="ph-light ph-code" aria-hidden="true"></i>
+      <h3>
+        {title}{#if isChanged}<span class="changed"> •</span>{/if}
+      </h3>
+      <span class="language">{data?.language || ''}</span>
+    </header>
+    <div bind:this={host} class="code"></div>
+    <footer>
+      {#if isShell}
+        <button type="button" class="btn btn-sm btn-ghost" onclick={sendToTerminal}>
+          <i class="ph-light ph-terminal-window" aria-hidden="true"></i>
+          {$_('Send to terminal')}
+        </button>
+      {/if}
+      <span class="space"></span>
+      <button type="button" class="btn btn-sm btn-ghost" onclick={cancel}>{$_('Cancel')}</button>
+      <button type="button" class="btn btn-sm btn-primary" onclick={save}>{$_('Save')}</button>
+    </footer>
   </div>
 </dialog>
+
+<style>
+  /* It fades in, but it must be there at once: what is hidden cannot take the keyboard. */
+  dialog[open] {
+    visibility: visible;
+    transition-property: opacity;
+  }
+  .code-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(1040px, 94vw);
+    max-width: none;
+    height: min(720px, 86vh);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+  }
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    padding: 10px 16px;
+  }
+  header {
+    border-bottom: 1px solid var(--line);
+  }
+  footer {
+    border-top: 1px solid var(--line);
+  }
+  h3 {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .changed {
+    color: var(--accent-text);
+  }
+  .language {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .code {
+    flex: 1;
+    min-height: 0;
+  }
+  .space {
+    flex: 1;
+  }
+</style>

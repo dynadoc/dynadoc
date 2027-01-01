@@ -22,7 +22,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { buildSync } from 'esbuild'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
@@ -41,48 +42,36 @@ const check = (what, got, expected) => {
 // The core imports only its types: bundled alone.
 const outDir = mkdtempSync(path.join(tmpdir(), 'organization-variables-'))
 const compiled = path.join(outDir, 'organizationScope.core.mjs')
-const esbuild = path.join(repoRoot, 'node_modules', '.bin', 'esbuild')
-const build = spawnSync(
-  esbuild,
-  [
+buildSync({
+  entryPoints: [
     path.join(
       repoRoot,
       'src/renderer/src/extensions/tiptap/CustomVarExtension/stores/scopes/organizationScope.core.ts'
-    ),
-    '--bundle',
-    '--format=esm',
-    `--outfile=${compiled}`
+    )
   ],
-  { encoding: 'utf-8' }
-)
-if (build.status !== 0) {
-  console.error(`[organization-variables] FAIL: could not compile\n${build.stdout}${build.stderr}`)
-  rmSync(outDir, { recursive: true, force: true })
-  process.exit(1)
-}
-const { createOrganizationScope, stableJson } = await import(`file://${compiled}`)
+  bundle: true,
+  format: 'esm',
+  outfile: compiled,
+  logLevel: 'error'
+})
+const { createOrganizationScope, stableJson } = await import(pathToFileURL(compiled).href)
 
 const displayCompiled = path.join(outDir, 'organizationDisplay.utils.mjs')
-const displayBuild = spawnSync(
-  esbuild,
-  [
+buildSync({
+  entryPoints: [
     path.join(
       repoRoot,
       'src/renderer/src/extensions/tiptap/CustomVarExtension/utils/organizationDisplay.utils.ts'
-    ),
-    '--bundle',
-    '--format=esm',
-    `--outfile=${displayCompiled}`
+    )
   ],
-  { encoding: 'utf-8' }
-)
-if (displayBuild.status !== 0) {
-  console.error(`[organization-variables] FAIL: could not compile the display helpers`)
-  process.exit(1)
-}
-const { orgStatusLine, orgChangeLine } = await import(`file://${displayCompiled}`)
+  bundle: true,
+  format: 'esm',
+  outfile: displayCompiled,
+  logLevel: 'error'
+})
+const { orgStatusLine, orgChangeLine } = await import(pathToFileURL(displayCompiled).href)
 const { emptyOrgState, orgVariableChannels } = await import(
-  path.join(repoRoot, 'tools/stub-bridge/org-variables.mjs')
+  pathToFileURL(path.join(repoRoot, 'tools/stub-bridge/org-variables.mjs')).href
 )
 
 /** The stub's channels over one shared state, a network switch and a call log. */

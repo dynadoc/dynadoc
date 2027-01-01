@@ -142,21 +142,19 @@ test('a change made from a stale copy is shown as a conflict', async ({
   test.setTimeout(6 * 60_000)
   const other = secondPage.page
   const name = `${uniqueToken()}soc`
-  const refused = {
-    channel: 'vars:org:list',
-    arg: /^$/,
-    error: /no such file or directory/,
-    why: 'this test makes the stub refuse vars:org:list, to show the copy going stale.'
-  }
-  const conflict = {
-    channel: 'vars:org:set',
-    arg: /^$/,
-    error: /^conflict$/,
-    why: 'the stale write this test makes on purpose: the bridge answers 409.'
-  }
   for (const g of [guard, secondPage.guard]) {
-    g.allowStubFailure(refused)
-    g.allowStubFailure(conflict)
+    g.allowStubFailure(
+      'vars:org:list',
+      /^$/,
+      /no such file or directory/,
+      'this test makes the stub refuse vars:org:list, to show the copy going stale.'
+    )
+    g.allowStubFailure(
+      'vars:org:set',
+      /^$/,
+      /^conflict$/,
+      'the stale write this test makes on purpose: the bridge answers 409.'
+    )
   }
 
   await openApp(other)

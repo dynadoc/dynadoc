@@ -8,6 +8,50 @@ import { promisify } from 'util'
 
 const pipeline = promisify(pipelineCb)
 
+/** Limits for unpacking a document, so a small file cannot fill the disk. */
+export type UnpackLimits = {
+  maxEntries: number
+  /** Total uncompressed bytes. */
+  maxTotalBytes: number
+  /** Uncompressed size over archive size, applied above `ratioFloorBytes`. */
+  maxRatio: number
+  ratioFloorBytes: number
+}
+
+export const DOCUMENT_UNPACK_LIMITS: UnpackLimits = {
+  maxEntries: 200_000,
+  maxTotalBytes: 20 * 1024 * 1024 * 1024,
+  maxRatio: 200,
+  ratioFloorBytes: 100 * 1024 * 1024
+}
+
+export type UnpackOptions = {
+  limits?: UnpackLimits
+  /**
+   * Called before a folder that already holds this document is brought in line
+   * with the archive, when its content differs from it. Throwing stops the
+   * unpacking and leaves the folder as it was.
+   */
+  onBeforeReplace?: (folder: string) => Promise<void>
+}
+
+/** Never part of a document: repositories and system files. */
+const PRIVATE_NAMES = new Set(['.git', '.svn', '.hg', '.ds_store', 'thumbs.db', 'desktop.ini'])
+/** How the document was shared with this user. Can hold the link's password. */
+const SHARE_META_FILE = 'share.meta.json'
+const INFO_FILE = 'index.info.json'
+
+/** Already compressed: deflating these again costs seconds and saves nothing. */
+const COMPRESSED_EXTENSIONS = new Set(
+  (
+    '.png .jpg .jpeg .gif .webp .avif .heic .mp4 .m4v .mov .webm .mkv .mp3 .m4a .aac .ogg .opus ' +
+    '.zip .gz .7z .rar .docx .xlsx .pptx .odt .ods .odp .woff .woff2 .xddoc .sddoc'
+  ).split(' ')
+)
+
+/** The `.<uuid>` file the application drops in a document's folder. */
+const DOCUMENT_MARKER = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 export default class Utils {
   static DDOC_EXTENSIONS = {
     default: '.xddoc',
@@ -25,7 +69,8 @@ export default class Utils {
     let finalOutput = outputFile
     const ext = path.extname(outputFile).toLowerCase()
     if (ext !== this.DDOC_EXTENSIONS.default && ext !== this.DDOC_EXTENSIONS.secured) {
-      finalOutput = outputFile + (shouldSecured ? this.DDOC_EXTENSIONS.secured : this.DDOC_EXTENSIONS.default)
+      finalOutput =
+        outputFile + (shouldSecured ? this.DDOC_EXTENSIONS.secured : this.DDOC_EXTENSIONS.default)
     }
 
     const stats = await fsp.stat(folderPath)
@@ -63,15 +108,108 @@ export default class Utils {
     return finalOutput
   }
 
+  /**
+   * Unpacks a document into `outputDir` and makes that folder match it.
+   *
+   * The archive is read into a neighbouring folder first, so a damaged or
+   * refused file leaves `outputDir` untouched. Files the document no longer
+   * has are then removed: unpacking over the old folder brought them back,
+   * and the next save packed them again.
+   */
   static async unddocify(
     _pipelineStream: typeof pipeline,
     inputFile: string,
     outputDir: string,
-    _isSecured?: boolean
+    _isSecured?: boolean,
+    options: UnpackOptions = {}
   ): Promise<string> {
-    const destDir = path.join(outputDir)
-    await fsp.mkdir(destDir, { recursive: true })
-    return await this.unzipToDir(inputFile, destDir)
+    const destDir = path.resolve(outputDir)
+    const staging = `${destDir}.${process.pid}-${Date.now().toString(36)}.unpack`
+    try {
+      const { topLevelEntries, topLevelFiles } = await this.unzipToDir(
+        inputFile,
+        staging,
+        options.limits ?? DOCUMENT_UNPACK_LIMITS
+      )
+      await fsp.mkdir(destDir, { recursive: true })
+      if (options.onBeforeReplace && (await this.hasOtherContent(destDir, staging))) {
+        await options.onBeforeReplace(destDir)
+      }
+      await this.matchFolder(staging, destDir, path.resolve(inputFile))
+      return this.resolveExtractedRoot(destDir, topLevelEntries, topLevelFiles)
+    } finally {
+      await fsp.rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+  }
+
+  /** Whether `current` holds document content that `next` does not. */
+  private static async hasOtherContent(current: string, next: string): Promise<boolean> {
+    for (const item of await fsp.readdir(current, { withFileTypes: true })) {
+      const { name } = item
+      // Rewritten by the application itself each time a document is opened.
+      if (name.startsWith('.') || name === SHARE_META_FILE) continue
+      if (/\.(info|config)\.json$/i.test(name)) continue
+      const currentPath = path.join(current, name)
+      const nextPath = path.join(next, name)
+      if (item.isDirectory()) {
+        if (await this.holdsAnotherDocument(currentPath)) continue
+        if (await this.hasOtherContent(currentPath, nextPath)) return true
+      } else if (item.isFile()) {
+        const [a, b] = await Promise.all([
+          fsp.stat(currentPath),
+          fsp.stat(nextPath).catch(() => null)
+        ])
+        if (!b || a.size !== b.size) return true
+        const [x, y] = await Promise.all([fsp.readFile(currentPath), fsp.readFile(nextPath)])
+        if (!x.equals(y)) return true
+      }
+    }
+    return false
+  }
+
+  /** Moves the content of `source` into `dest` and removes what is left over. */
+  private static async matchFolder(source: string, dest: string, archive: string): Promise<void> {
+    const wanted = await fsp.readdir(source, { withFileTypes: true })
+    for (const item of wanted) {
+      const from = path.join(source, item.name)
+      const to = path.join(dest, item.name)
+      const existing = await fsp.lstat(to).catch(() => null)
+      if (existing && existing.isDirectory() !== item.isDirectory()) {
+        await fsp.rm(to, { recursive: true, force: true })
+      }
+      if (item.isDirectory()) {
+        await fsp.mkdir(to, { recursive: true })
+        await this.matchFolder(from, to, archive)
+      } else {
+        await fsp.rename(from, to)
+      }
+    }
+
+    // Compared without case: on a case-insensitive disk "Notes" and "notes"
+    // are one file, and it has just been written.
+    const names = new Set(wanted.map((item) => item.name.toLowerCase()))
+    for (const item of await fsp.readdir(dest, { withFileTypes: true })) {
+      const { name } = item
+      const full = path.join(dest, name)
+      // Kept: the document's identity, how it was shared, histories, and the
+      // archive itself when it was downloaded into this very folder.
+      if (names.has(name.toLowerCase()) || full === archive) continue
+      if (name.startsWith('.') || name === SHARE_META_FILE || name === INFO_FILE) continue
+      // The cache mirrors the disk, so "Reports/May.xddoc" unpacks inside the
+      // folder of "Reports.xddoc". That folder is another document.
+      if (item.isDirectory() && (await this.holdsAnotherDocument(full))) continue
+      await fsp.rm(full, { recursive: true, force: true })
+    }
+  }
+
+  private static async holdsAnotherDocument(folder: string): Promise<boolean> {
+    for (const item of await fsp.readdir(folder, { withFileTypes: true })) {
+      if (item.isFile() && DOCUMENT_MARKER.test(item.name)) return true
+      if (item.isDirectory() && (await this.holdsAnotherDocument(path.join(folder, item.name)))) {
+        return true
+      }
+    }
+    return false
   }
 
   private static resolveExtractedRoot(
@@ -122,6 +260,8 @@ export default class Utils {
         if (excluded.has(path.resolve(fullPath))) {
           continue
         }
+        if (PRIVATE_NAMES.has(item.name.toLowerCase())) continue
+        if (item.name === SHARE_META_FILE) continue
 
         if (item.isDirectory()) {
           await addFolder(fullPath, relPath)
@@ -131,7 +271,9 @@ export default class Utils {
           // it is read, which is what an editor writing its debounced content
           // during a save did.
           const stats = await fsp.stat(fullPath)
-          zipfile.addReadStreamLazy(relPath, { mtime: stats.mtime, mode: stats.mode }, (cb) => {
+          const compress = !COMPRESSED_EXTENSIONS.has(path.extname(item.name).toLowerCase())
+          const options = { mtime: stats.mtime, mode: stats.mode, compress }
+          zipfile.addReadStreamLazy(relPath, options, (cb) => {
             const stream = fs.createReadStream(fullPath)
             stream.on('error', (error) => zipfile.emit('error', error))
             cb(null, stream)
@@ -145,18 +287,45 @@ export default class Utils {
     await done
   }
 
-  private static async unzipToDir(zipPath: string, destDir: string) {
+  private static async unzipToDir(
+    zipPath: string,
+    destDir: string,
+    limits: UnpackLimits
+  ): Promise<{ topLevelEntries: Set<string>; topLevelFiles: Set<string> }> {
+    const archiveBytes = (await fsp.stat(zipPath)).size
     await fsp.mkdir(destDir, { recursive: true })
     const topLevelEntries = new Set<string>()
     const topLevelFiles = new Set<string>()
+    const seen = new Set<string>()
+    let totalBytes = 0
 
     await new Promise<void>((resolve, reject) => {
       yauzl.open(zipPath, { lazyEntries: true }, (err, zip) => {
         if (err || !zip) return reject(err || new Error('Unable to open archive'))
+        const refuse = (message: string): void => {
+          zip.close()
+          reject(new Error(message))
+        }
+        if (zip.entryCount > limits.maxEntries) {
+          return refuse('This document has too many files to be opened safely.')
+        }
         zip.readEntry()
         zip.on('entry', (entry) => {
           const fileName = entry.fileName
           const normalizedName = fileName.replace(/\\/g, '/').replace(/^\/+/, '')
+          if (seen.has(normalizedName)) {
+            return refuse(`This document lists the same file twice: ${normalizedName}`)
+          }
+          seen.add(normalizedName)
+          // Declared sizes are enough: yauzl fails an entry whose real size
+          // differs from the declared one.
+          totalBytes += entry.uncompressedSize
+          if (
+            totalBytes > limits.maxTotalBytes ||
+            (totalBytes > limits.ratioFloorBytes && totalBytes > archiveBytes * limits.maxRatio)
+          ) {
+            return refuse('This document is too large to be opened safely once unpacked.')
+          }
           const [firstSegment] = normalizedName.split('/').filter(Boolean)
           if (firstSegment) {
             topLevelEntries.add(firstSegment)
@@ -190,6 +359,6 @@ export default class Utils {
       })
     })
 
-    return this.resolveExtractedRoot(destDir, topLevelEntries, topLevelFiles)
+    return { topLevelEntries, topLevelFiles }
   }
 }

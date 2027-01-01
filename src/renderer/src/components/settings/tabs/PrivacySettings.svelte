@@ -32,20 +32,26 @@
   >
     <ToggleSwitch />
   </SettingRow>
-  <SettingRow title={$_('Auto-lock')} description={$_('Time before secure documents lock when idle.')}>
+  <SettingRow
+    title={$_('Auto-lock')}
+    description={$_('Time before secure documents lock when idle.')}
+  >
     <SelectField
       value={$_('10 minutes')}
-      options={[ $_('2 minutes'), $_('5 minutes'), $_('10 minutes'), $_('30 minutes') ]}
+      options={[$_('2 minutes'), $_('5 minutes'), $_('10 minutes'), $_('30 minutes')]}
     />
   </SettingRow>
 </section>
 
 <section>
   <h3>{$_('Sharing')}</h3>
-  <SettingRow title={$_('Default link access')} description={$_('Access level for newly shared links.')}>
+  <SettingRow
+    title={$_('Default link access')}
+    description={$_('Access level for newly shared links.')}
+  >
     <SelectField
       value={$_('Only invited')}
-      options={[ $_('Only invited'), $_('Anyone with link'), $_('Organization') ]}
+      options={[$_('Only invited'), $_('Anyone with link'), $_('Organization')]}
     />
   </SettingRow>
   <SettingRow title={$_('Watermark exports')} description={$_('Add watermark to shared PDFs.')}>
@@ -62,7 +68,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

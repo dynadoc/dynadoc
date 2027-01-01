@@ -32,25 +32,16 @@
     subscribeToHistoryChanges,
     undoFor
   } from '../../../stores/history.store'
+  import { matchHistoryShortcut } from '../../../services/history/historyShortcut'
   import EditorHelpers from '../../../utils/EditorHelpers'
   import SecurityHelpers from '../../../utils/SecurityHelpers'
-  import Utils from '../../../utils/Utils'
   import Platform from '../../../libs/platform'
-  import { promptAndExport } from '../../../services/export/editorExport.service'
-  import {
-    exportActiveEditorToDocx,
-    exportActiveEditorToOdt
-  } from '../../../services/export/docxExport.service'
+  import * as fileActions from '../../../services/file/fileActions'
   import { openFileBackstage } from '../../../stores/fileBackstage.store'
   import { _ } from 'svelte-i18n'
-  import { saveActiveDocument } from '../../../services/save/savePipeline.service'
   // import { nodeApi } from '../../../utils/shims/node'
-  import {
-    isSecureLeaseAvailable,
-    notifySecureLeaseRequired,
-    secureLeaseStore
-  } from '../../../stores/secureLease.store'
-  import { svgIcons } from '../../common/icons/Icons'
+  import { isSecureLeaseAvailable, secureLeaseStore } from '../../../stores/secureLease.store'
+  import { svgIcons } from '../../common/icons/svgIcons'
   import ContextMenu from '../../common/contextMenu/ContextMenu.svelte'
   import { _$_ribbonDisplayPreferences, _$_ribbonUserVisible } from '../../../stores/ribbon.store'
   import { openSettingsModal } from '../../../stores/settingsModal.store'
@@ -222,15 +213,11 @@
     )
 
     const handler = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return
-      const key = event.key.toLowerCase()
-      if (key === 'z' && !event.shiftKey) {
-        event.preventDefault()
-        handleUndo()
-      } else if ((key === 'z' && event.shiftKey) || key === 'y') {
-        event.preventDefault()
-        handleRedo()
-      }
+      const action = matchHistoryShortcut(event)
+      if (!action) return
+      event.preventDefault()
+      if (action === 'undo') handleUndo()
+      else handleRedo()
     }
     window.addEventListener('keydown', handler)
     const clickHandler = (event: MouseEvent) => {
@@ -250,17 +237,17 @@
   // Innovative: Auto-save status indicator
   const statusColors = {
     synced: 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]',
-    saving: 'bg-base-300 animate-pulse',
+    saving: 'bg-primary animate-pulse',
     error: 'bg-red-500 animate-bounce'
   }
   const isDesktopPlatform = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
 
   async function onSave() {
     syncStatus = 'saving'
-    // ... logic for handleSaveDocument()
+    // ... logic for fileActions.save()
     syncStatus = 'synced'
 
-    handleSaveDocument()
+    void fileActions.save()
   }
 
   async function handleSyncToCloud() {
@@ -272,48 +259,8 @@
     await EditorHelpers.syncDocumentEditorToCloud(activeDocumentEditor)
   }
 
-  async function handleConvertToDocx() {
-    await exportActiveEditorToDocx({
-      reasonLabel: $_('Exported successfully'),
-      promptSelection: true
-    })
-  }
+  const canExportOdt = Boolean(window.api?.convertOffice)
 
-  async function handleConvertToOdt() {
-    await exportActiveEditorToOdt({
-      reasonLabel: $_('Exported successfully'),
-      promptSelection: true
-    })
-  }
-
-  async function handleConvertToPDF() {
-    await promptAndExport(Utils.FILE_TYPES.pdf)
-    // html: activeEntry.editor.toPDFHTML(),
-  }
-  async function handleSaveDocument() {
-    const activeDocumentEditor = _$_documentEditorsList.getActiveSync?.()
-    if (!activeDocumentEditor) {
-      console.warn('No active document found')
-      return
-    }
-    await saveActiveDocument()
-  }
-  async function handleSaveDocumentAsSecured() {
-    // const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
-    const activeDocument = _$_documentEditorsList.getActiveSync?.()
-    if (!activeDocument) {
-      console.warn('No active document found')
-      return
-    }
-    if (!secureLeaseAvailable) {
-      await notifySecureLeaseRequired(
-        'Secure saving is currently unavailable. Please renew your secure writing license.'
-      )
-      return
-    }
-    await saveActiveDocument({ saveAs: true, saveAsSecured: true })
-    // EditorHelpers.saveDocumentEditor(activeDocument.document, true)
-  }
   const secureSaveTitle = $derived.by(() =>
     secureLeaseAvailable ? $_('Secure Save') : $_('Secure Save — License required')
   )
@@ -337,13 +284,13 @@
     >
       <div class="flex flex-col gap-[2px]">
         <div
-          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
         <div
-          class="w-2 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-2 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
         <div
-          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-base-300 transition-colors"
+          class="w-3 h-[1.5px] bg-[--theme-text-1] group-hover:bg-primary transition-colors"
         ></div>
       </div>
       <span class="text-[12px] font-medium text-base-content/80">{$_('File')}</span>
@@ -377,24 +324,26 @@
     </button>
 
     <button
-      onclick={() => handleConvertToDocx()}
+      onclick={() => fileActions.exportDocument('docx')}
       class="rail-btn text-base-content/70"
       title={$_('Export to Word')}
     >
       <i class="ph-light ph-file-doc"></i>
     </button>
 
-    <button
-      onclick={() => handleConvertToOdt()}
-      class="rail-btn text-base-content/70"
-      title={$_('Export to ODT')}
-    >
-      <div class="w-[14px]">{@html svgIcons.libreofficeWriter}</div>
-      <!-- <i class="ph-light ph-file-text"></i> -->
-    </button>
+    {#if canExportOdt}
+      <button
+        onclick={() => fileActions.exportDocument('odt')}
+        class="rail-btn text-base-content/70"
+        title={$_('Export to ODT')}
+      >
+        <div class="w-[14px]">{@html svgIcons.libreofficeWriter}</div>
+        <!-- <i class="ph-light ph-file-text"></i> -->
+      </button>
+    {/if}
 
     <button
-      onclick={() => handleConvertToPDF()}
+      onclick={() => fileActions.exportDocument('pdf')}
       class="rail-btn text-base-content/70"
       title={$_('Export to PDF')}
     >
@@ -404,7 +353,7 @@
     {#if isDesktopPlatform}
       <button
         onclick={() => {
-          handleSaveDocumentAsSecured()
+          fileActions.saveProtected()
           // EditorHelpers.saveDocumentEditor(activeDoc, { saveAs: true })
         }}
         class="rail-btn text-base-content/70 group"
@@ -425,8 +374,10 @@
         onpointerdown={(event) => startPress('undo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canUndo}><i class="ph-light ph-arrow-u-up-left"></i></button
+        disabled={!canUndo}
       >
+        <i class="ph-light ph-arrow-u-up-left"></i>
+      </button>
       <button
         class="rail-btn text-base-content/70 !px-1.5"
         class:rail-btn--disabled={!canRedo}
@@ -437,8 +388,10 @@
         onpointerdown={(event) => startPress('redo', event)}
         onpointerup={clearPress}
         onpointerleave={clearPress}
-        disabled={!canRedo}><i class="ph-light ph-arrow-u-up-right"></i></button
+        disabled={!canRedo}
       >
+        <i class="ph-light ph-arrow-u-up-right"></i>
+      </button>
     </div>
   </div>
 
@@ -464,13 +417,13 @@
         <button
           class="ribbon-option"
           role="menuitemcheckbox"
-          aria-checked={ribbonPreferences.showGroupNames}
+          aria-checked={ribbonPreferences.groupNames}
           onclick={() => {
-            updateRibbonPreference('showGroupNames', !ribbonPreferences.showGroupNames)
+            updateRibbonPreference('groupNames', !ribbonPreferences.groupNames)
             closeContextMenu()
           }}
         >
-          <i class="ph-bold {ribbonPreferences.showGroupNames ? 'ph-check' : 'ph-blank'}"></i>
+          <i class="ph-bold {ribbonPreferences.groupNames ? 'ph-check' : 'ph-blank'}"></i>
           <span>{$_('Show Ribbon Group Names')}</span>
         </button>
         <button
@@ -515,7 +468,7 @@
 
   {#if previewOpen}
     <div
-      class="history-preview fixed z-50 min-w-48 rounded-md border border-white/10 bg-base-100/95 shadow-lg backdrop-blur px-2 py-1 text-[10px] text-base-content/70"
+      class="history-preview fixed z-50 min-w-48 rounded-md border border-[var(--line)] bg-base-100/95 shadow-lg backdrop-blur px-2 py-1 text-[10px] text-base-content/70"
       style="left: {previewPos.x}px; top: {previewPos.y}px;"
     >
       <div
@@ -538,30 +491,30 @@
 
   <!-- <div class="ml-auto flex items-center gap-3 pr-2">
     <div class="flex flex-col items-end">
-      <span class="text-[9px] font-black text-base-content/20 uppercase tracking-tighter leading-none"
+      <span class="text-[9px] font-black text-[var(--muted)] uppercase tracking-tighter leading-none"
         >Status</span
       >
       <span class="text-[10px] font-bold text-green-500/70 leading-none">Cloud Synced</span>
     </div>
     <div
-      class="size-8 rounded-full bg-[--theme-text-1]/5 border border-white/10 flex items-center justify-center overflow-hidden"
+      class="size-8 rounded-full bg-[--theme-text-1]/5 border border-[var(--line)] flex items-center justify-center overflow-hidden"
     >
-      <i class="ph-light ph-user text-base-content/20 text-lg"></i>
+      <i class="ph-light ph-user text-[var(--muted)] text-lg"></i>
     </div>
   </div> -->
 </div>
 
 <style>
   .rail-btn {
-    @apply text-[var(--color-base-content)]/70 flex items-center justify-center py-0.5 px-1 rounded-[4px] 
-            hover:text-[var(--color-base-content)]/70 hover:bg-[--color-base-300]/50 
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] flex items-center justify-center py-0.5 px-1 rounded-[4px] 
+            hover:text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)] hover:bg-[--color-base-300]/50 
            transition-all duration-200 cursor-pointer text-[16px];
   }
   .rail-btn--disabled {
     @apply opacity-30 cursor-not-allowed pointer-events-none;
   }
   .rail-btn--ready {
-    @apply text-[var(--color-base-content)]/70;
+    @apply text-[color-mix(in_srgb,var(--color-base-content)_70%,transparent)];
   }
   .history-preview {
     @apply select-none;

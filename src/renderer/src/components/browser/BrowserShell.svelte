@@ -184,10 +184,7 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
     const nextTab = createLocalTab()
     selectedTabId = nextTab.id
     address = nextTab.url
-    localTabs = [
-      ...localTabs.map((tab) => ({ ...tab, isActive: false })),
-      nextTab
-    ]
+    localTabs = [...localTabs.map((tab) => ({ ...tab, isActive: false })), nextTab]
   }
 
   function handleCloseTab(id: string) {
@@ -323,15 +320,15 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
   })
 </script>
 
-
-<div class="h-full flex flex-col bg-base-200 text-[#e1e1e1] font-sans select-none overflow-hidden">
-  <div class="flex items-center h-9 bg-[#1e1e1e] border-b border-black/20 px-1 gap-px">
-    
+<div
+  class="h-full flex flex-col bg-base-200 text-[var(--text)] font-sans select-none overflow-hidden"
+>
+  <div class="flex items-center h-9 bg-base-100 border-b border-black/20 px-1 gap-px">
     {#each tabs as tab}
       <div class="pro-tab {tab.isActive ? 'active' : ''}" onclick={() => handleActivate(tab.id)}>
         <div class="flex items-center gap-2 min-w-0">
           {#if tab.isActive}
-            <div class="size-1.5 rd-full bg-base-300"></div>
+            <div class="size-1.5 rd-full bg-primary"></div>
           {/if}
           <span class="truncate text-[11px] font-600 uppercase tracking-tight">
             {tab.title || $_('Loading...')}
@@ -353,7 +350,7 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
   <div
     class="flex items-center gap-3 px-3 py-2 bg-base-100 border-b border-black/40 shadow-sm z-50"
   >
-    <div class="flex items-center p-0.5 bg-black/20 rd-[4px] border border-white/5">
+    <div class="flex items-center p-0.5 bg-black/20 rd-[4px] border border-[var(--line)]">
       <button
         class="adobe-nav-btn"
         onclick={() => selectedTabId && isDesktopPlatform && browserActions.goBack(selectedTabId)}
@@ -367,11 +364,10 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
       >
         <i class="ph-bold ph-arrow-right"></i>
       </button>
-      <div class="w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-0.5"></div>
-      <button
-        class="adobe-nav-btn"
-        onclick={handleReload}
-      >
+      <div
+        class="w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-0.5"
+      ></div>
+      <button class="adobe-nav-btn" onclick={handleReload}>
         <i class="ph-bold ph-arrows-clockwise"></i>
       </button>
     </div>
@@ -380,7 +376,7 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
       <div
         class="absolute left-3 top-[35%] -translate-y-1/2 flex items-center gap-2 pointer-events-none"
       >
-        <i class="ph-bold ph-lock-key text-emerald-400 text-[12px]"></i>
+        <i class="ph-bold ph-lock-key text-[var(--accent-text)] text-[12px]"></i>
       </div>
       <input
         class="adobe-omnibox"
@@ -396,12 +392,12 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
           {#each searchResults as item}
             <button class="dropdown-item" onclick={() => handleSuggestionClick(item)}>
               <div class="flex items-center gap-2">
-                <i class="ph-bold ph-globe text-base-content/30"></i>
+                <i class="ph-bold ph-globe text-base-content/55"></i>
                 <span class="truncate font-600">{item.title || $_('Untitled')}</span>
               </div>
-              <span class="text-[9px] text-base-content/20 truncate uppercase tracking-widest pl-6"
-                >{item.url}</span
-              >
+              <span class="text-[9px] text-base-content/45 truncate uppercase tracking-widest pl-6">
+                {item.url}
+              </span>
             </button>
           {/each}
         </div>
@@ -410,9 +406,12 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
 
     <div class="flex items-center gap-1">
       <button class="adobe-tool-btn" onclick={handleNewTab}>
-        <i class="ph-bold ph-plus text-base-300"></i>
+        <i class="ph-bold ph-plus text-[var(--accent-text)]"></i>
       </button>
-      <button class="adobe-tool-btn" title={isDesktopPlatform ? $_('Process isolated browser') : $_('Sandboxed web browser')}>
+      <button
+        class="adobe-tool-btn"
+        title={isDesktopPlatform ? $_('Process isolated browser') : $_('Sandboxed web browser')}
+      >
         <i class="ph-bold {isDesktopPlatform ? 'ph-app-window' : 'ph-globe-hemisphere-west'}"></i>
       </button>
     </div>
@@ -424,14 +423,16 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
     {#if permissionPrompt}
       <div class="adobe-alert-toast">
         <div class="flex items-center gap-3">
-          <div class="size-8 rd-full bg-base-300/20 flex items-center justify-center">
-            <i class="ph-fill ph-shield-check text-base-300"></i>
+          <div class="size-8 rd-full bg-primary/20 flex items-center justify-center">
+            <i class="ph-fill ph-shield-check text-[var(--accent-text)]"></i>
           </div>
           <div>
             <div class="text-[11px] font-800 uppercase tracking-widest text-base-content/40">
               {$_('Request Access')}
             </div>
-            <div class="text-[12px] font-600">{$_('Allow {permission}?', { values: { permission: permissionPrompt.permission } })}</div>
+            <div class="text-[12px] font-600">
+              {$_('Allow {permission}?', { values: { permission: permissionPrompt.permission } })}
+            </div>
           </div>
         </div>
         <div class="flex gap-2 mt-4 justify-end">
@@ -440,15 +441,19 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
             onclick={() => {
               browserActions.respondPermission(permissionPrompt.requestId, false)
               permissionStore.set(null)
-            }}>{$_('Deny')}</button
+            }}
           >
+            {$_('Deny')}
+          </button>
           <button
             class="adobe-btn-primary"
             onclick={() => {
               browserActions.respondPermission(permissionPrompt.requestId, true)
               permissionStore.set(null)
-            }}>{$_('Accept')}</button
+            }}
           >
+            {$_('Accept')}
+          </button>
         </div>
       </div>
     {/if}
@@ -456,22 +461,29 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
 
   <div class="h-6 bg-base-100 border-t border-black/40 flex items-center justify-between px-3">
     <div
-      class="flex items-center gap-4 text-[9px] font-800 uppercase tracking-[0.15em] text-base-content/30"
+      class="flex items-center gap-4 text-[9px] font-800 uppercase tracking-[0.15em] text-base-content/55"
     >
-      <span class="flex items-center gap-1"
-        ><i class="ph-bold ph-activity text-emerald-400"></i> {isDesktopPlatform ? $_('Render Engine 2026') : $_('Sandboxed Browser Bridge')}</span
-      >
+      <span class="flex items-center gap-1">
+        <i class="ph-bold ph-activity text-[var(--accent-text)]"></i>
+        {isDesktopPlatform ? $_('Render Engine 2026') : $_('Sandboxed Browser Bridge')}
+      </span>
       <span>{$_('{count} Workspace(s)', { values: { count: tabs.length } })}</span>
     </div>
 
     {#if downloads.length > 0}
       <div class="flex items-center gap-3">
         {#each downloads as dl}
-          <div class="flex items-center gap-2 h-4 px-2 bg-black/30 rd-[2px] border border-white/5">
-            <span class="text-[9px] font-700 text-base-content/50 truncate max-w-[60px]">{dl.filename}</span>
-            <div class="w-12 h-1 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full overflow-hidden">
+          <div
+            class="flex items-center gap-2 h-4 px-2 bg-black/30 rd-[2px] border border-[var(--line)]"
+          >
+            <span class="text-[9px] font-700 text-base-content/50 truncate max-w-[60px]">
+              {dl.filename}
+            </span>
+            <div
+              class="w-12 h-1 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] rd-full overflow-hidden"
+            >
               <div
-                class="h-full bg-base-300"
+                class="h-full bg-primary"
                 style="width: {(dl.receivedBytes / dl.totalBytes) * 100}%"
               ></div>
             </div>
@@ -484,42 +496,42 @@ embeddedId = activeTab?.id ?? embeddedId ?? generateId();
 
 <style lang="postcss">
   .adobe-nav-btn {
-    @apply size-7 flex items-center justify-center text-[var(--color-base-content)]/40 hover:text-[var(--color-base-content)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] transition-all active:scale-95;
+    @apply size-7 flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] hover:text-[var(--color-base-content)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] transition-all active:scale-95;
   }
 
   .adobe-tool-btn {
-    @apply size-8 flex items-center justify-center text-[var(--color-base-content)]/30 hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-[4px];
+    @apply size-8 flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_55%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] rd-[4px];
   }
 
   .adobe-omnibox {
-    @apply w-full h-8 bg-black/30 border border-white/5 rd-[4px] pl-8 pr-3 text-[12px] text-[var(--color-base-content)]/90 
-           placeholder-white/10 transition-all outline-none focus:(bg-black/50 border-[var(--color-base-300)]/50 ring-1 ring-[var(--color-base-300)]/20);
+    @apply w-full h-8 bg-black/30 border border-[var(--line)] rd-[4px] pl-8 pr-3 text-[12px] text-[color-mix(in_srgb,var(--color-base-content)_90%,transparent)] 
+           placeholder-white/10 transition-all outline-none focus:(bg-black/50 border-[color-mix(in_srgb,var(--accent)_50%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_20%,transparent)]);
   }
 
   .pro-tab {
     @apply h-full min-w-[140px] max-w-[200px] flex items-center justify-between px-3 gap-3 
-           bg-transparent border-r border-black/20 text-[var(--color-base-content)]/40 transition-all;
+           bg-transparent border-r border-black/20 text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)] transition-all;
   }
   .pro-tab.active {
-    @apply bg-[var(--color-base-100)] text-[var(--color-base-content)] border-b-2 border-b-[var(--color-base-300)];
+    @apply bg-[var(--color-base-100)] text-[var(--color-base-content)] border-b-2 border-b-[var(--accent)];
   }
 
   .adobe-dropdown {
-    @apply absolute mt-1 w-full bg-[#2a2a2a] border border-black/60 rd-[4px] shadow-2xl overflow-hidden py-1;
+    @apply absolute mt-1 w-full bg-[var(--hover)] border border-black/60 rd-[4px] shadow-2xl overflow-hidden py-1;
   }
   .dropdown-item {
     @apply w-full text-left px-3 py-2 hover:bg-[var(--color-base-300)] flex flex-col gap-0.5;
   }
 
   .adobe-alert-toast {
-    @apply absolute right-4 bottom-4 w-[320px] bg-[var(--color-base-200)] border border-white/10 rd-[6px] p-4 shadow-2xl;
+    @apply absolute right-4 bottom-4 w-[320px] bg-[var(--color-base-200)] border border-[var(--line)] rd-[6px] p-4 shadow-2xl;
   }
 
   .adobe-btn-primary {
-    @apply px-4 py-1.5 bg-[var(--color-base-300)] text-[var(--color-base-content)] text-[11px] font-800 uppercase tracking-widest rd-[3px] hover:bg-[#009D8E];
+    @apply px-4 py-1.5 bg-[var(--accent)] text-[var(--accent-on)] text-[11px] font-800 uppercase tracking-widest rd-[3px] hover:brightness-110;
   }
   .adobe-btn-secondary {
-    @apply px-4 py-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[var(--color-base-content)]/60 text-[11px] font-800 uppercase tracking-widest rd-[3px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
+    @apply px-4 py-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] text-[11px] font-800 uppercase tracking-widest rd-[3px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)];
   }
 
   .no-scrollbar::-webkit-scrollbar {

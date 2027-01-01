@@ -2,10 +2,12 @@ import * as Y from "yjs";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import EditorHelpers from "../../../../utils/EditorHelpers";
 import Utils from "../../../../utils/Utils";
+import Platform from '../../../../libs/platform'
 import { nodeApi } from '../../../../utils/shims/node'
 import { buildCollabDocId, resolveShareContext } from '../../../../utils/collabUtils'
 import { fetchCollabToken } from '../../../../services/collab/tokenService'
 import { shareCacheHas, shareCacheReadFile } from '../../../../utils/shareCache'
+import { openAlertModal } from '../../../../stores/alertModal.store'
 
 export interface CollaborativeSheet {
     ydoc: Y.Doc
@@ -34,6 +36,16 @@ const pendingSheets = new Map<string, Promise<SheetEntry>>();
 Utils.registerWriteFlusher(async () => {
     await Promise.all([...sheets.values()].map((entry) => entry.flushPendingSave()))
 })
+
+// The web build talks to the drive through the bridge's JSON calls, which
+// carry text only; binary goes as base64 and comes back through the asset
+// route. Desktop and mobile write and read bytes directly.
+function isWebDrive(): boolean {
+    return (
+        Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.web &&
+        typeof nodeApi.fsPromises?.readAssetBlob === 'function'
+    )
+}
 
 export function extractSettingsFromUpdate(update: Uint8Array) {
     const ydoc = new Y.Doc()
@@ -145,32 +157,64 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
             return null
         }
 
-        const loadPersisted = async () => {
-            try {
-                let raw: any = null
-                if (filePath.startsWith('share-cache/')) {
-                    if (shareCacheHas(filePath)) {
-                        raw = shareCacheReadFile(filePath)
-                    }
-                } else {
-                    const exists = await nodeApi.fsPromises?.exists?.(filePath) || nodeApi.fs?.existsSync?.(filePath)
-                    if (exists) {
-                        raw = await nodeApi.fsPromises?.readFile?.(filePath) || nodeApi.fs?.readFileSync?.(filePath)
-                    }
-                }
+        // Set when the sheet's file exists but could not be read. The grid then
+        // shows nothing of it, so nothing may be written over it either: an
+        // empty workbook would replace the stored one on the first edit.
+        let loadFailed = false
 
-                if (!raw) return
-
-                const update = toUint8Array(raw)
-                if (update && update.length > 0) {
-                    try {
-                        Y.applyUpdate(ydoc, update)
-                    } catch (err) {
-                        console.warn('[Spreadsheet] Persisted Yjs update is corrupt, starting fresh', err)
-                    }
+        // The stored bytes, null when there is no file yet. Throws when the
+        // file exists but its bytes could not be had.
+        const readStoredBytes = async (): Promise<unknown> => {
+            if (filePath.startsWith('share-cache/')) {
+                return shareCacheHas(filePath) ? shareCacheReadFile(filePath) : null
+            }
+            const exists = await nodeApi.fsPromises?.exists?.(filePath) || nodeApi.fs?.existsSync?.(filePath)
+            if (!exists) return null
+            if (isWebDrive()) {
+                // The web bridge answers fs:readFile as UTF-8 text, which
+                // mangles the binary Yjs update; read the bytes.
+                const asset = await nodeApi.fsPromises.readAssetBlob(filePath)
+                if (!asset?.blob) throw new Error('the sheet file exists but no bytes came back')
+                try {
+                    return new Uint8Array(await asset.blob.arrayBuffer())
+                } finally {
+                    if (asset.url) URL.revokeObjectURL(asset.url)
                 }
-            } catch (err) {
-                console.warn('[Spreadsheet] Failed to load persisted sheet update', err)
+            }
+            const raw = await nodeApi.fsPromises?.readFile?.(filePath) || nodeApi.fs?.readFileSync?.(filePath)
+            if (raw == null) throw new Error('the sheet file exists but could not be read')
+            return raw
+        }
+
+        const loadPersisted = async (): Promise<void> => {
+            let raw: unknown = null
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    raw = await readStoredBytes()
+                    loadFailed = false
+                    break
+                } catch (err) {
+                    loadFailed = true
+                    console.warn(`[Spreadsheet] Failed to load the sheet (attempt ${attempt})`, filePath, err)
+                }
+            }
+            if (loadFailed) {
+                void openAlertModal({
+                    title: 'Spreadsheet not loaded',
+                    message:
+                        'This spreadsheet could not be read, so it is shown empty. Changes made now will not be saved, and the stored spreadsheet is left as it is. Reopen the document to try again.'
+                })
+                return
+            }
+            if (!raw) return
+
+            const update = toUint8Array(raw)
+            if (update && update.length > 0) {
+                try {
+                    Y.applyUpdate(ydoc, update)
+                } catch (err) {
+                    console.warn('[Spreadsheet] Persisted Yjs update is corrupt, starting fresh', err)
+                }
             }
         }
 
@@ -186,17 +230,41 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
         let saveTimer: any = null
 
         const persistNow = async (): Promise<void> => {
+            if (loadFailed) {
+                throw new Error('the sheet could not be loaded; its file is left untouched')
+            }
             const update = Y.encodeStateAsUpdate(ydoc)
             if (window?.api?.spreadsheetAtomicWrite) {
                 await window.api.spreadsheetAtomicWrite({ path: filePath, data: Buffer.from(update) })
             } else if (nodeApi.fs && nodeApi.path) {
-                await EditorHelpers.writeFileEnsuringDirAsync(filePath, Buffer.from(update))
+                // Base64 on the web, whose bridge calls carry text only
+                // (dynadoc#155); bytes elsewhere.
+                await EditorHelpers.writeBinaryFileEnsuringDirAsync(filePath, update)
             }
         }
 
+        // Autosave failures are told once they repeat; an explicit save
+        // (Ctrl+S flushes this) tells the user right away.
+        let failedAutosaves = 0
+        const reportFailure = (err: unknown): Promise<void> =>
+            openAlertModal({
+                title: 'Spreadsheet not saved',
+                message: `The spreadsheet could not be saved: ${err instanceof Error ? err.message : String(err)}. Your changes are still on screen; try saving again.`
+            })
+
         ydoc.on('update', () => {
             if (saveTimer) clearTimeout(saveTimer)
-            saveTimer = setTimeout(persistNow, 1000)
+            saveTimer = setTimeout(() => {
+                persistNow()
+                    .then(() => {
+                        failedAutosaves = 0
+                    })
+                    .catch((err) => {
+                        failedAutosaves += 1
+                        console.warn('[Spreadsheet] Failed to persist sheet', err)
+                        if (failedAutosaves === 2) void reportFailure(err)
+                    })
+            }, 1000)
         })
 
         return {
@@ -210,9 +278,14 @@ async function buildSheetEntry(filePath: string, parentDoc?: any, userInfo?: { n
                 if (!saveTimer) return
                 clearTimeout(saveTimer)
                 saveTimer = null
-                await persistNow().catch((err) => {
-                    console.warn('[Spreadsheet] Failed to persist sheet', err)
-                })
+                await persistNow()
+                    .then(() => {
+                        failedAutosaves = 0
+                    })
+                    .catch(async (err) => {
+                        console.warn('[Spreadsheet] Failed to persist sheet', err)
+                        await reportFailure(err)
+                    })
             }
         }
 }

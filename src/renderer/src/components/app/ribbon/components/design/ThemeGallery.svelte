@@ -48,9 +48,7 @@
         onclick={() => applyTheme(theme.id)}
         title={theme.label}
       >
-        <div class="theme-card-header" style={`color:${theme.swatches[0]}`}>
-          Aa
-        </div>
+        <div class="theme-card-header" style={`color:${theme.swatches[0]}`}>Aa</div>
         <div class="theme-card-body">
           <div class="theme-card-line" style={`background:${theme.swatches[1]}`}></div>
           <div class="theme-card-line" style={`background:${theme.swatches[1]}`}></div>
@@ -73,13 +71,13 @@
     @apply flex flex-col gap-2;
   }
   .theme-gallery-title {
-    @apply text-[10px] uppercase tracking-[0.2em] text-[var(--color-base-content)]/50;
+    @apply text-[10px] uppercase tracking-[0.2em] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)];
   }
   .theme-gallery-grid {
     @apply grid grid-cols-2 gap-2;
   }
   .theme-card {
-    @apply relative flex flex-col gap-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-white/10 rounded-lg p-2 text-left hover:border-primary/40 transition-colors;
+    @apply relative flex flex-col gap-2 bg-[color-mix(in_srgb,var(--color-base-white)_3%,transparent)] border border-[var(--line)] rounded-lg p-2 text-left hover:border-[color-mix(in_srgb,var(--accent)_40%,transparent)] transition-colors;
   }
   .theme-card-header {
     @apply text-[16px] font-700;
@@ -97,12 +95,12 @@
     @apply flex items-center gap-1;
   }
   .theme-card-footer :global(span) {
-    @apply h-2 w-2 rounded-full border border-white/20 inline-block;
+    @apply h-2 w-2 rounded-full border border-[var(--line)] inline-block;
   }
   .theme-card-label {
-    @apply text-[9px] uppercase tracking-[0.2em] text-[var(--color-base-content)]/60;
+    @apply text-[9px] uppercase tracking-[0.2em] text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)];
   }
   .theme-gallery-hint {
-    @apply text-[10px] text-[var(--color-base-content)]/40;
+    @apply text-[10px] text-[color-mix(in_srgb,var(--color-base-content)_40%,transparent)];
   }
 </style>

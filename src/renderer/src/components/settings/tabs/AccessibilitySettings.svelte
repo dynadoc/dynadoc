@@ -7,11 +7,17 @@
 
 <section>
   <h3>{$_('Visibility')}</h3>
-  <SettingRow title={$_('High contrast')} description={$_('Increase contrast for UI elements and text.')}>
+  <SettingRow
+    title={$_('High contrast')}
+    description={$_('Increase contrast for UI elements and text.')}
+  >
     <ToggleSwitch />
   </SettingRow>
   <SettingRow title={$_('Larger UI')} description={$_('Scale interface controls and text.')}>
-    <SelectField value={$_('100%')} options={[ $_('90%'), $_('100%'), $_('110%'), $_('125%'), $_('150%') ]} />
+    <SelectField
+      value={$_('100%')}
+      options={[$_('90%'), $_('100%'), $_('110%'), $_('125%'), $_('150%')]}
+    />
   </SettingRow>
 </section>
 
@@ -23,17 +29,26 @@
   >
     <ToggleSwitch checked />
   </SettingRow>
-  <SettingRow title={$_('Reduced motion')} description={$_('Disable motion in panels and transitions.')}>
+  <SettingRow
+    title={$_('Reduced motion')}
+    description={$_('Disable motion in panels and transitions.')}
+  >
     <ToggleSwitch />
   </SettingRow>
 </section>
 
 <section>
   <h3>{$_('Assistive')}</h3>
-  <SettingRow title={$_('Screen reader hints')} description={$_('Announce toolbar and section context.')}>
+  <SettingRow
+    title={$_('Screen reader hints')}
+    description={$_('Announce toolbar and section context.')}
+  >
     <ToggleSwitch checked />
   </SettingRow>
-  <SettingRow title={$_('Live captions')} description={$_('Enable captions during voice dictation.')}>
+  <SettingRow
+    title={$_('Live captions')}
+    description={$_('Enable captions during voice dictation.')}
+  >
     <ToggleSwitch />
   </SettingRow>
 </section>
@@ -47,7 +62,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

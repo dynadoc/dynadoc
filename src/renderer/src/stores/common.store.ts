@@ -64,6 +64,7 @@ export const _$_secondarySidebarVisible = createFilePersistedStore<boolean>(
 )
 
 export const _$_terminalVisible = createFilePersistedStore<boolean>(ui('terminalVisible'), false)
+export const _$_terminalFontSize = createFilePersistedStore<number>(ui('terminalFontSize'), 12)
 
 export const _$_statusBarVisible = createFilePersistedStore<boolean>(ui('statusBarVisible'), false)
 
@@ -89,6 +90,16 @@ export const _$_currentView = createFilePersistedStore<'home' | 'new-doc' | 'edi
   'editor'
 )
 
+export const _$_codeWordWrap = createFilePersistedStore<boolean>(ui('codeWordWrap'), true)
+/** The language the code of a document is shown in. */
+export const _$_codeLanguage = createFilePersistedStore<'html' | 'markdown' | 'pug'>(
+  ui('codeLanguage'),
+  'html'
+)
+export const _$_codeMinimapVisible = createFilePersistedStore<boolean>(
+  ui('codeMinimapVisible'),
+  false
+)
 export const _$_documentCodeEditorVisible = createFilePersistedStore<boolean>(
   ui('documentCodeEditorVisible'),
   false
@@ -122,6 +133,8 @@ export type RecentDocumentEntry = {
   name: string
   path: string
   parentPath?: string | null
+  /** The file of the user: an imported Word file is not in `path` nor in `parentPath`. */
+  sourcePath?: string | null
   dirPath?: string | null
   extension?: string | null
   contentType?: string | null
