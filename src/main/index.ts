@@ -65,6 +65,7 @@ import {
   findVariableUsages,
   normalizeVariableQuery
 } from './search/variableSearch'
+import { readPackedDocument } from './search/packedDocument'
 import { loadNodePty } from './utils/optionalNative'
 
 import { spawn, execFile, exec } from 'child_process'
@@ -3428,6 +3429,10 @@ app.whenReady().then(async () => {
         return { ok: false, changedFiles: 0, replacements: 0, files: [], error: 'Replace failed' }
       }
     }
+  )
+
+  ipcMain.handle('search:read-packed-document', (_event, filePath: string) =>
+    readPackedDocument(requirePath(filePath))
   )
 
   type SearchFileNamesPayload = {

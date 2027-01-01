@@ -48,6 +48,9 @@
   import { nodeApi } from '../../../../utils/shims/node'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { CustomVarExtensionProps } from '../utils/common.utils'
+  import Platform from '../../../../libs/platform'
+  import { folderOfDocument } from '../suggestions/readFolder'
+  import { openVariableSuggestions } from '../suggestions/suggestions.store'
 
   let _vars: Variable[] = $state([])
   let _search = $state('')
@@ -256,6 +259,17 @@
 
     if (nextName !== currentName) handleRename(v.name, nextName)
     clearDraftName(v)
+  }
+
+  const suggestFromFolder = async (): Promise<void> => {
+    const document = _activeDocumentEditor?.document
+    const isDesktop = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
+    const folder = document ? folderOfDocument(document, isDesktop) : ''
+    if (folder) return openVariableSuggestions(folder)
+    await openAlertModal({
+      title: $_('Variable suggestions'),
+      message: $_('Save this document in a folder with others first.')
+    })
   }
 
   // ✅ IMPROVEMENT: Use $derived for filtering.
@@ -1207,6 +1221,14 @@
           {$_('Variable Inspector')}
         </span>
         <div class="flex gap-1">
+          <button
+            class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
+            onclick={suggestFromFolder}
+            title={$_('Suggest variables from this folder')}
+            aria-label={$_('Suggest variables from this folder')}
+          >
+            <i class="ph-light ph-magic-wand text-base"></i>
+          </button>
           <button
             class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
             onclick={handleUndo}
