@@ -24,6 +24,7 @@
     type SlideInsertKind
   } from '../../utils/slideDeckCommands'
   import { SLIDE_LAYOUTS, SLIDE_THEMES, type SlideLayoutId } from '../../utils/slideDesign'
+  import { _$_isSlideSorter } from '../../../../../stores/documentView.store'
   import { startSlideShow } from '../../utils/slideShow'
   import { exportDeckToPptx } from '../../utils/pptxExport'
 
@@ -193,6 +194,9 @@
   function onKeyDown(event: KeyboardEvent): void {
     const id = $_$_currentSlideId
     if (!id || _currentIndex === -1) return
+    const isBack = event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+    const isOn = event.key === 'ArrowDown' || event.key === 'ArrowRight'
+    if (event.key === 'Enter' && $_$_isSlideSorter) _$_isSlideSorter.set(false)
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       remove(id)
@@ -202,10 +206,10 @@
     } else if (event.key === 'ArrowDown' && event.altKey) {
       event.preventDefault()
       move(_currentIndex, 1)
-    } else if (event.key === 'ArrowUp' && _currentIndex > 0) {
+    } else if (isBack && _currentIndex > 0) {
       event.preventDefault()
       goTo(_slides[_currentIndex - 1].id)
-    } else if (event.key === 'ArrowDown' && _currentIndex < _slides.length - 1) {
+    } else if (isOn && _currentIndex < _slides.length - 1) {
       event.preventDefault()
       goTo(_slides[_currentIndex + 1].id)
     }
@@ -223,7 +227,7 @@
   })
 </script>
 
-<aside class="slide-sorter" aria-label={$_('Slides')}>
+<aside class="slide-sorter" class:is-whole={$_$_isSlideSorter} aria-label={$_('Slides')}>
   <div class="sorter-toolbar">
     <div class="tool-group">
       <div class="menu-anchor">
@@ -404,6 +408,10 @@
         <button
           class="thumb"
           onclick={() => goTo(slide.id)}
+          ondblclick={() => {
+            _$_isSlideSorter.set(false)
+            goTo(slide.id)
+          }}
           title={$_('Slide') + ' ' + (index + 1)}
         >
           <SlideStatic slideId={slide.id} src={slide.src} width={160} {editorId} />
@@ -585,6 +593,27 @@
   }
   .item-actions button:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* The slide sorter view: all the slides, in lines. */
+  .slide-sorter.is-whole {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+  }
+  .is-whole .sorter-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 200px);
+    align-content: start;
+    justify-content: center;
+    gap: 16px 20px;
+    padding: 24px;
+  }
+  .is-whole .sorter-item.drop-before {
+    box-shadow: -3px 0 0 0 var(--accent);
+  }
+  .is-whole .sorter-item.drop-after {
+    box-shadow: 3px 0 0 0 var(--accent);
   }
 
   /* A phone: one line of tools over one line of slides, under the slide. */

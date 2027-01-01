@@ -2659,11 +2659,69 @@ body:has([data-overlay]) #action-bar-wrapper {
   display: none;
 }
 
-/* Eye protection, from the View tab: the paper is a soft green, only on screen. */
+/* The paper, only on the screen: a soft green, or dark with light letters. */
 @media screen {
-  .eye-protection-mode .tiptap.ProseMirror.rm-with-pagination {
+  .eye-protection-mode .tiptap.ProseMirror.rm-with-pagination,
+  .eye-protection-mode .tiptap.ProseMirror[rm-pagination-disabled],
+  .eye-protection-mode .reading-page {
     background-color: #c7edcc !important;
   }
+  /* Turned over as a whole, so that black letters are light too; pictures are turned back. */
+  .dark-page-mode :is(.editor-stage .page-frame, .reading-page) {
+    filter: invert(0.9) hue-rotate(180deg);
+  }
+  /* The color the gap between two pages gets. */
+  .dark-page-mode :is(.editor-shell, .reading) {
+    background: #2c2c2e;
+  }
+  .dark-page-mode .tiptap.ProseMirror :is(img, video, canvas, iframe) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+/* Focus mode: the document alone, with the status bar to come back. */
+.focus-mode :is(#title-bar, .navigation-tablist-wrapper, .wps-guest-banner, .sidebar-edge-handle) {
+  display: none !important;
+}
+
+/* The buttons of the status bar. */
+.status-group {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 4px;
+  border-left: 1px solid var(--line);
+}
+.status-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 100%;
+  font-size: 14px;
+  color: var(--inert);
+  white-space: nowrap;
+}
+.status-button.is-text {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+button.status-button:hover {
+  background: var(--hover);
+  color: var(--color-base-content);
+}
+.status-button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.status-line {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line);
 }
 
 /* The Format Painter is on: the next text that is selected gets the look. */

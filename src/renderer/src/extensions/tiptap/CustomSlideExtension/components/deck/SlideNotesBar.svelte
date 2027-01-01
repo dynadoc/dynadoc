@@ -5,6 +5,7 @@
   import type { Editor } from '@tiptap/core'
   import type * as Y from 'yjs'
   import SlideNotesPanel from '../slides/SlideNotesPanel.svelte'
+  import { _$_slideNotes } from '../../../../../stores/documentView.store'
   import { createSlide } from '../../collab/collab'
   import { _$_currentSlideId } from '../../stores/slide.store'
   import { listDeckSlides } from '../../utils/slideDeckCommands'
@@ -12,7 +13,7 @@
 
   let { editor }: { editor: Editor } = $props()
 
-  let _open = $state(false)
+  const _open = $derived($_$_slideNotes !== null)
   let _meta: Y.Map<unknown> | null = $state(null)
   let _canvas: CollaborativeCanvas | null = null
   let _loading = 0
@@ -45,7 +46,11 @@
 </script>
 
 <section class="slide-notes-bar" class:open={_open}>
-  <button class="notes-toggle" onclick={() => (_open = !_open)}>
+  <button
+    class="notes-toggle"
+    onclick={() => _$_slideNotes.update((shown) => (shown ? null : 'notes'))}
+    aria-expanded={_open}
+  >
     <i class="ph-light {_open ? 'ph-caret-down' : 'ph-caret-up'}"></i>
     {$_('Notes')}
   </button>
