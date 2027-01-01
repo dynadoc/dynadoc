@@ -73,7 +73,8 @@ function looksOfSheets(page: Document): Map<Element, Map<string, string>> {
   const looks = new Map<Element, Map<string, string>>()
   for (const { textContent } of page.querySelectorAll('style')) {
     const sheet = new CSSStyleSheet()
-    sheet.replaceSync((textContent ?? '').replace(/<!--|-->/g, ''))
+    // Word puts `<!-- -->` around its styles, which CSS reads over.
+    sheet.replaceSync(textContent ?? '')
     for (const rule of sheet.cssRules) {
       if (!(rule instanceof CSSStyleRule)) continue
       for (const name of LETTER_STYLES) {
