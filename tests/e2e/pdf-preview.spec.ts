@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { STUB_ROOT } from './support/env'
 import { test, expect } from './support/fixtures'
-import { openApp, uniqueToken } from './support/app'
+import { newTextDocument, openApp, uniqueToken } from './support/app'
 
 /** One page with a line of text, and bytes that are not valid UTF-8. */
 function pdfWith(text: string): Buffer {
@@ -53,4 +53,37 @@ test('a PDF shows its pages', async ({ page }) => {
   await openFile(page, `${text}.pdf`, pdfWith(text))
   const viewer = page.frameLocator('iframe[src*="/pdfjs/web/viewer.html"]')
   await expect(viewer.getByText(text)).toBeVisible({ timeout: 60_000 })
+})
+
+/** The Tiptap editor its root element carries, as far as this test uses it. */
+type WithEditor = HTMLElement & {
+  editor: { commands: { insertFile: (src: string) => boolean } }
+}
+
+// Guards dynadoc#119: a PDF inside a document is drawn by pdfjs-dist, whose
+// default build needs a Map method that browsers before Chrome 145 do not have.
+test('a PDF inside a document is drawn without Map.getOrInsertComputed', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const type of [Map, WeakMap]) {
+      Reflect.deleteProperty(type.prototype, 'getOrInsertComputed')
+    }
+  })
+  const name = `${uniqueToken()}.pdf`
+  mkdirSync(path.join(STUB_ROOT, 'home'), { recursive: true })
+  writeFileSync(path.join(STUB_ROOT, 'home', name), pdfWith('Embedded'))
+
+  const editor = await newTextDocument(page)
+  await editor.evaluate((element, src) => {
+    ;(element as WithEditor).editor.commands.insertFile(src)
+  }, `home/${name}`)
+
+  const drawn = editor.locator('canvas.pdf-page-canvas')
+  await expect(drawn).toHaveCount(1, { timeout: 60_000 })
+  // The page is white: any dark pixel is its text.
+  const hasText = await drawn.evaluate((element) => {
+    const canvas = element as HTMLCanvasElement
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+    return data.some((value, index) => index % 4 === 0 && value < 100 && data[index + 3] > 200)
+  })
+  expect(hasText).toBe(true)
 })

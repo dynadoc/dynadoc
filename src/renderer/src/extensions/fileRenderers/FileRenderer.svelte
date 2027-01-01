@@ -236,7 +236,7 @@
     >
       {#if isPdf}
         <PdfRenderer
-          __src={_displaySrc ?? _rawSrc}
+          __src={_rawSrc}
           __maxPageHeight={_maxPageHeight}
           __maxPageWidth={_maxPageWidth}
           __wysiwygEditorIdToUpdate={_wysiwygId}
