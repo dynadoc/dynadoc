@@ -153,8 +153,15 @@ async function importAndKeepOriginal(
 
 const reportPanel = (page: Page): Locator => page.getByRole('status', { name: 'Import report' })
 
-async function openReportFromFileMenu(page: Page): Promise<Locator> {
+async function openInformation(page: Page): Promise<void> {
   await page.getByTitle('File', { exact: true }).click()
+  const list = page.getByRole('navigation', { name: 'File' })
+  await list.getByRole('button', { name: 'Information' }).click()
+  await expect(page.getByRole('heading', { name: 'Information' })).toBeVisible()
+}
+
+async function openReportFromFileMenu(page: Page): Promise<Locator> {
+  await openInformation(page)
   await page.getByRole('button', { name: 'Import report' }).click()
   await expect(reportPanel(page)).toBeVisible()
   return reportPanel(page)
@@ -280,8 +287,7 @@ test('a file that came through as it was shows no panel, and its report is in th
   await page.getByText('Worksheet', { exact: true }).first().click()
   await page.getByText('Insert New Excel Worksheet').click()
   await waitForSheet(page)
-  await page.getByTitle('File', { exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Document Properties' })).toBeVisible()
+  await openInformation(page)
   // The entry shows up a moment after the menu when there is a report.
   await page.waitForTimeout(2_000)
   await expect(page.getByRole('button', { name: 'Import report' })).toHaveCount(0)

@@ -2,9 +2,10 @@
   interface Props {
     message?: string
     active?: boolean
+    onunlock?: () => void
   }
 
-  let { message = 'Click to scroll/edit', active = true }: Props = $props()
+  let { message = 'Click to scroll/edit', active = true, onunlock }: Props = $props()
 
   const state = $state({
     hovered: false,
@@ -25,6 +26,7 @@
   function handleUnlock() {
     if (!active) return
     state.unlocked = true
+    onunlock?.()
   }
 </script>
 

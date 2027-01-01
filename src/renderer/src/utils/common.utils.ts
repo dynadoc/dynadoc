@@ -14,11 +14,13 @@ import {
 } from '../stores/common.store'
 import { openAlertModal } from '../stores/alertModal.store'
 import { openFolderStructureModal } from '../stores/folderStructureModal.store'
-import { _$_documentEditorsList } from '../stores/editor.store'
+import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../stores/editor.store'
 import EditorHelpers from './EditorHelpers'
 import Utils from './Utils'
 import { authStore, startAuth, refreshAuthSession } from '../stores/auth.store'
 import { get } from 'svelte/store'
+import { _ } from 'svelte-i18n'
+import { userPath } from '../services/file/recentDocuments'
 import Platform from '../libs/platform'
 import { openConfirmModal } from '../stores/confirmModal.store'
 import { reopenIfReplaced, saveSnapshot } from '../services/save/savePipeline.service'
@@ -942,6 +944,7 @@ export default class EditorCommonUtils {
       parentPath: document.parentPath ?? null,
       dirPath: document.dirPath ?? null,
       extension: document.extension ?? null,
+      sourcePath: document.getUserFile?.() || null,
       contentType: document.info?.contentType ?? null,
       updatedAt: document.info?.updatedAt ? new Date(document.info.updatedAt).toISOString() : null,
       openedAt: new Date().toISOString(),
@@ -952,14 +955,12 @@ export default class EditorCommonUtils {
 
     _$_recentDocuments.update((list) => {
       const next = Array.isArray(list) ? [...list] : []
-      const existingIndex = next.findIndex(
-        (item) => item.id === entry.id || item.path === entry.path
+      // The same file may be there under the identity it had before.
+      const others = next.filter(
+        (item) =>
+          item.id !== entry.id && item.path !== entry.path && userPath(item) !== userPath(entry)
       )
-      if (existingIndex >= 0) {
-        next.splice(existingIndex, 1)
-      }
-      next.unshift(entry)
-      return next.slice(0, 50)
+      return [entry, ...others].slice(0, 50)
     })
   }
 
@@ -1257,6 +1258,7 @@ export default class EditorCommonUtils {
             }
             documentPath = prepared.filePath
             if (prepared.targetType === 'folder') {
+              const parsedShare = EditorCommonUtils.parseShareLink(normalizedPath)
               // toast.dismiss(toastId)
               // document.body.classList.remove('is-loading')
               openFolderStructureModal({
@@ -1723,6 +1725,7 @@ export default class EditorCommonUtils {
         await window.api.openFile(badPath)
         return null
       }
+      if (message === 'STOPPED_BY_USER') return _$_documentEditorsList.getList()
       if (message.startsWith('CONVERTER_MISSING::')) {
         const [, kind, tool, missingFor] = message.split('::')
         _$_lastOpenError.set({ type: 'error', path: missingFor || documentPath || '', message })
@@ -1836,28 +1839,56 @@ export default class EditorCommonUtils {
       document.body.classList.remove('is-loading')
     }
   }
+  /** The documents whose last changes are in no file: never saved, or changed since. */
+  static async findUnsaved(editors: DocumentEditorModel[]): Promise<DocumentEditorModel[]> {
+    await Utils.flushPendingWrites().catch(() => undefined)
+    const states = await Promise.all(
+      editors.map(
+        async ({ uuid, document }) =>
+          !!document?.isUnsavedDocument?.() ||
+          !!(await document
+            ?.hasChangesNotInFile?.(
+              !!_$_wysiwygEditorsList
+                .get2(uuid || document.uuid)
+                ?.can()
+                .undo?.()
+            )
+            .catch(() => false))
+      )
+    )
+    return editors.filter((_editor, index) => states[index])
+  }
+
   static async confirmCloseIfUnsaved(documentEditor: DocumentEditorModel | null | undefined) {
     const document = documentEditor?.document
     if (!document) return true
-    if (!document.isUnsavedDocument?.()) return true
+    const isNew = document.isUnsavedDocument?.()
+    if (!isNew && !(await EditorCommonUtils.findUnsaved([documentEditor])).length) return true
     try {
       await saveSnapshot(documentEditor)
     } catch {
       // ignore snapshot failures
     }
-    const name = document.name || 'Untitled'
+    const t = get(_)
+    const name = document.name || t('Untitled')
     let handledBySave = false
     return await openConfirmModal({
-      title: 'Close without saving?',
-      message: `“${name}” has not been saved yet. Close it anyway?`,
-      confirmText: 'Close without saving',
-      cancelText: 'Cancel',
+      title: t(isNew ? 'Close without saving?' : 'Save your changes?'),
+      message: isNew
+        ? t('“{name}” has not been saved yet. Close it anyway?', { values: { name } })
+        : t(
+            'The last changes of “{name}” are not in its file yet. Without saving, they stay on this computer only.',
+            { values: { name } }
+          ),
+      confirmText: t('Close without saving'),
+      cancelText: t('Cancel'),
       destructive: true,
-      extraActionText: 'Save & Close',
+      extraActionText: t('Save & Close'),
       onExtraAction: async () => {
         handledBySave = true
-        const saved = await EditorHelpers.saveDocumentEditor(documentEditor, { saveAs: true })
+        const saved = await EditorHelpers.saveDocumentEditor(documentEditor, { saveAs: !!isNew })
         if (saved) {
+          EditorCommonUtils.recordRecentDocument(documentEditor.document)
           _$_documentEditorsList.closeTab(
             documentEditor.uuid || documentEditor.document?.uuid || documentEditor.id
           )
@@ -1867,32 +1898,44 @@ export default class EditorCommonUtils {
   }
 
   static async confirmCloseManyIfUnsaved(documentEditors: DocumentEditorModel[]) {
-    const unsaved = documentEditors.filter((editor) => editor?.document?.isUnsavedDocument?.())
+    const unsaved = await EditorCommonUtils.findUnsaved(documentEditors)
     if (!unsaved.length) return true
-    const count = unsaved.length
+    const t = get(_)
     return await openConfirmModal({
-      title: 'Close without saving?',
-      message:
-        count === 1
-          ? 'There is 1 unsaved document. Close it anyway?'
-          : `There are ${count} unsaved documents. Close them anyway?`,
-      confirmText: 'Close without saving',
-      cancelText: 'Cancel',
+      title: t('Close without saving?'),
+      message: t(
+        'The last changes of these documents are not saved. Close them anyway?\n\n{names}',
+        {
+          values: { names: EditorCommonUtils.listNames(unsaved) }
+        }
+      ),
+      confirmText: t('Close without saving'),
+      cancelText: t('Cancel'),
       destructive: true
     })
   }
 
+  static listNames(editors: DocumentEditorModel[]): string {
+    const t = get(_)
+    const names = editors.slice(0, 3).map(({ document }) => `• ${document?.name || t('Untitled')}`)
+    const count = editors.length - names.length
+    return [...names, ...(count > 0 ? [`• ${t('{count} more', { values: { count } })}`] : [])].join(
+      '\n'
+    )
+  }
+
   static async saveAllUnsavedDocuments() {
-    const list = _$_documentEditorsList.getList()
-    const unsaved = list.filter((entry) => entry?.document?.isUnsavedDocument?.())
+    const unsaved = await EditorCommonUtils.findUnsaved(_$_documentEditorsList.getList())
     let savedCount = 0
     let cancelledCount = 0
     let failedCount = 0
     for (const entry of unsaved) {
       try {
-        const saved = await EditorHelpers.saveDocumentEditor(entry, { saveAs: true })
+        const saveAs = !!entry.document?.isUnsavedDocument?.()
+        const saved = await EditorHelpers.saveDocumentEditor(entry, { saveAs })
         if (saved) {
           savedCount += 1
+          EditorCommonUtils.recordRecentDocument(entry.document)
         } else {
           cancelledCount += 1
         }

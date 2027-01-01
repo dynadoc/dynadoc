@@ -93,7 +93,12 @@ export interface SlideDeckApi {
   /** Set by utils/slideShow.ts once loaded. */
   startSlideShow?(editor: unknown, editorId: string, from: 'start' | 'current'): Promise<unknown>
   /** Set by utils/pptxExport.ts once loaded. */
-  exportPptx?(editor: unknown, editorId: string, outputPath?: string): Promise<string | null>
+  exportPptx?(
+    editor: unknown,
+    editorId: string,
+    outputPath?: string,
+    format?: 'pptx' | 'odp'
+  ): Promise<string | null>
 }
 let _slideDeckApi: SlideDeckApi | null = null
 export const registerSlideDeckApi = (api: SlideDeckApi): void => {

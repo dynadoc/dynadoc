@@ -15,7 +15,9 @@ export function writeTableLooks(exported: ParentNode, shown: ParentNode): void {
     const source = drawn[index]
     const cells = table.querySelectorAll<HTMLElement>(CELLS)
     const looks = source?.querySelectorAll<HTMLElement>(CELLS)
-    if (table.hasAttribute('data-style-preset') && looks?.length === cells.length) {
+    // Without a style of its own or a border, a table has the lines the page gives it.
+    const isPlain = table.hasAttribute('border') && !table.hasAttribute('data-style-preset')
+    if (!isPlain && looks?.length === cells.length) {
       cells.forEach((cell, i) => writeLook(cell, getComputedStyle(looks[i])))
       // Its lines would be drawn around the cells that have none.
       table.removeAttribute('border')

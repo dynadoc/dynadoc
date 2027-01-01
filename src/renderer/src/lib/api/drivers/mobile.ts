@@ -985,9 +985,12 @@ export const MobileDriver = {
       throw new Error('Terminal is not available on mobile.')
     },
     sendInput: (_payload: any) => {},
+    resize: (_payload: any) => {},
+    drawn: (_payload: any) => {},
+    running: async (_id: number) => null,
     onOutput: (_callback: (msg: any) => void) => () => {},
     onClosed: (_callback: (msg: any) => void) => () => {},
-    kill: (_id: string) => {}
+    kill: (_id: number) => {}
   },
   meetingAPI: createMeetingApi(),
   node: mobileNode,

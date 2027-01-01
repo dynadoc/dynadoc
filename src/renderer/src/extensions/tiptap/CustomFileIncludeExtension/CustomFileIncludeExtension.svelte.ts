@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { SvelteNodeViewRenderer } from 'svelte-tiptap'
+import { keepsEvent } from '../utils/ownEvents'
 import { v4 as uuidv4 } from 'uuid'
 import FileIncludeComponent from './components/FileInclude.svelte'
 import { CustomFileIncludeExtensionProps } from './utils/common.utils'
@@ -59,7 +60,13 @@ export const CustomFileIncludeExtension = Node.create({
   // },
 
   addNodeView() {
-    return SvelteNodeViewRenderer(FileIncludeComponent)
+    const render = SvelteNodeViewRenderer(FileIncludeComponent)
+    return (props) => {
+      const view = render(props)
+      const own = { stopEvent: view.stopEvent?.bind(view) }
+      view.stopEvent = (event) => keepsEvent(own, event)
+      return view
+    }
   },
 
   addCommands() {

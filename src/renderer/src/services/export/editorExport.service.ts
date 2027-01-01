@@ -17,7 +17,9 @@ import { nodeApi } from '../../utils/shims/node'
 import EditorCommonUtils from '../../utils/common.utils'
 import Utils from '../../utils/Utils'
 import Platform from '../../libs/platform'
+import { htmlToMarkdown, tableToCsv, tableToMarkdown } from './markdown'
 import { showExportToast } from './export.common.utils'
+import { askWhereToExport, writeExport } from './exportFile'
 
 // const nodeApi =
 //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
@@ -181,8 +183,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
         else if (options.revealAfterExport) revealFile()
 
         showExportToast({
-          id: 'pdf-export',
-          title: options.reasonLabel || `PDF export ready`,
+          title: t('The file is ready'),
           path: outputPath,
           onOpen: openFile,
           onReveal: revealFile
@@ -252,7 +253,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
   const suggestedName = `${context.activeDocument?.document?.name || 'export'}.${extension}`
   const outputPath =
     options.outputPath ||
-    (await window.api.saveDialogFile({
+    (await askWhereToExport({
       title: 'Export to Picture',
       defaultPath: suggestedName,
       filters: [{ name: 'Images', extensions: [extension] }]
@@ -261,7 +262,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
   if (!outputPath) return null
 
   const arrayBuffer = await blob.arrayBuffer()
-  await nodeApi.fsPromises.writeFile(outputPath, new Uint8Array(arrayBuffer))
+  await writeExport(outputPath, new Uint8Array(arrayBuffer))
   if (context.activeDocument) {
     recordDocumentExport(context.activeDocument, {
       format: extension,
@@ -270,7 +271,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
       scope: 'document'
     })
   }
-  toast.success(t('Exported image to {path}', { values: { path: outputPath } }))
+  announceFile(outputPath)
   return outputPath
 }
 
@@ -388,13 +389,21 @@ export async function promptAndExport(target: ExportTarget) {
   return exportActiveEditorToPdf(pdfOptions)
 }
 
-type GranularExportFormat = 'html' | 'markdown' | 'txt' | 'csv'
-type TableExportScope = 'selected' | 'all'
-
-function htmlToPlainText(html: string) {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  return doc.body.textContent || ''
+/** On the web the browser shows its own download. */
+function announceFile(path: string): void {
+  if (!Platform.isDesktopPlatform) {
+    toast.success(t('The file is ready'))
+    return
+  }
+  showExportToast({
+    title: t('The file is ready'),
+    path,
+    onOpen: () => window.api.openFile(path),
+    onReveal: () => window.api.openFile(nodeApi.path.dirname(path))
+  })
 }
+
+type TableExportScope = 'selected' | 'all'
 
 function extractTables(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html')
@@ -404,92 +413,53 @@ function extractTables(html: string) {
   )
 }
 
-/** The texts of a table, one for each place: a merged cell keeps the places it covers empty. */
-function tableToTexts(table: HTMLTableElement): string[][] {
-  const texts: string[][] = Array.from(table.rows, () => [])
-  Array.from(table.rows).forEach((row, y) => {
-    let x = 0
-    for (const cell of Array.from(row.cells)) {
-      while (texts[y][x] !== undefined) x++
-      for (let down = 0; down < cell.rowSpan && y + down < texts.length; down++) {
-        for (let right = 0; right < cell.colSpan; right++) texts[y + down][x + right] = ''
-      }
-      const lines = Array.from(cell.querySelectorAll('p, h1, h2, h3, h4, h5, h6'))
-      texts[y][x] = (lines.length ? lines.map((line) => line.textContent) : [cell.textContent])
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    }
-  })
-  const width = Math.max(0, ...texts.map((row) => row.length))
-  return texts.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? ''))
-}
-
-function tableToMarkdown(table: HTMLTableElement): string {
-  const texts = tableToTexts(table)
-  const lines = texts.map(
-    (row) => `| ${row.map((text) => text.replace(/[\\|]/g, '\\$&')).join(' | ')} |`
-  )
-  if (!lines.length) return ''
-  const separator = `|${' --- |'.repeat(texts[0].length)}`
-  return [lines[0], separator, ...lines.slice(1)].join('\n')
-}
-
-function tableToCsv(table: HTMLTableElement): string {
-  return tableToTexts(table)
-    .map((row) =>
-      row.map((text) => (/[",]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)).join(',')
-    )
-    .join('\n')
-}
-
+/** The selection, or the whole document, as a file of text. */
 export async function exportSelectionToFile(options: {
   format: 'html' | 'markdown' | 'txt'
+  scope?: 'selection' | 'document'
   outputPath?: string
 }) {
   const context = getActiveEditorContext()
   if (!context) {
-    await openAlertModal({ title: 'Export failed', message: 'No active editor available.' })
+    await openAlertModal({
+      title: t('Export failed'),
+      message: t('Open a document first.')
+    })
     return null
   }
 
-  const editor = context.activeEntry.editor
-  if (editor.state.selection.empty) {
-    await openAlertModal({ title: 'Export selection', message: 'Select content to export.' })
+  const { state } = context.activeEntry.editor
+  const isSelection = options.scope !== 'document'
+  if (isSelection && state.selection.empty) {
+    await openAlertModal({
+      title: t('Only the selection'),
+      message: t('Select something in the document first.')
+    })
     return null
   }
 
-  const html = buildActiveEditorHtml(context, true)
   let content = ''
-  let extension = options.format
-
-  if (options.format === 'html') {
-    content = html
-  } else if (options.format === 'txt') {
-    content = htmlToPlainText(html)
+  const extension = options.format === 'markdown' ? 'md' : options.format
+  if (options.format === 'txt') {
+    const { from, to } = isSelection ? state.selection : { from: 0, to: state.doc.content.size }
+    content = state.doc.textBetween(from, to, '\n', (node) =>
+      node.type.name === 'hardBreak' ? '\n' : (node.type.spec.toText?.({ node }) ?? ' ')
+    )
   } else {
-    const tables = extractTables(html)
-    if (tables.length) {
-      content = tables
-        .map((table) => tableToMarkdown(table))
-        .filter(Boolean)
-        .join('\n\n')
-    } else {
-      content = htmlToPlainText(html)
-    }
-    extension = 'md'
+    const html = buildActiveEditorHtml(context, isSelection)
+    content = options.format === 'html' ? html : htmlToMarkdown(html)
   }
 
   const suggestedName = `${context.activeDocument?.document?.name || 'selection'}.${extension}`
   const outputPath =
     options.outputPath ||
-    (await window.api.saveDialogFile({
+    (await askWhereToExport({
       title: 'Export selection',
       defaultPath: suggestedName,
       filters: [{ name: extension.toUpperCase(), extensions: [extension] }]
     }))
   if (!outputPath) return null
-  await nodeApi.fsPromises.writeFile(outputPath, content, 'utf-8')
+  await writeExport(outputPath, content)
 
   if (context.activeDocument) {
     recordDocumentExport(context.activeDocument, {
@@ -501,11 +471,11 @@ export async function exportSelectionToFile(options: {
             ? 'selection-text'
             : 'selection-markdown',
       outputPath,
-      selectionOnly: true,
-      scope: 'selection'
+      selectionOnly: isSelection,
+      scope: isSelection ? 'selection' : 'document'
     })
   }
-  toast.success(t('Exported selection to {path}', { values: { path: outputPath } }))
+  announceFile(outputPath)
   return outputPath
 }
 
@@ -538,22 +508,23 @@ export async function exportTablesToFile(options: {
       .filter(Boolean)
       .join('\n\n')
   } else {
-    content = tables
+    // Excel takes a file without this mark for an old one, and breaks its accents.
+    content = `\uFEFF${tables
       .map((t) => tableToCsv(t))
       .filter(Boolean)
-      .join('\n\n')
+      .join('\n\n')}`
   }
 
   const suggestedName = `${context.activeDocument?.document?.name || 'tables'}.${extension}`
   const outputPath =
     options.outputPath ||
-    (await window.api.saveDialogFile({
+    (await askWhereToExport({
       title: 'Export tables',
       defaultPath: suggestedName,
       filters: [{ name: extension.toUpperCase(), extensions: [extension] }]
     }))
   if (!outputPath) return null
-  await nodeApi.fsPromises.writeFile(outputPath, content, 'utf-8')
+  await writeExport(outputPath, content)
 
   if (context.activeDocument) {
     recordDocumentExport(context.activeDocument, {
@@ -569,6 +540,6 @@ export async function exportTablesToFile(options: {
     })
   }
 
-  toast.success(t('Exported tables to {path}', { values: { path: outputPath } }))
+  announceFile(outputPath)
   return outputPath
 }

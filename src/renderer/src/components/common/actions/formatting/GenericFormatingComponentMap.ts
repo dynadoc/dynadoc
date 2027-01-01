@@ -1557,19 +1557,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           {
             __label: _('Insert Latex Project'),
             __onClick: () => GenericFormatingEditorCommands.insertLatexProject()
-          },
-          { __divider: true },
-          {
-            __label: _('Matrix Template'),
-            __onClick: () => GenericFormatingEditorCommands.insertLatexMatrix()
-          },
-          {
-            __label: _('Fraction/Root'),
-            __onClick: () => GenericFormatingEditorCommands.insertLatexFraction()
-          },
-          {
-            __label: _('Chemical Formula'),
-            __onClick: () => GenericFormatingEditorCommands.insertLatexChemistry()
           }
         ]
       }
@@ -1618,7 +1605,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
             __label: _('Justified Gallery'),
             __onClick: () => GenericFormatingEditorCommands.insertGallery('justified')
           },
-          { __divider: true },
+          { __type: 'separator' },
           {
             __label: _('Stock Images...'),
             __onClick: () => GenericFormatingEditorCommands.openStockLibrary()
@@ -1641,7 +1628,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
             __icon: fluentUIcons.fluentUIconSparkle,
             __onClick: () => GenericFormatingEditorCommands.triggerAIDesign()
           },
-          { __divider: true },
+          { __type: 'separator' },
           {
             __label: _('Professional Theme'),
             __onClick: () => GenericFormatingEditorCommands.setTheme('pro')
@@ -1670,7 +1657,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
         //   GenericFormatingEditorCommands.insertSpreadsheet(rows, cols);
         // },
         __items: [
-          { __divider: true },
+          { __type: 'separator' },
           {
             __label: _('Insert New Excel Worksheet'),
             __onClick: () => GenericFormatingEditorCommands.insertSpreadsheet()

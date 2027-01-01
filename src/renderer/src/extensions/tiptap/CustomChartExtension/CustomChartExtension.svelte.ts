@@ -79,7 +79,7 @@ export const CustomChartExtension = Node.create<ChartOptions>({
     return {
       insertChart:
         (attrs: Record<string, any> = {}) =>
-        ({ editor }) => {
+        ({ commands }) => {
           const payload = {
             id: uuidv4(),
             chartType: 'bar',
@@ -89,11 +89,7 @@ export const CustomChartExtension = Node.create<ChartOptions>({
             height: this.options.defaultHeight,
             ...attrs
           }
-          return editor
-            .chain()
-            .focus()
-            .insertContent({ type: CustomChartExtensionProps.name, attrs: payload })
-            .run()
+          return commands.insertContent({ type: CustomChartExtensionProps.name, attrs: payload })
         }
     }
   }

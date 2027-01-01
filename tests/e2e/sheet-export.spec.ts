@@ -9,7 +9,7 @@
  *   - a document without a sheet does not offer the export;
  *   - the status bar writes a large number in digits, not as "123万4567".
  *
- * The stub has no save dialog, so the tests stop at the export window.
+ * A browser has no save dialog: the file comes as a download.
  */
 import { test, expect } from './support/fixtures'
 import type { Page } from '@playwright/test'
@@ -18,7 +18,10 @@ import { enterCell, selectCell, statArea, waitForSheet } from './support/sheet'
 
 async function openExportMenu(page: Page): Promise<void> {
   await page.getByTitle('File', { exact: true }).filter({ visible: true }).first().click()
-  await page.getByText('Export To', { exact: true }).filter({ visible: true }).first().click()
+  await page
+    .getByRole('navigation', { name: 'File' })
+    .getByRole('button', { name: 'Export' })
+    .click()
 }
 
 const excelEntry = (page: Page) =>
@@ -58,6 +61,9 @@ test('the export takes the sheet of the tab in front', async ({ page }) => {
   await expect(confirm, 'CSV for two ticked sheets').toBeDisabled()
   await dialog.getByRole('checkbox').first().uncheck()
   await expect(confirm, 'CSV for one ticked sheet').toBeEnabled()
+  const download = page.waitForEvent('download')
+  await confirm.click()
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/)
 })
 
 test('a text document in front does not export the sheet of another tab', async ({ page }) => {

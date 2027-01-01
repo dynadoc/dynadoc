@@ -399,6 +399,9 @@ const api = {
   convertPptxToPresentation: (inputPath, outputPath) =>
     ipcRenderer.invoke('convert-pptx', inputPath, outputPath),
 
+  convertOffice: (kind: string, bytes: Uint8Array) =>
+    ipcRenderer.invoke('convert-office', kind, bytes),
+
   latexCompile: async (inputPath: string) => ipcRenderer.invoke('latex:compile', inputPath),
 
   latexSaveTempTex: (content: string) => ipcRenderer.invoke('latex:save-temp-tex', content),
@@ -807,27 +810,22 @@ const server = {
   }
 }
 
+const listenTo = (channel: string, callback: (message: any) => void): (() => void) => {
+  const listener = (_event: unknown, message: any): void => callback(message)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
 const terminal = {
-  // Send user input from renderer -> main (to write to pty)
-  /* sendInput: (data) => ipcRenderer.send('terminal-input', data),
-
-  // Listen for PTY output from main -> renderer
-  onOutput: (callback) => {
-    ipcRenderer.removeAllListeners('terminal-output')
-    ipcRenderer.on('terminal-output', (_, data) => callback(data))
-  } */
-
-  open: (folderPath) => ipcRenderer.invoke('terminal-open', folderPath),
-  // Send user input from renderer -> main (to write to pty)
+  open: (request) => ipcRenderer.invoke('terminal-open', request),
+  // What the user types, from the panel to the shell
   sendInput: (payload) => ipcRenderer.send('terminal-input', payload),
-  // Listen for PTY output from main -> renderer
-  onOutput: (callback) => {
-    ipcRenderer.removeAllListeners('terminal-output')
-    ipcRenderer.on('terminal-output', (_, msg) => callback(msg))
-  },
-  onClosed: (callback) => {
-    ipcRenderer.on('terminal-closed', (_, msg) => callback(msg))
-  },
+  resize: (payload) => ipcRenderer.send('terminal-resize', payload),
+  drawn: (payload) => ipcRenderer.send('terminal-drawn', payload),
+  running: (id) => ipcRenderer.invoke('terminal-running', id),
+  // What the shell prints. Both return the function that stops listening.
+  onOutput: (callback) => listenTo('terminal-output', callback),
+  onClosed: (callback) => listenTo('terminal-closed', callback),
   kill: (id) => ipcRenderer.send('terminal-kill', id)
 }
 

@@ -264,7 +264,6 @@
   import { CustomMeetingNoteTakingExtension } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/CustomMeetingNoteTakingExtension'
   import { CustomMeetingNoteTakingExtensionProps } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/utils/common.utils'
   import { CustomTranslationExtension } from '../../../../extensions/tiptap/CustomTranslationExtension/CustomTranslationExtension.svelte'
-  import ExportOptionsModal from '../../../common/modal/ExportOptionsModal.svelte'
   import { ProviderManager } from '../../../../ProviderManager'
   import {
     hadLiveSession,
@@ -2122,6 +2121,12 @@ if (yXml.length === 0) {
             [],
             _paginationOptions
           )
+          // The document was made the active one before its editor existed. Without this,
+          // the tools found no editor until a click in the text.
+          const active = _$_documentEditorsList.getActiveSync?.()
+          if ((active?.uuid || active?.document?.uuid || active?.id) === __wysiwygEditorId) {
+            _$_wysiwygEditorsList.setActive(__wysiwygEditorId)
+          }
         }
         console.log(
           'Register the editor instance in the store activeDocumentEditorStore activeDocumentEditor',
@@ -2936,7 +2941,6 @@ if (yXml.length === 0) {
     <SlideNotesBar editor={_editor} />
   {/if}
 
-  <ExportOptionsModal />
 
   {#if !_isReadOnly}
     <ContextMenuWidget

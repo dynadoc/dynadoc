@@ -568,30 +568,14 @@ export const CustomVarExtension = Node.create({
         },
 
       addVariableAt:
-        (name = null, value = null, range = 0) =>
-        ({ state, dispatch, editor }) => {
-          // 1. Check if name or value is provided
-          const hasData = name !== null && value !== null
-
-          if (!hasData) {
-            // 2. If no name/value provided, insert the '@' character
-            return (
-              editor
-                .chain()
-                .insertContentAt(range, CustomVarExtensionProps.suggestion.char)
-                // .insertContentAt(range, '@')
-                .run()
-            )
+        (name = null, value = null, range = null) =>
+        ({ commands, state }) => {
+          const at = range ?? state.selection.to
+          // Without a variable, the list of variables opens.
+          if (name === null || value === null) {
+            return commands.insertContentAt(at, CustomVarExtensionProps.suggestion.char)
           }
-
-          // 3. Otherwise, insert the Variable Node as planned
-          return editor
-            .chain()
-            .insertContentAt(range, {
-              type: this.name,
-              attrs: { name, value }
-            })
-            .run()
+          return commands.insertContentAt(at, { type: this.name, attrs: { name, value } })
         },
       addOrReplaceVariableAt:
         (

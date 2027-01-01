@@ -35,17 +35,12 @@
   import { matchHistoryShortcut } from '../../../services/history/historyShortcut'
   import EditorHelpers from '../../../utils/EditorHelpers'
   import SecurityHelpers from '../../../utils/SecurityHelpers'
-  import Utils from '../../../utils/Utils'
   import Platform from '../../../libs/platform'
+  import * as fileActions from '../../../services/file/fileActions'
   import { openFileBackstage } from '../../../stores/fileBackstage.store'
   import { _ } from 'svelte-i18n'
-  import { saveActiveDocument } from '../../../services/save/savePipeline.service'
   // import { nodeApi } from '../../../utils/shims/node'
-  import {
-    isSecureLeaseAvailable,
-    notifySecureLeaseRequired,
-    secureLeaseStore
-  } from '../../../stores/secureLease.store'
+  import { isSecureLeaseAvailable, secureLeaseStore } from '../../../stores/secureLease.store'
   import { svgIcons } from '../../common/icons/svgIcons'
   import ContextMenu from '../../common/contextMenu/ContextMenu.svelte'
   import { _$_ribbonDisplayPreferences, _$_ribbonUserVisible } from '../../../stores/ribbon.store'
@@ -249,10 +244,10 @@
 
   async function onSave() {
     syncStatus = 'saving'
-    // ... logic for handleSaveDocument()
+    // ... logic for fileActions.save()
     syncStatus = 'synced'
 
-    handleSaveDocument()
+    void fileActions.save()
   }
 
   async function handleSyncToCloud() {
@@ -264,51 +259,8 @@
     await EditorHelpers.syncDocumentEditorToCloud(activeDocumentEditor)
   }
 
-  async function handleConvertToDocx() {
-    const { exportActiveEditorToDocx } = await import('../../../services/export/docxExport.service')
-    await exportActiveEditorToDocx({
-      reasonLabel: $_('Exported successfully'),
-      promptSelection: true
-    })
-  }
+  const canExportOdt = Boolean(window.api?.convertOffice)
 
-  async function handleConvertToOdt() {
-    const { exportActiveEditorToOdt } = await import('../../../services/export/docxExport.service')
-    await exportActiveEditorToOdt({
-      reasonLabel: $_('Exported successfully'),
-      promptSelection: true
-    })
-  }
-
-  async function handleConvertToPDF() {
-    const { promptAndExport } = await import('../../../services/export/editorExport.service')
-    await promptAndExport(Utils.FILE_TYPES.pdf)
-    // html: activeEntry.editor.toPDFHTML(),
-  }
-  async function handleSaveDocument() {
-    const activeDocumentEditor = _$_documentEditorsList.getActiveSync?.()
-    if (!activeDocumentEditor) {
-      console.warn('No active document found')
-      return
-    }
-    await saveActiveDocument()
-  }
-  async function handleSaveDocumentAsSecured() {
-    // const activeEntry = _$_wysiwygEditorsList.getActiveEntry?.()
-    const activeDocument = _$_documentEditorsList.getActiveSync?.()
-    if (!activeDocument) {
-      console.warn('No active document found')
-      return
-    }
-    if (!secureLeaseAvailable) {
-      await notifySecureLeaseRequired(
-        'Secure saving is currently unavailable. Please renew your secure writing license.'
-      )
-      return
-    }
-    await saveActiveDocument({ saveAs: true, saveAsSecured: true })
-    // EditorHelpers.saveDocumentEditor(activeDocument.document, true)
-  }
   const secureSaveTitle = $derived.by(() =>
     secureLeaseAvailable ? $_('Secure Save') : $_('Secure Save — License required')
   )
@@ -372,24 +324,26 @@
     </button>
 
     <button
-      onclick={() => handleConvertToDocx()}
+      onclick={() => fileActions.exportDocument('docx')}
       class="rail-btn text-base-content/70"
       title={$_('Export to Word')}
     >
       <i class="ph-light ph-file-doc"></i>
     </button>
 
-    <button
-      onclick={() => handleConvertToOdt()}
-      class="rail-btn text-base-content/70"
-      title={$_('Export to ODT')}
-    >
-      <div class="w-[14px]">{@html svgIcons.libreofficeWriter}</div>
-      <!-- <i class="ph-light ph-file-text"></i> -->
-    </button>
+    {#if canExportOdt}
+      <button
+        onclick={() => fileActions.exportDocument('odt')}
+        class="rail-btn text-base-content/70"
+        title={$_('Export to ODT')}
+      >
+        <div class="w-[14px]">{@html svgIcons.libreofficeWriter}</div>
+        <!-- <i class="ph-light ph-file-text"></i> -->
+      </button>
+    {/if}
 
     <button
-      onclick={() => handleConvertToPDF()}
+      onclick={() => fileActions.exportDocument('pdf')}
       class="rail-btn text-base-content/70"
       title={$_('Export to PDF')}
     >
@@ -399,7 +353,7 @@
     {#if isDesktopPlatform}
       <button
         onclick={() => {
-          handleSaveDocumentAsSecured()
+          fileActions.saveProtected()
           // EditorHelpers.saveDocumentEditor(activeDoc, { saveAs: true })
         }}
         class="rail-btn text-base-content/70 group"

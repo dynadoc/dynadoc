@@ -28,6 +28,8 @@
     _$_secondarySidebarVisible
   } from '../../../../stores/common.store'
   import { nodeApi } from '../../../../utils/shims/node'
+  import EditorHelpers from '../../../../utils/EditorHelpers'
+  import { askWhereToExport, writeExport } from '../../../../services/export/exportFile'
   import {
     getTableDataFromEditor,
     getTableSelectionRange
@@ -165,7 +167,12 @@ myChart.setOption({
     lastSignature = signature
     missingReason = null
     const option = buildChartOption(chartType, table, optionOverrides)
-    if (title) option.title = { text: title, left: 'center', top: 4 }
+    if (title) {
+      option.title = { text: title, left: 'center', top: 4 }
+      // The names of the series go below it, and the drawing below them.
+      option.legend = { ...option.legend, top: 34 }
+      option.grid = { ...option.grid, top: 66 }
+    }
     console.log('buildChartOptionbuildChartOption Updating chart with option', { option })
     chartInstance.setOption(option, true)
     if (embedSync) scheduleEmbedRefresh()
@@ -299,21 +306,8 @@ myChart.setOption({
     return resolvedPath || ''
   }
 
-  const writeDataUrlToFile = async (dataUrl: string, path: string) => {
-    const base64 = dataUrl.split(',')[1] || ''
-    const binary = atob(base64)
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    if (nodeApi?.fsPromises?.writeFile) {
-      await nodeApi.fsPromises.writeFile(path, bytes)
-      return
-    }
-    if (nodeApi?.fs?.writeFileSync) {
-      nodeApi.fs.writeFileSync(path, bytes)
-    }
-  }
+  const bytesOf = (dataUrl: string): Uint8Array =>
+    Uint8Array.from(atob(dataUrl.split(',')[1] || ''), (letter) => letter.charCodeAt(0))
 
   const updateEmbeddedImages = (assetPath: string) => {
     if (!editor || !assetPath) return
@@ -347,7 +341,7 @@ myChart.setOption({
     })
     if (!dataUrl) return
     try {
-      await writeDataUrlToFile(dataUrl, targetPath)
+      await EditorHelpers.writeBinaryFileEnsuringDirAsync(targetPath, bytesOf(dataUrl))
       updateEmbeddedImages(targetPath)
     } catch (err) {
       console.warn('Chart embed update failed', err)
@@ -422,41 +416,33 @@ myChart.setOption({
     })
   }
 
-  const downloadDataUrl = async (dataUrl: string, fileName: string) => {
-    if (!dataUrl) return
-    if (window?.api?.saveDialogFile && nodeApi?.fsPromises) {
-      const savePath = await window.api.saveDialogFile({
-        title: $_('Export chart'),
-        defaultPath: fileName,
-        filters: [{ name: 'Chart', extensions: [fileName.split('.').pop() || 'png'] }]
-      })
-      if (!savePath) return
-      const base64 = dataUrl.split(',')[1] || ''
-      const binary = atob(base64)
-      const bytes = new Uint8Array(binary.length)
-      for (let i = 0; i < binary.length; i += 1) {
-        bytes[i] = binary.charCodeAt(i)
-      }
-      await nodeApi.fsPromises.writeFile(savePath, bytes)
-      return
+  /** The chart on the page is drawn with dots: lines are drawn apart for SVG. */
+  const drawSvg = async (): Promise<string> => {
+    const { init } = await import('echarts')
+    const size = { width: chartEl?.clientWidth || 640, height: chartEl?.clientHeight || 400 }
+    const drawing = init(null, null, { renderer: 'svg', ssr: true, ...size })
+    try {
+      drawing.setOption({ ...chartInstance.getOption(), animation: false, backgroundColor: '#fff' })
+      return drawing.renderToSVGString()
+    } finally {
+      drawing.dispose()
     }
-    const link = document.createElement('a')
-    link.href = dataUrl
-    link.download = fileName
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
   }
 
   const exportChart = async (type: 'png' | 'svg') => {
     if (!chartInstance) return
     try {
-      const dataUrl = chartInstance.getDataURL({
-        type,
-        pixelRatio: type === 'png' ? 2 : 1,
-        backgroundColor: '#ffffff'
+      const place = await askWhereToExport({
+        title: $_('Export chart'),
+        defaultPath: `${title || 'chart'}.${type}`,
+        filters: [{ name: type.toUpperCase(), extensions: [type] }]
       })
-      await downloadDataUrl(dataUrl, `chart-${node?.attrs?.id || Date.now()}.${type}`)
+      if (!place) return
+      const picture = { type: 'png' as const, pixelRatio: 2, backgroundColor: '#ffffff' }
+      await writeExport(
+        place,
+        type === 'svg' ? await drawSvg() : bytesOf(chartInstance.getDataURL(picture))
+      )
       toast.success($_('Chart exported'))
     } catch (err) {
       console.warn('Chart export failed', err)
@@ -478,7 +464,7 @@ myChart.setOption({
     })
     if (!dataUrl) return
     try {
-      await writeDataUrlToFile(dataUrl, targetPath)
+      await EditorHelpers.writeBinaryFileEnsuringDirAsync(targetPath, bytesOf(dataUrl))
       const embedKey = embedId || node?.attrs?.id
       if (!embedId && embedKey) {
         updateAttributes({ embedId: embedKey })
@@ -558,7 +544,7 @@ myChart.setOption({
   data-source={sourcePath}
   style={`min-height: ${height}px;`}
 >
-  <div class="chart-toolbar" on:click={activateInspectorPane} on:dblclick={editChart}>
+  <div class="chart-toolbar" data-no-print on:click={activateInspectorPane} on:dblclick={editChart}>
     <div class="chart-meta">
       <span class="chart-badge">{chartType}</span>
       {#if rangeA1}

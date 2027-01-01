@@ -68,7 +68,7 @@ async function newDeckWithContentSlide(page: Page): Promise<Locator> {
   const slides = page.getByRole('complementary', { name: 'Slides' }).locator('ol > li')
   await expect(slides).toHaveCount(1)
 
-  await page.getByTitle('New slide').click()
+  await page.getByTitle('New slide', { exact: true }).click()
   await page.getByRole('menuitem', { name: 'Title and content' }).click()
   await expect(slides).toHaveCount(2)
   await expect(stages).toHaveCount(2)

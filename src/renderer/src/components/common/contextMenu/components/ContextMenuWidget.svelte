@@ -1172,7 +1172,13 @@
 <!-- <svelte:window onkeydown={(e) => e.key === 'Escape' && close()} /> -->
 
 <svelte:window
-  onkeydown={(e) => e.key === 'Escape' && close()}
+  onkeydowncapture={(e) => {
+    // First to hear it: a terminal or an editor keeps the key for itself.
+    if (!__show || e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    close()
+  }}
   onmousedown={(e) => {
     // Close if clicking outside the menu element
     if (__show && menuEl && !menuEl.contains(e.target as Node)) {

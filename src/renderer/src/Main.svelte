@@ -172,9 +172,14 @@
   import TranslationPickerModal from './components/common/modal/TranslationPickerModal.svelte'
   import LinkPreviewBubble from './components/common/interaction/LinkPreviewBubble.svelte'
   import EditorCommonUtils from './utils/common.utils'
-  import { saveActiveDocument } from './services/save/savePipeline.service'
   import { installSaveShortcut, isMacPlatform } from './services/save/saveShortcut'
-  import { openShareModal } from './stores/shareModal.store'
+  import * as fileActions from './services/file/fileActions'
+  import { openFileBackstage } from './stores/fileBackstage.store'
+  import { openSettingsModal } from './stores/settingsModal.store'
+  import {
+    _$_findBar,
+    openReplaceBar
+  } from './extensions/tiptap/CustomFindReplaceExtension/findBar.store'
   import { openAlertModal } from './stores/alertModal.store'
   import { openConfirmModal } from './stores/confirmModal.store'
   import { initializeThemeStore } from './stores/theme.store'
@@ -247,38 +252,27 @@
     appCloseFlowPending = true
 
     try {
-      // Edits from the last second are still in their debounce timers. The
-      // session restored at the next launch reads the document folders, so
-      // write them out before the window goes.
-      await Utils.flushPendingWrites().catch((error) => {
-        console.warn('Could not flush pending writes before quitting', error)
-      })
-      const unsavedEditors = _$_documentEditorsList
-        .getList()
-        .filter((entry) => entry?.document?.isUnsavedDocument?.())
+      // This also writes out the edits of the last second: the session restored at
+      // the next launch reads the document folders.
+      const unsavedEditors = await EditorCommonUtils.findUnsaved(_$_documentEditorsList.getList())
 
       if (!unsavedEditors.length) {
         await window.api.respondToAppClose?.({ action: 'quit' })
         return
       }
 
-      const previewNames = unsavedEditors
-        .slice(0, 3)
-        .map((entry) => `• ${entry?.document?.name || 'Untitled'}`)
-        .join('\n')
-      const hiddenCount = Math.max(0, unsavedEditors.length - 3)
+      const t = get(_)
       let quitHandled = false
 
       await openConfirmModal({
-        title: 'Quit with unsaved documents?',
-        message:
-          `${unsavedEditors.length} document${unsavedEditors.length === 1 ? '' : 's'} still need a save location.\n\n` +
-          `${previewNames}${hiddenCount > 0 ? `\n• ${hiddenCount} more` : ''}\n\n` +
-          'Save them now, cancel the quit, or close the app anyway.',
-        confirmText: 'Quit Anyway',
-        cancelText: 'Cancel',
+        title: t('Save your changes before you quit?'),
+        message: t('The last changes of these documents are not in a file yet:\n\n{names}', {
+          values: { names: EditorCommonUtils.listNames(unsavedEditors) }
+        }),
+        confirmText: t('Quit without saving'),
+        cancelText: t('Cancel'),
         destructive: true,
-        extraActionText: 'Save & Quit',
+        extraActionText: t('Save and quit'),
         onExtraAction: async () => {
           const result = await EditorCommonUtils.saveAllUnsavedDocuments()
           if (result.allSaved) {
@@ -287,10 +281,9 @@
             return
           }
 
-          const remaining = Math.max(1, result.attemptedCount - result.savedCount)
           await openAlertModal({
-            title: 'Quit canceled',
-            message: `${remaining} document${remaining === 1 ? '' : 's'} still need attention before quitting.`
+            title: t('dynadoc is still open'),
+            message: t('Some documents were not saved.')
           })
           await window.api.respondToAppClose?.({ action: 'cancel' })
         }
@@ -339,124 +332,85 @@
           const rawPath = parts[1] ? decodeURIComponent(parts[1]) : ''
           const rawParent = parts[2] ? decodeURIComponent(parts[2]) : ''
           if (rawPath) {
-            await EditorCommonUtils.addNewDocumentEditor(rawPath, rawParent || null)
+            const known = $_$_recentDocuments?.find((entry) => entry.path === rawPath)
+            await fileActions.openRecent(
+              known || { id: rawPath, name: '', path: rawPath, parentPath: rawParent || null }
+            )
           }
           return
         }
         switch (id) {
           case 'file:new':
-            await EditorCommonUtils.addNewDocumentEditor(
-              null,
-              null,
-              undefined,
-              'document',
-              'default'
-            )
+            await fileActions.newDocument()
             return
-          case 'file:open': {
-            const paths = await window.api.openDialogFiles([
-              { name: 'All Files', extensions: ['*'] },
-              {
-                name: 'Dynadoc',
-                extensions: [
-                  Utils.DYNADOC_EXTENSIONS_FORMAT.default,
-                  Utils.DYNADOC_EXTENSIONS_FORMAT.secured
-                ]
-              },
-              {
-                name: 'Documents',
-                extensions: [
-                  Utils.OFFICE_EXTENSIONS_FORMAT.word,
-                  Utils.FILE_TYPES.pdf,
-                  Utils.OFFICE_EXTENSIONS_FORMAT.powerpoint,
-                  Utils.OFFICE_EXTENSIONS_FORMAT.excel,
-                  'xls',
-                  'csv',
-                  'html',
-                  'htm',
-                  'txt'
-                ]
-              }
-            ])
-            if (!paths?.length) return
-            for (const filePath of paths) {
-              await EditorCommonUtils.openDocumentFromInput(filePath, { parentPath: null })
-            }
+          case 'file:open':
+            await fileActions.openFromDisk()
             return
-          }
           case 'file:open-recent-clear':
             _$_recentDocuments.set([])
             return
           case 'file:save':
-            await saveActiveDocument()
+            await fileActions.save()
             return
           case 'file:save-as':
-            await saveActiveDocument({ saveAs: true })
+            await fileActions.saveAs()
             return
           case 'file:save-all':
             await EditorCommonUtils.saveAllUnsavedDocuments()
             return
-          case 'file:export-pdf': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport(Utils.FILE_TYPES.pdf)
+          case 'file:export-pdf':
+            await fileActions.exportDocument('pdf')
             return
-          }
-          case 'file:export-docx': {
-            const { exportActiveEditorToDocx } =
-              await import('./services/export/docxExport.service')
-            await exportActiveEditorToDocx({
-              reasonLabel: 'Word export ready',
-              promptSelection: true
-            })
+          case 'file:export-docx':
+            await fileActions.exportDocument('docx')
             return
-          }
-          case 'file:export-xlsx': {
-            const { promptAndExportActiveSheet } =
-              await import('./services/export/spreadsheetExchange.service')
-            await promptAndExportActiveSheet()
+          case 'file:export-xlsx':
+            await fileActions.exportDocument('xlsx')
             return
-          }
-          case 'file:export-picture': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport('picture')
+          case 'file:export-picture':
+            await fileActions.exportDocument('picture')
             return
-          }
-          case 'file:export-selection': {
-            const { exportSelectionToFile } = await import('./services/export/editorExport.service')
-            await exportSelectionToFile({ format: 'html' })
+          case 'file:export-more':
+            openFileBackstage('export')
             return
-          }
-          case 'file:export-tables': {
-            const { exportTablesToFile } = await import('./services/export/editorExport.service')
-            await exportTablesToFile({ format: 'csv', scope: 'all' })
+          case 'file:share':
+            await fileActions.share()
             return
-          }
-          case 'file:share': {
-            const active = _$_documentEditorsList.getActiveSync?.()
-            const doc = active?.document
-            if (doc?.path) {
-              await openShareModal({
-                path: doc.path,
-                name: doc.name || 'Document',
-                source: 'disk',
-                targetType: 'document',
-                docUuid: doc.uuid
-              })
-            }
+          case 'file:print':
+            await fileActions.exportDocument('print')
             return
-          }
-          case 'file:print': {
-            const { promptAndExport } = await import('./services/export/editorExport.service')
-            await promptAndExport('print')
+          case 'file:close':
+            await fileActions.closeDocument()
             return
-          }
-          case 'file:close': {
-            const active = _$_documentEditorsList.getActiveSync?.()
-            if (active?.id) {
-              await _$_documentEditorsList.closeTab(active.id)
-            }
+          case 'edit:find':
+            _$_findBar.update((bar) => ({
+              ...bar,
+              open: true,
+              focusRequest: bar.focusRequest + 1
+            }))
             return
-          }
+          case 'edit:replace':
+            openReplaceBar()
+            return
+          case 'app:preferences':
+          case 'tools:settings':
+            openSettingsModal('general')
+            return
+          case 'tools:word-count':
+            openFileBackstage('info')
+            return
+          case 'tools:translate':
+            ;(await loadEditorCommands()).openTranslatePane()
+            return
+          case 'tools:spelling':
+            ;(await loadEditorCommands()).runGrammarCheck()
+            return
+          case 'help:docs':
+            openFileBackstage('help')
+            return
+          case 'help:report':
+            await EditorCommonUtils.openRepo(fileActions.PROBLEMS_PAGE)
+            return
           case 'view:ribbon':
             _$_ribbbonVisible.set(!$_$_ribbbonVisible)
             return
@@ -523,6 +477,12 @@
           case 'insert:image':
             await (await loadEditorCommands()).insertImageFromDevice()
             return
+          case 'insert:media':
+            await (await loadEditorCommands()).insertFileFromDevice()
+            return
+          case 'insert:link':
+            await (await loadEditorCommands()).insertHyperlink()
+            return
           case 'insert:codeblock':
             ;(await loadEditorCommands()).insertMonacoCodeBlock()
             return
@@ -547,9 +507,26 @@
       (action) => handler(null, action === 'save-as' ? 'file:save-as' : 'file:save'),
       isMacPlatform(navigator)
     )
-    if (!_isDesktopPlatform) {
-      _$_terminalVisible.set(false)
+    // The browser would open a file of its own, or print the whole application.
+    const onFileKey = (event: KeyboardEvent): void => {
+      const isMac = isMacPlatform(navigator)
+      const isMain = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+      if (!isMain || event.altKey || event.shiftKey || event.isComposing) return
+      const action = { o: 'file:open', p: 'file:print' }[event.key?.toLowerCase()]
+      if (!action) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) void handler(null, action)
     }
+    window.addEventListener('keydown', onFileKey, true)
+    // Ctrl+` shows and hides the terminal, as in other editors.
+    const onTerminalKey = (event: KeyboardEvent): void => {
+      if (!event.ctrlKey || event.metaKey || event.altKey || event.code !== 'Backquote') return
+      event.preventDefault()
+      if (!event.repeat) toggleTerminal()
+    }
+    if (_isDesktopPlatform) window.addEventListener('keydown', onTerminalKey)
+    else _$_terminalVisible.set(false)
 
     console.log('[Main.svelte ] oncreate Main.svelte onMount')
     window.addEventListener('scroll', handleScroll)
@@ -561,6 +538,8 @@
       themeCleanup = null
       menuActionCleanup?.()
       saveShortcutCleanup()
+      window.removeEventListener('keydown', onFileKey, true)
+      window.removeEventListener('keydown', onTerminalKey)
       overlayCleanup?.()
       overlayCleanup = null
       varDropdownCleanup?.()
@@ -1309,7 +1288,6 @@
   __when={$_$_settingsModal.open}
   __load={() => import('./components/settings/SettingsModal.svelte')}
 />
-<ExportOptionsModal />
 <LazyComponent
   __when={$_$_latexProjectModal.open}
   __load={() => import('./components/common/modal/LatexProjectModal.svelte')}

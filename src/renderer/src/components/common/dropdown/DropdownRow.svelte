@@ -55,8 +55,12 @@
           _isOpen = !_isOpen
           return
         }
-        item.__onClick?.()
-        onSelection?.()
+        // A command that fails must not leave the menu open.
+        try {
+          item.__onClick?.()
+        } finally {
+          onSelection?.()
+        }
       }}
     >
       {#if hasIcons}<span class="menu-icon">{@html item.__icon ?? ''}</span>{/if}

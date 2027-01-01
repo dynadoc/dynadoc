@@ -5,9 +5,7 @@
   import { openConfirmModal } from '../../../stores/confirmModal.store'
   import TreeView from '../react/treeView/TreeView.svelte'
   import TabList from '../../app/navigation/TabList.svelte'
-  // import baseCss from '../../../assets/css/vendor/webtex/base.css'
-  // import articleCss from '../../../assets/css/vendor/webtex/article.css?raw'
-  // import mathjaxCss from '../../../assets/css/vendor/webtex/mathjax.css?raw'
+  import Utils from '../../../utils/Utils'
   import { isOverlayMode } from '../../../utils/overlayBridge'
   import { nodeApi } from '../../../utils/shims/node'
 
@@ -33,17 +31,7 @@
     }[]
   >([])
   let logs = $state<string[]>([])
-  let previewHtml = $state<string>('')
-  let previewTimer: number | null = null
   let autoSaveTimer: number | null = null
-  let previewWorker: Worker | null = null
-  const previewWorkerUrl = new URL('./latex.worker.ts', import.meta.url)
-  // Loaded on demand (only as a fallback if the preview worker fails) —
-  // webtex is ~12 MB and must not sit on the first-render critical path for
-  // plain text documents. This component is mounted eagerly but hidden, so a
-  // top-level `import('webtex')` here used to fetch it on every app boot.
-  let _webtexPromise: Promise<typeof import('webtex')> | null = null
-  const getWebtex = () => (_webtexPromise ??= import('webtex'))
   let autoSaveEnabled = $state(true)
   const autoSaveStorageKey = 'dynadoc.latex.autosave'
   let createFileKey = $state(0)
@@ -57,26 +45,8 @@
 
   async function loadMonaco() {
     if (monacoRef) return monacoRef
-    monacoRef = await import('monaco-editor')
+    monacoRef = await (await import('../../../libs/monaco')).loadMonaco()
     return monacoRef
-  }
-
-  async function ensurePreviewWorker() {
-    if (previewWorker) return previewWorker
-    previewWorker = new Worker(previewWorkerUrl, { type: 'module' })
-    previewWorker.onmessage = (event) => {
-      const payload = event?.data
-      if (payload?.type === 'preview:ok') {
-        const bodyHtml = payload?.html || ''
-        previewHtml = bodyHtml
-          ? `<div class="webtex-preview">${bodyHtml}</div>`
-          : `<div class="text-xs text-base-content/50">${$_('Preview unavailable.')}</div>`
-      }
-      if (payload?.type === 'preview:error') {
-        previewHtml = `<div class="text-xs text-red-300">${payload?.error || 'Preview failed'}</div>`
-      }
-    }
-    return previewWorker
   }
 
   async function loadFile(filePath: string) {
@@ -92,7 +62,6 @@
       tabModels.set(filePath, newModel)
       const disposable = newModel.onDidChangeContent(() => {
         openTabs = openTabs.map((tab) => (tab.id === filePath ? { ...tab, isDirty: true } : tab))
-        // schedulePreviewUpdate()
         scheduleAutoSave()
       })
       tabDisposers.set(filePath, disposable)
@@ -116,7 +85,6 @@
     if (!editor) {
       editor = monaco.editor.create(editorContainer, {
         model,
-        theme: 'vs-dark',
         minimap: { enabled: false },
         fontSize: 13,
         wordWrap: 'on',
@@ -125,83 +93,36 @@
     } else {
       editor.setModel(model)
     }
-    // schedulePreviewUpdate()
     isLoading = false
   }
 
-  async function saveFile() {
-    if (!selectedFile || !editor) return
-    openTabs = openTabs.map((tab) => (tab.id === selectedFile ? { ...tab, isSaving: true } : tab))
-    await window.api.latexProjectWrite(selectedFile, editor.getValue())
-    openTabs = openTabs.map((tab) =>
-      tab.id === selectedFile ? { ...tab, isDirty: false, isSaving: false } : tab
-    )
+  // The mark goes first: what is typed during the write is not saved yet.
+  async function saveTab(id: string): Promise<void> {
+    const content = tabModels.get(id)?.getValue()
+    if (content === undefined) return
+    const mark = (changes: object): void => {
+      openTabs = openTabs.map((tab) => (tab.id === id ? { ...tab, ...changes } : tab))
+    }
+    mark({ isDirty: false, isSaving: true })
+    try {
+      await window.api.latexProjectWrite(id, content)
+      mark({ isSaving: false })
+    } catch (error) {
+      mark({ isDirty: true, isSaving: false })
+      logs = [...logs, String(error)]
+    }
   }
 
-  async function saveAll() {
-    if (!openTabs.length) return
-    const dirtyIds = new Set(openTabs.filter((tab) => tab.isDirty).map((tab) => tab.id))
-    if (dirtyIds.size) {
-      openTabs = openTabs.map((tab) => (dirtyIds.has(tab.id) ? { ...tab, isSaving: true } : tab))
-    }
-    for (const tab of openTabs) {
-      if (!tab.isDirty) continue
-      const tabModel = tabModels.get(tab.id)
-      if (!tabModel) continue
-      await window.api.latexProjectWrite(tab.id, tabModel.getValue())
-    }
-    openTabs = openTabs.map((tab) =>
-      dirtyIds.has(tab.id) ? { ...tab, isDirty: false, isSaving: false } : tab
-    )
-  }
+  const saveFile = (): Promise<void> => saveTab(selectedFile)
 
-  let idleCallbackHandle: number | null = null
-
-  async function schedulePreviewUpdate() {
-    if (!model) return
-
-    if (idleCallbackHandle) {
-      window.cancelIdleCallback(idleCallbackHandle)
-    }
-
-    idleCallbackHandle = window.requestIdleCallback(
-      async () => {
-        const content = model?.getValue?.() || ''
-        try {
-          const worker = await ensurePreviewWorker()
-          worker.postMessage({ content })
-        } catch (err) {
-          try {
-            const mod = await getWebtex()
-            const HtmlGenerator = mod?.HtmlGenerator
-            const parse = mod?.parse
-            if (typeof HtmlGenerator === 'function' && typeof parse === 'function') {
-              const generator = new HtmlGenerator({ hyphenate: false })
-              const doc = parse(content, { generator }).htmlDocument()
-              const bodyHtml = doc?.body?.innerHTML || ''
-              previewHtml = bodyHtml
-                ? `<div class="webtex-preview">${bodyHtml}</div>`
-                : `<div class="text-xs text-base-content/50">${$_('Preview unavailable.')}</div>`
-            } else {
-              previewHtml = `<div class="text-xs text-base-content/50">${$_('Preview unavailable.')}</div>`
-            }
-          } catch (innerErr) {
-            previewHtml = `<div class="text-xs text-red-300">${String(innerErr || err)}</div>`
-          }
-        }
-      },
-      { timeout: 1000 }
-    )
+  async function saveAll(): Promise<void> {
+    for (const { id } of openTabs.filter((tab) => tab.isDirty)) await saveTab(id)
   }
 
   function scheduleAutoSave() {
-    if (!autoSaveEnabled || !selectedFile || !editor) return
+    if (!autoSaveEnabled) return
     if (autoSaveTimer) window.clearTimeout(autoSaveTimer)
-    autoSaveTimer = window.setTimeout(async () => {
-      const currentTab = openTabs.find((tab) => tab.id === selectedFile)
-      if (!currentTab?.isDirty) return
-      await saveFile()
-    }, 1200)
+    autoSaveTimer = window.setTimeout(saveAll, 1200)
   }
 
   async function closeTab(tabId: string) {
@@ -285,7 +206,6 @@
     tabModels.clear()
     openTabs = []
     logs = []
-    previewHtml = ''
     selectedFile = ''
   })
 
@@ -309,32 +229,33 @@
     const hasDirty = openTabs.some((tab) => tab.isDirty)
     if (hasDirty) {
       await saveAll()
-      try {
-        await compileProject()
-      } catch {
-        // compile errors are shown in logs
-      }
+      // Not saved: the dialog stays, the reason is in the log.
+      if (openTabs.some((tab) => tab.isDirty)) return
+      await compileProject()
     }
     _$_latexProjectModal.close()
   }
 
+  // The code keeps Escape for its own search and suggestions.
+  function onKeydown(event: KeyboardEvent): void {
+    if (!$modal.open || event.defaultPrevented) return
+    if (event.key === 'Escape' && !editorContainer?.contains(event.target as Node)) void close()
+  }
+
+  // Ctrl+S saves the document: the open files are part of it.
+  onDestroy(Utils.registerWriteFlusher(saveAll))
+
   onMount(() => {
-    console.log('[LatexProjectModal] mounted')
     try {
       const saved = window.localStorage?.getItem(autoSaveStorageKey)
       if (saved !== null) autoSaveEnabled = saved === 'true'
     } catch {
       // ignore
     }
-    ensurePreviewWorker()
   })
 
   onDestroy(() => {
-    if (previewTimer) window.clearTimeout(previewTimer)
     if (autoSaveTimer) window.clearTimeout(autoSaveTimer)
-    if (idleCallbackHandle) window.cancelIdleCallback(idleCallbackHandle)
-    previewWorker?.terminate()
-    previewWorker = null
     if (editor) editor.dispose()
     if (model) model.dispose()
     editor = null
@@ -342,6 +263,8 @@
     monacoRef = null
   })
 </script>
+
+<svelte:window on:keydown|capture={onKeydown} />
 
 {#if $modal.open}
   <div
@@ -397,7 +320,7 @@
             <i class="ph-light ph-play"></i>
             {isCompiling ? $_('Compiling') : $_('Compile')}
           </button>
-          <button class="btn btn-xs btn-ghost" on:click={close}>
+          <button class="btn btn-xs btn-ghost" aria-label={$_('Close')} on:click={close}>
             <i class="ph-light ph-x"></i>
           </button>
         </div>
@@ -467,16 +390,6 @@
           {/if}
         </section>
         <aside class="border-l border-[var(--line)] p-3 overflow-auto flex flex-col gap-4">
-          <div>
-            <div class="text-[10px] uppercase tracking-widest text-base-content/40 mb-2">
-              {$_('Live Math Preview')}
-            </div>
-            <div
-              class="max-h-[50px] max-w-[50px] text-[12px] text-base-content/70 bg-black/20 border border-[var(--line)] rounded-md p-3 min-h-[120px]"
-            >
-              {@html previewHtml}
-            </div>
-          </div>
           <div>
             <div class="text-[10px] uppercase tracking-widest text-base-content/40 mb-2">
               {$_('Build log')}

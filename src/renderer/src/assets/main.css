@@ -1572,6 +1572,9 @@
    =========================================================================== */
 :root[data-doctype='sheets'] .editor-shell {
   padding: 0 !important;
+  /* The grid scrolls by itself. What stands past its edge (the strip of the margin
+     comments) gave the shell two more scroll bars, and the grid less room. */
+  overflow: hidden !important;
   background: var(--page) !important;
 }
 :root[data-doctype='sheets'] .editor-shell .editor-stage,
@@ -1871,9 +1874,9 @@ svg {
 }
 
 #status-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
+  /* In the column and not over it: the last lines of the document, of the terminal and of
+     the side bars used to be hidden behind it. */
+  position: relative;
   /* height: 3vh; */
   background-color: var(--color-base-200);
   /* background-color: green; */

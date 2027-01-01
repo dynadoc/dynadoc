@@ -126,9 +126,10 @@
       _stage.add(_layer)
       _transformer = new Konva.Transformer({
         rotateEnabled: true,
-        borderStroke: 'var(--color-base-300)',
+        // A canvas needs real colors, not the names of ours.
+        borderStroke: '#0d9488',
         anchorFill: '#ffffff',
-        anchorStroke: 'var(--color-base-300)',
+        anchorStroke: '#0d9488',
         anchorCornerRadius: 2,
         ...touchHandles(_layer)
       })

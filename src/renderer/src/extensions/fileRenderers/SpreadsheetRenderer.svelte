@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nodeApi } from '../../utils/shims/node'
   import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import { openConfirmModal } from '../../stores/confirmModal.store'
   import EditorHelpers from '../../utils/EditorHelpers'
   import { _$_documentEditorsList } from '../../stores/editor.store'

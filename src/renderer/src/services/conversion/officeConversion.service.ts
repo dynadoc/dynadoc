@@ -1,16 +1,11 @@
+import { closeVoidTags } from '../export/voidTags'
 import Utils from '../../utils/Utils'
 import Platform from '../../libs/platform'
 import { nodeApi } from '../../utils/shims/node'
 import { queueFileWrite } from '../../utils/fileWriteQueue'
+import { dropAddress } from '../../utils/fileAddress'
 
-export type OfficeConversionKind =
-  | 'docx-to-html'
-  | 'html-to-docx'
-  | 'odt-to-html'
-  | 'html-to-odt'
-  | 'odp-to-html'
-  | 'html-to-odp'
-  | 'pptx-to-presentation'
+export type OfficeConversionKind = 'docx-to-html' | 'html-to-docx' | 'pptx-to-presentation'
 
 export type OfficeConversionResult = {
   path: string
@@ -78,11 +73,6 @@ export function ensureOdtExtension(pathValue: string) {
   return ext === '.odt' ? pathValue : `${pathValue}.odt`
 }
 
-export function ensureOdpExtension(pathValue: string) {
-  const ext = nodeApi.path.extname(pathValue).toLowerCase()
-  return ext === '.odp' ? pathValue : `${pathValue}.odp`
-}
-
 export function ensureHtmlExtension(pathValue: string) {
   const ext = nodeApi.path.extname(pathValue).toLowerCase()
   return ext === '.html' || ext === '.htm' ? pathValue : `${pathValue}.html`
@@ -128,20 +118,7 @@ ${html}
 </body>
 </html>`
 
-  return xhtml
-    .replace(
-      /<(link|meta|img|br|hr|input|source|track|col|base|param|embed|wbr)([^>]*)>/gi,
-      (match, tag, attrs) => {
-        if (
-          String(attrs || '')
-            .trim()
-            .endsWith('/')
-        )
-          return match
-        return `<${tag}${attrs}/>`
-      }
-    )
-    .replace(/&nbsp;/g, '&#160;')
+  return closeVoidTags(xhtml).replace(/&nbsp;/g, '&#160;')
 }
 
 export async function writeFileEnsuringDirAsync(
@@ -199,26 +176,6 @@ export async function convertDocxFileToHtml(
     : nodeApi.fsPromises.readFile(htmlPath, 'utf-8')
 }
 
-export async function convertOdtFileToHtml(
-  filePath: string,
-  outputPath: string,
-  returnFilePath = true
-): Promise<string> {
-  ensureFsApis()
-  const api = ensureWindowApi()
-  if (!api.convertOdtToHtml) throw new Error('ODT to HTML conversion is not available.')
-
-  const safeFilePath = normalizePathForPlatform(filePath)
-  const resolvedOutput = normalizePathForPlatform(outputPath)
-
-  const htmlPath = await api.convertOdtToHtml(safeFilePath, resolvedOutput)
-  throwIfErrorText(htmlPath)
-  if (returnFilePath) return htmlPath
-  return api.readFileContent
-    ? api.readFileContent(htmlPath)
-    : nodeApi.fsPromises.readFile(htmlPath, 'utf-8')
-}
-
 export async function convertHtmlFileToDocx(
   filePath: string,
   outputPath: string,
@@ -250,68 +207,6 @@ export async function convertHtmlFileToDocx(
   }
 }
 
-export async function convertHtmlFileToOdt(
-  filePath: string,
-  outputPath: string,
-  options: HtmlToOfficeOptions = {}
-): Promise<string> {
-  ensureFsApis()
-  const api = ensureWindowApi()
-  if (!api.convertHtmlToOdt) throw new Error('HTML to ODT conversion is not available.')
-
-  const safeFilePath = normalizePathForPlatform(filePath)
-  const finalOutputPath = ensureOdtExtension(normalizePathForPlatform(outputPath))
-  const sourcePath =
-    options.ensureCompleteHtml === false ? safeFilePath : await prepareHtmlFileForDocx(safeFilePath)
-
-  try {
-    const odtPath = await api.convertHtmlToOdt(sourcePath, finalOutputPath)
-    throwIfErrorText(odtPath)
-    if (options.downloadOnWeb !== false) {
-      await maybeDownloadConvertedFile(
-        odtPath,
-        options.downloadName || nodeApi.path.basename(finalOutputPath)
-      )
-    }
-    return odtPath
-  } finally {
-    if (sourcePath !== safeFilePath && options.cleanupTempFile !== false) {
-      await nodeApi.fsPromises.unlink(sourcePath).catch(() => undefined)
-    }
-  }
-}
-
-export async function convertHtmlFileToOdp(
-  filePath: string,
-  outputPath: string,
-  options: HtmlToOfficeOptions = {}
-): Promise<string> {
-  ensureFsApis()
-  const api = ensureWindowApi()
-  if (!api.convertHtmlToOdp) throw new Error('HTML to ODP conversion is not available.')
-
-  const safeFilePath = normalizePathForPlatform(filePath)
-  const finalOutputPath = ensureOdpExtension(normalizePathForPlatform(outputPath))
-  const sourcePath =
-    options.ensureCompleteHtml === false ? safeFilePath : await prepareHtmlFileForDocx(safeFilePath)
-
-  try {
-    const odpPath = await api.convertHtmlToOdp(sourcePath, finalOutputPath)
-    throwIfErrorText(odpPath)
-    if (options.downloadOnWeb !== false) {
-      await maybeDownloadConvertedFile(
-        odpPath,
-        options.downloadName || nodeApi.path.basename(finalOutputPath)
-      )
-    }
-    return odpPath
-  } finally {
-    if (sourcePath !== safeFilePath && options.cleanupTempFile !== false) {
-      await nodeApi.fsPromises.unlink(sourcePath).catch(() => undefined)
-    }
-  }
-}
-
 export async function convertPptxFileToPresentation(
   pptxPath: string,
   outputDir: string
@@ -334,7 +229,7 @@ function downloadUrl(url: string, downloadName: string): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
+  setTimeout(() => dropAddress(url), 1500)
 }
 
 export async function triggerBrowserDownloadFromPath(

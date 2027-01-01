@@ -260,7 +260,19 @@ declare global {
       }
       [key: string]: any
     }
-    terminal: object
+    /** The shells of the terminal panel. Opening one fails outside the desktop. */
+    terminal: {
+      open: (
+        request?: string | { folder?: string; cols?: number; rows?: number }
+      ) => Promise<{ id: number; folderPath: string; shell: string; fellBack: boolean }>
+      sendInput: (payload: { id: number; data: string }) => void
+      resize: (payload: { id: number; cols: number; rows: number }) => void
+      drawn: (payload: { id: number; count: number }) => void
+      running: (id: number) => Promise<string | null>
+      onOutput: (callback: (message: { id: number; data: string }) => void) => () => void
+      onClosed: (callback: (message: { id: number; exitCode: number }) => void) => () => void
+      kill: (id: number) => void
+    }
     /** Only on the desktop: a browser places its own windows. */
     presentationAPI?: {
       arrange: (place: 'presenter' | 'audience' | 'fullscreen' | 'swap') => void
