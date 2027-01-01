@@ -49,6 +49,7 @@ import {
   type DocumentContentType
 } from '../models/Document'
 import Utils from './Utils'
+import { mainTabOf, tabsOfDocument } from '../services/document/documentFiles'
 import { pickUniqueName } from './uniqueName'
 import { queueFileWrite } from './fileWriteQueue'
 import SecurityHelpers from './SecurityHelpers'
@@ -2027,8 +2028,9 @@ export default class EditorHelpers {
     const doc = documentEditor.document
 
     const lastDir = readStoreValue<string | null>(_$_lastSaveDirectory)
-    const baseName = doc.name || 'Untitled'
-    const rawExt = doc.extension || Utils.DYNADOC_EXTENSIONS.default
+    const isChild = doc.isFilePartOfAParentDocument()
+    const baseName = doc.getDocumentName() || 'Untitled'
+    const rawExt = (!isChild && doc.extension) || Utils.DYNADOC_EXTENSIONS.default
     const defaultExt =
       rawExt === Utils.MAIN_DOCUMENT_FILE_EXTENSION ? Utils.DYNADOC_EXTENSIONS.default : rawExt
     const defaultDir = lastDir || doc.dirPath || ''
@@ -2072,6 +2074,12 @@ export default class EditorHelpers {
   ) {
     if (!documentEditor?.document) return false
 
+    // What is saved is the document, with every file in it, whichever of its tabs is
+    // in front.
+    const openTabs = _$_documentEditorsList.getList()
+    const tabs = tabsOfDocument(openTabs, documentEditor)
+    documentEditor = mainTabOf(openTabs, documentEditor) ?? documentEditor
+
     // A document whose content could not be read holds nothing worth writing.
     // `Utils.saveToFile` already refuses the write itself, silently; an
     // explicit save (Ctrl+S, Save As, the autosave to drive) deserves to be
@@ -2092,7 +2100,9 @@ export default class EditorHelpers {
     // Utils.saveToFile already told the user once; an autosave stays quiet.
     if (mainFilePath) {
       await Utils.flushPendingWrites()
-      const refusedKind = refusedDocumentKind(mainFilePath)
+      const refusedKind = [documentEditor, ...tabs]
+        .map(({ document }) => refusedDocumentKind(document?.getMainFilePath?.() || ''))
+        .find(Boolean)
       if (refusedKind) {
         const kind = guardedKindName(refusedKind)
         if (typeof options === 'object' && options?.autosave) {
@@ -2249,41 +2259,21 @@ export default class EditorHelpers {
         document.path = savedDocPath
         document.parentPath = savedDocPath
         document.dirPath = newDir
-        document.name = newBase.replace(newExt, '')
+        // On the web the file is the main page, in a folder named after the document.
+        document.name =
+          newBase === Utils.MAIN_DOCUMENT_FILE
+            ? nodeApi.path.basename(newDir)
+            : newBase.replace(newExt, '')
         document.extension = newExt || document.extension
         document.isSecured = newExt === Utils.DYNADOC_EXTENSIONS.secured
-      } else if (savedDocPath !== document.parentPath) {
-        const parentPath = document.parentPath || savedDocPath
-        const list = _$_documentEditorsList.getList()
-        const parentEditor = list.find((entry) => {
-          const entryDoc = entry?.document
-          // Another file of the document has the same parent, but is not it.
-          if (!entryDoc || entryDoc.isFilePartOfAParentDocument()) return false
-          if (entryDoc.path === parentPath || entryDoc.parentPath === parentPath) return true
-          if (typeof entryDoc.getMainFilePath === 'function') {
-            const mainPath = entryDoc.getMainFilePath(false)
-            if (mainPath === parentPath) return true
-          }
-          return false
-        })
-
-        if (parentEditor?.document) {
-          parentEditor.document.path = savedDocPath
-          parentEditor.document.parentPath = savedDocPath
-          parentEditor.document.dirPath = newDir
-          parentEditor.document.name = newBase.replace(newExt, '')
-          parentEditor.document.extension = newExt || parentEditor.document.extension
-          parentEditor.document.isSecured = newExt === Utils.DYNADOC_EXTENSIONS.secured
-          _$_documentEditorsList.register(
-            parentEditor.uuid || parentEditor.document.uuid || parentEditor.id,
-            parentEditor
-          )
-        } else {
-          console.warn('Save path updated, but parent document editor not found.', {
-            parentPath,
-            savedDocPath
-          })
-        }
+      }
+      // The other files of the document are saved into the same file from now on.
+      for (const tab of tabs) {
+        // As it is now: it may have been left or closed during the save.
+        const open = _$_documentEditorsList.getItem(tab.uuid)
+        if (!open?.document?.isFilePartOfAParentDocument()) continue
+        open.document.parentPath = savedDocPath
+        if (tab !== documentEditor) _$_documentEditorsList.register(open.uuid, open)
       }
     }
 
@@ -2320,11 +2310,13 @@ export default class EditorHelpers {
     }
 
     if (savedDocPath) {
-      const name = document?.name || 'Document'
+      const name = document.getDocumentName() || 'Document'
       console.log(savedDocPath)
       console.log('createNewDocument savedDocPath ', { savedDocPath, outputPath, document })
 
-      toast.success(t('Saved "{name}"', { values: { name } }))
+      // A save in the background is not news; the status bar tells it.
+      if (!('autosave' in normalized && normalized.autosave))
+        toast.success(t('Saved "{name}"', { values: { name } }))
     }
 
     return savedDocPath

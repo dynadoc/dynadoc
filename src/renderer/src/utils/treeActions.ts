@@ -1,7 +1,8 @@
+import { tick } from 'svelte'
 import { get } from 'svelte/store'
 import { _ } from 'svelte-i18n'
 import { nodeApi } from './shims/node'
-import { DocumentModel } from '../models/Document'
+import { DocumentModel, type DocumentContentType } from '../models/Document'
 import { DriveActions } from './driveActions'
 import EditorCommonUtils from './common.utils'
 import Utils from './Utils'
@@ -10,6 +11,15 @@ import { openConfirmModal } from '../stores/confirmModal.store'
 import { _$_recentDocuments } from '../stores/common.store'
 import { _$_documentEditorsList } from '../stores/editor.store'
 import { DocumentEditorModel } from '../models/Document'
+import {
+  hasFileType,
+  isInside,
+  nameProblem,
+  renamed,
+  sidecarsOf
+} from '../services/document/documentFiles'
+import { withoutLookalikes } from '../services/document/ownFiles'
+import { keepForUndo, offerUndo, readFromFiles } from '../services/document/undoDelete'
 
 export type TreeSourceType = 'local' | 'drive'
 
@@ -38,20 +48,14 @@ export interface FileNode {
 const t = (key: string, values?: any) => get(_)(key, { values })
 
 export class TreeActions {
+  /** What is wrong with a name typed by the user; a path like `notes/a.md` is fine to create. */
   static validateFileName(name: string): { ok: boolean; error?: string } {
-    if (!name || !name.trim()) return { ok: false, error: 'Name cannot be empty' }
-    if (name.length > 255) return { ok: false, error: 'Name is too long (max 255 chars)' }
-    if (name.startsWith('/') || name.startsWith('\\')) return { ok: false, error: 'Name cannot start with / or \\' }
-    
-    // Standard unauthorized characters: < > : " / \ | ? *
-    // We allow / because Task 4 says test/doc is good behavior
-    const unauthorized = /[<>:"\\|?*]/;
-    if (unauthorized.test(name)) {
-        return { ok: false, error: 'Name contains unauthorized characters' }
-    }
-    return { ok: true }
+    const problem = name
+      .split('/')
+      .map((part) => nameProblem(part))
+      .find(Boolean)
+    return problem ? { ok: false, error: t(problem) } : { ok: true }
   }
-
 
   static normalizeDrivePath(value: string) {
     const raw = String(value || '').trim()
@@ -111,88 +115,87 @@ export class TreeActions {
       }
       return normalized
     }
-    if (normalized.toLowerCase().endsWith(Utils.DOCUMENT_FILE_EXTENSION.toLowerCase()))
-      return normalized
-    return `${normalized}${Utils.DOCUMENT_FILE_EXTENSION}`
+    return hasFileType(normalized) ? normalized : `${normalized}${Utils.DOCUMENT_FILE_EXTENSION}`
   }
 
   static async createFileAt(
     targetDir: string,
     fileName: string,
     initialContent = '',
-    options: TreeActionOptions & { enforceDocumentExtension?: boolean; defaultFileExtension?: string } = {}
+    options: TreeActionOptions & {
+      enforceDocumentExtension?: boolean
+      defaultFileExtension?: string
+    } = {}
   ) {
-    console.log('[createFileAt] Creating file at', { targetDir, fileName, options })
     const validation = this.validateFileName(fileName)
     if (!validation.ok) {
-        await openAlertModal({ title: t('Create file'), message: validation.error || 'Invalid name' })
-        return null
+      await openAlertModal({ title: t('Create file'), message: validation.error })
+      return null
     }
-    console.log('[createFileAt] Creating file at 22', { targetDir, fileName, options })
-
     const finalName = this.ensureDocumentExtension(
       fileName,
       options.enforceDocumentExtension ?? true,
       options.defaultFileExtension
     )
-
     const isDrive = options.sourceType === 'drive'
-    let fullPath: string
-    console.log('[createFileAt] Creating file at', { fullPath, finalName, options, isDrive })
-
-    if (isDrive) {
-      fullPath = this.driveJoin(targetDir, finalName)
-      /* const encoder = new TextEncoder()
-      const bytes = encoder.encode(initialContent || '')
-      let binary = ''
-      bytes.forEach((b) => { binary += String.fromCharCode(b) })
-      const base64 = btoa(binary)
-      const result = await DriveActions.uploadFiles(
-        (options.accountOrg ? { accountOrg: options.accountOrg } : {}) as any,
-        {
-          path: fullPath,
-          name: finalName,
-          data: base64
-        } as any
-      )
-      if (!result?.ok) {
-        await openAlertModal({ title: t('Create file'), message: result?.message || 'Create file failed' })
-        return null
-      } */
-    } else {
-      fullPath = this.ensureUniquePath(nodeApi.path.join(targetDir, finalName))
+    const fullPath = isDrive
+      ? this.driveJoin(targetDir, finalName)
+      : this.ensureUniquePath(nodeApi.path.join(targetDir, finalName))
+    const isPage = finalName.toLowerCase().endsWith(Utils.DOCUMENT_FILE_EXTENSION)
+    try {
+      await this.writeNewFile(fullPath, initialContent, isDrive)
+    } catch (error) {
+      console.error('Create file failed', error)
+      await openAlertModal({ title: t('Create file'), message: t('This file could not be made.') })
+      return null
     }
-    const actualBaseDir = isDrive ? this.driveDirname(fullPath) : nodeApi.path.dirname(fullPath)
-    await DocumentModel.createNewDocumentFile(actualBaseDir, options.rootPath || '', fullPath, null, null, initialContent)
-
-
-    console.log('[createFileAt] Creating file at 22', { fullPath, finalName, options, isDrive })
-
-    const isHtmlDoc = !isDrive && finalName.toLowerCase().endsWith(Utils.MAIN_DOCUMENT_FILE_EXTENSION)
-
 
     options.onRefresh?.(targetDir)
     options.onSelect?.(fullPath)
-    options.onNotify?.(t('[createFileAt] Created file: {name}', { name: isDrive ? finalName : nodeApi.path.basename(fullPath) }))
-
-    if (isHtmlDoc) {
+    options.onNotify?.(t('Created file: {name}', { name: finalName }))
+    if (isPage && !isDrive) {
       await EditorCommonUtils.addNewDocumentEditor(fullPath, options.rootParentPath || null)
     }
-
     options.onCompleted?.(fullPath)
-    console.log('[createFileAt] Creating file at 33', { targetDir, fullPath, finalName, options, isDrive })
-
-    // await scheduleDriveSyncForPath(fullPath)
     return fullPath
-
-
   }
 
-  static async createFolderAt(targetDir: string, folderName: string, options: TreeActionOptions = {}) {
+  /** A page gets its settings beside it; any other file is only what it holds. */
+  static async writeNewFile(
+    fullPath: string,
+    content = '',
+    isDrive = false,
+    contentType: DocumentContentType = 'text'
+  ): Promise<void> {
+    const folder = isDrive ? this.driveDirname(fullPath) : nodeApi.path.dirname(fullPath)
+    if (fullPath.toLowerCase().endsWith(Utils.DOCUMENT_FILE_EXTENSION)) {
+      await DocumentModel.createNewDocumentFile(
+        folder,
+        folder,
+        fullPath,
+        contentType,
+        'default',
+        content
+      )
+      await readFromFiles({ path: fullPath, isFolder: false })
+      return
+    }
+    await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+    await nodeApi.fsPromises.writeFile(fullPath, content, 'utf-8')
+  }
+
+  static async createFolderAt(
+    targetDir: string,
+    folderName: string,
+    options: TreeActionOptions = {}
+  ) {
     const validation = this.validateFileName(folderName)
     if (!validation.ok) {
-        await openAlertModal({ title: t('Create folder'), message: validation.error || 'Invalid name' })
-        return null
+      await openAlertModal({
+        title: t('Create folder'),
+        message: validation.error || 'Invalid name'
+      })
+      return null
     }
 
     const isDrive = options.sourceType === 'drive'
@@ -201,10 +204,13 @@ export class TreeActions {
     if (isDrive) {
       fullPath = this.driveJoin(targetDir, folderName)
       const result = await DriveActions.mkdir(
-        (options.accountOrg ? { accountOrg: options.accountOrg, path: fullPath } : { path: fullPath })
+        options.accountOrg ? { accountOrg: options.accountOrg, path: fullPath } : { path: fullPath }
       )
       if (!result?.ok) {
-        await openAlertModal({ title: t('Create folder'), message: result?.message || 'Create folder failed' })
+        await openAlertModal({
+          title: t('Create folder'),
+          message: result?.message || 'Create folder failed'
+        })
         return null
       }
     } else {
@@ -214,20 +220,27 @@ export class TreeActions {
 
     options.onRefresh?.(targetDir)
     options.onSelect?.(fullPath)
-    options.onNotify?.(t('Created folder: {name}', { name: isDrive ? folderName : nodeApi.path.basename(fullPath) }))
+    options.onNotify?.(
+      t('Created folder: {name}', { name: isDrive ? folderName : nodeApi.path.basename(fullPath) })
+    )
 
     return fullPath
   }
 
   static async renameItem(item: FileNode, newName: string, options: TreeActionOptions = {}) {
-    if (newName === item.name) return null
-    const validation = this.validateFileName(newName)
-    if (!validation.ok || newName.includes('/')) {
-        await openAlertModal({ title: t('Rename'), message: validation.error || (newName.includes('/') ? 'Rename cannot contain /' : 'Invalid name') })
-        return null
+    const isDriveItem = options.sourceType === 'drive'
+    const finalName = isDriveItem ? newName.trim() : renamed(newName, item.name, item.isFolder)
+    if (finalName === item.name) return null
+    const problem = nameProblem(finalName)
+    if (problem) {
+      await openAlertModal({ title: t('Rename'), message: t(problem) })
+      return null
     }
     if (item.isMainFile) {
-      await openAlertModal({ title: t('Rename'), message: t('The main index.html file cannot be renamed.') })
+      await openAlertModal({
+        title: t('Rename'),
+        message: t('The main page has the name of the document. Rename the document instead.')
+      })
       return null
     }
 
@@ -236,9 +249,9 @@ export class TreeActions {
 
     if (isDrive) {
       const from = this.normalizeDrivePath(item.path)
-      const to = this.driveJoin(this.driveDirname(from), newName)
+      const to = this.driveJoin(this.driveDirname(from), finalName)
       const result = await DriveActions.moveItem(
-        (options.accountOrg ? { accountOrg: options.accountOrg, from, to } : { from, to })
+        options.accountOrg ? { accountOrg: options.accountOrg, from, to } : { from, to }
       )
       if (!result?.ok) {
         await openAlertModal({ title: t('Rename'), message: result?.message || 'Rename failed' })
@@ -246,12 +259,28 @@ export class TreeActions {
       }
       newPath = result.path || to
     } else {
-      const finalName = item.isFolder ? newName : this.ensureDocumentExtension(newName)
-      newPath = await (window as any).api.renameFile(item.path, finalName)
-      if (!newPath) {
+      const folder = nodeApi.path.dirname(item.path)
+      const siblings = (await nodeApi.fsPromises.readdir(folder)) as string[]
+      if (nameProblem(finalName, { siblings, current: item.name })) {
+        await openAlertModal({
+          title: t('Rename'),
+          message: t('This name is already used in this folder.')
+        })
+        return null
+      }
+      // What was typed a moment ago goes to the old name, which is about to go.
+      await Utils.flushPendingWrites().catch(() => undefined)
+      // Not `rename-file`: it also renames `a.md` and `a.b.html` along with `a.html`.
+      newPath = nodeApi.path.join(folder, finalName)
+      try {
+        await readFromFiles({ ...item, to: newPath })
+        await nodeApi.fsPromises.rename(item.path, newPath)
+      } catch (error) {
+        console.error('Rename failed', error)
         await openAlertModal({ title: t('Rename'), message: t('Rename failed') })
         return null
       }
+      if (!item.isFolder) await this.transferSidecars(item.path, newPath, false, false)
     }
 
     if (newPath) {
@@ -266,7 +295,11 @@ export class TreeActions {
   static updateEditorsAfterMove(oldPath: string, newPath: string, isDrive: boolean) {
     if (!oldPath || !newPath || oldPath === newPath) return
 
-    const rewritePathPrefix = (value: string | null | undefined, fromPath: string, toPath: string) => {
+    const rewritePathPrefix = (
+      value: string | null | undefined,
+      fromPath: string,
+      toPath: string
+    ) => {
       if (!value) return value || ''
       if (isDrive) {
         const normalizedValue = this.normalizeDrivePath(value)
@@ -286,6 +319,9 @@ export class TreeActions {
     }
 
     const newDocName = isDrive ? this.driveBasename(newPath) : nodeApi.path.basename(newPath)
+    // A tab is known by the path of its file.
+    const moved = (id: string): string => rewritePathPrefix(id, oldPath, newPath) || id
+    const active = _$_documentEditorsList.getActiveSync?.()?.uuid
 
     _$_documentEditorsList.update((list) => {
       return (Array.isArray(list) ? list : []).map((editor) => {
@@ -323,14 +359,22 @@ export class TreeActions {
           )
           doc.vars = doc.getVarsFilePath()
           doc.backgroundDesignFilePath = doc.getBgDesignFilePath()
-          if (newDocName && (doc.path.endsWith(Utils.MAIN_DOCUMENT_FILE) || doc.cachePath === newPath)) {
+          if (
+            newDocName &&
+            (doc.path.endsWith(Utils.MAIN_DOCUMENT_FILE) || doc.cachePath === newPath)
+          ) {
             doc.name = newDocName
           }
-          return new DocumentEditorModel({ ...editor, document: doc })
+          return new DocumentEditorModel({
+            ...editor,
+            uuid: moved(editor.uuid),
+            document: new DocumentModel({ ...doc, config: doc.config })
+          })
         }
         return editor
       })
     })
+    if (active) _$_documentEditorsList.setActive(moved(active))
 
     _$_recentDocuments.update((list) => {
       const next = Array.isArray(list) ? [...list] : []
@@ -362,10 +406,15 @@ export class TreeActions {
       const docRoot = isDrive ? this.driveDirname(item.path) : nodeApi.path.dirname(item.path)
       if (isDrive) {
         const deleted = await DriveActions.deleteItem(
-          (options.accountOrg ? { accountOrg: options.accountOrg, path: this.normalizeDrivePath(docRoot) } : { path: this.normalizeDrivePath(docRoot) })
+          options.accountOrg
+            ? { accountOrg: options.accountOrg, path: this.normalizeDrivePath(docRoot) }
+            : { path: this.normalizeDrivePath(docRoot) }
         )
         if (!deleted?.ok) {
-          await openAlertModal({ title: t('Delete'), message: deleted?.message || t('Delete failed') })
+          await openAlertModal({
+            title: t('Delete'),
+            message: deleted?.message || t('Delete failed')
+          })
           return false
         }
       } else {
@@ -379,31 +428,133 @@ export class TreeActions {
       return true
     }
 
-    const ok = await openConfirmModal({
-      title: t('Delete item'),
-      message: t('Delete "{name}"?', { name: item.name }),
-      confirmText: t('Delete'),
-      destructive: true
-    })
-    if (!ok) return false
+    // What can be given back needs no question; a toast offers to undo it.
+    const kept = isDrive ? null : await keepForUndo(await this.withSidecars(item))
+    if (!kept) {
+      const ok = await openConfirmModal({
+        title: t('Delete item'),
+        message: t('Delete "{name}"?', { name: item.displayName || item.name }),
+        confirmText: t('Delete'),
+        destructive: true
+      })
+      if (!ok) return false
+    }
 
     if (isDrive) {
       const deleted = await DriveActions.deleteItem(
-        (options.accountOrg ? { accountOrg: options.accountOrg, path: this.normalizeDrivePath(item.path) } : { path: this.normalizeDrivePath(item.path) })
+        options.accountOrg
+          ? { accountOrg: options.accountOrg, path: this.normalizeDrivePath(item.path) }
+          : { path: this.normalizeDrivePath(item.path) }
       )
       if (!deleted?.ok) {
-        await openAlertModal({ title: t('Delete'), message: deleted?.message || t('Delete failed') })
+        await openAlertModal({
+          title: t('Delete'),
+          message: deleted?.message || t('Delete failed')
+        })
         return false
       }
     } else {
-      const deleted = await (window as any).api.deleteFile(item.path)
-      if (!deleted) {
+      const paths = await this.withSidecars(item)
+      await this.closeTabsIn([item.path])
+      if (!(await this.remove(item.path))) {
         await openAlertModal({ title: t('Delete'), message: t('Delete failed') })
         return false
+      }
+      for (const sidecar of paths.slice(1)) await this.remove(sidecar)
+      if (kept) {
+        offerUndo(t('"{name}" was deleted.', { name: item.displayName || item.name }), async () => {
+          await kept.restore()
+          options.onRefresh?.(nodeApi.path.dirname(item.path))
+        })
       }
     }
 
     options.onRefresh?.(isDrive ? this.driveDirname(item.path) : nodeApi.path.dirname(item.path))
+    return true
+  }
+
+  /** Deletes a file or a folder; false when it is still there. */
+  private static async remove(path: string): Promise<boolean> {
+    try {
+      await nodeApi.fsPromises.rm(path, { recursive: true, force: true })
+      return true
+    } catch (error) {
+      console.error('A file could not be deleted', error)
+      return false
+    }
+  }
+
+  /** The file, then the settings the app keeps beside it. */
+  static async withSidecars(item: { path: string; isFolder: boolean }): Promise<string[]> {
+    if (item.isFolder) return [item.path]
+    const { dirname, basename, join } = nodeApi.path
+    const folder = dirname(item.path)
+    const entries = ((await nodeApi.fsPromises.readdir(folder).catch(() => [])) || []) as string[]
+    return [
+      item.path,
+      ...sidecarsOf(basename(item.path), await withoutLookalikes(folder, entries)).map((name) =>
+        join(folder, name)
+      )
+    ]
+  }
+
+  /**
+   * Closes the tabs of these files and of what is in these folders. An editor
+   * writes its last words when it closes: they must not bring the file back.
+   */
+  static async closeTabsIn(paths: string[]): Promise<void> {
+    await Utils.flushPendingWrites().catch(() => undefined)
+    for (const { uuid, document } of _$_documentEditorsList.getList()) {
+      if (paths.some((path) => isInside(path, document?.path))) {
+        _$_documentEditorsList.closeTab(uuid)
+      }
+    }
+    await tick()
+    await Utils.flushPendingWrites().catch(() => undefined)
+  }
+
+  /** Files and folders of a document; its main file is not one that can go. */
+  static async deleteMany(
+    items: FileNode[],
+    onRefresh?: (pathToExpand?: string) => void
+  ): Promise<boolean> {
+    // What is in a deleted folder goes with it.
+    const chosen = items.filter(
+      (item) =>
+        !item.isMainFile &&
+        !items.some((other) => other !== item && other.isFolder && isInside(other.path, item.path))
+    )
+    if (chosen.length < 2) return chosen[0] ? this.deleteItem(chosen[0], { onRefresh }) : false
+    const paths = (await Promise.all(chosen.map((item) => this.withSidecars(item)))).flat()
+    const kept = await keepForUndo(paths)
+    if (!kept) {
+      const ok = await openConfirmModal({
+        title: t('Delete items'),
+        message: t('Delete selected items?'),
+        confirmText: t('Delete'),
+        destructive: true
+      })
+      if (!ok) return false
+    }
+    await this.closeTabsIn(chosen.map((item) => item.path))
+    const failed: string[] = []
+    for (const path of paths) {
+      const ok = await this.remove(path)
+      if (!ok) failed.push(nodeApi.path.basename(path))
+    }
+    onRefresh?.()
+    if (failed.length) {
+      await openAlertModal({
+        title: t('Delete'),
+        message: `${t('Delete failed')}: ${failed.join(', ')}`
+      })
+    }
+    if (kept) {
+      offerUndo(t('{count} items were deleted.', { count: chosen.length }), async () => {
+        await kept.restore()
+        onRefresh?.()
+      })
+    }
     return true
   }
 
@@ -420,10 +571,13 @@ export class TreeActions {
       const ext = extIndex > 0 ? base.slice(extIndex) : ''
       const to = this.driveJoin(parentDir, `${baseName} copy${ext}`)
       const result = await DriveActions.copyItem(
-        (options.accountOrg ? { accountOrg: options.accountOrg, from, to } : { from, to })
+        options.accountOrg ? { accountOrg: options.accountOrg, from, to } : { from, to }
       )
       if (!result?.ok) {
-        await openAlertModal({ title: t('Duplicate'), message: result?.message || 'Duplicate failed' })
+        await openAlertModal({
+          title: t('Duplicate'),
+          message: result?.message || 'Duplicate failed'
+        })
         return null
       }
       newPath = result.path || to
@@ -441,10 +595,12 @@ export class TreeActions {
           newPath = nodeApi.path.join(parentDir, `${parsed.name} copy ${index}${parsed.ext}`)
         }
       }
+      await Utils.flushPendingWrites().catch(() => undefined)
       await this.copyEntryRecursive(item.path, newPath)
       if (!item.isFolder) {
-          await this.transferSidecars(item.path, newPath, true, false)
+        await this.transferSidecars(item.path, newPath, true, false)
       }
+      await readFromFiles({ path: newPath, isFolder: item.isFolder })
       options.onRefresh?.(parentDir)
     }
 
@@ -471,42 +627,28 @@ export class TreeActions {
     await nodeApi.fsPromises.writeFile(destinationPath, content)
   }
 
-
-  static async transferSidecars(sourcePath: string, destinationPath: string, isCopy: boolean, isDrive: boolean, accountOrg?: string) {
+  static async transferSidecars(
+    sourcePath: string,
+    destinationPath: string,
+    isCopy: boolean,
+    isDrive: boolean,
+    accountOrg?: string
+  ) {
     if (isDrive) return
-    
-    const sourceDir = nodeApi.path.dirname(sourcePath)
-    const destDir = nodeApi.path.dirname(destinationPath)
-    
-    const oldName = nodeApi.path.basename(sourcePath)
-    const oldBase = nodeApi.path.basename(oldName, nodeApi.path.extname(oldName))
-    const newName = nodeApi.path.basename(destinationPath)
-    const newBase = nodeApi.path.basename(newName, nodeApi.path.extname(newName))
 
-    try {
-      const entries = await nodeApi.fsPromises.readdir(sourceDir)
-      const prefix = `${oldBase}.`
-      
-      for (const entry of entries) {
-        if (entry !== oldName && entry.startsWith(prefix)) {
-          const suffix = entry.slice(prefix.length)
-          const targetName = `${newBase}.${suffix}`
-          const from = nodeApi.path.join(sourceDir, entry)
-          const to = nodeApi.path.join(destDir, targetName)
-          
-          try {
-            if (isCopy) {
-              await this.copyEntryRecursive(from, to)
-            } else {
-              await nodeApi.fsPromises.rename(from, to)
-            }
-          } catch (err) {
-            console.error('Sidecar transfer error:', err)
-          }
-        }
+    const { dirname, basename, extname, join } = nodeApi.path
+    const [from, to] = [dirname(sourcePath), dirname(destinationPath)]
+    const base = (path: string): string => basename(path, extname(path))
+    const entries = ((await nodeApi.fsPromises.readdir(from).catch(() => [])) || []) as string[]
+    const own = await withoutLookalikes(from, entries)
+    for (const sidecar of sidecarsOf(basename(sourcePath), own)) {
+      const target = join(to, base(destinationPath) + sidecar.slice(base(sourcePath).length))
+      try {
+        if (isCopy) await this.copyEntryRecursive(join(from, sidecar), target)
+        else await nodeApi.fsPromises.rename(join(from, sidecar), target)
+      } catch (error) {
+        console.error('The settings of a page did not follow it', error)
       }
-    } catch (err) {
-      console.error('Failed to read directory for sidecar transfer:', err)
     }
   }
 
@@ -588,13 +730,31 @@ export class TreeActions {
       if (sourceOrg === driveAccountOrg) {
         if (isCopy) {
           const copied = await DriveActions.copyItem(
-            (driveAccountOrg ? { accountOrg: driveAccountOrg, from: this.normalizeDrivePath(sourcePath), to: this.normalizeDrivePath(destinationPath) } : { from: this.normalizeDrivePath(sourcePath), to: this.normalizeDrivePath(destinationPath) })
+            driveAccountOrg
+              ? {
+                  accountOrg: driveAccountOrg,
+                  from: this.normalizeDrivePath(sourcePath),
+                  to: this.normalizeDrivePath(destinationPath)
+                }
+              : {
+                  from: this.normalizeDrivePath(sourcePath),
+                  to: this.normalizeDrivePath(destinationPath)
+                }
           )
           if (!copied?.ok) throw new Error(copied?.message || 'Copy failed')
           return copied?.path || destinationPath
         } else {
           const moved = await DriveActions.moveItem(
-            (driveAccountOrg ? { accountOrg: driveAccountOrg, from: this.normalizeDrivePath(sourcePath), to: this.normalizeDrivePath(destinationPath) } : { from: this.normalizeDrivePath(sourcePath), to: this.normalizeDrivePath(destinationPath) })
+            driveAccountOrg
+              ? {
+                  accountOrg: driveAccountOrg,
+                  from: this.normalizeDrivePath(sourcePath),
+                  to: this.normalizeDrivePath(destinationPath)
+                }
+              : {
+                  from: this.normalizeDrivePath(sourcePath),
+                  to: this.normalizeDrivePath(destinationPath)
+                }
           )
           if (!moved?.ok) throw new Error(moved?.message || 'Move failed')
           const actualTo = moved.path || destinationPath
@@ -607,18 +767,32 @@ export class TreeActions {
         }
         // Cross-account file transfer (Download then Upload)
         const downloadedResult = await DriveActions.downloadItem(
-          (sourceOrg ? { accountOrg: sourceOrg, path: this.normalizeDrivePath(sourcePath) } : { path: this.normalizeDrivePath(sourcePath) })
+          sourceOrg
+            ? { accountOrg: sourceOrg, path: this.normalizeDrivePath(sourcePath) }
+            : { path: this.normalizeDrivePath(sourcePath) }
         )
-        if (!downloadedResult?.ok || !downloadedResult.savePath) throw new Error(downloadedResult?.message || 'Download failed')
+        if (!downloadedResult?.ok || !downloadedResult.savePath)
+          throw new Error(downloadedResult?.message || 'Download failed')
         const downloadedPath = downloadedResult.savePath
 
         const upload = await DriveActions.uploadFiles(
-          (driveAccountOrg ? { accountOrg: driveAccountOrg, path: this.normalizeDrivePath(destinationDir), localPaths: [downloadedPath] } : { path: this.normalizeDrivePath(destinationDir), localPaths: [downloadedPath] }) as any
+          (driveAccountOrg
+            ? {
+                accountOrg: driveAccountOrg,
+                path: this.normalizeDrivePath(destinationDir),
+                localPaths: [downloadedPath]
+              }
+            : {
+                path: this.normalizeDrivePath(destinationDir),
+                localPaths: [downloadedPath]
+              }) as any
         )
         if (!upload?.ok) throw new Error(upload?.message || 'Upload failed')
         if (!isCopy) {
           const deleted = await DriveActions.deleteItem(
-            (sourceOrg ? { accountOrg: sourceOrg, path: this.normalizeDrivePath(sourcePath) } : { path: this.normalizeDrivePath(sourcePath) })
+            sourceOrg
+              ? { accountOrg: sourceOrg, path: this.normalizeDrivePath(sourcePath) }
+              : { path: this.normalizeDrivePath(sourcePath) }
           )
           if (!deleted?.ok) console.error('Cleanup of source file failed', deleted?.message)
         }
@@ -631,12 +805,13 @@ export class TreeActions {
       if (isCopy) {
         await this.copyEntryRecursive(sourcePath, destinationPath)
         if (!sourceIsFolder) {
-            await this.transferSidecars(sourcePath, destinationPath, true, false)
+          await this.transferSidecars(sourcePath, destinationPath, true, false)
         }
       } else {
+        await readFromFiles({ path: sourcePath, isFolder: sourceIsFolder, to: destinationPath })
         await nodeApi.fsPromises.rename(sourcePath, destinationPath)
         if (!sourceIsFolder) {
-            await this.transferSidecars(sourcePath, destinationPath, false, false)
+          await this.transferSidecars(sourcePath, destinationPath, false, false)
         }
         this.updateEditorsAfterMove(sourcePath, destinationPath, false)
       }
@@ -646,7 +821,18 @@ export class TreeActions {
     if (sourceType === 'drive' && !destinationIsDrive) {
       // Drive to Local (Download)
       const result = await DriveActions.downloadItem(
-        (sourceOrg ? { accountOrg: sourceOrg, path: this.normalizeDrivePath(sourcePath), savePath: destinationPath, archive: sourceIsFolder } : { path: this.normalizeDrivePath(sourcePath), savePath: destinationPath, archive: sourceIsFolder })
+        sourceOrg
+          ? {
+              accountOrg: sourceOrg,
+              path: this.normalizeDrivePath(sourcePath),
+              savePath: destinationPath,
+              archive: sourceIsFolder
+            }
+          : {
+              path: this.normalizeDrivePath(sourcePath),
+              savePath: destinationPath,
+              archive: sourceIsFolder
+            }
       )
       if (!result?.ok) throw new Error(result?.message || 'Download failed')
       return destinationPath
@@ -657,10 +843,18 @@ export class TreeActions {
       // Simplified for now (single file)
       const stats = await nodeApi.fsPromises.stat(sourcePath)
       if (stats.isDirectory()) {
-        throw new Error('Local folder upload via transfer is not fully implemented in TreeActions yet')
+        throw new Error(
+          'Local folder upload via transfer is not fully implemented in TreeActions yet'
+        )
       }
       const upload = await DriveActions.uploadFiles(
-        (driveAccountOrg ? { accountOrg: driveAccountOrg, path: this.normalizeDrivePath(destinationDir), localPaths: [sourcePath] } : { path: this.normalizeDrivePath(destinationDir), localPaths: [sourcePath] }) as any
+        (driveAccountOrg
+          ? {
+              accountOrg: driveAccountOrg,
+              path: this.normalizeDrivePath(destinationDir),
+              localPaths: [sourcePath]
+            }
+          : { path: this.normalizeDrivePath(destinationDir), localPaths: [sourcePath] }) as any
       )
       if (!upload?.ok) throw new Error(upload?.message || 'Upload failed')
       if (!isCopy) {
@@ -672,7 +866,11 @@ export class TreeActions {
     throw new Error('Unsupported transfer mode')
   }
 
-  static async importExternalPath(sourcePath: string, destinationDir: string, options: TreeActionOptions = {}) {
+  static async importExternalPath(
+    sourcePath: string,
+    destinationDir: string,
+    options: TreeActionOptions = {}
+  ) {
     if (!nodeApi.fs || !nodeApi.path) return null
     const base = nodeApi.path.basename(sourcePath)
 

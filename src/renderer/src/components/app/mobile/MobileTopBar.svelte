@@ -6,7 +6,11 @@
   import { openFileBackstage } from '../../../stores/fileBackstage.store'
   import { toggleDrawer } from '../../../stores/mobileView.store'
   import { openShareModal } from '../../../stores/shareModal.store'
-  import { goToHomeScreen, goToNewDocumentScreen } from '../../../utils/common.utils'
+  import { goToHomeScreen } from '../../../utils/common.utils'
+  import { fileIcon } from '../../../services/document/fileIcon'
+  import EditorCommonUtils from '../../../utils/common.utils'
+  import Platform from '../../../libs/platform'
+  import { newMenuItems } from '../documentFiles/newMenu'
   import AuthMenu from '../../common/auth/AuthMenu.svelte'
   import MobileSheet from './MobileSheet.svelte'
 
@@ -25,6 +29,15 @@
     _$_documentEditorsList.setActive(id)
     _$_currentView.set('editor')
     close()
+  }
+
+  async function closeTab(id: string): Promise<void> {
+    const entry = _$_documentEditorsList.getItem(id)
+    // The web saves by itself.
+    if (Platform.isDesktopPlatform && !(await EditorCommonUtils.confirmCloseIfUnsaved(entry))) {
+      return
+    }
+    _$_documentEditorsList.closeTab(id)
   }
 
   function share(): void {
@@ -80,33 +93,40 @@
 {#if _sheet === 'documents'}
   <MobileSheet title={$_('Documents')} onClose={close}>
     {#each _tabs as tab, index (`${tab.id}-${index}`)}
+      {@const { icon, color } = fileIcon(tab.documentExtension, tab.documentContentType)}
       <div class="mt-row" class:is-active={tab.isActive}>
         <button type="button" onclick={() => openTab(tab.id)}>
-          <i class="ph-light ph-file-text"></i>
-          <span>{tab.title || $_('Untitled')}</span>
+          <i class={icon} style:color></i>
+          <span>
+            {tab.title || $_('Untitled')}
+            {#if tab.isChild}<small>{tab.documentName}</small>{/if}
+          </span>
         </button>
         <button
           type="button"
           class="mt-close"
           aria-label={$_('Close')}
-          onclick={() => _$_documentEditorsList.closeTab(tab.id)}
+          onclick={() => closeTab(tab.id)}
         >
           <i class="ph-bold ph-x"></i>
         </button>
       </div>
     {/each}
-    <div class="mt-row">
-      <button
-        type="button"
-        onclick={() => {
-          close()
-          goToNewDocumentScreen()
-        }}
-      >
-        <i class="ph-light ph-plus"></i>
-        <span>{$_('New')}</span>
-      </button>
-    </div>
+    <hr />
+    {#each newMenuItems() as item (item.label)}
+      <div class="mt-row">
+        <button
+          type="button"
+          onclick={() => {
+            close()
+            void item.run()
+          }}
+        >
+          <i class="ph-light {item.icon}"></i>
+          <span>{item.label}</span>
+        </button>
+      </div>
+    {/each}
   </MobileSheet>
 {:else if _sheet === 'account'}
   <MobileSheet title={$_('Account')} onClose={close}><AuthMenu /></MobileSheet>
@@ -197,6 +217,19 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  small {
+    display: block;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.6;
+    text-overflow: ellipsis;
+  }
+  hr {
+    margin: 6px 10px;
+    border: 0;
+    border-top: 1px solid var(--color-base-300);
   }
   .mt-row > .mt-close {
     flex: none;

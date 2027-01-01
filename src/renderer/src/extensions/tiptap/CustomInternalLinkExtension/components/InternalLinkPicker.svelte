@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName, shownPath } from '../../../../services/document/documentFiles'
   /**
    * InternalLinkPicker.svelte
    *
@@ -82,7 +83,7 @@
       if (res && res.ok && Array.isArray(res.items)) {
         results = res.items.map((item: any) => ({
           fileId: item.path,
-          title: item.name,
+          title: item.isFolder ? item.name : shownName(item.path),
           path: item.path,
           docType: item.isFolder ? 'folder' : 'document',
           lastModified: '',
@@ -226,7 +227,7 @@
                 {@html highlight(file.title, query)}
               </div>
               {#if file.path}
-                <div class="ilpk-item-path">{file.path}</div>
+                <div class="ilpk-item-path">{shownPath(file.path)}</div>
               {/if}
             </div>
             <div class="ilpk-item-meta">

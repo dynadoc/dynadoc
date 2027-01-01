@@ -193,6 +193,23 @@ export type WysiwygEditorNodeviewEntry = {
 
 const wysiwygStore = writable<WysiwygEditorEntry[]>([])
 
+/**
+ * The entry an id means. Entries are kept under the identity of their tab, the
+ * path of its file; the `id` of the tab, which many callers have, is not it.
+ */
+function findEntry(
+  list: WysiwygEditorEntry[],
+  id?: string | number | null
+): WysiwygEditorEntry | undefined {
+  const entryOf = (key: string): WysiwygEditorEntry | undefined =>
+    list.find((entry) => normalizeEditorId(entry?.id) === key)
+  const key = normalizeEditorId(id)
+  if (!key) return undefined
+  const editor = (): DocumentEditorModel | undefined =>
+    findDocumentEditor(get(documentEditorStore), key)
+  return entryOf(key) ?? entryOf(resolveEditorIdentity(editor()))
+}
+
 export const _$_wysiwygEditorsList = {
   subscribe: wysiwygStore.subscribe,
   set: wysiwygStore.set,
@@ -268,36 +285,21 @@ export const _$_wysiwygEditorsList = {
     return editor
   },
   get(id: string): Readable<TiptapEditor | undefined> {
-    // get2(id: string): TiptapEditor | undefined {
-    // const list = get(wysiwygStore)
-    // return list.find((e) => e?.id?.toString() === id?.toString())?.editor
-
-    return derived(
-      wysiwygStore,
-      (list) => list.find((e) => e?.id?.toString() === id?.toString())?.editor
-    )
+    return derived(wysiwygStore, (list) => findEntry(list, id)?.editor)
   },
   //     getNodeview
 
   getItem(id: string): TiptapEditor | undefined {
-    // get2(id: string): TiptapEditor | undefined {
-    const list = get(wysiwygStore)
-    return list.find((e) => e?.id?.toString() === id?.toString())?.editor
+    return findEntry(get(wysiwygStore), id)?.editor
   },
   // getItemNodeview
 
   getEntry(id: string): WysiwygEditorEntry | undefined {
-    let entry: WysiwygEditorEntry | undefined
-    const unsubscribe = wysiwygStore.subscribe((list) => {
-      // editor = list.find((e) => e.id === id)?.editor
-      entry = list.find((e) => e?.id?.toString() === id?.toString())
-    })
-    // unsubscribe() // just a one-time read
-    return entry
+    return findEntry(get(wysiwygStore), id)
   },
 
   getEntryStore(id: string): Readable<WysiwygEditorEntry | undefined> {
-    return derived(wysiwygStore, (list) => list.find((e) => e?.id?.toString() === id?.toString()))
+    return derived(wysiwygStore, (list) => findEntry(list, id))
   },
   /** 🔍 Get the currently active WYSIWYG editor based on the active document editor */
   getActive2(): TiptapEditor | undefined {
@@ -1418,6 +1420,21 @@ export const _$_documentEditorsList = {
         const updatedEditor = new DocumentEditorModel({ ...editor })
         updatedEditor.document.documentMainFileTranslations = updatedTranslations
         return updatedEditor
+      })
+    )
+  },
+
+  /** 🌐 Reads the translations of a document again, after its files changed outside the editor */
+  refreshTranslations(cachePath: string): void {
+    updateDocumentEditors((list) =>
+      list.map((editor) => {
+        const document = editor?.document
+        if (!document || document.cachePath !== cachePath) return editor
+        const active = document.documentMainFileTranslations.find((t) => t.isActive)?.path
+        document.documentMainFileTranslations = document
+          .getDocumentTranslations(document.getMainFilePath() || cachePath)
+          .map((t) => new DocumentTranslation({ ...t, isActive: t.path === active }))
+        return new DocumentEditorModel({ ...editor })
       })
     )
   },

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
+  import { shownPath } from '../../../services/document/documentFiles'
   import { onDestroy, onMount, tick } from 'svelte'
   import hotkeys from 'hotkeys-js'
   import {
@@ -276,7 +277,7 @@
       id: `${kind}:${file.path}`,
       kind,
       title: displayName,
-      subtitle: file.relativePath,
+      subtitle: file.relativePath && shownPath(file.relativePath),
       icon: file.isFolder ? 'ph-light ph-folder' : 'ph-light ph-file',
       isSelectable: true,
       action: async () => {

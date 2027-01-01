@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shownName, shownPath } from '../../../../services/document/documentFiles'
   /**
    * InternalLinkPreview.svelte
    *
@@ -41,7 +42,7 @@
 </script>
 
 {#if internalLinkStore.visible && internalLinkStore.fileId}
-  {@const fileName = nodeApi.path?.basename(internalLinkStore.fileId) || 'Document'}
+  {@const fileName = shownName(internalLinkStore.fileId) || 'Document'}
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div
     class="ilp-root"
@@ -58,7 +59,7 @@
         <span class="ilp-title" title={fileName}>{fileName}</span>
       </div>
       <div class="ilp-path-row truncate" title={internalLinkStore.fileId}>
-        {internalLinkStore.fileId}
+        {shownPath(internalLinkStore.fileId)}
       </div>
     </div>
 

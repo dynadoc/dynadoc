@@ -17,6 +17,7 @@ import {
   forgetLocalText,
   replaceTextFromFile
 } from '../../utils/localTextState'
+import { mainTabOf, tabsOfDocument } from '../document/documentFiles'
 import { buildCollabDocId } from '../../utils/collabUtils'
 
 // const nodeApi = typeof window !== 'undefined' ? (window as any).node : undefined
@@ -394,7 +395,7 @@ async function writeSnapshot(
       : Utils.DYNADOC_EXTENSIONS.default
   const snapshotPath = nodeApi.path.join(
     snapshotRoot,
-    `${doc.name || 'Untitled'}-${timestamp.replace(/[:.]/g, '-')}${ext}`
+    `${doc.getDocumentName() || 'Untitled'}-${timestamp.replace(/[:.]/g, '-')}${ext}`
   )
   await packSnapshotFolder(sourceRoot, snapshotPath, doc.isSecured)
 
@@ -580,6 +581,8 @@ export async function listSnapshots(documentEditor: DocumentEditorModel) {
 export async function restoreSnapshot(documentEditor: DocumentEditorModel, snapshotPath: string) {
   if (!documentEditor?.document || !snapshotPath || !nodeApi.fsPromises || !nodeApi.path)
     return false
+  // A version is one of the whole document, whichever of its files is on display.
+  documentEditor = mainTabOf(_$_documentEditorsList.getList(), documentEditor) ?? documentEditor
   const doc = documentEditor.document
 
   try {
@@ -616,11 +619,41 @@ export async function restoreSnapshot(documentEditor: DocumentEditorModel, snaps
     return false
   }
 
-  _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
-  // The editor prefers the text it kept to the one in the file.
-  await forgetLocalText(doc.uuid, doc.cachePath)
-  await EditorCommonUtils.addNewDocumentEditor(doc.path, doc.parentPath || null)
+  await reopenDocument(documentEditor, () => forgetLocalText(doc.uuid, doc.cachePath))
   return true
+}
+
+/**
+ * Closes every tab of a document, whose file was replaced, and opens it again
+ * with those of its files that are still in it. A tab left open would write
+ * the text it has over the new one.
+ */
+async function reopenDocument(
+  main: DocumentEditorModel,
+  whenClosed?: () => Promise<unknown>
+): Promise<void> {
+  const { path, parentPath, cachePath } = main.document
+  const tabs = tabsOfDocument(_$_documentEditorsList.getList(), main)
+  const active = _$_documentEditorsList.getActiveSync()
+  const children = tabs.filter((tab) => tab !== main).map((tab) => tab.document.path)
+  const shown = active && tabs.includes(active) && active !== main ? active.document.path : ''
+  for (const tab of tabs) {
+    _$_documentEditorsList.closeTab(tab.uuid || tab.document.uuid || tab.id)
+  }
+  await whenClosed?.()
+  await EditorCommonUtils.addNewDocumentEditor(path, parentPath || null)
+  const opened = _$_documentEditorsList.getActiveSync()
+  const folder = opened?.document?.cachePath
+  if (!folder || opened.document.path !== path) return
+  const show = opened.uuid
+  let childToShow: string | undefined
+  for (const child of children) {
+    const moved = nodeApi.path.join(folder, child.slice(cachePath.length + 1))
+    if (!(await nodeApi.fsPromises.exists(moved))) continue
+    await EditorCommonUtils.addNewDocumentEditor(moved, null)
+    if (child === shown) childToShow = _$_documentEditorsList.getActiveSync()?.uuid
+  }
+  _$_documentEditorsList.setActive(childToShow ?? show)
 }
 
 const reopening = new Map<string, Promise<boolean>>()
@@ -642,8 +675,7 @@ export function reopenIfReplaced(documentEditor: DocumentEditorModel): Promise<b
   const run = (async () => {
     if ((await compareArchive(doc.path, doc.cacheDirPath)) !== 'changed') return false
     await Utils.flushPendingWrites()
-    _$_documentEditorsList.closeTab(documentEditor.uuid || doc.uuid || documentEditor.id)
-    await EditorCommonUtils.addNewDocumentEditor(doc.path, doc.parentPath || null)
+    await reopenDocument(documentEditor)
     toast(get(_)('documentReplacedOutside', { values: { name: doc.name } }))
     return true
   })().finally(() => reopening.delete(doc.path))
