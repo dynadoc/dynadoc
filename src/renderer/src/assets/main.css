@@ -1626,11 +1626,6 @@
   width: 100% !important;
   height: 100% !important;
 }
-/* a spreadsheet fills its node, so drop the FLOW checkerboard backdrop */
-:root[data-doctype='sheets'] .bg-checkerboard {
-  background-image: none !important;
-  background-color: var(--page) !important;
-}
 
 /* Light-mode compatibility layer for older dark-only utility classes used across components. */
 :is([data-theme='light'], .light) [class~='bg-[#1e1e1e]'] {
@@ -2055,21 +2050,6 @@ svg {
   /* background: repeating-linear-gradient(45deg, rgba(220, 220, 220, 1), rgba(220, 220, 220, 1) 2px, transparent 1px, transparent 6px), repeating-linear-gradient(-45deg, rgba(220, 220, 220, 1), rgba(220, 220, 220, 1) 1px, transparent 1px, transparent 6px) !important; */
   /* background-color: #f4f5f7 !important; */
   /* background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08) 1px, transparent 1px, transparent 8px); */
-}
-
-.bg-checkerboard {
-  /* Apply the checkerboard */
-  --sz: 10px;
-  --c1: #fff;
-  --c2: #e0e0e0;
-  background-image: conic-gradient(
-    var(--c2) 25%,
-    var(--c1) 0 50%,
-    var(--c2) 0 75%,
-    var(--c1) 0
-  ) !important;
-  background-size: calc(var(--sz) * 2) calc(var(--sz) * 2) !important;
-  background-color: rgba(255, 255, 255, 0.5);
 }
 
 .mask-gradient {
