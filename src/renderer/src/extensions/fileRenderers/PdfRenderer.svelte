@@ -2,15 +2,17 @@
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
   import { v4 as uuidv4 } from 'uuid'
-  import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+  // The legacy build brings its own Map.prototype.getOrInsertComputed, which the
+  // default one expects from the browser (Chrome 145 and later).
+  import pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
   import { _$_wysiwygEditorsList } from '../../stores/editor.store'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
   import { nodeApi } from '../../utils/shims/node'
   import Platform from '../../libs/platform'
   import { toLocalPath } from '../../utils/assetUrl'
 
-  const loadPdfjs = async (): Promise<typeof import('pdfjs-dist')> => {
-    const pdfjsLib = await import('pdfjs-dist')
+  const loadPdfjs = async (): Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> => {
+    const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs')
     pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
     return pdfjsLib
   }
