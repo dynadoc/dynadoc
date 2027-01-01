@@ -438,7 +438,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
           : nodeApi.path.join(localStagingDir, `${tempFileName}.docx`)
       resultPath = await convertHtmlFileToDocx(tempFilePath, docxPath, conversionOptions)
       resultPath = await finishDocx(resultPath, context, selectionOnly)
-      if (format === 'odt') resultPath = await docxToOdt(resultPath, finalOutputPath)
+      if (format === 'odt' && resultPath) resultPath = await docxToOdt(resultPath, finalOutputPath)
     } catch (error) {
       console.error(`${format.toUpperCase()} export failed:`, error)
       await openAlertModal({

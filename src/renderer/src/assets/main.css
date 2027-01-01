@@ -1572,6 +1572,9 @@
    =========================================================================== */
 :root[data-doctype='sheets'] .editor-shell {
   padding: 0 !important;
+  /* The grid scrolls by itself. What stands past its edge (the strip of the margin
+     comments) gave the shell two more scroll bars, and the grid less room. */
+  overflow: hidden !important;
   background: var(--page) !important;
 }
 :root[data-doctype='sheets'] .editor-shell .editor-stage,
