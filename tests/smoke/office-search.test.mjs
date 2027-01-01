@@ -20,11 +20,11 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
@@ -54,48 +54,38 @@ try {
       `export * from ${JSON.stringify(path.join(repoRoot, 'src/main/search/officeCache.ts'))}`,
       `export * from ${JSON.stringify(path.join(repoRoot, 'src/main/search/officeWorker.ts'))}`,
       `export { searchInFiles } from ${JSON.stringify(path.join(repoRoot, 'src/main/search/fileSearch.ts'))}`,
+      `export { createTextMatcher } from ${JSON.stringify(path.join(repoRoot, 'src/renderer/src/shared/textMatch.ts'))}`,
       `export { zipSync, strToU8 } from 'fflate'`
     ].join('\n')
   )
   const compiled = path.join(work, 'office.mjs')
-  const build = spawnSync(
-    path.join(repoRoot, 'node_modules', '.bin', 'esbuild'),
-    [
-      entry,
-      '--bundle',
-      '--platform=node',
-      '--format=esm',
-      `--outfile=${compiled}`,
-      `--alias:fflate=${path.join(repoRoot, 'node_modules', 'fflate')}`,
-      `--alias:htmlparser2=${path.join(repoRoot, 'node_modules', 'htmlparser2')}`
-    ],
-    { encoding: 'utf8', cwd: repoRoot }
-  )
-  if (build.status !== 0) {
-    console.error(`[office-search] FAIL: could not compile\n${build.stdout}${build.stderr}`)
-    process.exit(1)
-  }
+  buildSync({
+    entryPoints: [entry],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: compiled,
+    alias: {
+      fflate: path.join(repoRoot, 'node_modules', 'fflate'),
+      htmlparser2: path.join(repoRoot, 'node_modules', 'htmlparser2')
+    },
+    logLevel: 'error'
+  })
   // The worker as the main process runs it: its own bundle, loaded by path.
   const workerFile = path.join(work, 'officeText.worker.cjs')
-  const workerBuild = spawnSync(
-    path.join(repoRoot, 'node_modules', '.bin', 'esbuild'),
-    [
-      path.join(repoRoot, 'src/main/workers/officeText.worker.ts'),
-      '--bundle',
-      '--platform=node',
-      '--format=cjs',
-      `--outfile=${workerFile}`
-    ],
-    { encoding: 'utf8', cwd: repoRoot }
-  )
-  if (workerBuild.status !== 0) {
-    console.error(`[office-search] FAIL: could not compile the worker\n${workerBuild.stderr}`)
-    process.exit(1)
-  }
-  const office = await import(`file://${compiled}`)
+  buildSync({
+    entryPoints: [path.join(repoRoot, 'src/main/workers/officeText.worker.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: workerFile,
+    logLevel: 'error'
+  })
+  const office = await import(pathToFileURL(compiled).href)
   const {
     extractOfficeText,
     searchOfficeFile,
+    createTextMatcher,
     stripHeaderFooterCodes,
     searchInFiles,
     createOfficeWorkerExtractor,
@@ -412,14 +402,19 @@ try {
   mkdirSync(folder)
   writeFileSync(path.join(folder, 'Contrat.docx'), docx)
   writeFileSync(path.join(folder, 'Budget.xlsx'), xlsx)
-  const regex = /TauxTVA/gi
+  const regex = createTextMatcher('TauxTVA', { isRegex: true })
   const fromBook = searchOfficeFile(path.join(folder, 'Budget.xlsx'), xlsx, regex, 100)
   check(
     'TauxTVA matches the defined name and the formula',
     fromBook.matches.map((m) => m.location.label),
     ['defined name TauxTVA', 'Données!B3 (formula)']
   )
-  const fromDoc = searchOfficeFile(path.join(folder, 'Contrat.docx'), docx, /acme corp/gi, 100)
+  const fromDoc = searchOfficeFile(
+    path.join(folder, 'Contrat.docx'),
+    docx,
+    createTextMatcher('acme corp'),
+    100
+  )
   check(
     'a match carries its part, its label and its text around',
     [fromDoc.matches[0]?.location, fromDoc.matches[0]?.match, fromDoc.matches[0]?.after],
@@ -427,12 +422,13 @@ try {
   )
   check(
     'a broken package reports why',
-    searchOfficeFile('x.docx', strToU8('nope'), /a/g, 10).skipped !== undefined,
+    searchOfficeFile('x.docx', strToU8('nope'), createTextMatcher('a'), 10).skipped !== undefined,
     true
   )
   check(
     'reaching the per-file cap exactly is not truncation',
-    searchOfficeFile('b.xlsx', xlsx, /TauxTVA/g, 2).truncated,
+    searchOfficeFile('b.xlsx', xlsx, createTextMatcher('TauxTVA', { caseSensitive: true }), 2)
+      .truncated,
     false
   )
   writeFileSync(path.join(folder, 'Broken.docx'), strToU8('not a package'))

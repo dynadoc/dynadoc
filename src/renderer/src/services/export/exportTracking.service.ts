@@ -4,7 +4,12 @@ import type { DocumentExportRecord } from '../../models/DocumentInfo'
 import Utils from '../../utils/Utils'
 import { _$_exportUpdatePreference } from '../../stores/common.store'
 import { openExportUpdateModal } from '../../stores/exportUpdateModal.store'
-import { exportActiveEditorToPdf, exportActiveEditorToPicture, exportSelectionToFile, exportTablesToFile } from './editorExport.service'
+import {
+  exportActiveEditorToPdf,
+  exportActiveEditorToPicture,
+  exportSelectionToFile,
+  exportTablesToFile
+} from './editorExport.service'
 import { exportActiveEditorToDocx } from './docxExport.service'
 import { exportActiveSheetToFile } from './spreadsheetExchange.service'
 import { nodeApi } from '../../utils/shims/node'

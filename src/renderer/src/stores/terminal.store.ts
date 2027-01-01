@@ -17,99 +17,32 @@
  * along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { writable, get } from 'svelte/store'
-import type { Terminal } from '@xterm/xterm'
-import type { FitAddon } from '@xterm/addon-fit'
+// What the rest of the application needs to ask of the terminal panel. The
+// panel and xterm are loaded only when the panel is shown, so nothing here
+// may import them.
 
-export type TerminalEntry = {
-  id: string
-  folder: string
-  isActive: boolean
-  instance: Terminal | null   // Renamed for clarity: the actual xterm object
-  fitAddon: FitAddon | null   // Stored for easy resizing
+import { writable } from 'svelte/store'
+import Platform from '../libs/platform'
+import { _$_terminalVisible } from './common.store'
+
+export type TerminalRequest = {
+  /** A folder, or a file whose folder is meant. */
+  folder?: string
+  /** Put at the prompt, for the user to read and run. Never run by itself. */
+  text?: string
 }
 
-const terminalStore = writable<TerminalEntry[]>([])
+export const isTerminalAvailable = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
 
-export const _$_terminalsList = {
-  subscribe: terminalStore.subscribe,
+/** Waiting for the panel, which takes them as soon as it is there. */
+export const _$_terminalRequests = writable<TerminalRequest[]>([])
 
-  /** * Retrieves a specific terminal entry by ID.
-   * Useful for internal logic like fitting or focusing.
-   */
-  getTerminal(id: string): TerminalEntry | undefined {
-    return get(terminalStore).find((t) => t.id === id)
-  },
-
-  /** Create and set a new terminal as active */
-  addTerminal(id: string, folder: string, instance: Terminal | null = null, fitAddon: FitAddon | null = null) {
-    terminalStore.update((list) => {
-      // Deactivate all others in one pass
-      const updated = list.map((t) => ({ ...t, isActive: false }))
-      updated.push({ 
-        id, 
-        folder, 
-        instance, 
-        fitAddon, 
-        isActive: true 
-      })
-      return updated
-    })
-  },
-
-  /** Mark an existing terminal as active */
-  setActive(id: string) {
-    terminalStore.update((list) =>
-      list.map((t) => ({ ...t, isActive: t.id === id }))
-    )
-  },
-
-  /** * Adobe 2025 Feature: Batch Resize
-   * Runs the fit calculation for all terminal instances.
-   */
-  fitAll() {
-    get(terminalStore).forEach(t => {
-      if (t.fitAddon && t.isActive) {
-        t.fitAddon.fit()
-      }
-    })
-  },
-
-  /** Update folder or xterm instance for a specific terminal */
-  updateTerminal(id: string, changes: Partial<Omit<TerminalEntry, 'id'>>) {
-    terminalStore.update((list) =>
-      list.map((t) => (t.id === id ? { ...t, ...changes } : t))
-    )
-  },
-
-  /** Remove a terminal and handle instance cleanup */
-  removeTerminal(id: string) {
-    terminalStore.update((list) => {
-      const target = list.find(t => t.id === id)
-      
-      // Clean up the xterm instance to prevent memory leaks
-      if (target?.instance) {
-        target.instance.dispose()
-      }
-
-      const filtered = list.filter((t) => t.id !== id)
-      
-      // Smart Focus: If we closed the active terminal, focus the previous one
-      if (filtered.length > 0 && !filtered.some((t) => t.isActive)) {
-        filtered[filtered.length - 1].isActive = true
-      }
-      return filtered
-    })
-  },
-
-  /** Get the currently active terminal entry */
-  getActive(): TerminalEntry | null {
-    return get(terminalStore).find((t) => t.isActive) || null
-  },
-
-  /** Clear all terminals and dispose instances */
-  reset() {
-    get(terminalStore).forEach(t => t.instance?.dispose())
-    terminalStore.set([])
+/** Shows the panel, with a new terminal in `folder` when one is given. */
+export function openTerminal(request: TerminalRequest = {}): boolean {
+  if (!isTerminalAvailable) return false
+  if (request.folder || request.text) {
+    _$_terminalRequests.update((list) => [...list, request])
   }
+  _$_terminalVisible.set(true)
+  return true
 }

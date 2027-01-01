@@ -1,3 +1,4 @@
+import './utils/shims/browser'
 import './utils/shims/node'
 import './lib/api' // <-- optimized for lazy loading
 import './utils/shims/process'
@@ -206,9 +207,6 @@ const setSplashTips = (tips: string[]) => {
 
 const path = window.location.pathname
 const hash = window.location.hash
-const isPresentation =
-  path === '/presentation' || hash === '#/presentation' || hash === '#presentation'
-const isPresenterView = path === '/presenter' || hash === '#/presenter' || hash === '#presenter'
 const isMeetingView = path === '/meeting' || hash === '#/meeting' || hash === '#meeting'
 const isMeetingLaserPointer =
   path === '/meeting-laser-pointer' ||
@@ -228,11 +226,37 @@ const isPublishedSurveyLanding =
       path
     )) &&
   !isOverlay &&
-  !isPresentation &&
-  !isPresenterView &&
   !isMeetingView &&
   !isMeetingLaserPointer &&
   !isMeetingSharingToolbar
+
+/**
+ * Stylesheets and icon fonts the interface is laid out with.
+ *
+ * Loaded before the mount, not after: they used to start once the splash was
+ * already gone, so the first frames showed the interface unstyled. They still
+ * follow the component import, because main.css has to come after the vendor
+ * sheets Main.svelte brings in to keep the same cascade.
+ */
+const loadUiAssets = async () => {
+  if (isMeetingLaserPointer || isMeetingSharingToolbar) return
+  logBoot('uiAssets:start')
+  const results = await Promise.allSettled([
+    import('./assets/main.css'),
+    import('./assets/css/editor.css'),
+    import('simplebar'),
+    import('simplebar/dist/simplebar.css'),
+    import('@phosphor-icons/web/light'),
+    import('@phosphor-icons/web/bold')
+  ])
+  // A module that could not be fetched gets the same treatment as a failed
+  // boot: without the application stylesheets the shell is unstyled text.
+  const stale = results.find(
+    (result) => result.status === 'rejected' && isStaleModuleError(result.reason)
+  ) as PromiseRejectedResult | undefined
+  if (stale) throw stale.reason
+  logBoot('uiAssets:done')
+}
 
 /**
  * STRATEGY: Mount the component lazily but await it before mounting.
@@ -242,15 +266,7 @@ async function mountApp() {
   let ComponentModule
   let targetId
 
-  if (isPresentation) {
-    ComponentModule =
-      await import('./extensions/tiptap/CustomPresentationExtension/components/PresentationWindow.svelte')
-    targetId = 'presentation-body-wrapper'
-  } else if (isPresenterView) {
-    ComponentModule =
-      await import('./extensions/tiptap/CustomPresentationExtension/components/PresenterWindow.svelte')
-    targetId = 'presenter-view-body-wrapper'
-  } else if (isMeetingView) {
+  if (isMeetingView) {
     ComponentModule = await import('./components/app/editor/meeting/MeetingWindow.svelte')
     targetId = 'meeting-view-body-wrapper'
   } else if (isMeetingLaserPointer) {
@@ -278,6 +294,7 @@ async function mountApp() {
   // format a message without first setting the initial locale" and the app
   // stays on the splash screen. The e2e suite hit it about once in 20 loads.
   await i18nReady
+  await loadUiAssets()
   logBoot(
     'mount:start ' + (ComponentModule?.default?.name || 'UnknownComponent') + ' to #' + targetId
   )
@@ -286,34 +303,6 @@ async function mountApp() {
   })
   logBoot('mount:done')
   return app
-}
-
-/**
- * Deferred UI assets to prevent blocking the initial mount
- */
-const loadNonCriticalAssets = async () => {
-  if (isMeetingLaserPointer || isMeetingSharingToolbar) return
-  logBoot('nonCriticalAssets:start')
-  try {
-    const results = await Promise.allSettled([
-      import('./assets/main.css'),
-      import('./assets/css/editor.css'),
-      import('simplebar'),
-      import('simplebar/dist/simplebar.css'),
-      import('@phosphor-icons/web/light'),
-      import('@phosphor-icons/web/bold')
-    ])
-    // The application stylesheets arrive here, so "non-critical" is generous:
-    // without them the shell renders as unstyled text. A module that could
-    // not be fetched gets the same treatment as a failed boot.
-    const stale = results.find(
-      (result) => result.status === 'rejected' && isStaleModuleError(result.reason)
-    ) as PromiseRejectedResult | undefined
-    if (stale) recoverFromBootFailure(stale.reason)
-  } catch (e) {
-    console.warn('Non-critical assets load failed', e)
-  }
-  logBoot('nonCriticalAssets:done')
 }
 
 /**
@@ -332,14 +321,7 @@ async function bootstrap() {
   // 3. Mount App ASAP (The most important step for perceived speed)
   const appPromise = mountApp()
 
-  if (
-    !isMeetingLaserPointer &&
-    !isMeetingSharingToolbar &&
-    !isPresentation &&
-    !isPresenterView &&
-    !isMeetingView &&
-    !isOverlay
-  ) {
+  if (!isMeetingLaserPointer && !isMeetingSharingToolbar && !isMeetingView && !isOverlay) {
     // Wait for i18n before showing splash text
     await i18nPromise
     logBoot('i18n:ready')
@@ -420,9 +402,6 @@ async function bootstrap() {
 
   await Promise.all([deepLinksPromise, authCallbackPromise, appPromise])
 
-  // Final UI Polish
-  loadNonCriticalAssets() // Background
-
   updateSplash({
     status: t('splash.statusReady'),
     subtitle: t('splash.readySubtitle')
@@ -431,6 +410,9 @@ async function bootstrap() {
   hideAppSplash()
 
   logBoot('bootstrap:completed')
+  if (!isMeetingView && !isMeetingLaserPointer && !isMeetingSharingToolbar && !isOverlay) {
+    void import('./utils/warmUp').then(({ warmUp }) => warmUp())
+  }
   return await appPromise
 }
 

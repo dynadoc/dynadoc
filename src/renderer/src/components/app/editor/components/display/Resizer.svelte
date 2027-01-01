@@ -125,10 +125,10 @@
   class:ring-1={resizing}
   class:ring-primary={resizing}
   style:width={toPixelOrFull(__width)}
-  style:height={startH && startH !== __minHeight ? toPixelOrFull(__height) : "fit-content;"}
+  style:height={startH && startH !== __minHeight ? toPixelOrFull(__height) : 'fit-content;'}
   bind:this={_rootEl}
 >
-<!-- __height = {startH !== __minHeight ? toPixelOrFull(__height) : "fit-content;"}
+  <!-- __height = {startH !== __minHeight ? toPixelOrFull(__height) : "fit-content;"}
 __minHeight =  {__minHeight} __height =  {__height}  startH =  {startH} -->
   <div
     class="absolute -top-8 right-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-20"
@@ -151,7 +151,7 @@ __minHeight =  {__minHeight} __height =  {__height}  startH =  {startH} -->
     "
   > -->
   <div
-    class="w-full h-full overflow-auto rounded-sm  border border-dashed dark:border-dark rounded-[5px]
+    class="w-full h-full overflow-auto rounded-sm border border-dashed dark:border-dark rounded-[5px]
      shadow-sm transition-colors
     "
     style={`max-width: ${toPixelOrFull(__maxWidth)}; max-height: ${toPixelOrFull(__maxHeight)};`}
@@ -206,7 +206,7 @@ __minHeight =  {__minHeight} __height =  {__height}  startH =  {startH} -->
   .group:hover .h-tr,
   .group:hover .h-bl,
   .group:hover .h-br {
-    @apply w-1.5 h-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] border border-primary;
+    @apply w-1.5 h-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] border border-[var(--accent)];
   }
 
   /* Corner Positions */
@@ -256,6 +256,6 @@ __minHeight =  {__minHeight} __height =  {__height}  startH =  {startH} -->
 
   /* Visual Feedback on Edge Hover */
   .handles button:hover {
-    @apply bg-primary/20;
+    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)];
   }
 </style>

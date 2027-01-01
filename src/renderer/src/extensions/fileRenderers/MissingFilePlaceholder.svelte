@@ -32,7 +32,7 @@
     align-items: center;
     padding: 14px 16px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--line);
     background: linear-gradient(135deg, rgba(30, 30, 30, 0.9), rgba(16, 16, 16, 0.9));
     color: rgba(255, 255, 255, 0.7);
     box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.6);
@@ -51,16 +51,16 @@
   .missing-file-title {
     font-size: 13px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--text);
   }
   .missing-file-subtitle {
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--inert);
     margin-top: 2px;
   }
   .missing-file-path {
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.35);
+    color: var(--muted);
     margin-top: 6px;
     word-break: break-all;
   }

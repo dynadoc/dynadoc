@@ -5,6 +5,7 @@
  * Pure: no Electron and no Node import (tests/smoke bundles it).
  */
 
+import type { TextMatcher } from '../../renderer/src/shared/textMatch'
 import { extractOfficeText, officeKindOf, type OfficeSegment } from './officeText'
 
 export type OfficeMatch = {
@@ -27,14 +28,13 @@ export type OfficeSearchResult = {
 }
 
 /**
- * `matcher` must be global (the search builds it with `g`). A segment is
- * matched line by line, like a text file, so a match never spans a line break
+ * A segment is matched line by line, like a text file, so a match never spans a line break
  * inside a paragraph or a cell.
  */
 export function searchOfficeFile(
   filePath: string,
   bytes: Uint8Array,
-  matcher: RegExp,
+  matcher: TextMatcher,
   limit: number
 ): OfficeSearchResult {
   const kind = officeKindOf(filePath)
@@ -46,30 +46,24 @@ export function searchOfficeFile(
 
 export function matchSegments(
   segments: OfficeSegment[],
-  matcher: RegExp,
+  matcher: TextMatcher,
   limit: number
 ): OfficeSearchResult {
-  const pattern = matcher.global ? matcher : new RegExp(matcher.source, `${matcher.flags}g`)
   const matches: OfficeMatch[] = []
   for (const [index, segment] of segments.entries()) {
     for (const lineText of segment.text.split('\n')) {
-      pattern.lastIndex = 0
-      let found: RegExpExecArray | null
-      while ((found = pattern.exec(lineText)) !== null) {
-        const matched = found[0]
-        if (!matched) {
-          pattern.lastIndex += 1
-          continue
-        }
+      for (const { start, end } of matcher(lineText)) {
+        const matched = lineText.slice(start, end)
+        if (!matched) continue
         if (matches.length >= limit) return { matches, truncated: true }
         matches.push({
           line: index + 1,
-          column: found.index + 1,
+          column: start + 1,
           length: matched.length,
           preview: lineText.trim(),
-          before: lineText.slice(0, found.index),
+          before: lineText.slice(0, start),
           match: matched,
-          after: lineText.slice(found.index + matched.length),
+          after: lineText.slice(end),
           location: { part: segment.part, label: segment.label }
         })
       }

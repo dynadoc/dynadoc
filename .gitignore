@@ -58,6 +58,8 @@ resources/zulu*
 **/bin/DocxToHtml/bin/**
 **/bin/DocxToHtml/obj/**
 **/bin/DocxToHtml/publish/**
+**/bin/DocxToHtml.Tests/bin/**
+**/bin/DocxToHtml.Tests/obj/**
 android/gradle/wrapper/gradle-wrapper.jar
 
 # Logs and local databases

@@ -17,11 +17,11 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fsPromises = nodeApi?.fsPromises
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fsPromises = nodeApi?.fsPromises
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   import { _ } from 'svelte-i18n'
   import { onMount } from 'svelte'
@@ -37,7 +37,7 @@
   import StarterKit from '@tiptap/starter-kit'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import Utils from '../../../../../utils/Utils'
-import { nodeApi } from '../../../../../utils/shims/node'
+  import { nodeApi } from '../../../../../utils/shims/node'
   let { __translatedPath, __originalPath }: { __translatedPath: string; __originalPath: string } =
     $props()
 
@@ -202,7 +202,10 @@ import { nodeApi } from '../../../../../utils/shims/node'
 </script>
 
 <div class="mt-4 flex justify-end">
-  <button class="bg-blue-500 text-base-content px-4 py-2 rounded hover:bg-blue-600" on:click={saveAll}>
+  <button
+    class="bg-primary text-[var(--accent-on)] px-4 py-2 rounded hover:brightness-110"
+    on:click={saveAll}
+  >
     {$_('Save All Translations')}
   </button>
 </div>

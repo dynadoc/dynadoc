@@ -1,7 +1,7 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
-  import { createDesign } from '../collab/collab'
+  import { createDesign, ownDesignStore } from '../collab/collab'
   import { createCanvasCommands, type CanvasCommands } from '../../../../commands/canvasCommands'
   import { _$_canvasCommands } from '../../../../stores/canvas.store'
   import SkiaCanva from './canvas/SkiaCanva.svelte'
@@ -174,6 +174,20 @@
     _$_wysiwygEditorsList.setActiveNodeview(_wysiwygEditorIdToUpdate, _designId)
   }
 
+  // The tools and the Layers panel work on the design registered last. Opening
+  // a document can mount its editor twice, and the first one, off the page by
+  // then, may finish loading last: its design must not take the place of the
+  // one on screen.
+  let _published = false
+  function publishDesign(): void {
+    if (_published || !_design || !_containeEl?.isConnected) return
+    _published = true
+    // 🔑 expose commands globally (same as before)
+    _$_canvasCommands.set(_designId, _commands)
+    // Register the nodeview, set only this to active, desactive others
+    setActiveNodeview()
+  }
+
   function handleContextMenu(event: MouseEvent) {
     event.preventDefault()
     // The document's own text menu would open on top of this one otherwise.
@@ -244,7 +258,18 @@
     return pieces.join('; ')
   })
 
+  // A web design still on the drive-root store of before #149 gets its own
+  // copy in its document folder, and points to it from now on.
+  async function moveOffDriveRootStore(): Promise<void> {
+    if (Platform.isDesktopPlatform) return
+    const moved = await ownDesignStore(_designId, _src, _parentDoc?.path)
+    if (!moved) return
+    _src = moved
+    updateAttributes?.({ [CustomDesignExtensionProps.tagAttributeSrc]: moved })
+  }
+
   const initializeDesign = async () => {
+    await moveOffDriveRootStore()
     _design = await createDesign(_designId, _src, _parentDoc, _userInfo)
 
     _designId = _designId || _design.id
@@ -260,21 +285,10 @@
 
     _commands = createCanvasCommands(_design.shapes, _design.texts, designMeta)
 
-    // 🔑 expose commands globally (same as before)
-    _$_canvasCommands.set(_designId, _commands)
-
     // Awareness scoped to this design
     _design.awareness.setLocalStateField('designId', _designId)
 
-    // Register the nodeview
-    _$_wysiwygEditorsList.registerNodeview(_wysiwygEditorIdToUpdate, {
-      id: _designId,
-      type: CustomDesignExtensionProps.name,
-      collaborativeCanvas: _design,
-      isActive: false
-    })
-    // Set only this to active, desactive others
-    _$_wysiwygEditorsList.setActiveNodeview(_wysiwygEditorIdToUpdate, _designId)
+    publishDesign()
 
     console.log(
       'yes focus registerNodeview',
@@ -298,6 +312,8 @@
       show('leftSidebar')
       show('secondarySidebar')
 
+      // Not done yet if the canvas was off the page when it finished loading.
+      publishDesign()
       // Set this nodeview as active
       _$_wysiwygEditorsList.setActiveNodeview(
         _wysiwygEditorIdToUpdate,

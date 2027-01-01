@@ -65,8 +65,10 @@ import {
   convertDocxToHtml,
   convertHtmlToDocx
 } from '../utils/documentFileUtils'
+import { askToUseServer, convertOffice, StoppedByUser } from '../services/conversion/officeServer'
+import { documentAssetRoot, documentSidecarLocation } from '../utils/assetRoot'
+import { assetFilePaths } from '../utils/assetFiles'
 import { NavigationTab } from './Tab'
-import { type } from 'process'
 import SecurityHelpers from '../utils/SecurityHelpers'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -81,7 +83,6 @@ import { CustomSpreadsheetExtensionProps } from '../extensions/tiptap/CustomSpre
 import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExtension/utils/common.utils'
 import { CustomAIExtensionProps } from '../extensions/tiptap/CustomAIExtension/utils/common.utils'
 import { GenericCustomExtensionProps } from '../extensions/tiptap/utils/common.utils'
-import { getThisBodyNodePosition } from '../extensions/tiptap/tiptap-extension-pagination/src/utils/nodes/body/bodyPosition'
 import Platform from '../libs/platform'
 import { authStore } from '../stores/auth.store'
 import { DriveActions } from '../utils/driveActions'
@@ -93,7 +94,20 @@ import {
 } from '../utils/shareCache'
 import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
+import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
+import {
+  claimFolder,
+  compareArchive,
+  forgetLocalText,
+  moveUuidTo,
+  contentOf,
+  fileOfFolder,
+  hasChangesNotInFile,
+  rememberArchive,
+  uuidForFile,
+  workingFolderFor
+} from '../utils/localTextState'
 import { CustomSurveyExtensionProps } from '../extensions/tiptap/CustomSurveyExtension/utils/common.utils'
 const t = (key: string) => get(base_)(key)
 
@@ -312,6 +326,34 @@ function notifyRenewRequired(): void {
   }
 }
 
+/** Gives a document that gets a uuid of its own the versions made so far. */
+async function copyVersions(
+  cacheRoot: string,
+  from: string,
+  to: string,
+  extension: string
+): Promise<void> {
+  const { join, basename, extname } = nodeApi.path
+  const { exists, readFile, writeFile, mkdir, copyFile } = nodeApi.fsPromises
+  const [source, target] = [join(cacheRoot, 'snapshots', from), join(cacheRoot, 'snapshots', to)]
+  const [sourceIndex, targetIndex] = [join(source, 'index.json'), join(target, 'index.json')]
+  try {
+    if (!(await exists(sourceIndex)) || (await exists(targetIndex))) return
+    await mkdir(target, { recursive: true })
+    const copied: { path: string }[] = []
+    for (const entry of JSON.parse(await readFile(sourceIndex, 'utf-8'))) {
+      // A sealed document and a plain one do not exchange theirs.
+      if (extname(entry.path) !== extension || !(await exists(entry.path))) continue
+      const path = join(target, basename(entry.path))
+      await copyFile(entry.path, path)
+      copied.push({ ...entry, path })
+    }
+    await writeFile(targetIndex, JSON.stringify(copied, null, 2), 'utf-8')
+  } catch (error) {
+    console.warn('Failed to copy the versions of a document', error)
+  }
+}
+
 async function ensureDocumentMarkerInCache(cachePath: string, uuid?: string): Promise<void> {
   if (!cachePath) return
   let markerId = uuid
@@ -359,12 +401,60 @@ async function safeRemovePath(targetPath: string): Promise<void> {
   }
 }
 
+/**
+ * A folder beside an imported Office file, for the document made from it.
+ *
+ * Off desktop there is no cache to unpack into, and the folder becomes the
+ * document. It is never one that exists: it may hold an earlier import with
+ * edits, or a document of the same name.
+ */
+async function newFolderForImport(filePath: string): Promise<string> {
+  const { dir, name } = nodeApi.path.parse(filePath)
+  for (let count = 1; ; count++) {
+    const folder = nodeApi.path.join(dir, count === 1 ? name : `${name} (${count})`)
+    if (!(await nodeApi.fsPromises.exists(folder))) {
+      await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+      return folder
+    }
+  }
+}
+
+/**
+ * Gives `read` a Word or PowerPoint file: the file itself, or for an
+ * OpenDocument file a copy the server made, removed afterwards.
+ */
+async function withMicrosoftFile<T>(
+  filePath: string,
+  workingDir: string,
+  read: (file: string) => Promise<T>
+): Promise<T> {
+  const { dir, ext, name } = nodeApi.path.parse(filePath)
+  if (!Object.values(Utils.OPEN_DOCUMENT_EXTENSIONS).includes(ext)) return read(filePath)
+  if (!(await askToUseServer())) throw new StoppedByUser()
+  const isText = ext === Utils.OPEN_DOCUMENT_EXTENSIONS.text
+  const bytes = new Uint8Array(await nodeApi.fsPromises.readFile(filePath))
+  const converted = await convertOffice(isText ? 'odt-to-docx' : 'odp-to-pptx', bytes)
+  // Beside the working folder, and not in it: what is in there is the document.
+  const folder = nodeApi.path.join(nodeApi.path.dirname(workingDir) || dir, uuidv4())
+  const { word, powerpoint } = Utils.OFFICE_EXTENSIONS
+  const file = nodeApi.path.join(folder, `${name}${isText ? word : powerpoint}`)
+  try {
+    await nodeApi.fsPromises.mkdir(folder, { recursive: true })
+    await nodeApi.fsPromises.writeFile(file, converted)
+    return await read(file)
+  } finally {
+    await nodeApi.fsPromises.rm(folder, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 async function cleanupConversionArtifacts(
   cacheDir: string,
   tempFilePath: string,
   keepPaths: string[] = []
 ): Promise<void> {
   if (!cacheDir || !tempFilePath) return
+  // Off desktop the folder is on the user's drive, not a cache to tidy.
+  if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
   if (!nodeApi.path?.dirname) return
   const normalizedCache = cacheDir
   if (!tempFilePath.startsWith(normalizedCache)) return
@@ -1021,7 +1111,15 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       return null
     }
 
-    const isDir = (await nodeApi.fsPromises.lstat(filePath)).isDirectory()
+    // The web bridge answers a plain object: a flag, not Node's method.
+    const stat = (await nodeApi.fsPromises.lstat(filePath)) as {
+      isDirectory?: boolean | (() => boolean)
+      isDir?: boolean
+    } | null
+    const isDir =
+      typeof stat?.isDirectory === 'function'
+        ? stat.isDirectory()
+        : Boolean(stat?.isDirectory || stat?.isDir)
     const fileDir = isDir ? filePath : nodeApi.path.dirname(filePath)
     const baseName = isDir
       ? 'document'
@@ -1950,6 +2048,27 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     // nodeApi.path.basename(this.path) !== Utils.MAIN_DOCUMENT_FILE
   }
 
+  /** The file of the user it is in, or was made from (Word, PowerPoint…); '' without one. */
+  getUserFile(): string {
+    const file = (this.isFilePartOfAParentDocument() ? this.parentPath : this.path) || ''
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return file
+    const isWorkingCopy = this.cacheDirPath && file.startsWith(this.cacheDirPath)
+    return isWorkingCopy && this.cachePath ? fileOfFolder(this.cachePath) : file
+  }
+
+  /**
+   * Saved once, and changed since: the file on the disk is behind.
+   * `wasEdited`: by the user, in this session.
+   */
+  async hasChangesNotInFile(wasEdited = true): Promise<boolean> {
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return false
+    const file = this.getUserFile()
+    if (!file) return false
+    const isPacked = Object.values(Utils.DYNADOC_EXTENSIONS).some((ext) => file.endsWith(ext))
+    // The text of an imported file is put in order when it is opened: that is no edit.
+    return isPacked || wasEdited ? hasChangesNotInFile(file) : false
+  }
+
   isUnsavedDocument(): boolean {
     const cacheRoot = this.cacheDirPath || ''
     if (!cacheRoot) return false
@@ -2023,7 +2142,6 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (isDesktopPlatform && !(await nodeApi.fsPromises.exists(filePath))) return null
     let contentStr = ''
     let password = 'test'
-    console.log('------- getFile yees', password)
     // The legacy password decrypt only applies to a file that is itself an
     // encrypted container. A sealed document's working copy is unpacked in
     // clear before it is opened, so its index.html must be read as text —
@@ -2233,6 +2351,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     //   return this.path
     // }
     if (Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension)) {
+      // The web opens a document by its index.html, so this is its main file.
+      registerDocumentKind(this.path, this.info?.contentType)
       return this.path
     }
     const baseName = Utils.MAIN_DOCUMENT_FILE //  index.html file
@@ -2245,7 +2365,12 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       })
     }
 
-    return this.getFilePath(baseName)
+    const mainFilePath = this.getFilePath(baseName)
+    // Every editor asks for this path before it writes the file: record the
+    // document's kind with it, so a spreadsheet document is never written
+    // without its <sheet> (dynadoc#133).
+    registerDocumentKind(mainFilePath, this.info?.contentType)
+    return mainFilePath
     // return this.getFilePath(`${Utils.MAIN_DOCUMENT_FILE_NAME}${Utils.MAIN_DOCUMENT_FILE_EXTENSION}`)
     // return this.getFilePath(`${baseName}.html`)
   }
@@ -2284,9 +2409,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   async listAssetsAsync(type: keyof typeof DocumentModel.AssetType): Promise<string[]> {
     const assetDir = this.getAsset(DocumentModel.AssetType[type])
     if (!(await nodeApi.fsPromises.exists(assetDir))) return []
-    return (await nodeApi.fsPromises.readdir(assetDir)).map((file) =>
-      nodeApi.path.join(assetDir, file)
-    )
+    const entries = await nodeApi.fsPromises.readdir(assetDir)
+    return assetFilePaths(assetDir, entries, nodeApi.path.join)
   }
 
   getAsset(
@@ -2339,17 +2463,31 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       // if document param is a string: it is actually the main file path of the document
       fileRelativePath = DocumentModel.getAssetRelativePath(assetType)
       let cacheDir = await window.api.getCacheDir() // Exposed via preload script
-      let rootDir = ''
-      if (document.startsWith(cacheDir)) {
+      const isDesktop = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
+      let isDirectory = false
+      // On the web a stat of a missing path is a failed bridge call, and a new
+      // document's main file is not written yet when its content is built.
+      const mayStat = isDesktop
+        ? document.startsWith(cacheDir)
+        : await nodeApi.fsPromises.exists(document)
+      if (mayStat) {
         try {
           const stat = await nodeApi.fsPromises.lstat(document)
-          rootDir = stat?.isDirectory?.() ? document : nodeApi.path.dirname(document)
+          isDirectory = Boolean(stat?.isDirectory?.())
         } catch {
-          rootDir = nodeApi.path.dirname(document)
+          // not there yet: the folder of the main file is the root
         }
-      } else {
-        rootDir = getFileRootFromBaseDir(cacheDir, document)
       }
+      // On the web the root is the document's own folder, never the drive
+      // root (#149): see documentAssetRoot.
+      const rootDir = documentAssetRoot({
+        documentPath: document,
+        cacheDir,
+        isDesktop,
+        isDirectory,
+        rootOutsideCache: getFileRootFromBaseDir,
+        dirname: (value) => nodeApi.path.dirname(value)
+      })
       dir = nodeApi.path.join(rootDir, fileRelativePath)
     } else {
       if (!document) {
@@ -2947,13 +3085,26 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
   }
 
-  private static async _deletePathSafe(targetPath?: string | null) {
-    if (!targetPath) return
+  /**
+   * Removes the readable working copy of a sealed document that has expired.
+   *
+   * Nothing else is ever deleted here. The rule comes from the document, so
+   * following it any further let whoever wrote a file delete the reader's
+   * original, or the folder around it. An `.xddoc` is readable without this
+   * application, so removing its working copy would protect nothing.
+   */
+  private async _discardSealedWorkingCopy() {
+    if (nodeApi.path.extname(this.path || '') !== Utils.DYNADOC_EXTENSIONS.secured) return
+    if (Platform.getPlatform() !== Platform.SUPPORTED_PLATFORMS.desktop) return
     try {
-      if (!(await nodeApi.fsPromises.exists(targetPath))) return
-      await nodeApi.fsPromises.rm(targetPath, { recursive: true, force: true })
+      const cacheRoot = await window.api.getCacheDir()
+      if (!cacheRoot || !this.cachePath) return
+      const relative = nodeApi.path.relative(cacheRoot, this.cachePath)
+      const isInside = relative && !relative.startsWith('..') && !nodeApi.path.isAbsolute(relative)
+      if (!isInside) return
+      await nodeApi.fsPromises.rm(this.cachePath, { recursive: true, force: true })
     } catch (err) {
-      console.warn('Failed to delete path', targetPath, err)
+      console.warn('Failed to remove the working copy of an expired document', err)
     }
   }
 
@@ -3044,12 +3195,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
 
     await DocumentModel._appendEphemeralAuditLog(audit)
 
-    const shouldDeleteOnExpire = matchedRule?.deleteOnExpire !== false
-    if (shouldDeleteOnExpire) {
-      await DocumentModel._deletePathSafe(this.path)
-      await DocumentModel._deletePathSafe(this.cachePath)
-      await DocumentModel._deletePathSafe(this.cacheDirPath)
-    }
+    await this._discardSealedWorkingCopy()
 
     throw new Error(`EPHEMERAL_EXPIRED::${this.path}`)
   }
@@ -3115,6 +3261,34 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     }
   }
 
+  /**
+   * What a document's `<baseName>.config.json` or `<baseName>.info.json` says
+   * now, or null when it cannot be read.
+   *
+   * For a badge, which only looks: nothing is created or renamed, and on the
+   * web the answer is not kept for the session. Kept, it would be the copy that
+   * opening the document reads and writes back, over security settings changed
+   * since on another device.
+   */
+  private static async _peekSidecar(
+    dir: string,
+    baseName: string,
+    kind: string
+  ): Promise<Record<string, unknown> | null> {
+    const { fsPromises, path } = nodeApi
+    // The same name as _getConfigurationFilePathAsync and _getInfoFilePathAsync.
+    const name = path.basename(baseName, path.extname(baseName))
+    try {
+      const filePath = path.join(dir, `${name}.${kind}.json`)
+      const raw: string = fsPromises.readFileUncached
+        ? await fsPromises.readFileUncached(filePath, 'utf-8')
+        : await fsPromises.readFile(filePath, 'utf-8')
+      return raw?.trim() ? JSON.parse(raw) : null
+    } catch {
+      return null
+    }
+  }
+
   public static async getEphemeralStatusForPath(documentPath: string): Promise<{
     deadlineAt: string
     remainingMs: number
@@ -3125,21 +3299,37 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     try {
       const cacheDir = await window.api.getCacheDir()
       if (!cacheDir) return null
-      const cachePath = getFileRootFromBaseDir(cacheDir, documentPath)
-      if (!cachePath || !(await nodeApi.fsPromises.exists(cachePath))) return null
-      const baseName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
-      const configRaw = await DocumentModel._getConfigurationFileContentAsync(
+      let isDirectory = false
+      // A path to index.html is a document's main file: no need to ask the drive.
+      const isMainFile = nodeApi.path.basename(documentPath) === Utils.MAIN_DOCUMENT_FILE
+      if (!isMainFile && (await nodeApi.fsPromises.exists(documentPath))) {
+        // The web answers the bridge's drive entry, the desktop a Stats object.
+        const stat = await nodeApi.fsPromises.stat(documentPath)
+        isDirectory =
+          typeof stat?.isDirectory === 'function' ? stat.isDirectory() : Boolean(stat?.is_dir)
+      }
+      const { dir: cachePath, baseName } = documentSidecarLocation({
+        documentPath,
+        cacheDir,
+        isDesktop: Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop,
+        isDirectory,
+        rootFromCache: getFileRootFromBaseDir,
+        path: nodeApi.path
+      })
+      if (!cachePath) return null
+      const configData = await DocumentModel._peekSidecar(
         cachePath,
-        false,
-        baseName
+        baseName,
+        Utils.DOCUMENT_CONFIG_FILE_NAME
       )
-      const infoRaw = await DocumentModel._getInfoFileContentAsync(cachePath, false, baseName)
-      if (!configRaw || !infoRaw) return null
-      const config = DocumentConfiguration.fromJSON(JSON.parse(configRaw))
-      const info = DocumentInfo.fromJSON(JSON.parse(infoRaw))
-      const security = config?.security ?? null
+      if (!configData) return null
+      const security = DocumentConfiguration.fromJSON(configData)?.security ?? null
       const ephemeral = security?.ephemeral
       if (!ephemeral?.enabled) return null
+      const info = DocumentInfo.fromJSON(
+        (await DocumentModel._peekSidecar(cachePath, baseName, Utils.DOCUMENT_INFO_FILE_NAME)) ??
+          createDefaultDocumentInfo().toJSON()
+      )
 
       const userEmail = DocumentModel._getCurrentUserEmail()
       const ownerEmail = (security?.ownerEmail || '').toString().trim().toLowerCase()
@@ -3403,9 +3593,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       // if (sharedBaseOverride) return sharedBaseOverride
       if (baseDocDir) return normalizedBasePath
       if (
-        documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+        Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
         documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-        documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+        Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
       ) {
         const lowered = documentExtension.toLowerCase()
         return normalizedDocPath.replace(new RegExp(`${lowered}$`, 'i'), '')
@@ -3439,15 +3629,29 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       cacheDir = ''
       baseDocDir = ''
     }
+    const isConverted =
+      Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
+      Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
+    if (!isDesktopPlatform && !isShareCachePath && isConverted) {
+      cacheDir = await newFolderForImport(documentPath)
+    }
+    if (isDesktopPlatform && !baseDocDir && (isPackedDynadoc || isConverted)) {
+      const separate = nodeApi.path.join(appCacheDir, uuidv4(), nodeApi.path.basename(cacheDir))
+      cacheDir = workingFolderFor(documentPath, cacheDir, separate)
+      // Before anything is written: a conversion or an opening that stops
+      // halfway leaves this file's content in there.
+      if (isConverted) await rememberArchive(documentPath, cacheDir)
+      else claimFolder(documentPath, cacheDir)
+    }
     const tempDir = cacheDir
     let cachePath = ''
     let packedDocPath = ''
     let shouldDeletePackedDoc = false
     const documentName = nodeApi.path.basename(documentPath, nodeApi.path.extname(documentPath))
     const isOfficeDoc =
-      documentExtension === Utils.OFFICE_EXTENSIONS.word ||
+      Utils.TEXT_EXTENSIONS.includes(documentExtension) ||
       documentExtension === Utils.OFFICE_EXTENSIONS.excel ||
-      documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint
+      Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)
     const tempDocumentFilePath = nodeApi.path.join(
       nodeApi.path.dirname(tempDir),
       `${isOfficeDoc ? Utils.MAIN_DOCUMENT_FILE_NAME : documentName}_${uuidv4()}_temp_pack`
@@ -3477,20 +3681,23 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       documentExtension !== Utils.DYNADOC_EXTENSIONS.default &&
       documentExtension !== Utils.DYNADOC_EXTENSIONS.secured
     ) {
+      const importedFile = documentPath
       var tempFilePath = documentPath
       switch (documentExtension) {
         case Utils.OFFICE_EXTENSIONS.word:
+        case Utils.OPEN_DOCUMENT_EXTENSIONS.text:
           // Convert to HTML first, then ddocify
           // const tempFilePath = nodeApi.path.join(cacheDir, `${documentName}.html`)
           console.log('Converting to HTML first...', documentPath)
           try {
-            tempFilePath = await convertDocxToHtml(documentPath, tempDir, true, {
-              throwOnError: true
-            })
+            tempFilePath = await withMicrosoftFile(documentPath, tempDir, (file) =>
+              convertDocxToHtml(file, tempDir, true, { throwOnError: true })
+            )
           } catch (error) {
             // An empty result used to carry on into an editor with nothing to
             // load, which stayed on "Preparing editor" for good. The open now
             // fails, and says why (see EditorCommonUtils.addNewDocumentEditor).
+            if (error instanceof StoppedByUser) throw error
             const reason = error instanceof Error ? error.message : String(error)
             if (/DocxToHtml/.test(reason) && /ENOENT|not found|no such file/i.test(reason)) {
               throw new Error(`CONVERTER_MISSING::Word (.docx)::DocxToHtml::${documentPath}`)
@@ -3500,20 +3707,28 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // Conversion is centralized through documentFileUtils/officeConversion.service.
           break
         case Utils.OFFICE_EXTENSIONS.powerpoint:
+        case Utils.OPEN_DOCUMENT_EXTENSIONS.presentation:
           console.log('Converting PowerPoint to slides...', documentPath)
           {
             const { convertPptxToSlidesHtml } =
               await import('../extensions/tiptap/CustomSlideExtension/utils/pptxImport')
-            tempFilePath = await convertPptxToSlidesHtml(
-              documentPath,
-              tempDir,
-              // tempDir,
+            try {
               // The imported document is tempDir itself (see isOfficeDoc
               // below): its index.html, index.*.json and assets/ go there.
-              nodeApi.path.join(tempDir, Utils.MAIN_DOCUMENT_FILE_NAME),
-              DocumentModel.getAssetFilePathFromDocument,
-              DocumentModel.AssetType.SLIDE
-            )
+              tempFilePath = await withMicrosoftFile(documentPath, tempDir, (file) =>
+                convertPptxToSlidesHtml(
+                  file,
+                  tempDir,
+                  nodeApi.path.join(tempDir, Utils.MAIN_DOCUMENT_FILE_NAME),
+                  DocumentModel.getAssetFilePathFromDocument,
+                  DocumentModel.AssetType.SLIDE
+                )
+              )
+            } catch (error) {
+              if (error instanceof StoppedByUser) throw error
+              const reason = error instanceof Error ? error.message : String(error)
+              throw new Error(`CONVERSION_FAILED::${documentPath}::${reason}`)
+            }
             console.log('presentationJsonPathpresentationJsonPath tempFilePath:', { tempFilePath })
           }
           break
@@ -3550,6 +3765,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
               }
               cacheDir = nodeApi.path.join(appCacheDir, nodeApi.path.dirname(normalized))
               cachePath = getFileRootFromBaseDir(cacheDir, documentPath)
+              // With the main file as parent, and not its folder, that is one
+              // level too deep: a file is no folder for what goes beside it.
+              if (cachePath === documentPath && documentExtension) {
+                cachePath = nodeApi.path.dirname(documentPath)
+              }
               //  cacheDir = nodeApi.path.join(appCacheDir, documentPath)
             } else if (
               nodeApi.path.basename(documentPath).toLowerCase() ===
@@ -3577,7 +3797,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       })
 
       if (tempFilePath) {
-        if (documentExtension === Utils.OFFICE_EXTENSIONS.powerpoint) {
+        if (Utils.PRESENTATION_EXTENSIONS.includes(documentExtension)) {
           try {
             await Utils.waitForStableDirectory(tempDir)
           } catch {
@@ -3596,6 +3816,12 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             documentPath = cacheDir
             documentDir = cacheDir
             cachePath = cacheDir
+            // This import made the folder. A page with no configuration beside it
+            // opens as code, and the Word converter does not always give one.
+            await this._getConfigurationFilePathAsync(cacheDir, true)
+            await this._getInfoFilePathAsync(cacheDir, true)
+            // What was just made from the file, to know later what the user changed.
+            if (isDesktopPlatform) await rememberArchive(importedFile, cacheDir)
             // Cleanup temp ddoc and lock files if they exist
             /* if (tempDocumentFilePath) {
               const xddocPath = tempDocumentFilePath.endsWith('.xddoc') ? tempDocumentFilePath : `${tempDocumentFilePath}.xddoc`
@@ -3911,8 +4137,22 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       (typeof statForUnddoc.isDirectory === 'function'
         ? statForUnddoc.isDirectory()
         : Boolean((statForUnddoc as any).isDirectory || (statForUnddoc as any).isDir))
+    // Whether the file was replaced since this computer last opened or saved it
+    // (see localTextState). A sealed document always goes through its server.
+    const archiveState =
+      isDesktopPlatform && documentExtension === Utils.DYNADOC_EXTENSIONS.default
+        ? await compareArchive(documentPath, cacheDir)
+        : 'unknown'
+    const hasWorkingCopy =
+      archiveState === 'same' &&
+      (await nodeApi.fsPromises.exists(nodeApi.path.join(cacheDir, Utils.MAIN_DOCUMENT_FILE)))
     if (isDirForUnddoc) {
       ddocCacheDir = documentPath
+    } else if (hasWorkingCopy) {
+      // It holds the same document, plus any edit not saved yet. Unpacking over
+      // it put the saved text on disk under an editor still showing the edits,
+      // and saving then packed the text without them.
+      ddocCacheDir = cacheDir
     } else {
       try {
         ddocCacheDir = await window.api.unddocify(
@@ -3964,6 +4204,28 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     let infoData = JSON.parse(
       await this._getInfoFileContentAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME)
     )
+    if (isDesktopPlatform && isPackedDynadoc && !isDirForUnddoc) {
+      if (infoData?.uuid) {
+        const known = await uuidForFile(documentPath, infoData.uuid, uuidv4())
+        if (known.uuid !== infoData.uuid) {
+          // A copy, or the file another one was saved from. With one uuid, each
+          // showed the tab and the text of the other, and saved it as its own.
+          if (!documentPath.startsWith(appCacheDir)) {
+            await copyVersions(appCacheDir, infoData.uuid, known.uuid, documentExtension)
+          }
+          infoData.uuid = known.uuid
+          await writeFileEnsuringDirAsync(
+            await this._getInfoFilePathAsync(ddocCacheDir, false, Utils.MAIN_DOCUMENT_FILE_NAME),
+            JSON.stringify(infoData, null, 2),
+            'utf-8'
+          )
+        }
+        if (known.isInherited || archiveState === 'changed') {
+          await forgetLocalText(infoData.uuid, ddocCacheDir)
+        }
+      }
+      await rememberArchive(documentPath, cacheDir)
+    }
     let configData = JSON.parse(
       await this._getConfigurationFileContentAsync(
         ddocCacheDir,
@@ -4173,7 +4435,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           // sibling ".tmp" file from here instead was refused by the
           // filesystem policy for every folder the user picked in Save As:
           // the dialog grants the chosen file, not its neighbours.
+          // Read before it is packed: what is typed meanwhile is not in the file.
+          const content = await contentOf(cacheDir)
           const written = await window.api.ddocify(cacheDir, outputPath, shouldSecured, require2fa)
+          await rememberArchive(written || outputPath, cacheDir, content)
+          moveUuidTo(written || outputPath, this.uuid)
           return written || outputPath
         }
         const parsed = nodeApi.path.parse(outputPath)

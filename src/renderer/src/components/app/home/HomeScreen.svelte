@@ -9,6 +9,7 @@
   import { get } from 'svelte/store'
   import { onDestroy, onMount } from 'svelte'
   import debounce from 'lodash/debounce'
+  import { openRecent } from '../../../services/file/fileActions'
   import EditorCommonUtils, { goToNewDocumentScreen } from '../../../utils/common.utils'
   import Utils from '../../../utils/Utils'
   import Platform from '../../../libs/platform'
@@ -152,6 +153,29 @@
       action: () => openSecondaryPanel('filesManager')
     }
   ]
+
+  // Rail replié (icônes seules) ou déplié (icône + libellé). Le choix reste
+  // dans localStorage, comme la langue ; sans stockage, il vaut pour la session.
+  const RAIL_STORAGE_KEY = 'ddoc.homeRailExpanded'
+
+  function readRailExpanded(): boolean {
+    try {
+      return localStorage.getItem(RAIL_STORAGE_KEY) === 'true'
+    } catch {
+      return false
+    }
+  }
+
+  let railExpanded = $state(readRailExpanded())
+
+  function toggleRail(): void {
+    railExpanded = !railExpanded
+    try {
+      localStorage.setItem(RAIL_STORAGE_KEY, String(railExpanded))
+    } catch {
+      // ignore
+    }
+  }
 
   const sidebarNav = [
     { icon: 'ph-light ph-house', labelKey: 'Home', active: true, group: 'main', action: () => {} },
@@ -519,9 +543,7 @@
 
   async function handleOpenRecent(file: RecentDocumentEntry) {
     if (!file?.path) return
-    await EditorCommonUtils.openDocumentFromInput(file.path, {
-      parentPath: file.parentPath || null
-    })
+    await openRecent(file)
   }
 
   async function handleResumeActive() {
@@ -666,45 +688,61 @@
 >
   <!-- Rail d'icônes : la navigation tient en 68 px au lieu de 232, le contenu
        respire. Les libellés deviennent title + aria-label ; les cibles
-       gardent 44 px. -->
+       gardent 44 px. Le bouton du haut le déplie à 232 px, libellés visibles. -->
   <aside
-    class="w-[68px] shrink-0 border-r border-base-300 bg-base-200 flex flex-col items-center gap-4 pb-5 transition-colors"
+    id="home-rail"
+    class:dash-rail--open={railExpanded}
+    class="dash-rail shrink-0 border-r border-base-300 bg-base-200 flex flex-col items-center gap-4 pb-5 transition-colors"
   >
     <!-- Le logo occupe une bande de la hauteur de l'en-tête, fermée par la
          même bordure : la ligne court de l'en-tête jusqu'au rail, et la
          navigation démarre en dessous au lieu de coller au logo. -->
-    <div
-      class="h-[68px] w-full shrink-0 flex items-center justify-center border-b border-base-300 mb-1"
-    >
-      <img src={brandMark} alt="dynadoc" class="h-9 w-auto" />
+    <div class="h-[68px] w-full shrink-0 flex items-center border-b border-base-300 mb-1">
+      <div class="w-[67px] flex justify-center">
+        <img src={brandMark} alt="dynadoc" class="h-9 w-auto" />
+      </div>
     </div>
+
+    <button
+      class="dash-rail-btn"
+      title={railExpanded ? undefined : $_('Navigation Pane')}
+      aria-label={$_('Navigation Pane')}
+      aria-expanded={railExpanded}
+      aria-controls="home-rail"
+      on:click={toggleRail}
+    >
+      <i class="ph-light ph-sidebar-simple text-[19px]" aria-hidden="true"></i>
+      {#if railExpanded}<span class="dash-rail-btn__label">{$_('Navigation Pane')}</span>{/if}
+    </button>
 
     <nav class="flex flex-col gap-1.5">
       {#each sidebarNav.filter((n) => n.group === 'main') as item}
         <button
           class="dash-rail-btn"
           class:dash-rail-btn--on={item.active}
-          title={$_(item.labelKey)}
+          title={railExpanded ? undefined : $_(item.labelKey)}
           aria-label={$_(item.labelKey)}
           on:click={item.action}
         >
           <i class="{item.icon} text-[19px]"></i>
+          {#if railExpanded}<span class="dash-rail-btn__label">{$_(item.labelKey)}</span>{/if}
         </button>
       {/each}
     </nav>
 
-    <div class="h-[1px] w-7 bg-base-100"></div>
+    <div class="h-[1px] bg-base-100 {railExpanded ? 'w-[208px]' : 'w-7'}"></div>
 
     <nav class="flex flex-col gap-1.5">
       {#each sidebarNav.filter((n) => n.group === 'dynadoc' || n.group === 'local-desktop') as item}
         {#if !item.desktopOnly || isDesktopPlatform}
           <button
             class="dash-rail-btn"
-            title={$_(item.labelKey)}
+            title={railExpanded ? undefined : $_(item.labelKey)}
             aria-label={$_(item.labelKey)}
             on:click={item.action}
           >
             <i class="{item.icon} text-[19px]"></i>
+            {#if railExpanded}<span class="dash-rail-btn__label">{$_(item.labelKey)}</span>{/if}
           </button>
         {/if}
       {/each}
@@ -712,11 +750,12 @@
 
     <button
       class="dash-rail-btn mt-auto"
-      title={$_('Open file manager')}
+      title={railExpanded ? undefined : $_('Open file manager')}
       aria-label={$_('Open file manager')}
       on:click={() => openSecondaryPanel('filesManager')}
     >
       <i class="ph-light ph-folders text-[19px]"></i>
+      {#if railExpanded}<span class="dash-rail-btn__label">{$_('Open file manager')}</span>{/if}
     </button>
   </aside>
 
@@ -957,9 +996,9 @@
               {#each drives as drive}
                 <div>
                   <div class="flex items-center gap-2 mb-2">
-                    <span class="text-sm font-semibold flex-1 min-w-0 truncate"
-                      >{$_(drive.labelKey)}</span
-                    >
+                    <span class="text-sm font-semibold flex-1 min-w-0 truncate">
+                      {$_(drive.labelKey)}
+                    </span>
                     <span class="text-xs text-base-content/60 shrink-0">{drive.count}</span>
                   </div>
                   <div class="dash-bar">
@@ -1001,9 +1040,9 @@
                       ></i>
                       <span class="min-w-0 flex-1 text-left">
                         <span class="block text-sm font-semibold truncate">{card.name}</span>
-                        <span class="block text-xs text-base-content/60 truncate mt-0.5"
-                          >{card.where}</span
-                        >
+                        <span class="block text-xs text-base-content/60 truncate mt-0.5">
+                          {card.where}
+                        </span>
                       </span>
                     </span>
                     <span class="flex items-center flex-wrap gap-2 mt-3">
@@ -1222,7 +1261,7 @@
                                     ? 'bg-rose-500/25 text-rose-200'
                                     : badgeTone(remainingMs) === 'warning'
                                       ? 'bg-amber-500/20 text-amber-200'
-                                      : 'bg-emerald-500/20 text-emerald-200'}"
+                                      : 'bg-primary/20 text-[var(--accent-text)]'}"
                                   title={`${$_('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                                 >
                                   {remainingMs <= 0
@@ -1234,9 +1273,9 @@
                           </div>
                         </td>
                         <td class="text-xs opacity-60">{$_(file.locationLabelKey)}</td>
-                        <td class="text-xs opacity-60"
-                          >{formatDate(file.updatedAt || file.openedAt)}</td
-                        >
+                        <td class="text-xs opacity-60">
+                          {formatDate(file.updatedAt || file.openedAt)}
+                        </td>
                         <td class="text-right">
                           <button class="btn btn-ghost btn-xs" on:click={() => togglePin(file)}>
                             <i
@@ -1284,7 +1323,7 @@
                                 ? 'bg-rose-500/25 text-rose-200'
                                 : badgeTone(remainingMs) === 'warning'
                                   ? 'bg-amber-500/20 text-amber-200'
-                                  : 'bg-emerald-500/20 text-emerald-200'}"
+                                  : 'bg-primary/20 text-[var(--accent-text)]'}"
                               title={`${$_('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
                             >
                               {remainingMs <= 0
@@ -1326,7 +1365,7 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-[var(--color-base-300)] rounded-full;
+    @apply bg-[var(--accent)] rounded-full;
   }
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-neutral/30;

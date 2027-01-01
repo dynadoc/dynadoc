@@ -5,7 +5,7 @@
   import { v4 as uuidv4 } from 'uuid'
   import { registerFileIncludeListener } from '../utils/fileIncludeListener'
   import type { Editor } from '@tiptap/core'
-  import { _  } from 'svelte-i18n'
+  import { _ } from 'svelte-i18n'
 
   interface Props {
     editor?: Editor
@@ -230,7 +230,11 @@
     let pos = getPos() // Use getPos() instead of findNodeById for speed
     if (pos === undefined) return
     let currentNode = view.state.doc.nodeAt(pos)
-    if (!currentNode || currentNode.type.name !== node?.type?.name || currentNode.attrs?.id !== callerId) {
+    if (
+      !currentNode ||
+      currentNode.type.name !== node?.type?.name ||
+      currentNode.attrs?.id !== callerId
+    ) {
       const resolved = findNodeById(callerId)
       if (resolved?.node) {
         pos = resolved.pos
@@ -382,11 +386,10 @@
   })
 </script>
 
-
 <NodeViewWrapper as="div" class="adobe-locked-node group">
   <div class="adobe-hud print:hidden" contenteditable="false">
     <span class="hud-flex">
-      <i class="ph-fill ph-lock-key text-base-300 text-[10px]"></i>
+      <i class="ph-fill ph-lock-key text-[var(--accent-text)] text-[10px]"></i>
       <span class="eyebrow">{$_('READ-ONLY REFERENCE')}</span>
       <span class="v-sep"></span>
       <span class="source-path truncate">{sourcePath}</span>
@@ -394,13 +397,10 @@
   </div>
 
   <div class="ref-container">
-    <div 
-      class="content-body readonly-cursor" 
-      contenteditable="false"
-    >
+    <div class="content-body readonly-cursor" contenteditable="false">
       <NodeViewContent as="div" />
     </div>
-    
+
     <div class="lock-indicator print:hidden"></div>
   </div>
 </NodeViewWrapper>
@@ -428,20 +428,31 @@
 
   /* Show a subtle "L-shaped" corner bracket when hovering, typical of Adobe frame bounds */
   .adobe-locked-node:hover .lock-indicator {
-    @apply border-[var(--color-base-300)]/20 border-dashed;
+    @apply border-[color-mix(in_srgb,var(--accent)_20%,transparent)] border-dashed;
   }
 
   .adobe-hud {
-    @apply absolute -top-8 left-0 flex items-center bg-[var(--color-base-100)] border border-white/10 
+    @apply absolute -top-8 left-0 flex items-center bg-[var(--color-base-100)] border border-[var(--line)] 
            px-2 h-6 rd-[2px] opacity-0 group-hover:opacity-100 transition-opacity z-50;
   }
 
-  .eyebrow { @apply text-[8px] font-900 tracking-tighter text-[var(--color-base-300)] ml-1.5; }
-  .v-sep { @apply w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-2; }
-  .source-path { @apply text-[9px] text-[var(--color-base-content)]/30 font-mono; }
+  .eyebrow {
+    @apply text-[8px] font-900 tracking-tighter text-[var(--accent-text)] ml-1.5;
+  }
+  .v-sep {
+    @apply w-px h-3 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] mx-2;
+  }
+  .source-path {
+    @apply text-[9px] text-[var(--muted)] font-mono;
+  }
 
   @media print {
-    .ref-container { @apply bg-transparent !important; box-shadow: none !important; }
-    .adobe-hud { display: none !important; }
+    .ref-container {
+      @apply bg-transparent !important;
+      box-shadow: none !important;
+    }
+    .adobe-hud {
+      display: none !important;
+    }
   }
 </style>

@@ -16,8 +16,6 @@
   import { _$_tabListOrder } from '../../../stores/common.store'
 
   import DocumentEditor from '../../../DocumentEditor.svelte'
-  import Ribbon from '../ribbon/Ribbon.svelte'
-  import MobileRibbon from '../ribbon/MobileRibbon.svelte'
   import { viewport } from '../../../stores/viewport.store'
   import { NavigationTab } from '../../../models/Tab'
   import { _$_ribbbonVisible, _$_ribbonAutoHidden } from '../../../stores/ribbon.store'
@@ -99,25 +97,25 @@
   ): { icon: string; color: string } {
     switch (contentType) {
       case 'text':
-        return { icon: 'ph-light ph-file-text', color: '#2b579a' }
+        return { icon: 'ph-light ph-file-text', color: 'var(--brand-tile-document)' }
       case 'sheet':
-        return { icon: 'ph-light ph-table', color: '#217346' }
+        return { icon: 'ph-light ph-table', color: 'var(--brand-tile-spreadsheet)' }
       case 'slide':
-        return { icon: 'ph-light ph-presentation-chart', color: '#d24726' }
+        return { icon: 'ph-light ph-presentation-chart', color: 'var(--brand-tile-presentation)' }
       case 'design':
-        return { icon: 'ph-light ph-paint-brush-broad', color: '#8b5cf6' }
+        return { icon: 'ph-light ph-paint-brush-broad', color: 'var(--brand-tile-design)' }
       case 'form':
-        return { icon: 'ph-light ph-textbox', color: '#e0457b' }
+        return { icon: 'ph-light ph-textbox', color: 'var(--brand-tile-form)' }
       case 'meeting':
-        return { icon: 'ph-light ph-video-camera', color: '#e0a313' }
+        return { icon: 'ph-light ph-video-camera', color: 'var(--brand-tile-meeting)' }
     }
     const e = (ext || '').toLowerCase().replace(/^\./, '')
     if (['doc', 'docx', 'odt', 'rtf'].includes(e))
-      return { icon: 'ph-light ph-file-text', color: '#2b579a' }
+      return { icon: 'ph-light ph-file-text', color: 'var(--brand-tile-document)' }
     if (['xls', 'xlsx', 'xlsm', 'csv', 'ods', 'sheet'].includes(e))
-      return { icon: 'ph-light ph-table', color: '#217346' }
+      return { icon: 'ph-light ph-table', color: 'var(--brand-tile-spreadsheet)' }
     if (['ppt', 'pptx', 'odp', 'slide'].includes(e))
-      return { icon: 'ph-light ph-presentation-chart', color: '#d24726' }
+      return { icon: 'ph-light ph-presentation-chart', color: 'var(--brand-tile-presentation)' }
     if (e === 'pdf') return { icon: 'ph-light ph-file-pdf', color: '#cf3a2f' }
     return { icon: 'ph-light ph-file-text', color: 'var(--accent)' }
   }
@@ -493,7 +491,8 @@
     if (activeTab && scrollContainer) {
       // Small delay to ensure DOM is updated
       setTimeout(() => {
-        const activeEl = scrollContainer.querySelector('.tab-active')
+        // The list may be gone by now: a narrow window replaces it.
+        const activeEl = scrollContainer?.querySelector('.tab-active')
         if (activeEl) {
           activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
         }
@@ -547,8 +546,9 @@
               <span
                 class="flex-none flex items-center justify-center"
                 style="width:16px;height:16px;color:{badge.color};line-height:1;"
-                ><i class="{badge.icon} text-[15px]"></i></span
               >
+                <i class="{badge.icon} text-[15px]"></i>
+              </span>
               <span class="truncate tracking-wider flex-grow text-left">
                 {element.displayTitle || $_('Untitled')}
                 {#if element.isDirty}
@@ -565,7 +565,7 @@
                         ? 'bg-rose-500/25 text-rose-200'
                         : badge.tone === 'warning'
                           ? 'bg-amber-500/20 text-amber-200'
-                          : 'bg-emerald-500/20 text-emerald-200'}"
+                          : 'bg-primary/20 text-[var(--accent-text)]'}"
                       title={`${$_('Expires at')}: ${badge.deadlineLabel}${
                         typeof badge.readsLeft === 'number'
                           ? ` | ${$_('Reads left')}: ${Math.max(0, badge.readsLeft)}`
@@ -586,10 +586,12 @@
                   class="flex items-center gap-1 text-[9px] uppercase tracking-[0.2em] text-base-content/40"
                 >
                   {#if element.isSaving}
-                    <i class="ph-light ph-spinner-gap animate-spin text-[12px] text-blue-400"></i>
+                    <i
+                      class="ph-light ph-spinner-gap animate-spin text-[12px] text-[var(--accent-text)]"
+                    ></i>
                     <span>{$_('Saving')}</span>
                   {:else if !element.isDirty}
-                    <!-- <i class="ph-light ph-check-circle text-[12px] text-emerald-400"></i>
+                    <!-- <i class="ph-light ph-check-circle text-[12px] text-[var(--accent-text)]"></i>
                   <span>{$_('Synced')}</span> -->
                   {/if}
                 </div>
@@ -678,7 +680,7 @@
       <div class="tablist-header wps-tabband-chrome flex items-center h-10 px-1 relative">
         <div class="flex-shrink-0 flex items-center px-2">
           <!-- <slot name="tablist-prepend" /> -->
-          <!-- <div class="flex flex-col border-b border-gray-900"> -->
+          <!-- <div class="flex flex-col border-b border-[var(--line)]"> -->
           <div
             class="flex h-full border-b border-base-300 bg-base-300/10 text-xs font-medium p-3 rounded-tl-md rounded-tr-md"
           >
@@ -755,9 +757,9 @@
                     <span class="ml-1 text-[10px] opacity-50">— {element.suffix}</span>
                   {/if}
                   {#if Platform.isDesktopPlatform && element.isDirty}
-                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400"
-                      >{$_('Unsaved')}</span
-                    >
+                    <span class="ml-2 text-[10px] uppercase tracking-[0.2em] text-amber-400">
+                      {$_('Unsaved')}
+                    </span>
                   {/if}
 
                   {#if badge}
@@ -767,7 +769,7 @@
                         ? 'bg-rose-500/25 text-rose-200'
                         : badge.tone === 'warning'
                           ? 'bg-amber-500/20 text-amber-200'
-                          : 'bg-emerald-500/20 text-emerald-200'}"
+                          : 'bg-primary/20 text-[var(--accent-text)]'}"
                       title={`${$_('Expires at')}: ${badge.deadlineLabel}${
                         typeof badge.readsLeft === 'number'
                           ? ` | ${$_('Reads left')}: ${Math.max(0, badge.readsLeft)}`
@@ -794,7 +796,7 @@
                   Save
                 </button>
                 <button
-                  class="px-2 py-1 rounded-md text-[9px] uppercase tracking-[0.2em] bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
+                  class="px-2 py-1 rounded-md text-[9px] uppercase tracking-[0.2em] bg-primary/20 text-[var(--accent-text)] hover:bg-primary/30"
                   onclick={(e) => {
                     e.stopPropagation()
                     saveTab(element, true)
@@ -868,8 +870,8 @@
                 onclick={() => EditorCommonUtils.saveAllUnsavedDocuments()}
                 title={$_('Save All Unsaved')}
               >
-                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}</button
-              >
+                <i class="ph-bold ph-floppy-disk mr-2 text-[12px]"></i>{$_('Save All')}
+              </button>
             {/if}
             <button
               id="add-new-document-editor"
@@ -911,11 +913,12 @@
           <DocumentEditor key={element.__key}>
             <svelte:fragment slot="ribbon">
               <!-- {#if $_$_ribbbonVisible} -->
-              {#if $viewport.isMobile}
-                <MobileRibbon />
-              {:else}
+              <!-- A phone has its tools at the bottom, see Main.svelte. -->
+              {#if !$viewport.isMobile}
                 <div class="bg-base-100 animate-in fade-in duration-300">
-                  <Ribbon />
+                  {#await import('../ribbon/Ribbon.svelte') then { default: Ribbon }}
+                    <Ribbon />
+                  {/await}
                 </div>
               {/if}
               <!-- {/if} -->
@@ -976,7 +979,7 @@
   }
 
   .toolbar-btn {
-    @apply p-1.5 rounded-[4px] hover:bg-[var(--color-base-300)] text-[var(--color-base-content)]/60 hover:text-[var(--color-base-content)] transition-all text-lg;
+    @apply p-1.5 rounded-[4px] hover:bg-[var(--color-base-300)] text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)] hover:text-[var(--color-base-content)] transition-all text-lg;
   }
 
   /* Adobe Spectrum Tab Logic */

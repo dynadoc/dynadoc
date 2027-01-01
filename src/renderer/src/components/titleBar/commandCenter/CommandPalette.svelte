@@ -5,15 +5,9 @@
   import {
     GenericFormattingComponentMap,
     GenericFormatingEditorCommands,
-
     baseCommands,
-
     type CommandEntry,
-
     formattingCommandsFromMap
-
-
-
   } from '../../common/actions/formatting'
   import { _$_documentEditorsList } from '../../../stores/editor.store'
   import EditorCommonUtils from '../../../utils/common.utils'
@@ -22,10 +16,10 @@
   import { get } from 'svelte/store'
   import { nodeApi } from '../../../utils/shims/node'
   import { startHomeTour, startEditorTour } from '../../../lib/tourManager'
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
   type PaletteItemKind = 'section' | 'command' | 'file' | 'recent'
 
   type FileResult = {
@@ -45,7 +39,6 @@
     isSelectable: boolean
     action?: () => void | Promise<void>
   }
-
 
   const MAX_FILE_RESULTS = 80
   const MAX_COMMAND_RESULTS = 70
@@ -216,9 +209,6 @@
     return files.slice(0, 12)
   }
 
-  
-
-
   function commandQuery() {
     const value = searchQuery.trim()
     return value.startsWith('>') ? value.slice(1).trim() : value
@@ -352,7 +342,10 @@
       })
     }
 
-    if (EditorCommonUtils.isLikelyFileInput(rawQuery) && !EditorCommonUtils.isLikelyShareLink(rawQuery)) {
+    if (
+      EditorCommonUtils.isLikelyFileInput(rawQuery) &&
+      !EditorCommonUtils.isLikelyShareLink(rawQuery)
+    ) {
       const isLocalPath = EditorCommonUtils.isLikelyLocalPath(rawQuery)
       items.push(sectionItem('open-path', isLocalPath ? 'Open Local Path' : 'Open Path'))
       items.push({
@@ -585,7 +578,7 @@
 
 <div class="palette-container" onkeydown={onKeyDown}>
   <div class="palette-header">
-    <i class="ph-bold ph-magnifying-glass text-base-300 text-[16px]"></i>
+    <i class="ph-bold ph-magnifying-glass text-[var(--accent-text)] text-[16px]"></i>
     <input
       bind:this={inputElement}
       bind:value={searchQuery}
@@ -601,7 +594,7 @@
 
   <div class="palette-results overflow-y-auto">
     {#if visibleItems.length === 0}
-      <div class="flex flex-col items-center justify-center h-[120px] text-base-content/20">
+      <div class="flex flex-col items-center justify-center h-[120px] text-[var(--muted)]">
         <i class="ph-light ph-selection-slash text-[24px] mb-2"></i>
         <span class="text-[11px] uppercase tracking-widest font-700">{$_('No results found')}</span>
       </div>
@@ -621,15 +614,19 @@
             onclick={() => executeItem(item)}
           >
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-[24px] flex justify-center text-base-content/40 group-[.active]:text-primary">
+              <div
+                class="w-[24px] flex justify-center text-base-content/40 group-[.active]:text-primary"
+              >
                 <i class={item.icon || 'ph-bold ph-command'}></i>
               </div>
               <div class="flex flex-col truncate">
-                <span class="text-[12px] font-500 text-base-content/90 group-[.active]:text-base-content"
-                  >{item.title}</span
+                <span
+                  class="text-[12px] font-500 text-base-content/90 group-[.active]:text-base-content"
                 >
+                  {item.title}
+                </span>
                 {#if item.subtitle}
-                  <span class="text-[10px] text-base-content/30 truncate">{item.subtitle}</span>
+                  <span class="text-[10px] text-[var(--muted)] truncate">{item.subtitle}</span>
                 {/if}
               </div>
             </div>
@@ -649,13 +646,15 @@
 
   <div class="palette-footer">
     <div class="flex items-center gap-4">
-      <span class="flex items-center gap-1.5"
-        ><kbd class="text-base-300">↑↓</kbd> {$_('Navigate')}</span
-      >
+      <span class="flex items-center gap-1.5">
+        <kbd class="text-[var(--accent-text)]">↑↓</kbd>
+        {$_('Navigate')}
+      </span>
       <div class="size-3px rd-full bg-base-content/10"></div>
-      <span class="flex items-center gap-1.5"
-        ><kbd class="text-base-300">↵</kbd> {$_('Execute')}</span
-      >
+      <span class="flex items-center gap-1.5">
+        <kbd class="text-[var(--accent-text)]">↵</kbd>
+        {$_('Execute')}
+      </span>
     </div>
   </div>
 </div>
@@ -678,7 +677,7 @@
   }
 
   .palette-input {
-    @apply flex-1 bg-transparent border-none outline-none text-[13px] font-500 placeholder-[var(--color-base-content)]/20;
+    @apply flex-1 bg-transparent border-none outline-none text-[13px] font-500 placeholder-[color-mix(in_srgb,var(--color-base-content)_20%,transparent)];
   }
 
   .palette-results {
@@ -688,7 +687,7 @@
 
   .section-row {
     @apply flex items-center gap-3 px-3 pt-3 pb-1.5 text-[9px] font-800 
-           uppercase tracking-[0.15em] text-[var(--color-base-content)]/25 select-none;
+           uppercase tracking-[0.15em] text-[var(--muted)] select-none;
   }
 
   .result-row {
@@ -708,11 +707,11 @@
 
   .adobe-kbd {
     @apply font-sans text-[9px] font-700 px-1.5 py-0.5 rd-[3px] 
-           bg-[var(--color-base-100)]/5 border border-[var(--color-base-content)]/10 text-[var(--color-base-content)]/50 min-w-[18px] text-center;
+           bg-[color-mix(in_srgb,var(--color-base-100)_5%,transparent)] border border-[color-mix(in_srgb,var(--color-base-content)_10%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] min-w-[18px] text-center;
   }
 
   .palette-footer {
-    @apply flex items-center justify-between px-4 py-2 text-[9px] font-800 uppercase tracking-widest text-[var(--color-base-content)]/30;
+    @apply flex items-center justify-between px-4 py-2 text-[9px] font-800 uppercase tracking-widest text-[var(--muted)];
     background: rgba(var(--theme-text-rgb), 0.04);
     border-top: 1px solid var(--theme-border-subtle);
   }
@@ -722,7 +721,7 @@
     --adobe-blue: var(--color-base-300);
   }
   
-  .text-[var(--color-base-300)] {
+  .text-[var(--accent-text)] {
     color: var(--adobe-blue);
   } */
 

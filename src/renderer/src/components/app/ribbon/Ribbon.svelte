@@ -17,7 +17,7 @@
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { _ } from 'svelte-i18n'
   import type { Editor } from '@tiptap/core'
   import { NodeSelection } from 'prosemirror-state'
@@ -34,6 +34,7 @@
   } from '../../../stores/ribbon.store'
   import { _$_wysiwygEditorsList, _$_documentEditorsList } from '../../../stores/editor.store'
   import { _$_activeDocKind } from '../../../stores/docKind.store'
+  import { activeSheet } from '../../../stores/sheetBridge.store'
   import { openShareModal } from '../../../stores/shareModal.store'
   import { CustomSlideExtensionProps } from '../../../extensions/tiptap/CustomSlideExtension/utils/common.utils'
   import { CustomDesignExtensionProps } from '../../../extensions/tiptap/CustomDesignExtension/utils/common.utils'
@@ -52,6 +53,8 @@
   import ViewRibbon from './components/view/ViewRibbon.svelte'
   import AnimationsRibbon from './components/animations/AnimationsRibbon.svelte'
   import TransitionsRibbon from './components/transitions/TransitionsRibbon.svelte'
+  import HeaderFooterRibbon from './components/headerFooter/HeaderFooterRibbon.svelte'
+  import { _$_edgeEdit } from '../../../stores/headersFooters.store'
   import TableToolsRibbon from './components/table/TableToolsRibbon.svelte'
   import TableStyleRibbon from './components/table/TableStyleRibbon.svelte'
   import PictureToolsRibbon from './components/media/PictureToolsRibbon.svelte'
@@ -65,6 +68,9 @@
   import { CustomSpreadsheetExtensionProps } from '../../../extensions/tiptap/CustomSpreadsheetExtension/utils/common.utils'
   import { CustomChartExtensionProps } from '../../../extensions/tiptap/CustomChartExtension/utils/common.utils'
   import { CustomImageExtensionProps } from '../../../extensions/tiptap/CustomImageExtension/utils/common.utils'
+
+  /** Drawn for a phone: the tools go on in lines, and are scrolled up and down. */
+  let { __sheet = false }: { __sheet?: boolean } = $props()
 
   // --- Runes: Reactive State ---
   let activeTabId = $state<keyof typeof RibbonType>(RibbonType.home)
@@ -107,6 +113,7 @@
     { id: 'table_style', label: $_('Table style'), body: TableStyleRibbon },
     { id: 'picture_tools', label: $_('Picture tools'), body: PictureToolsRibbon },
     { id: 'drawing_tools', label: $_('Drawing tools'), body: DrawingToolsRibbon },
+    { id: 'header_footer', label: $_('Header & Footer'), body: HeaderFooterRibbon },
     { id: 'formulas', label: $_('Formulas'), body: ExcelFormulasRibbon }
   ]
   const sheetOnlyTabs = new Set<keyof typeof RibbonType>([
@@ -166,6 +173,7 @@
         (tab.id !== RibbonType.table_style || $_$_ribbonContext.inTable) &&
         (tab.id !== RibbonType.picture_tools || $_$_ribbonContext.inImage) &&
         (tab.id !== RibbonType.drawing_tools || drawingToolsAllowed) &&
+        (tab.id !== RibbonType.header_footer || $_$_edgeEdit) &&
         isTabAllowedForKind(tab.id)
     )
   )
@@ -218,7 +226,8 @@
   }
 
   function hasSheetContext(editor: Editor | null): boolean {
-    // console.log("hasTableContext hasSheetContext", editor?.isActive(CustomSpreadsheetExtensionProps.name))
+    // A spreadsheet file is its sheet, also before a cell is clicked.
+    if (docKind === 'sheets' && $activeSheet && !editor?.isFocused) return true
     if (!editor) return false
     return editor.isActive(CustomSpreadsheetExtensionProps.name)
   }
@@ -315,6 +324,7 @@
     visibleItems.length
     requestAnimationFrame(() => {
       const el = tabEls[activeTabId]
+      el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       if (!el) return
       underline = { left: el.offsetLeft, width: el.offsetWidth, animate: _underlineInited }
       _underlineInited = true
@@ -370,35 +380,48 @@
   $effect(() => {
     if ($_$_ribbonUserVisible) ribbonCollapsed = false
   })
+
+  // The sheet of a file is ready some time after the file is open.
+  $effect(() => {
+    void docKind
+    void $activeSheet
+    untrack(() => scheduleContextSync(activeEditor))
+  })
 </script>
 
 <div
   class="theme-ribbon-system flex flex-col w-full bg-base-100 border-b border-base-300 select-none"
+  class:is-sheet={__sheet}
   bind:this={ribbonContainer}
 >
   <nav class="flex items-center px-2 gap-1 bg-base-100">
     <!-- <button
-      class="px-4 py-1.5 mr-2 text-[11px] font-black uppercase tracking-tighter bg-primary text-base-content rounded-t-md hover:brightness-110 transition-all"
+      class="px-4 py-1.5 mr-2 text-[11px] font-black uppercase tracking-tighter bg-primary text-[var(--accent-on)] rounded-t-md hover:brightness-110 transition-all"
     >
       File
     </button> -->
 
-    <div class="flex-shrink-0 flex items-center mr-1">
-      <LeftQuickAccessToolBar />
-    </div>
+    {#if !__sheet}
+      <div class="flex-shrink-0 flex items-center mr-1">
+        <LeftQuickAccessToolBar />
+      </div>
+    {/if}
 
     <div
-      class="flex flex-1 min-w-0 overflow-x-auto scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent"
+      class="ribbon-tab-strip flex flex-1 min-w-0 overflow-x-auto"
+      onwheel={(event) => {
+        if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY
+      }}
     >
       <div
-        class="ribbon-tab-list relative inline-flex items-center gap-1 px-2"
+        class="ribbon-tab-list relative inline-flex items-center px-2"
         class:ribbon-tabs-centered={ribbonPreferences.centerButtons}
         class:ribbon-tabs-start={!ribbonPreferences.centerButtons}
       >
         {#each visibleItems as tab}
           <button
             bind:this={tabEls[tab.id]}
-            class="relative px-3 lg:px-4 py-2 text-[12px] tracking-tight transition-colors duration-150 outline-none
+            class="relative shrink-0 whitespace-nowrap px-2.5 py-2 text-[13px] tracking-tight transition-colors duration-150 outline-none
                  {activeTabId === tab.id
               ? 'text-primary font-medium'
               : 'text-base-content/60 hover:text-base-content'}"
@@ -417,7 +440,10 @@
     </div>
 
     <!-- WPS right cluster: cloud status + Share -->
-    <div class="flex-shrink-0 flex items-center gap-2 pl-2 pr-1">
+    <div
+      class="flex-shrink-0 flex items-center gap-2 pl-2 pr-1"
+      style:display={__sheet ? 'none' : null}
+    >
       <span class="hidden md:flex items-center gap-1 text-[11px] text-base-content/50">
         <i class="ph-light ph-cloud-slash text-[14px]"></i>
         {$_('Not uploaded')}
@@ -437,7 +463,7 @@
     class="ribbon-body-wrapper relative bg-base-100 border-t border-base-300 overflow-hidden"
     class:ribbon-collapsed={ribbonCollapsed || !$_$_ribbonUserVisible}
   >
-    <div class="p-1 lg:p-2 h-full flex items-center">
+    <div class="ribbon-body h-full flex items-center">
       {#if activeComponent}
         <svelte:component this={activeComponent} />
       {/if}
@@ -448,6 +474,11 @@
 <style>
   .theme-ribbon-system {
     font-family: var(--brand-font-sans);
+  }
+
+  /* Names stay on one line: a second one would move the document. */
+  .ribbon-tab-strip {
+    scrollbar-width: none;
   }
 
   /* Sliding underline under the active ribbon tab */
@@ -472,7 +503,7 @@
 
   .ribbon-body-wrapper {
     container-type: inline-size;
-    min-height: 90px;
+    min-height: 68px;
     max-height: 200px;
     transition:
       max-height 180ms ease,
@@ -497,24 +528,46 @@
     overflow: hidden;
   }
 
-  /* Ribbon Body Content Layout */
-  :global(.ribbon-group) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 0 12px;
-    border-right: 1px solid var(--line2);
-    height: 100%;
-    justify-content: center;
+  .ribbon-body {
+    padding: 6px;
   }
 
-  :global(.ribbon-group-label) {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    color: var(--theme-text-muted);
-    margin-top: auto;
-    padding-top: 4px;
+  .is-sheet {
+    height: 100%;
+    border-bottom: 0;
+  }
+  .is-sheet nav button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .is-sheet .ribbon-tab-list button:not(.text-primary) {
+    color: color-mix(in srgb, var(--color-base-content) 80%, transparent);
+  }
+  .is-sheet .ribbon-body-wrapper {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .is-sheet .ribbon-body {
+    height: auto;
+    padding: 8px;
+  }
+  .is-sheet .ribbon-body :global(:is(.ribbon-row, .rb-group, .rb-tools, .layout-horizontal)) {
+    flex-wrap: wrap;
+    width: auto;
+    max-width: 100%;
+  }
+  .is-sheet .ribbon-body :global(.ribbon-row) {
+    gap: 6px;
+  }
+  .is-sheet .ribbon-body :global(.rb-group) {
+    padding: 4px 6px;
+    border: 1px solid var(--color-base-300);
+    border-radius: 8px;
+  }
+  .is-sheet .ribbon-body :global(button) {
+    min-height: 34px;
   }
 </style>

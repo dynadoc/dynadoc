@@ -88,7 +88,7 @@
   .search-input::placeholder {
     /* Text  properties */
     @apply text-center;
-    color: rgba(255, 255, 255, 0.751);
+    color: var(--text);
   }
 
   .search-icon {

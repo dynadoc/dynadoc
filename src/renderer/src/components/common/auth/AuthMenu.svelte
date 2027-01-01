@@ -46,7 +46,7 @@
   let securityScore = $derived(resolveSecurityScore(authState.authenticated, user))
   let securityTone = $derived(
     securityScore >= 80
-      ? 'text-emerald-500 dark:text-emerald-400'
+      ? 'text-[var(--accent-text)] dark:text-emerald-400'
       : securityScore >= 55
         ? 'text-amber-500 dark:text-amber-400'
         : 'text-rose-500 dark:text-rose-400'
@@ -518,13 +518,15 @@
             title={identityCopied ? $_('Copied') : $_('Copy ID')}
             aria-label={$_('Copy ID')}
           >
-            <i class={identityCopied ? 'ph-bold ph-check text-emerald-400' : 'ph-light ph-copy'}
+            <i
+              class={identityCopied
+                ? 'ph-bold ph-check text-[var(--accent-text)]'
+                : 'ph-light ph-copy'}
             ></i>
           </button>
         </div>
         <div class="auth-session-badge">
-          <span
-            class="auth-session-dot {authState.authenticated ? 'bg-emerald-400' : 'bg-amber-400'}"
+          <span class="auth-session-dot {authState.authenticated ? 'bg-primary' : 'bg-amber-400'}"
           ></span>
           <span>{authState.authenticated ? $_('Authenticated Session') : $_('Local Session')}</span>
         </div>
@@ -539,20 +541,20 @@
 
     <section class="auth-menu-section">
       <button class="auth-menu-row" onclick={() => handleStart('signin')} disabled={isBusy}>
-        <i class="ph-light ph-users-three text-indigo-400"></i>
+        <i class="ph-light ph-users-three text-[var(--accent-text)]"></i>
         <span>{$_('Switch Account')}</span>
         <i class="ph-light ph-caret-right auth-menu-arrow"></i>
       </button>
 
       <button class="auth-menu-row" onclick={() => openSettingsModal('general')}>
-        <i class="ph-light ph-user-circle text-sky-400"></i>
+        <i class="ph-light ph-user-circle text-[var(--accent-text)]"></i>
         <span>{$_('Account Settings')}</span>
         <i class="ph-light ph-caret-right auth-menu-arrow"></i>
       </button>
 
       <ContextMenu __placement="left-start" __offset={[4, 4]}>
         <button class="auth-menu-row">
-          <i class="ph-light ph-identification-badge text-cyan-400"></i>
+          <i class="ph-light ph-identification-badge text-[var(--accent-text)]"></i>
           <span>{$_('Account Details')}</span>
           <i class="ph-light ph-caret-right auth-menu-arrow"></i>
         </button>
@@ -640,7 +642,7 @@
               onclick={handleManageSubscription}
               disabled={!authState.authenticated || isBusy}
             >
-              <i class="ph-light ph-credit-card text-cyan-400"></i>
+              <i class="ph-light ph-credit-card text-[var(--accent-text)]"></i>
               {$_('Manage subscription')}
             </button>
           </div>
@@ -649,7 +651,7 @@
 
       <ContextMenu __placement="left-start" __offset={[4, 4]}>
         <button class="auth-menu-row">
-          <i class="ph-light ph-buildings text-violet-400"></i>
+          <i class="ph-light ph-buildings text-[var(--accent-text)]"></i>
           <span>{$_('Workspaces')}</span>
           <span class="auth-menu-value">{activeWorkspace}</span>
           <i class="ph-light ph-caret-right auth-menu-arrow"></i>
@@ -664,18 +666,18 @@
 
             <div class="auth-quick-grid">
               <button onclick={handleAddAccount} disabled={!authState.authenticated || isBusy}>
-                <i class="ph-light ph-user-plus text-cyan-400"></i>
+                <i class="ph-light ph-user-plus text-[var(--accent-text)]"></i>
                 {$_('Add account')}
               </button>
               <button
                 onclick={handleAddWorkspaceAccount}
                 disabled={!authState.authenticated || isBusy}
               >
-                <i class="ph-light ph-buildings text-sky-400"></i>
+                <i class="ph-light ph-buildings text-[var(--accent-text)]"></i>
                 {$_('Add workspace')}
               </button>
               <button onclick={handleJoinWorkspace} disabled={!authState.authenticated || isBusy}>
-                <i class="ph-light ph-sign-in text-indigo-400"></i>
+                <i class="ph-light ph-sign-in text-[var(--accent-text)]"></i>
                 {$_('Join workspace')}
               </button>
               <button onclick={handleJoinInvite} disabled={!authState.authenticated || isBusy}>
@@ -683,14 +685,14 @@
                 {$_('Join by invite')}
               </button>
               <button onclick={handleCreateWorkspace} disabled={!authState.authenticated || isBusy}>
-                <i class="ph-light ph-plus-circle text-emerald-400"></i>
+                <i class="ph-light ph-plus-circle text-[var(--accent-text)]"></i>
                 {$_('Create workspace')}
               </button>
               <button
                 onclick={handlePersonalWorkspace}
                 disabled={!authState.authenticated || isBusy}
               >
-                <i class="ph-light ph-user-focus text-violet-400"></i>
+                <i class="ph-light ph-user-focus text-[var(--accent-text)]"></i>
                 {$_('Personal workspace')}
               </button>
               <button
@@ -701,7 +703,7 @@
                 {$_('Migrate data')}
               </button>
               <button onclick={handleOpenWorkspace} disabled={!authState.authenticated || isBusy}>
-                <i class="ph-light ph-folders text-teal-400"></i>
+                <i class="ph-light ph-folders text-[var(--accent-text)]"></i>
                 {$_('Open cloud workspace')}
               </button>
             </div>
@@ -716,7 +718,7 @@
                       onclick={() => handleSwitchWorkspace(orgKey)}
                       disabled={isBusy || orgKey === activeWorkspace}
                     >
-                      <i class="ph-light ph-buildings text-indigo-400"></i>
+                      <i class="ph-light ph-buildings text-[var(--accent-text)]"></i>
                       <span class="auth-workspace-meta">
                         <span class="auth-workspace-name">
                           {resolveAccountLabel(session?.user || null, orgKey)}
@@ -746,12 +748,12 @@
               class="auth-submenu-row-roadmap"
               onclick={() => onRoadmapClick('directory-sync')}
             >
-              <i class="ph-light ph-database text-indigo-300"></i>
+              <i class="ph-light ph-database text-[var(--accent-text)]"></i>
               <span>{$_('Directory Sync (SCIM)')}</span>
               <span class="auth-badge-roadmap">{$_('Roadmap')}</span>
             </button>
             <button class="auth-submenu-row-roadmap" onclick={() => onRoadmapClick('roles')}>
-              <i class="ph-light ph-shield-star text-blue-300"></i>
+              <i class="ph-light ph-shield-star text-[var(--accent-text)]"></i>
               <span>{$_('Roles & Access Policies')}</span>
               <span class="auth-badge-roadmap">{$_('Roadmap')}</span>
             </button>
@@ -761,7 +763,7 @@
 
       <ContextMenu __placement="left-start" __offset={[4, 4]}>
         <button class="auth-menu-row">
-          <i class="ph-light ph-shield-check text-emerald-400"></i>
+          <i class="ph-light ph-shield-check text-[var(--accent-text)]"></i>
           <span>{$_('Identity & Security')}</span>
           <i class="ph-light ph-caret-right auth-menu-arrow"></i>
         </button>
@@ -769,17 +771,17 @@
           <div class="auth-submenu">
             <div class="auth-submenu-title">{$_('Identity & Security')}</div>
             <button class="auth-submenu-row-roadmap" onclick={() => onRoadmapClick('profile')}>
-              <i class="ph-light ph-id-card text-sky-400"></i>
+              <i class="ph-light ph-id-card text-[var(--accent-text)]"></i>
               <span>{$_('Profile Center')}</span>
               <span class="auth-badge-roadmap">{$_('Roadmap')}</span>
             </button>
             <button class="auth-submenu-row-roadmap" onclick={() => onRoadmapClick('passkeys')}>
-              <i class="ph-light ph-key text-teal-400"></i>
+              <i class="ph-light ph-key text-[var(--accent-text)]"></i>
               <span>{$_('Passkeys & MFA')}</span>
               <span class="auth-badge-roadmap">{$_('Roadmap')}</span>
             </button>
             <button class="auth-submenu-row-roadmap" onclick={() => onRoadmapClick('audit-log')}>
-              <i class="ph-light ph-clock-counter-clockwise text-blue-400"></i>
+              <i class="ph-light ph-clock-counter-clockwise text-[var(--accent-text)]"></i>
               <span>{$_('Audit Log')}</span>
               <span class="auth-badge-roadmap">{$_('Roadmap')}</span>
             </button>
@@ -817,7 +819,7 @@
   <section class="auth-menu-section auth-menu-preferences">
     <ContextMenu __placement="left-start" __offset={[4, 4]}>
       <button class="auth-menu-row">
-        <i class="ph-light ph-globe-hemisphere-west text-blue-400"></i>
+        <i class="ph-light ph-globe-hemisphere-west text-[var(--accent-text)]"></i>
         <span>{$_('Language')}</span>
         <span class="auth-menu-value">
           {getFlagEmoji(currentLocale || 'en')}
@@ -916,7 +918,7 @@
   <footer class="auth-menu-footer">
     {#if authState.authenticated}
       <button onclick={handleRefresh} disabled={isBusy}>
-        <i class="ph-light ph-arrows-clockwise text-cyan-400"></i>
+        <i class="ph-light ph-arrows-clockwise text-[var(--accent-text)]"></i>
         {$_('Refresh Session')}
         <span class="auth-live-dot"></span>
         <small>{$_('Live')}</small>
@@ -1476,10 +1478,10 @@
     width: 4px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     border-radius: 4px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--text) 20%, transparent);
   }
 </style>

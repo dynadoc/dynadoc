@@ -1,3 +1,4 @@
+import './layout.css'
 
 import LayoutButton from './LayoutButton.svelte'
 import LayoutButtonPicker from './LayoutButtonPicker.svelte'
@@ -13,11 +14,11 @@ export class Layout {
     SELECT: 'select',
     BUTTON_PICKER: 'button-picker',
     BUTTON: 'button',
-    ICON: 'icon',
+    ICON: 'icon'
   })
   static DIRECTION = Object.freeze({
     HORIZONTAL: 'horizontal',
-    VERTICAL: 'vertical',
+    VERTICAL: 'vertical'
   })
 
   static LAYOUT_COMPONENTS = {
@@ -28,8 +29,6 @@ export class Layout {
     [Layout.LAYOUT.BUTTON_PICKER]: LayoutButtonPicker,
     [Layout.LAYOUT.BUTTON]: LayoutButton
   }
-
 }
 
 export default Layout
-

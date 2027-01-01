@@ -54,21 +54,55 @@ export type SheetBridgeMethods = {
 export type SheetBridgeEntry = {
   rootPath: string
   methods: SheetBridgeMethods
+  /** The document the sheet is in; a sheet opened in a modal has none. */
+  getParentDoc?: () => unknown
 }
 
 const registry = writable<Record<string, SheetBridgeEntry>>({})
+
+/**
+ * The sheet that commands (export, import, formatting) act on: the last one
+ * loaded or clicked in the document in front. Never a sheet of another tab,
+ * which the user does not see; null when the document has no sheet.
+ */
 export const activeSheet = writable<SheetBridgeEntry | null>(null)
 
-function setActive(rootPath: string | null) {
-  if (!rootPath) {
-    activeSheet.set(null)
-    return
-  }
+// undefined until the document list says which one is in front.
+let activeDocument: unknown = undefined
+// Sheets by last use, oldest first, with the document in front at that time:
+// it stands for the parent of a sheet that has none.
+const lastUsed = new Map<string, unknown>()
+
+function isSameDocument(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  // The list may hold a new object for the same document, after a save for one.
+  const uuid = (a as { uuid?: string } | null | undefined)?.uuid
+  return Boolean(uuid) && uuid === (b as { uuid?: string } | null | undefined)?.uuid
+}
+
+function refreshActive() {
   const map = get(registry)
-  const entry = map[rootPath]
-  if (entry) {
-    activeSheet.set(entry)
+  let found: SheetBridgeEntry | null = null
+  for (const [rootPath, openedIn] of lastUsed) {
+    const entry = map[rootPath]
+    if (!entry) continue
+    const owner = entry.getParentDoc?.() || openedIn
+    if (activeDocument === undefined || isSameDocument(owner, activeDocument)) found = entry
   }
+  if (get(activeSheet) !== found) activeSheet.set(found)
+}
+
+function markUsed(rootPath: string) {
+  lastUsed.delete(rootPath)
+  lastUsed.set(rootPath, activeDocument)
+  refreshActive()
+}
+
+/** Called by editor.store.ts, which cannot be imported here, on a tab change. */
+export function setActiveSheetDocument(document: unknown): void {
+  if (activeDocument === document) return
+  activeDocument = document
+  refreshActive()
 }
 
 if (typeof window !== 'undefined') {
@@ -79,13 +113,13 @@ if (typeof window !== 'undefined') {
       ...map,
       [detail.rootPath]: detail
     }))
-    setActive(detail.rootPath)
+    markUsed(detail.rootPath)
   })
 
   window.addEventListener('dynadoc-sheet-focus', (event: Event) => {
     const detail = (event as CustomEvent).detail as { rootPath?: string } | undefined
     if (!detail?.rootPath) return
-    setActive(detail.rootPath)
+    markUsed(detail.rootPath)
   })
 
   window.addEventListener('dynadoc-sheet-destroy', (event: Event) => {
@@ -96,10 +130,8 @@ if (typeof window !== 'undefined') {
       delete next[detail.rootPath]
       return next
     })
-    const active = get(activeSheet)
-    if (active?.rootPath === detail.rootPath) {
-      activeSheet.set(null)
-    }
+    lastUsed.delete(detail.rootPath)
+    refreshActive()
   })
 }
 

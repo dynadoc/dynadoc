@@ -41,7 +41,8 @@
     if (!text) return
     const user = get(authStore)?.user
     const author = user?.name || user?.displayName || user?.email || $_('Anonymous')
-    const id = (crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    const id =
+      (crypto as any)?.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1000)}`
     const next = [
       ..._comments,
       {
@@ -125,8 +126,7 @@
       class="notes-input"
       bind:value={_notes}
       placeholder={$_('Write speaker notes for this slide...')}
-      on:blur={persistNotes}
-    ></textarea>
+      on:blur={persistNotes}></textarea>
     <div class="notes-actions">
       <span class="notes-hint">{$_('Saved to slide')}</span>
       <button class="notes-save" on:click={persistNotes}>{$_('Save')}</button>
@@ -169,8 +169,7 @@
       <textarea
         class="comment-input"
         bind:value={_newComment}
-        placeholder={$_('Write a comment...')}
-      ></textarea>
+        placeholder={$_('Write a comment...')}></textarea>
       <button class="comment-send" on:click={addComment}>{$_('Add Comment')}</button>
     </div>
   {/if}
@@ -179,7 +178,7 @@
 <style>
   .slide-notes-panel {
     margin-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--line);
     padding-top: 12px;
     display: flex;
     flex-direction: column;
@@ -197,15 +196,15 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.7);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    border: 1px solid var(--line);
+    color: var(--text);
   }
 
   .notes-tabs button.active {
-    background: rgba(59, 130, 246, 0.2);
-    border-color: rgba(59, 130, 246, 0.6);
-    color: #fff;
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    color: var(--text);
   }
 
   .notes-input,
@@ -215,9 +214,9 @@
     min-height: 90px;
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(17, 24, 39, 0.6);
-    color: #f8fafc;
+    border: 1px solid var(--line);
+    background: var(--field);
+    color: var(--text);
     resize: vertical;
   }
 
@@ -229,7 +228,7 @@
 
   .notes-hint {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .notes-save,
@@ -237,9 +236,9 @@
   .comment-actions button {
     padding: 6px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(59, 130, 246, 0.2);
-    color: #e2e8f0;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--text);
     font-size: 12px;
   }
 
@@ -250,7 +249,7 @@
   }
 
   .comment-actions button.ghost {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
   }
 
   .comment-actions button.danger {
@@ -267,8 +266,8 @@
   .comment-card {
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid var(--line);
+    background: var(--panel);
   }
 
   .comment-card[data-resolved='true'] {
@@ -281,17 +280,17 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .comment-body {
     margin-top: 6px;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--text);
   }
 
   .comment-empty {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--inert);
   }
 
   .comment-compose {

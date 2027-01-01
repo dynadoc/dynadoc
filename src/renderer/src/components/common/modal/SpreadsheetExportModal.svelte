@@ -25,7 +25,11 @@
   const selectedCount = $derived.by(() => selectedSheetIds.length)
   const hasMultipleSelected = $derived.by(() => selectedSheetIds.length > 1)
   const selectionEmpty = $derived.by(() => scope === 'selected' && selectedSheetIds.length === 0)
-  const csvInvalid = $derived.by(() => fileType === 'csv' && (scope === 'all' || hasMultipleSelected))
+  // The ticked sheets only count with "Selected": they are all ticked at the start.
+  const csvInvalid = $derived.by(
+    () =>
+      fileType === 'csv' && (scope === 'all' || (scope === 'selected' && hasMultipleSelected))
+  )
 
   function toggleSheet(id: string) {
     if (selectedSheetIds.includes(id)) {

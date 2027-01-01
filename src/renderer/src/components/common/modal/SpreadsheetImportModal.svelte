@@ -18,9 +18,11 @@
 </script>
 
 {#if $modal.open}
-  <div class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center">
+  <div
+    class="modal-shell fixed inset-0 z-[999] bg-black/70 backdrop-blur-sm flex items-center justify-center"
+  >
     <div
-      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-white/10 shadow-2xl p-6"
+      class="modal-card w-[520px] bg-base-100 text-base-content rounded-lg border border-[var(--line)] shadow-2xl p-6"
       role="dialog"
       aria-modal="true"
       aria-label={$_('Import Spreadsheet')}
@@ -32,13 +34,18 @@
             {$modal.fileName || $_('Selected file')}
           </p>
         </div>
-        <button class="btn btn-sm btn-ghost text-base-content/60" on:click={() => _$_spreadsheetImportModal.cancel()}>
+        <button
+          class="btn btn-sm btn-ghost text-base-content/60"
+          on:click={() => _$_spreadsheetImportModal.cancel()}
+        >
           <i class="ph-light ph-x"></i>
         </button>
       </div>
 
       <div class="space-y-4">
-        <div class="text-[11px] uppercase tracking-widest text-base-content/40">{$_('Import mode')}</div>
+        <div class="text-[11px] uppercase tracking-widest text-base-content/40">
+          {$_('Import mode')}
+        </div>
         <div class="flex flex-col gap-2">
           <button
             class="btn btn-sm justify-start"

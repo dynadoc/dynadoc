@@ -102,3 +102,33 @@ jobs:
             ghcr.io/dynadoc/dynadoc-web:${{ github.sha }}
             ghcr.io/dynadoc/dynadoc-web:latest
             ${{ github.event_name == 'release' && format('ghcr.io/dynadoc/dynadoc-web:{0}', github.event.release.tag_name) || '' }}
+
+  # Second message on the release pull request (the first one is written by
+  # release-please.yml). It says published, not deployed: this repository does
+  # not know what runs in production.
+  announce:
+    name: Tell the maintainers
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'release' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Comment on the release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ github.event.release.tag_name }}
+          RESULT: ${{ needs.build.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            text="Release **$TAG** is published and its web image is ready."
+          else
+            text="Release **$TAG** has no web image: the tests or the build failed. $RUN"
+          fi
+          pr="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then echo "::warning::No pull request for $SHA"; exit 0; fi
+          gh pr comment "$pr" -R "$REPO" --body "@dynadoc/maintainers $text"

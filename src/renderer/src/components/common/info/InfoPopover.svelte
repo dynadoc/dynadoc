@@ -68,7 +68,6 @@
     border: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent);
     background: color-mix(in srgb, var(--color-base-200) 92%, rgba(10, 10, 10, 0.2));
     box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.75);
-    backdrop-filter: blur(18px);
     padding: 10px;
   }
 

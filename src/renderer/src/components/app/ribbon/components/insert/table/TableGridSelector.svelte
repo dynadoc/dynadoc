@@ -1,134 +1,159 @@
 <script lang="ts">
-  import { fade, scale } from 'svelte/transition'
+  /** "Insert Table": a table as large as the squares under the mouse. */
   import { _ } from 'svelte-i18n'
+  import {
+    activeTable,
+    openTableDialog,
+    toggleMode
+  } from '../../../../../common/actions/formatting/table/tableActions'
+  import type { TableDialogView } from '../../../../../../stores/tableDialog.store'
 
-  // --- Runes: Props ---
   let {
-    __onSelection = (rows: number, cols: number, hasHeader: boolean) => {},
+    __onSelection = () => {},
     __maxRows = 10,
     __maxCols = 10,
-    __cellSize = 1.25, // rem
-    __withHeader = $bindable(true),
     __closeContextMenu = () => {}
+  }: {
+    __onSelection?: (rows: number, cols: number, hasHeader: boolean) => void
+    __maxRows?: number
+    __maxCols?: number
+    __closeContextMenu?: () => void
   } = $props()
 
-  // --- Runes: State ---
-  let hoverRow = $state(0)
-  let hoverCol = $state(0)
+  let _rows = $state(0)
+  let _columns = $state(0)
+  const isInTable = !!activeTable()
 
-  // Derived state for the footer label
-  const selectionLabel = $derived(hoverRow > 0 ? `${hoverRow} × ${hoverCol}` : $_('Select Grid'))
-
-  function handleMouseEnter(r: number, c: number) {
-    hoverRow = r + 1
-    hoverCol = c + 1
+  function insert(): void {
+    __closeContextMenu()
+    __onSelection(_rows, _columns, false)
+  }
+  function open(view: TableDialogView): void {
+    __closeContextMenu()
+    openTableDialog(view)
   }
 
-  function handleClick() {
-    __onSelection?.(hoverRow, hoverCol, __withHeader)
-    __closeContextMenu?.()
-  }
-
-  function resetHover() {
-    hoverRow = 0
-    hoverCol = 0
+  /** The arrows go from square to square. */
+  function onKeydown(event: KeyboardEvent): void {
+    const [dx, dy] =
+      { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key] ??
+      []
+    if (dx === undefined) return
+    event.preventDefault()
+    _columns = Math.min(__maxCols, Math.max(1, _columns + dx))
+    _rows = Math.min(__maxRows, Math.max(1, _rows + dy))
+    const squares = (event.currentTarget as HTMLElement).children
+    ;(squares[(_rows - 1) * __maxCols + _columns - 1] as HTMLElement).focus()
   }
 </script>
 
-<div
-  class="inline-block p-3 bg-base-100 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl select-none font-sans"
-  onmouseleave={resetHover}
->
-  <div class="flex items-center justify-between mb-3 px-1">
-    <span class="text-[10px] font-black uppercase tracking-[0.15em] text-base-content/40">
-      {selectionLabel}
-    </span>
-    <i class="ph-light ph-table text-primary/50 text-xs"></i>
+<div class="menu-panel menu" data-role="table-grid">
+  <div class="title">
+    {#if _rows}{_columns} × {_rows} {$_('Table')}{:else}{$_('Insert Table')}{/if}
   </div>
-
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    class="grid gap-[3px]"
-    style="grid-template-rows: repeat({__maxRows}, {__cellSize}rem); grid-template-columns: repeat({__maxCols}, {__cellSize}rem)"
+    class="squares"
+    style:--columns={__maxCols}
+    onmouseleave={() => ([_rows, _columns] = [0, 0])}
+    onkeydown={onKeydown}
   >
-    {#each Array(__maxRows) as _, rIndex}
-      {#each Array(__maxCols) as _, cIndex}
-        {@const isHovered = rIndex < hoverRow && cIndex < hoverCol}
-        {@const isHeaderRow = __withHeader && rIndex === 0 && isHovered}
-
-        <button
-          type="button"
-          class="relative w-full h-full rounded-[2px] border transition-all duration-200 ease-out outline-none"
-          class:border-white-5={!isHovered}
-          class:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]-[0.03]={!isHovered}
-          class:border-primary={isHovered}
-          class:bg-primary-20={isHovered && !isHeaderRow}
-          class:bg-primary-50={isHeaderRow}
-          onmouseenter={() => handleMouseEnter(rIndex, cIndex)}
-          onclick={handleClick}
-        >
-          {#if isHovered}
-            <div
-              transition:scale={{ start: 0.8, duration: 150 }}
-              class="absolute inset-0 shadow-[inset_0_0_8px_rgba(var(--primary-rgb),0.3)]"
-            ></div>
-          {/if}
-        </button>
-      {/each}
+    {#each { length: __maxRows * __maxCols }, i (i)}
+      {@const row = Math.floor(i / __maxCols) + 1}
+      {@const column = (i % __maxCols) + 1}
+      <button
+        type="button"
+        class:on={row <= _rows && column <= _columns}
+        tabindex={i ? -1 : 0}
+        aria-label={`${column} × ${row}`}
+        onmouseenter={() => ([_rows, _columns] = [row, column])}
+        onfocus={() => ([_rows, _columns] = [row, column])}
+        onclick={insert}
+      ></button>
     {/each}
   </div>
-
-  <div class="mt-4 pt-3 border-t border-white/5 flex flex-col gap-2">
-    <label class="flex items-center justify-between group cursor-pointer">
-      <div class="flex items-center gap-2">
-        <i
-          class="ph-bold ph-layout text-[10px] {__withHeader
-            ? 'text-primary'
-            : 'text-base-content/20'}"
-        ></i>
-        <span
-          class="text-[10px] font-bold text-base-content/60 group-hover:text-base-content transition-colors"
-          >{$_('Include Header')}</span
-        >
-      </div>
-      <input type="checkbox" bind:checked={__withHeader} class="checkbox-custom" />
-    </label>
-
-    <button
-      class="w-full mt-1 py-1.5 bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] border border-white/5 rounded text-[9px] font-black uppercase tracking-widest text-base-content/40 hover:text-primary transition-all"
-    >
-      {$_('Custom Table...')}
-    </button>
-  </div>
+  <button type="button" class="line" onclick={() => open('insert')}>
+    <i class="ph-light ph-grid-nine"></i>{$_('More Rows and Columns...')}
+  </button>
+  <hr />
+  <button
+    type="button"
+    class="line"
+    onclick={() => {
+      __closeContextMenu()
+      toggleMode('draw')
+    }}
+  >
+    <i class="ph-light ph-pencil-simple-line"></i>{$_('Draw Table')}
+  </button>
+  <button type="button" class="line" disabled={isInTable} onclick={() => open('toTable')}>
+    <i class="ph-light ph-table"></i>{$_('Convert Text to Table')}...
+  </button>
+  <button type="button" class="line" disabled={!isInTable} onclick={() => open('toText')}>
+    <i class="ph-light ph-text-t"></i>{$_('Convert Table to Text')}...
+  </button>
 </div>
 
 <style>
-  /* Custom Checkbox to match Adobe 2025 */
-  .checkbox-custom {
-    appearance: none;
-    width: 12px;
-    height: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 2px;
-    position: relative;
-    cursor: pointer;
-    transition: all 0.2s;
+  .menu {
+    padding: 6px;
   }
-  .checkbox-custom:checked {
-    background: var(--primary);
-    border-color: var(--primary);
+  .title {
+    padding: 2px 4px 6px;
+    color: var(--muted);
+    font-size: 12px;
   }
-  .checkbox-custom:checked::after {
-    content: '✓';
-    position: absolute;
-    color: white;
-    font-size: 8px;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+  .squares {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 18px);
+    justify-content: center;
+    padding-bottom: 6px;
   }
-
-  /* Define Primary RGB for the shadow variable */
-  :root {
-    /* --primary-rgb: 2, 101, 210; Example: Adobe Blue */
+  /* The gap is part of the square, so the mouse never leaves them. */
+  .squares button {
+    display: grid;
+    padding: 1px;
+    height: 18px;
+    border: 0;
+    outline: none;
+    background: none;
+  }
+  .squares button::before {
+    content: '';
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 35%, transparent);
+    border-radius: 1px;
+  }
+  .squares .on::before {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  }
+  .line {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px 0 5px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+  }
+  .line:hover:enabled {
+    background: var(--rb-hover);
+  }
+  .line:disabled {
+    opacity: 0.4;
+  }
+  .line i {
+    font-size: 16px;
+  }
+  hr {
+    height: 1px;
+    margin: 4px 0;
+    border: 0;
+    background: var(--rb-line);
   }
 </style>

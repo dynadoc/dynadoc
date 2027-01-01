@@ -371,7 +371,6 @@
     font-size: 12px;
     letter-spacing: 0.02em;
     background: linear-gradient(180deg, rgba(2, 6, 23, 0.82), rgba(2, 6, 23, 0.6));
-    backdrop-filter: blur(8px);
   }
 
   .bridge-badge {
@@ -384,14 +383,13 @@
     gap: 8px;
     padding: 8px 12px;
     border-radius: 999px;
-    background: rgba(2, 6, 23, 0.54);
+    background: rgba(2, 6, 23, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: rgba(255, 255, 255, 0.72);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    backdrop-filter: blur(18px);
   }
 
   .bridge-dot {
@@ -412,9 +410,8 @@
     gap: 10px;
     padding: 8px 10px;
     border-radius: 999px;
-    background: rgba(2, 6, 23, 0.56);
+    background: rgba(2, 6, 23, 0.8);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(18px);
   }
 
   .scribe-chip {

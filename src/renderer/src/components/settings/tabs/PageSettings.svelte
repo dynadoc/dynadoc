@@ -9,13 +9,16 @@
 
 <section>
   <h3>{$_('Page Setup')}</h3>
-  <SettingRow title={$_('Default orientation')} description={$_('Applies to new pages and exports.')}>
-    <SelectField options={[ $_('Portrait'), $_('Landscape') ]} value={$_('Portrait')} />
+  <SettingRow
+    title={$_('Default orientation')}
+    description={$_('Applies to new pages and exports.')}
+  >
+    <SelectField options={[$_('Portrait'), $_('Landscape')]} value={$_('Portrait')} />
   </SettingRow>
   <SettingRow title={$_('Margins')} description={$_('Preset margins for new pages.')}>
     <SelectField
       bind:value={marginPreset}
-      options={[ $_('Normal'), $_('Narrow'), $_('Wide'), $_('Mirror'), $_('Custom') ]}
+      options={[$_('Normal'), $_('Narrow'), $_('Wide'), $_('Mirror'), $_('Custom')]}
     />
   </SettingRow>
   <SettingRow
@@ -28,9 +31,6 @@
 
 <section>
   <h3>{$_('Pagination')}</h3>
-  <SettingRow title={$_('Page numbers')} description={$_('Display page numbers in the footer.')}>
-    <ToggleSwitch checked />
-  </SettingRow>
   <SettingRow
     title={$_('Section breaks')}
     description={$_('Auto-insert section breaks between slides/pages.')}
@@ -61,7 +61,7 @@
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.2em;
-    color: #7f7f7f;
+    color: var(--muted);
     margin-bottom: 12px;
   }
 </style>

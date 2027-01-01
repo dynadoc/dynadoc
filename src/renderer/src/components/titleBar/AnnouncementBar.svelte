@@ -52,7 +52,10 @@
         <span class="ddoc-text">
           <strong class="ddoc-title">{title}.</strong>
           <span class="ddoc-msg">{message}</span>
-          <span class="ddoc-msg underline text-base-300" onclick={() => EditorCommonUtils.openRepo()}>
+          <span
+            class="ddoc-msg underline text-[var(--accent-text)]"
+            onclick={() => EditorCommonUtils.openRepo()}
+          >
             {t('Contribute on GitHub')}
           </span>
         </span>
@@ -75,7 +78,7 @@
     background: linear-gradient(
       90deg,
       color-mix(in srgb, var(--color-primary) 20%, transparent),
-      color-mix(in srgb, var(--color-base-200) 92%, rgba(255, 255, 255, 0.04))
+      color-mix(in srgb, var(--color-base-200) 92%, color-mix(in srgb, var(--text) 4%, transparent))
     );
     border-bottom: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
     display: flex;

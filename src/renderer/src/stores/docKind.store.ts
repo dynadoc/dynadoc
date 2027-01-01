@@ -77,3 +77,9 @@ export const _$_activeDocKind: Readable<DocKind | null> = readable<DocKind | nul
   )
   return inner.subscribe(set)
 })
+
+/** Whether the active document is running text, which the find bar can replace in. */
+export const _$_isTextDocument: Readable<boolean> = derived(
+  _$_activeDocKind,
+  (kind) => kind === 'writer' || kind === 'form'
+)

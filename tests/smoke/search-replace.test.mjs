@@ -24,11 +24,11 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
@@ -51,19 +51,17 @@ function check(name, actual, expected) {
 const work = mkdtempSync(path.join(tmpdir(), 'ddoc-search-replace-'))
 try {
   const compiled = path.join(work, 'search.mjs')
-  const esbuild = path.join(repoRoot, 'node_modules', '.bin', 'esbuild')
-  const build = spawnSync(
-    esbuild,
-    [SOURCE, '--bundle', '--platform=node', '--format=esm', `--outfile=${compiled}`],
-    { encoding: 'utf8' }
-  )
-  if (build.status !== 0) {
-    console.error(`[search-replace] FAIL: could not compile\n${build.stdout}${build.stderr}`)
-    process.exit(1)
-  }
-  const search = await import(`file://${compiled}`)
+  buildSync({
+    entryPoints: [SOURCE],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: compiled,
+    logLevel: 'error'
+  })
+  const search = await import(pathToFileURL(compiled).href)
   const {
-    createSearchRegExp,
+    createTextMatcher,
     planReplace,
     htmlTextModel,
     searchInFiles,
@@ -79,7 +77,7 @@ try {
     applyReplaceInFiles({ ...payload, previewToken: previewTokenFor(payload) }, backupRoot)
 
   const replaceHtml = (html, query, replacement, options = {}) =>
-    planReplace('doc.html', html, createSearchRegExp(query, options), replacement).output
+    planReplace('doc.html', html, createTextMatcher(query, options), replacement).output
 
   log('text nodes only')
   check(
@@ -210,7 +208,7 @@ try {
     planReplace(
       'notes.md',
       'acme\r\n[acme](https://acme.example)\r\n',
-      createSearchRegExp('acme', {}),
+      createTextMatcher('acme', {}),
       'X'
     ).output,
     'X\r\n[X](https://X.example)\r\n'
@@ -232,22 +230,22 @@ try {
     '<p>caf&eacute; X</p>'
   )
   check(
-    'regex . never takes half of a character outside the BMP',
-    planReplace('a.html', '<p>a&#x1F600;b</p>', createSearchRegExp('.', { isRegex: true }), 'Z', {
+    'regex . takes a character outside the BMP whole, never half of it',
+    planReplace('a.html', '<p>a&#x1F600;b</p>', createTextMatcher('.', { isRegex: true }), 'Z', {
       expand: true
     }).output,
-    '<p>Z&#x1F600;Z</p>'
+    '<p>ZZZ</p>'
   )
   const big = '<p>' + 'acme '.repeat(200000) + '</p>'
   const started = Date.now()
-  const bigPlan = planReplace('b.html', big, createSearchRegExp('acme', {}), 'x')
+  const bigPlan = planReplace('b.html', big, createTextMatcher('acme', {}), 'x')
   const elapsed = Date.now() - started
   check('200 000 replacements in 1 MB, in one pass', bigPlan.replaced, 200000)
   check(`and quickly (${elapsed} ms, limit 5000)`, elapsed < 5000, true)
 
   log('regular expressions')
   const regexReplace = (html, query, replacement) =>
-    planReplace('doc.html', html, createSearchRegExp(query, { isRegex: true }), replacement, {
+    planReplace('doc.html', html, createTextMatcher(query, { isRegex: true }), replacement, {
       expand: true
     }).output
   check(
@@ -260,15 +258,38 @@ try {
     regexReplace('<p>R&amp;D</p>', '(?<a>R)&(?<b>D)', '$<b>$$$&'),
     '<p>D$R&amp;D</p>'
   )
+  const accents = { isRegex: true, ignoreAccents: true }
+  check(
+    'with accents ignored, $1 and named groups keep the accents of the text',
+    planReplace(
+      'doc.html',
+      '<p>Réf: Zoé Müller, e\u0301te\u0301 2026</p>',
+      createTextMatcher('(zoe) (?<last>muller)', accents),
+      '$<last> $1',
+      { expand: true }
+    ).output,
+    '<p>Réf: Müller Zoé, e\u0301te\u0301 2026</p>'
+  )
+  check(
+    'a group after decomposed letters is cut at the right place',
+    planReplace(
+      'doc.html',
+      '<p>e\u0301te\u0301 2026</p>',
+      createTextMatcher('(ete) (\\d+)', accents),
+      '$2 $1',
+      { expand: true }
+    ).output,
+    '<p>2026 e\u0301te\u0301</p>'
+  )
   check(
     'without expansion the replacement is literal',
-    planReplace('doc.html', '<p>2026-11</p>', createSearchRegExp('(\\d+)', { isRegex: true }), '$1')
+    planReplace('doc.html', '<p>2026-11</p>', createTextMatcher('(\\d+)', { isRegex: true }), '$1')
       .output,
     '<p>$1-$1</p>'
   )
   check(
     'unticked matches are left as they are',
-    planReplace('doc.html', '<p>a a a</p>', createSearchRegExp('a', {}), 'b', {
+    planReplace('doc.html', '<p>a a a</p>', createTextMatcher('a', {}), 'b', {
       skip: new Set([1])
     }).output,
     '<p>b a b</p>'
@@ -304,6 +325,27 @@ try {
     'search shows the visible text',
     found.files[0]?.items.map((item) => item.match),
     ['Acme Corp', 'Acme Corp']
+  )
+
+  const chips = await searchInFiles({ ...base, query: '{{acme}}', mode: 'variable' })
+  check(
+    'variable mode finds the chip, not the word',
+    [chips.mode, chips.files[0]?.items.map((item) => item.match)],
+    ['variable', ['@acme']]
+  )
+  const accented = { ...base, query: 'Ácmé Corp', replaceText: 'X' }
+  check(
+    'the preview ignores accents only when asked to',
+    [
+      (await previewReplaceInFiles(accented)).replacements,
+      (await previewReplaceInFiles({ ...accented, ignoreAccents: true })).replacements
+    ],
+    [0, 2]
+  )
+  check(
+    'a preview made without accents does not apply with them',
+    previewTokenFor(accented) === previewTokenFor({ ...accented, ignoreAccents: true }),
+    false
   )
 
   const preview = await previewReplaceInFiles({ ...base, replaceText: 'Globex Inc' })

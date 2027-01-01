@@ -59,7 +59,7 @@
 
     <button
       onclick={swapColors}
-      class="absolute top-[-2px] right-[-2px] z-30 text-[#ccc] hover:text-base-content transition-colors bg-transparent border-none p-0 cursor-pointer"
+      class="absolute top-[-2px] right-[-2px] z-30 text-[var(--inert)] hover:text-base-content transition-colors bg-transparent border-none p-0 cursor-pointer"
       title={$_('Switch Foreground and Background Colors (X)')}
     >
       <span>{@html spectrumIcons.spectrumIconReplace}</span>
@@ -67,11 +67,13 @@
 
     <button
       onclick={resetColors}
-      class="absolute bottom-[-2px] left-[-2px] z-30 text-[#ccc] hover:text-base-content transition-colors bg-transparent border-none p-0 cursor-pointer"
+      class="absolute bottom-[-2px] left-[-2px] z-30 text-[var(--inert)] hover:text-base-content transition-colors bg-transparent border-none p-0 cursor-pointer"
       title={$_('Default Foreground and Background Colors (D)')}
     >
       <div class="flex flex-col gap-[1px] border border-[#ccc] p-[1px] bg-base-200">
-        <div class="w-[20px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]"></div>
+        <div
+          class="w-[20px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)]"
+        ></div>
         <div class="w-[20px] h-2 bg-black"></div>
       </div>
     </button>

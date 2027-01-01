@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
@@ -7,8 +5,8 @@
   import { NodeViewWrapper } from 'svelte-tiptap'
   import GalleryBuilderWidget from './GalleryBuilderWidget.svelte'
   import ScrollGuardOverlay from '../../../../components/common/interaction/ScrollGuardOverlay.svelte'
-import { nodeApi } from '../../../../utils/shims/node'
-import { toAssetUrl } from '../../../../utils/assetUrl'
+  import { nodeApi } from '../../../../utils/shims/node'
+  import { toAssetUrl } from '../../../../utils/assetUrl'
 
   interface Props {
     node: any
@@ -57,10 +55,10 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
   const _shouldWrap = $derived(useNodeViewWrapper && !isMirror)
 
   // --- Node.js Environment (from your window context) ---
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   // Source path from Tiptap node attributes
   //   let __src = $derived(node.attrs[CustomGalleryExtensionProps.tagAttributeSrc] || '')
@@ -128,40 +126,42 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
     try {
       const getFiles = async (dir: string): Promise<any[]> => {
         const entries = await nodeApi.fsPromises.readdir(dir)
-        const results = await Promise.all(entries.map(async (entryName) => {
-          const fullPath = nodeApi.path.join(dir, entryName)
-          let stat: any
-          try {
-            stat = await nodeApi.fsPromises.stat(fullPath)
-          } catch {
-            return []
-          }
+        const results = await Promise.all(
+          entries.map(async (entryName) => {
+            const fullPath = nodeApi.path.join(dir, entryName)
+            let stat: any
+            try {
+              stat = await nodeApi.fsPromises.stat(fullPath)
+            } catch {
+              return []
+            }
 
-          if (stat.isDirectory()) {
-            return recursive ? await getFiles(fullPath) : []
-          }
+            if (stat.isDirectory()) {
+              return recursive ? await getFiles(fullPath) : []
+            }
 
-          if (entryName.startsWith('.')) return []
+            if (entryName.startsWith('.')) return []
 
-          const ext = nodeApi.path.extname(entryName).toLowerCase()
-          const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext)
-          const isVideo = ['.mp4', '.webm', '.ogg'].includes(ext)
+            const ext = nodeApi.path.extname(entryName).toLowerCase()
+            const isImage = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext)
+            const isVideo = ['.mp4', '.webm', '.ogg'].includes(ext)
 
-          if (!isImage && !isVideo) return []
+            if (!isImage && !isVideo) return []
 
-          return {
-            name: entryName,
-            src: toAssetUrl(fullPath),
-            thumb: toAssetUrl(fullPath),
-            type: isImage ? 'image' : 'video',
-            videoParams: isVideo
-              ? JSON.stringify({
-                  source: [{ src: toAssetUrl(fullPath), type: `video/${ext.replace('.', '')}` }],
-                  attributes: { preload: false, controls: true }
-                })
-              : null
-          }
-        }))
+            return {
+              name: entryName,
+              src: toAssetUrl(fullPath),
+              thumb: toAssetUrl(fullPath),
+              type: isImage ? 'image' : 'video',
+              videoParams: isVideo
+                ? JSON.stringify({
+                    source: [{ src: toAssetUrl(fullPath), type: `video/${ext.replace('.', '')}` }],
+                    attributes: { preload: false, controls: true }
+                  })
+                : null
+            }
+          })
+        )
         return results.flat()
       }
 
@@ -214,7 +214,9 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
     __updateAttributes={(newAttrs) => {}}
   >
     <ScrollGuardOverlay message="Click to scroll/browse">
-      <div class="gallery-extension-container bg-[#1e1e1e] p-4 rounded-lg border border-white/10">
+      <div
+        class="gallery-extension-container bg-base-100 p-4 rounded-lg border border-[var(--line)]"
+      >
         <div
           class="flex items-center gap-2 mb-4 text-base-content/50 text-[10px] uppercase tracking-widest font-bold"
         >
@@ -225,7 +227,7 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
         <div bind:this={galleryContainer} class="gallery-grid">
           {#if galleryItems.length === 0}
             <div
-              class="col-span-full py-10 text-center text-base-content/20 border-2 border-dashed border-white/5 rounded"
+              class="col-span-full py-10 text-center text-[var(--muted)] border-2 border-dashed border-[var(--line)] rounded"
             >
               {$_('No images or videos found in folder')}
             </div>
@@ -233,7 +235,7 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
             {#each galleryItems as item}
               <a
                 href={item.src}
-                class="gallery-item group relative overflow-hidden rounded bg-black/40 border border-white/5 aspect-square flex items-center justify-center"
+                class="gallery-item group relative overflow-hidden rounded bg-black/40 border border-[var(--line)] aspect-square flex items-center justify-center"
                 data-video={item.videoParams}
               >
                 {#if item.type === 'image'}
@@ -260,8 +262,8 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
     </ScrollGuardOverlay>
   </Resizer>
 {:else}
-  <NodeViewWrapper class="gallery-node p-4 rounded-md"
-    ><Resizer
+  <NodeViewWrapper class="gallery-node p-4 rounded-md">
+    <Resizer
       __width={_maxPageWidth}
       __height={_maxPageHeight * 0.8}
       __direction="both"
@@ -269,7 +271,7 @@ import { toAssetUrl } from '../../../../utils/assetUrl'
       __updateAttributes={(newAttrs) => {}}
     >
       <ScrollGuardOverlay message="Click to scroll/browse">
-        <GalleryBuilderWidget __src={_src}/>
+        <GalleryBuilderWidget __src={_src} />
       </ScrollGuardOverlay>
     </Resizer>
   </NodeViewWrapper>

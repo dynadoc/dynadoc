@@ -10,7 +10,11 @@
     shareCacheReadFile,
     shareCacheStat
   } from '../../../../utils/shareCache'
-  import { coerceSurveyDoc, defaultSurveyDocV1, type SurveyDocV1 } from '../../CustomSurveyExtension/utils/surveySchema'
+  import {
+    coerceSurveyDoc,
+    defaultSurveyDocV1,
+    type SurveyDocV1
+  } from '../../CustomSurveyExtension/utils/surveySchema'
   import { nodeLandingRegistry } from '../../../../utils/nodeLandingRegistry'
   import { extractSettingsFromUpdate } from '../../CustomSpreadsheetExtension/collab/collab'
 
@@ -56,7 +60,7 @@
   let ownerId = $state('')
   let nodeType = $state('')
   let nodeAttrs = $state<Record<string, any>>({})
-  
+
   // Specific to surveys
   let survey = $state<SurveyDocV1>(defaultSurveyDocV1())
 
@@ -116,7 +120,7 @@
 
       const raw = element.getAttribute('src') || ''
       if (!raw) return { src: '', type: nodeType, attrs }
-      
+
       const cleaned = raw.replace(/\\/g, '/')
       let resolvedSrc = ''
 
@@ -164,7 +168,7 @@
     loading = true
     error = ''
     needsAuth = false
-    
+
     const params = getUrlParams()
     sharedNodeId = String(params.get('sharedNode') || '').trim()
     const currentLink = window.location.href
@@ -176,26 +180,26 @@
     }
 
     try {
-      console.log('[published-node-landing] Public share opening:', {currentLink})
+      console.log('[published-node-landing] Public share opening:', { currentLink })
       const publicShare = await EditorCommonUtils.openPublicShareInBrowser(currentLink)
-      console.log('[published-node-landing] Public share opened:', {publicShare})
-      
+      console.log('[published-node-landing] Public share opened:', { publicShare })
+
       shareInfo = publicShare
       shareId = publicShare.shareId || ''
       docUuid = publicShare.docUuid || ''
       ownerId = publicShare.ownerId || ''
-      
+
       mountedRoot = publicShare.filePath.split('/').slice(0, 2).join('/') // share-cache/ID
       mountedMainFile = publicShare.filePath
 
       const mainHtml = String(shareCacheReadFile(mountedMainFile, 'utf8') || '')
       const nodeInfo = resolveNodeInfoFromHtml(mainHtml, mountedRoot, sharedNodeId)
       let srcCandidate = nodeInfo?.src || ''
-      
+
       if (!srcCandidate && nodeType) {
         srcCandidate = walkFirstAssetJson(mountedRoot, nodeType)
       }
-      
+
       // Fallback for surveys specifically if nodeType is not yet resolved
       if (!srcCandidate && !nodeType) {
         srcCandidate = walkFirstAssetJson(mountedRoot, 'survey')
@@ -203,31 +207,36 @@
       }
 
       if (srcCandidate && (nodeType === 'survey' || nodeType === 'sheet' || nodeType === 'slide')) {
-         const rawData = shareCacheReadFile(srcCandidate)
-         if (rawData) {
-           try {
-             if (nodeType === 'survey') {
-               const parsedData = JSON.parse(String(rawData))
-               survey = coerceSurveyDoc(parsedData)
-               if (!survey?.settings) (survey as any).settings = {}
-             } else if (nodeType === 'sheet') {
-               const update = rawData instanceof Uint8Array ? rawData : new Uint8Array(Buffer.from(String(rawData), 'binary'))
-               sheetSettings = extractSettingsFromUpdate(update)
-               
-               // Innovative: Check deadline
-               if (sheetSettings?.publish?.deadline) {
-                 const deadline = new Date(sheetSettings.publish.deadline)
-                 if (!isNaN(deadline.getTime()) && deadline < new Date()) {
-                   error = $_('This link has expired (Deadline: {deadline})', { values: { deadline: deadline.toLocaleString() } })
-                   loading = false
-                   return
-                 }
-               }
-             }
-           } catch {
-             // ignore parse errors
-           }
-         }
+        const rawData = shareCacheReadFile(srcCandidate)
+        if (rawData) {
+          try {
+            if (nodeType === 'survey') {
+              const parsedData = JSON.parse(String(rawData))
+              survey = coerceSurveyDoc(parsedData)
+              if (!survey?.settings) (survey as any).settings = {}
+            } else if (nodeType === 'sheet') {
+              const update =
+                rawData instanceof Uint8Array
+                  ? rawData
+                  : new Uint8Array(Buffer.from(String(rawData), 'binary'))
+              sheetSettings = extractSettingsFromUpdate(update)
+
+              // Innovative: Check deadline
+              if (sheetSettings?.publish?.deadline) {
+                const deadline = new Date(sheetSettings.publish.deadline)
+                if (!isNaN(deadline.getTime()) && deadline < new Date()) {
+                  error = $_('This link has expired (Deadline: {deadline})', {
+                    values: { deadline: deadline.toLocaleString() }
+                  })
+                  loading = false
+                  return
+                }
+              }
+            }
+          } catch {
+            // ignore parse errors
+          }
+        }
       }
     } catch (e: any) {
       const msg = e?.message || String(e)
@@ -264,7 +273,7 @@
 </script>
 
 <div class="min-h-screen w-full bg-base-200 text-base-content flex flex-col">
-  <header class="px-5 py-4 border-b border-base-300 bg-base-100/80 backdrop-blur">
+  <header class="px-5 py-4 border-b border-base-300 bg-base-100/95">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="text-[12px] uppercase tracking-[0.16em] text-base-content/50">
@@ -298,19 +307,16 @@
           <div class="text-[14px] font-700">{$_('Unable to open content')}</div>
           <div class="mt-2 text-[12px] text-base-content/70 whitespace-pre-wrap">{error}</div>
           {#if needsAuth}
-            <button
-              class="mt-4 btn btn-primary btn-sm"
-              onclick={handleSignIn}
-            >
+            <button class="mt-4 btn btn-primary btn-sm" onclick={handleSignIn}>
               {$_('Sign in to continue')}
             </button>
           {/if}
         </div>
       {:else if Renderer}
         {#if nodeType === 'survey'}
-          <svelte:component 
+          <svelte:component
             this={Renderer}
-            survey={survey}
+            {survey}
             typeItems={typeItems as any}
             __disabled={false}
             __submissionKey={`${shareId}:${sharedNodeId}`}
@@ -319,7 +325,7 @@
             __ownerId={ownerId}
           />
         {:else if nodeType === 'sheet'}
-          <svelte:component 
+          <svelte:component
             this={Renderer}
             node={{ attrs: nodeAttrs }}
             isMirror={true}
@@ -330,7 +336,7 @@
             __name={shareInfo?.name}
           />
         {:else}
-          <svelte:component 
+          <svelte:component
             this={Renderer}
             node={{ attrs: nodeAttrs }}
             isMirror={true}
@@ -341,7 +347,10 @@
         <div class="p-6 bg-base-100 border border-base-300 rounded-xl">
           <div class="text-[14px] font-700">{$_('Shared Content')}</div>
           <div class="mt-2 text-[12px] text-base-content/70">
-            {$_('This content type ({nodeType}) is not yet supported for direct landing. Please open it in the full app.', { values: { nodeType } })}
+            {$_(
+              'This content type ({nodeType}) is not yet supported for direct landing. Please open it in the full app.',
+              { values: { nodeType } }
+            )}
           </div>
           {#if shareInfo?.link}
             <a href={shareInfo.link} class="mt-4 btn btn-primary btn-sm">

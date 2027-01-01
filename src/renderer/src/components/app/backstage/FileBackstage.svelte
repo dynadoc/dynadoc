@@ -16,1401 +16,786 @@
  You should have received a copy of the GNU General Public License
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
-<!-- WPS-style "File" backstage overlay with the richer File menu experience. -->
+<!-- The File menu: what can be done on the left, the page of the chosen one on the right.
+     A phone shows one, then the other. -->
 <script lang="ts">
-  import icon from '@resources/img/icon.png'
+  import { tick } from 'svelte'
   import { _ } from 'svelte-i18n'
-  import { get } from 'svelte/store'
-  import { onDestroy, onMount } from 'svelte'
-  import { _$_fileBackstageOpen, closeFileBackstage } from '../../../stores/fileBackstage.store'
-  import { openAlertModal } from '../../../stores/alertModal.store'
-  import { openSealOptionsModal } from '../../../stores/sealOptionsModal.store'
-  import { openConfirmModal } from '../../../stores/confirmModal.store'
-  import { openSettingsModal } from '../../../stores/settingsModal.store'
-  import { _$_documentEditorsList } from '../../../stores/editor.store'
-  import {
-    getSlideDeckApi,
-    isSlideDeckInfo
-  } from '../../../extensions/tiptap/CustomSlideExtension/stores/slide.store'
-  import { activeSheet } from '../../../stores/sheetBridge.store'
-  import { _$_sessionRecovery } from '../../../stores/sessionRecovery.store'
-  import { _$_pinnedRecentDocuments } from '../../../stores/common.store'
-  import {
-    saveActiveDocument,
-    listSnapshots,
-    restoreSnapshot,
-    getDocumentLockInfo,
-    getSaveSessionId
-  } from '../../../services/save/savePipeline.service'
-  import {
-    promptAndExport,
-    exportSelectionToFile,
-    exportTablesToFile
-  } from '../../../services/export/editorExport.service'
-  import {
-    exportActiveEditorToDocx,
-    exportActiveEditorToOdt,
-    exportActiveEditorToOdp
-  } from '../../../services/export/docxExport.service'
-  import { promptAndExportActiveSheet } from '../../../services/export/spreadsheetExchange.service'
-  import {
-    isSecureLeaseAvailable,
-    notifySecureLeaseRequired
-  } from '../../../stores/secureLease.store'
-  import EditorCommonUtils from '../../../utils/common.utils'
-  import Utils from '../../../utils/Utils'
+  import icon from '@resources/img/icon.png'
   import Platform from '../../../libs/platform'
+  import type { DocumentContentType } from '../../../models/Document'
+  import { isSlideDeckInfo } from '../../../extensions/tiptap/CustomSlideExtension/stores/slide.store'
+  import { isMacPlatform } from '../../../services/save/saveShortcut'
+  import * as actions from '../../../services/file/fileActions'
+  import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../stores/editor.store'
   import {
-    DocumentModel,
-    type DocumentContentType,
-    type DocumentEditorModel
-  } from '../../../models/Document'
-  import { nodeApi } from '../../../utils/shims/node'
-  import FileMenuSubmenu from './FileMenuSubmenu.svelte'
+    _$_fileBackstageOpen,
+    _$_fileBackstagePage,
+    closeFileBackstage,
+    type FilePage
+  } from '../../../stores/fileBackstage.store'
+  import { isSecureLeaseAvailable } from '../../../stores/secureLease.store'
+  import { openSettingsModal } from '../../../stores/settingsModal.store'
+  import { activeSheet } from '../../../stores/sheetBridge.store'
+  import { viewport } from '../../../stores/viewport.store'
+  import { goToNewDocumentScreen } from '../../../utils/common.utils'
+  import FileCard from './FileCard.svelte'
+  import FolderPage from './pages/FolderPage.svelte'
+  import HelpPage from './pages/HelpPage.svelte'
+  import InfoPage from './pages/InfoPage.svelte'
+  import RecentPage from './pages/RecentPage.svelte'
+  import VersionsPage from './pages/VersionsPage.svelte'
 
-  const open = $derived($_$_fileBackstageOpen)
-  const t = get(_)
-
-  type FileBackstageEntry = {
-    name: string
-    isDirectory: () => boolean
-  }
-
-  type MenuItem = {
+  type Entry = {
     id: string
-    label?: string
-    icon?: string
-    shortcut?: string
-    hasSubmenu?: boolean
-    active?: boolean
-    type?: 'item' | 'separator'
-    disabled?: boolean
-    action?: () => void | Promise<void>
-    submenu?: MenuItem[]
-    badge?: string
-    tooltip?: string
+    label: string
+    icon: string
+    keys?: string
+    page?: FilePage
+    action?: () => unknown
+    needsDocument?: boolean
   }
 
-  type RecentFile = {
-    id: string
-    name: string
-    path: string
-    date: string
-    type:
-      | 'word'
-      | 'excel'
-      | typeof Utils.FILE_TYPES.pdf
-      | 'slide'
-      | `${typeof Utils.DYNADOC_EXTENSIONS_FORMAT.name}`
-      | 'unknown'
-    documentPath: string
-    parentPath?: string | null
-    updatedAt?: Date | null
-    isPinned?: boolean
-    isActive?: boolean
-  }
+  const isDesktop = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
+  const isMac = isMacPlatform(navigator)
+  const key = (letter: string, withShift = false): string =>
+    isMac ? `${withShift ? '⇧' : ''}⌘${letter}` : `Ctrl+${withShift ? 'Shift+' : ''}${letter}`
 
-  const ddocExtensions = Object.values(Utils.DYNADOC_EXTENSIONS).map((ext) => ext.replace('.', ''))
-  const ddocExtensionsWithDot = Object.values(Utils.DYNADOC_EXTENSIONS)
-  const openFolderExtensions = new Set([
-    ...ddocExtensionsWithDot,
-    Utils.OFFICE_EXTENSIONS.word,
-    Utils.OFFICE_EXTENSIONS.powerpoint,
-    '.odt',
-    '.odp',
-    Utils.OFFICE_EXTENSIONS.excel,
-    '.xls',
-    '.csv',
-    Utils.PDF_EXTENSION,
-    '.html',
-    '.htm',
-    '.txt'
-  ])
-
-  let editors = $state<DocumentEditorModel[]>([])
-  const unsubscribeEditors = _$_documentEditorsList.subscribe((list) => {
-    editors = Array.isArray(list) ? list : []
-  })
-
-  let pinnedIds = $state<string[]>([])
-  const unsubscribePins = _$_pinnedRecentDocuments.subscribe((list) => {
-    pinnedIds = Array.isArray(list) ? list : []
-  })
-
-  let activeSheetEntry = $state<{ methods?: unknown } | null>(null)
-  const unsubscribeSheet = activeSheet.subscribe((entry) => {
-    activeSheetEntry = entry
-  })
-
-  onDestroy(() => {
-    unsubscribeEditors?.()
-    unsubscribePins?.()
-    unsubscribeSheet?.()
-    if (snapshotTimer) {
-      window.clearInterval(snapshotTimer)
-      snapshotTimer = null
-    }
-  })
-
-  let searchQuery = $state('')
-  let searchOpen = $state(false)
-  let viewMode = $state<'list' | 'grid'>('list')
-  let nowTick = $state(Date.now())
-  let ephemeralStatus = $state<Record<string, { deadlineAt: string; remainingMs: number }>>({})
-  let showPinnedOnly = $state(false)
-  let submenuId = $state<string | null>(null)
-  let submenuTop = $state(0)
-  let asideEl: HTMLElement | null = null
-  let cacheDir = $state('')
-  let snapshots = $state<{ path: string; createdAt: string; size: number; modTime: string }[]>([])
-  let snapshotTimer: number | null = null
-
-  const activeDoc = $derived.by(() => editors.find((editor) => editor.isActive))
-  const hasActiveDoc = $derived.by(() => Boolean(activeDoc))
-  const hasActiveSheet = $derived.by(() => Boolean(activeSheetEntry?.methods))
-  const hasActiveDeck = $derived.by(() => isSlideDeckInfo(activeDoc?.document?.info))
-  const lastSyncLabel = $derived.by(() => formatDate(activeDoc?.document?.info?.updatedAt))
-  const isUnsaved = $derived.by(() => {
-    const docPath = activeDoc?.document?.path
-    if (!docPath) return true
-    if (!cacheDir) return false
-    return docPath.startsWith(cacheDir)
-  })
-  const lockInfo = $derived.by(() => {
-    return activeDoc ? getDocumentLockInfo(activeDoc) : null
-  })
-  const isLocked = $derived.by(() => {
-    if (!lockInfo?.sessionId) return false
-    return lockInfo.sessionId !== getSaveSessionId()
-  })
-  const recentFiles = $derived.by(() => {
-    return buildRecentFiles(editors, pinnedIds, searchQuery, showPinnedOnly)
-  })
-  const isDesktopPlatform = Platform.getPlatform() === Platform.SUPPORTED_PLATFORMS.desktop
-
-  $effect(() => {
-    void refreshEphemeralStatuses()
-  })
-
-  onMount(() => {
-    const id = window.setInterval(() => {
-      nowTick = Date.now()
-    }, 60_000)
-    window.addEventListener('keydown', handleKey)
-    return () => {
-      window.clearInterval(id)
-      window.removeEventListener('keydown', handleKey)
-    }
-  })
-
-  function formatDate(value?: Date | string | null): string {
-    if (!value) return 'Not synced yet'
-    const date = value instanceof Date ? value : new Date(value)
-    if (Number.isNaN(date.getTime())) return 'Not synced yet'
-    return date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-  }
-
-  function formatBytes(bytes: number): string {
-    if (!Number.isFinite(bytes)) return '0 B'
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
-  }
-
-  function formatRemaining(ms: number): string {
-    if (!Number.isFinite(ms)) return ''
-    if (ms <= 0) return t('Expired')
-    const minute = 60_000
-    const hour = 60 * minute
-    const day = 24 * hour
-    if (ms < minute) return '<1m'
-    if (ms < hour) return `${Math.max(1, Math.round(ms / minute))}m`
-    if (ms < day) {
-      const hours = Math.floor(ms / hour)
-      const mins = Math.floor((ms % hour) / minute)
-      return mins ? `${hours}h ${mins}m` : `${hours}h`
-    }
-    const days = Math.floor(ms / day)
-    const hours = Math.floor((ms % day) / hour)
-    return hours ? `${days}d ${hours}h` : `${days}d`
-  }
-
-  function badgeTone(remainingMs: number): 'danger' | 'warning' | 'safe' {
-    if (remainingMs <= 3_600_000) return 'danger'
-    if (remainingMs <= 86_400_000) return 'warning'
-    return 'safe'
-  }
-
-  function closeFileMenu(): void {
-    try {
-      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    } catch {
-      // ignore
-    }
-  }
-
-  async function runMenuAction(action?: () => void | Promise<void>): Promise<void> {
-    closeFileBackstage()
-    await action?.()
-  }
-
-  async function refreshEphemeralStatuses(): Promise<void> {
-    const entries = recentFiles
-    if (!entries.length) {
-      ephemeralStatus = {}
-      return
-    }
-    const updates: Record<string, { deadlineAt: string; remainingMs: number }> = {}
-    await Promise.all(
-      entries.map(async (entry) => {
-        const status = await DocumentModel.getEphemeralStatusForPath(entry.path)
-        if (status?.deadlineAt) {
-          updates[entry.id] = {
-            deadlineAt: status.deadlineAt,
-            remainingMs: status.remainingMs
-          }
-        }
-      })
-    )
-    ephemeralStatus = updates
-  }
-
-  const TYPE_ICONS = {
-    word: { icon: 'ph-light ph-file-doc', color: 'text-blue-500' },
-    excel: { icon: 'ph-light ph-file-xls', color: 'text-green-500' },
-    pdf: { icon: 'ph-light ph-file-pdf', color: 'text-red-500' },
-    slide: { icon: 'ph-light ph-file-ppt', color: 'text-orange-400' },
-    ddoc: { icon: 'ph-light ph-file-text', color: 'text-primary' },
-    unknown: { icon: 'ph-light ph-file', color: 'text-base-content/40' }
-  }
-
-  const menuItems = $derived.by(() => {
-    const canSave = hasActiveDoc && !isLocked
-    const canSaveSheet = Boolean(hasActiveSheet)
-    const canSaveDeck = canSave && hasActiveDeck
-    const canSaveSecured = canSave
-    const secureBadge = isSecureLeaseAvailable() ? '' : t('Secure license required')
-
-    return [
-      {
-        id: 'new',
-        label: t('New'),
-        shortcut: 'N',
-        icon: 'i-carbon-document-add',
-        action: () => handleNewDocument('text')
-      },
+  const groups: Entry[][] = [
+    [
+      { id: 'recent', label: 'Recent', icon: 'clock-counter-clockwise', page: 'recent' },
+      { id: 'new', label: 'New', icon: 'file-plus', page: 'new' },
       {
         id: 'open',
-        label: t('Open'),
-        shortcut: 'O',
-        icon: 'i-carbon-folder-open',
-        active: true,
-        action: handleOpenDocuments
+        label: 'Open…',
+        icon: 'folder-open',
+        keys: key('O'),
+        action: actions.openFromDisk
       },
-      isDesktopPlatform
-        ? {
-            id: 'open-folder',
-            label: t('Open Folder'),
-            shortcut: 'Shift+O',
-            icon: 'i-carbon-folder',
-            action: handleOpenFolder
-          }
-        : null,
-      isDesktopPlatform
-        ? {
-            id: 'save',
-            label: isUnsaved ? t('Save As…') : t('Save'),
-            shortcut: 'S',
-            icon: 'i-carbon-save',
-            disabled: !canSave,
-            action: handleSaveActive
-          }
-        : null,
-      isDesktopPlatform
-        ? {
-            id: 'save-to',
-            label: t('Save To'),
-            shortcut: 'A',
-            icon: 'i-carbon-save-series',
-            disabled: !canSave,
-            hasSubmenu: true,
-            submenu: [
-              {
-                id: 'save-to-ddoc',
-                label: t('Dynadoc (.xddoc)'),
-                icon: 'i-carbon-document',
-                disabled: !canSave,
-                action: handleSaveAs
-              },
-              {
-                id: 'save-to-secured',
-                label: t('Secured (.sddoc)'),
-                icon: 'i-carbon-shield-check',
-                disabled: !canSaveSecured,
-                badge: secureBadge || undefined,
-                tooltip: secureBadge || undefined,
-                action: handleSaveAsSecured
-              },
-              {
-                id: 'save-to-word',
-                label: t('Word (.docx)'),
-                icon: 'i-carbon-logo-microsoft',
-                disabled: !canSave,
-                action: handleSaveAsWord
-              },
-              {
-                id: 'save-to-excel',
-                label: t('Excel (.xlsx)'),
-                icon: 'i-carbon-spreadsheet',
-                disabled: !canSaveSheet,
-                action: handleExportToExcel
-              },
-              {
-                id: 'save-to-powerpoint',
-                label: t('PowerPoint (.pptx)'),
-                icon: 'i-carbon-presentation-file',
-                disabled: !canSaveDeck,
-                action: handleExportToPowerPoint
-              }
-            ]
-          }
-        : null,
-      isDesktopPlatform ? { id: 'separator-1', type: 'separator' } : null,
+      ...(isDesktop
+        ? [{ id: 'folder', label: 'Folder', icon: 'folder', page: 'folder' } as Entry]
+        : []),
       {
-        id: 'export-to',
-        label: t('Export To'),
-        shortcut: 'F',
-        icon: 'i-carbon-document-export',
-        disabled: !canSave,
-        hasSubmenu: true,
-        submenu: [
-          {
-            id: 'export-pdf',
-            label: t('PDF (.pdf)'),
-            icon: 'i-carbon-pdf',
-            disabled: !canSave,
-            action: handleExportToPDF
-          },
-          {
-            id: 'export-word',
-            label: t('Word (.docx)'),
-            icon: 'i-carbon-document-export',
-            disabled: !canSave,
-            action: handleExportToWord
-          },
-          {
-            id: 'export-odt',
-            label: t('OpenDocument Text (.odt)'),
-            icon: 'i-carbon-document-export',
-            disabled: !canSave,
-            action: handleExportToOdt
-          },
-          {
-            id: 'export-powerpoint',
-            label: t('PowerPoint (.pptx)'),
-            icon: 'i-carbon-presentation-file',
-            disabled: !canSaveDeck,
-            action: handleExportToPowerPoint
-          },
-          {
-            id: 'export-odp',
-            label: t('OpenDocument Presentation (.odp)'),
-            icon: 'i-carbon-presentation-file',
-            disabled: !canSave,
-            action: handleExportToOdp
-          },
-          {
-            id: 'export-excel',
-            label: t('Excel (.xlsx)'),
-            icon: 'i-carbon-spreadsheet',
-            disabled: !canSaveSheet,
-            action: handleExportToExcel
-          },
-          {
-            id: 'export-picture',
-            label: t('Picture'),
-            icon: 'i-carbon-image',
-            disabled: !canSave,
-            action: handleExportToPicture
-          },
-          {
-            id: 'export-selection',
-            label: t('Selection'),
-            icon: 'i-carbon-selection',
-            disabled: !canSave,
-            hasSubmenu: true,
-            submenu: [
-              {
-                id: 'export-selection-txt',
-                label: t('Plain Text'),
-                action: () => handleExportSelection('txt')
-              },
-              {
-                id: 'export-selection-md',
-                label: t('Markdown'),
-                action: () => handleExportSelection('markdown')
-              }
-            ]
-          },
-          {
-            id: 'export-selection-html',
-            label: t('HTML'),
-            action: () => handleExportSelection('html')
-          }
-        ]
-      },
-      {
-        id: 'export-tables',
-        label: t('Tables'),
-        icon: 'i-carbon-table',
-        disabled: !canSave,
-        hasSubmenu: true,
-        submenu: [
-          {
-            id: 'export-tables-selected',
-            label: t('Selected Table'),
-            hasSubmenu: true,
-            submenu: [
-              {
-                id: 'export-tables-selected-csv',
-                label: t('Excel (.csv)'),
-                action: () => handleExportTables('csv', 'selected')
-              },
-              {
-                id: 'export-tables-selected-html',
-                label: t('HTML'),
-                action: () => handleExportTables('html', 'selected')
-              },
-              {
-                id: 'export-tables-selected-md',
-                label: t('Markdown'),
-                action: () => handleExportTables('markdown', 'selected')
-              }
-            ]
-          },
-          {
-            id: 'export-tables-all',
-            label: t('All Tables'),
-            hasSubmenu: true,
-            submenu: [
-              {
-                id: 'export-tables-all-csv',
-                label: t('Excel (.csv)'),
-                action: () => handleExportTables('csv', 'all')
-              },
-              {
-                id: 'export-tables-all-html',
-                label: t('HTML'),
-                action: () => handleExportTables('html', 'all')
-              },
-              {
-                id: 'export-tables-all-md',
-                label: t('Markdown'),
-                action: () => handleExportTables('markdown', 'all')
-              }
-            ]
-          }
-        ]
-      },
-      { id: 'separator-2', type: 'separator' },
+        id: 'link',
+        label: 'Open shared link',
+        icon: 'link',
+        action: actions.openSharedLink
+      }
+    ],
+    [
+      { id: 'info', label: 'Information', icon: 'info', page: 'info' },
+      { id: 'save', label: 'Save', icon: 'floppy-disk', keys: key('S'), action: actions.save },
+      { id: 'save-as', label: 'Save As', icon: 'floppy-disk-back', page: 'save-as' },
+      { id: 'export', label: 'Export', icon: 'export', page: 'export' },
       {
         id: 'print',
-        label: t('Print'),
-        shortcut: 'P',
-        icon: 'i-carbon-printer',
-        disabled: !canSave,
-        action: handlePrint
+        label: 'Print',
+        icon: 'printer',
+        keys: key('P'),
+        action: () => actions.exportDocument('print')
       },
-      { id: 'separator-3', type: 'separator' },
+      { id: 'share', label: 'Share', icon: 'share-network', action: actions.share },
+      { id: 'versions', label: 'Versions', icon: 'git-branch', page: 'versions' },
       {
-        id: 'email',
-        label: t('Send E-mail'),
-        shortcut: 'M',
-        icon: 'i-carbon-email',
-        disabled: !canSave,
-        action: handleSendEmail
-      },
-      {
-        id: 'encrypt',
-        label: t('Document Encryption'),
-        shortcut: 'E',
-        icon: 'i-carbon-locked',
-        disabled: !canSave,
-        action: handleDocumentEncryption
-      },
-      {
-        id: 'backup',
-        label: t('Backup and Restore'),
-        shortcut: 'K',
-        icon: 'i-carbon-cloud-backup',
-        action: handleBackupRestore
-      },
-      {
-        id: 'restore-session',
-        label: t('Restore Previous Session'),
-        shortcut: 'J',
-        icon: 'i-carbon-time',
-        action: () => _$_sessionRecovery.open(true)
-      },
-      { id: 'separator-4', type: 'separator' },
-      {
-        id: 'restore',
-        label: t('Restore Previous Version'),
-        shortcut: 'R',
-        icon: 'i-carbon-restart',
-        disabled: !canSave || snapshots.length === 0,
-        hasSubmenu: true,
-        submenu: snapshots.map((snapshot) => ({
-          id: snapshot.path,
-          label: `${formatDate(snapshot.createdAt)} · ${formatBytes(snapshot.size)} · ${formatDate(snapshot.modTime)}`,
-          icon: 'i-carbon-time',
-          action: () => handleRestoreSnapshot(snapshot.path)
-        }))
-      },
-      { id: 'help', label: t('Help'), shortcut: 'H', icon: 'i-carbon-help', action: handleHelp },
+        id: 'close',
+        label: 'Close document',
+        icon: 'x-circle',
+        keys: isDesktop ? key('W') : '',
+        action: actions.closeDocument
+      }
+    ].map((entry) => ({ ...entry, needsDocument: entry.id !== 'versions' }) as Entry),
+    [
       {
         id: 'options',
-        label: t('Options'),
-        shortcut: 'L',
-        icon: 'i-carbon-settings',
-        action: handleOptions
-      }
-    ].filter((item): item is MenuItem => Boolean(item))
-  })
+        label: 'Options',
+        icon: 'gear',
+        action: () => openSettingsModal('general')
+      },
+      { id: 'help', label: 'Help', icon: 'question', page: 'help' }
+    ]
+  ]
 
-  function resolveFileTypeFromPath(filePath?: string | null): RecentFile['type'] {
-    if (!filePath) return 'unknown'
-    const ext = nodeApi.path.extname(filePath).toLowerCase()
-    if (['.ppt', Utils.OFFICE_EXTENSIONS.powerpoint, '.slide'].includes(ext)) return 'slide'
-    if (['.xls', Utils.OFFICE_EXTENSIONS.excel, '.csv', '.sheet'].includes(ext)) return 'excel'
-    if ([Utils.PDF_EXTENSION].includes(ext)) return Utils.FILE_TYPES.pdf
-    if (ddocExtensionsWithDot.includes(ext)) return Utils.DYNADOC_EXTENSIONS_FORMAT.name
-    return 'word'
+  const NEW_KINDS: { id: DocumentContentType; label: string; icon: string; brand: string }[] = [
+    { id: 'text', label: 'Document', icon: 'file-text', brand: 'document' },
+    { id: 'sheet', label: 'Spreadsheet', icon: 'table', brand: 'spreadsheet' },
+    { id: 'slide', label: 'Presentation', icon: 'presentation-chart', brand: 'presentation' },
+    { id: 'design', label: 'Design', icon: 'paint-brush-broad', brand: 'design' },
+    { id: 'form', label: 'Form', icon: 'textbox', brand: 'form' },
+    { id: 'meeting', label: 'Meeting', icon: 'video-camera', brand: 'meeting' }
+  ]
+  const TITLES: Record<FilePage, string> = {
+    recent: 'Recent documents',
+    new: 'New document',
+    folder: 'Open from a folder',
+    info: 'Information',
+    'save-as': 'Save As',
+    export: 'Export',
+    versions: 'Versions',
+    help: 'Help'
   }
 
-  function buildRecentFiles(
-    list: DocumentEditorModel[],
-    pinned: string[],
-    query: string,
-    pinnedOnly: boolean
-  ): RecentFile[] {
-    const normalizedQuery = query.trim().toLowerCase()
-    const pinnedSet = new Set(pinned)
+  // Made by the dynadoc server, which the phone app does not ask yet.
+  const canOpenDocument = Boolean(window.api?.convertOffice)
 
-    const files = list
-      .filter((editor) => editor?.document?.path)
-      .map((editor) => {
-        const doc = editor.document
-        const fullPath = doc?.path || doc?.getMainFilePath?.() || ''
-        return {
-          id: editor.uuid || doc?.uuid || editor.id,
-          name: `${doc?.name || 'Untitled'}${doc?.extension || ''}`,
-          path: doc?.dirPath || nodeApi.path.dirname(fullPath),
-          date: formatDate(doc?.info?.updatedAt),
-          type: resolveFileTypeFromPath(fullPath),
-          documentPath: fullPath,
-          parentPath: doc?.parentPath,
-          updatedAt: doc?.info?.updatedAt || null,
-          isPinned: pinnedSet.has(editor.uuid || doc?.uuid || editor.id),
-          isActive: Boolean(editor.isActive)
-        } satisfies RecentFile
-      })
+  let page = $state<FilePage>('recent')
+  /** On a phone: the page is shown, and not the list. */
+  let isPageShown = $state(false)
+  let cacheDir = $state('')
+  let box = $state<HTMLElement>()
+  let pageBox = $state<HTMLElement>()
 
-    const filtered = normalizedQuery
-      ? files.filter(
-          (file) =>
-            file.name.toLowerCase().includes(normalizedQuery) ||
-            file.path.toLowerCase().includes(normalizedQuery)
-        )
-      : files
+  const isPhone = $derived($viewport.isMobile)
+  const active = $derived(($_$_documentEditorsList || []).find((editor) => editor.isActive) ?? null)
+  const isDeck = $derived(isSlideDeckInfo(active?.document?.info))
+  const hasSheet = $derived(!!($activeSheet as { methods?: unknown } | null)?.methods)
 
-    const sorted = filtered.sort((a, b) => {
-      const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0
-      const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0
-      return timeB - timeA
+  // What the editor holds when the menu opens: it does not change behind it.
+  const content = $derived.by(() => {
+    const editor = $_$_fileBackstageOpen && active ? _$_wysiwygEditorsList.getActive2() : null
+    if (!editor) return { hasSelection: false, hasTable: false, isInTable: false }
+    let hasTable = false
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === 'table') hasTable = true
+      return !hasTable
     })
-
-    const pinnedItems = sorted.filter((file) => file.isPinned)
-    const regularItems = sorted.filter((file) => !file.isPinned)
-
-    return pinnedOnly ? pinnedItems : [...pinnedItems, ...regularItems]
-  }
-
-  async function handleNewDocument(type: DocumentContentType): Promise<void> {
-    closeFileMenu()
-    await EditorCommonUtils.addNewDocumentEditor(null, null, undefined, type, 'default')
-  }
-
-  async function handleOpenDocuments(): Promise<void> {
-    closeFileMenu()
-    const paths = await window.api.openDialogFiles([
-      { name: 'All Files', extensions: ['*'] },
-      { name: 'Dynadoc', extensions: ddocExtensions },
-      {
-        name: 'Documents',
-        extensions: [
-          'docx',
-          Utils.FILE_TYPES.pdf,
-          'pptx',
-          'xlsx',
-          'xls',
-          'csv',
-          'html',
-          'htm',
-          'txt'
-        ]
-      }
-    ])
-
-    const list = Array.isArray(paths) ? paths : paths ? [paths] : []
-    if (!list.length) return
-    for (const filePath of list) {
-      await EditorCommonUtils.openDocumentFromInput(filePath, { parentPath: null })
-    }
-  }
-
-  function collectSupportedFilesInFolder(root: string, limit = 200): string[] {
-    const results: FileBackstageEntry[] = []
-    const stack = [root]
-    while (stack.length) {
-      const current = stack.pop()
-      if (!current) continue
-      let entries: Array<{ name: string; isDirectory: () => boolean }> = []
-      try {
-        entries = nodeApi.fs.readdirSync(current, { withFileTypes: true })
-      } catch {
-        continue
-      }
-      for (const entry of entries) {
-        const fullPath = nodeApi.path.join(current, entry.name)
-        if (entry.isDirectory()) {
-          stack.push(fullPath)
-          continue
-        }
-        const ext = nodeApi.path.extname(entry.name).toLowerCase()
-        if (openFolderExtensions.has(ext)) {
-          results.push(fullPath)
-          if (results.length >= limit) return results
-        }
-      }
-    }
-    return results
-  }
-
-  async function handleOpenFolder(): Promise<void> {
-    closeFileMenu()
-    const folderPath = await window.api.openDialogDirectory()
-    if (!folderPath) return
-    const files = collectSupportedFilesInFolder(folderPath)
-    if (!files.length) {
-      await openAlertModal({
-        title: t('Open Folder'),
-        message: t('No supported files found in this folder.')
-      })
-      return
-    }
-    const shouldOpen = await openConfirmModal({
-      title: t('Open Folder'),
-      message: t('Open {count} files in new tabs?', { values: { count: files.length } })
-    })
-    if (!shouldOpen) return
-    for (const filePath of files) {
-      await EditorCommonUtils.addNewDocumentEditor(filePath, null)
-    }
-  }
-
-  async function handleOpenRecent(file: RecentFile): Promise<void> {
-    closeFileMenu()
-    if (!file?.documentPath) return
-    await EditorCommonUtils.addNewDocumentEditor(file.documentPath, file.parentPath || null)
-  }
-
-  async function handleSaveActive(): Promise<void> {
-    closeFileMenu()
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active) {
-      await openAlertModal({ title: t('Nothing to save'), message: t('No active document found.') })
-      return
-    }
-    await saveActiveDocument()
-  }
-
-  async function handleSaveAs(): Promise<void> {
-    closeFileMenu()
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active) {
-      await openAlertModal({ title: t('Nothing to save'), message: t('No active document found.') })
-      return
-    }
-    await saveActiveDocument({ saveAs: true })
-  }
-
-  async function handleSaveAsWord(): Promise<void> {
-    closeFileMenu()
-    await exportActiveEditorToDocx({
-      reasonLabel: 'Saved as Word document',
-      promptSelection: true
-    })
-  }
-
-  async function handleSaveAsSecured(): Promise<void> {
-    closeFileMenu()
-    if (!isSecureLeaseAvailable()) {
-      await notifySecureLeaseRequired(
-        'Secure saving is currently unavailable. Please renew your secure writing license.'
-      )
-      return
-    }
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active) {
-      await openAlertModal({ title: t('Nothing to save'), message: t('No active document found.') })
-      return
-    }
-    const sealOptions = await openSealOptionsModal(active.document?.name || '')
-    if (!sealOptions) return
-    await saveActiveDocument({
-      saveAs: true,
-      saveAsSecured: true,
-      require2fa: sealOptions.require2fa
-    })
-  }
-
-  async function handleExportToPDF(): Promise<void> {
-    closeFileMenu()
-    await promptAndExport(Utils.FILE_TYPES.pdf)
-  }
-
-  async function handleExportToWord(): Promise<void> {
-    closeFileMenu()
-    await exportActiveEditorToDocx({
-      reasonLabel: 'Word export ready',
-      promptSelection: true
-    })
-  }
-
-  async function handleExportToOdt(): Promise<void> {
-    closeFileMenu()
-    await exportActiveEditorToOdt({
-      reasonLabel: 'ODT export ready',
-      promptSelection: true
-    })
-  }
-
-  async function handleExportToOdp(): Promise<void> {
-    closeFileMenu()
-    await exportActiveEditorToOdp({
-      reasonLabel: 'ODP export ready',
-      promptSelection: true
-    })
-  }
-
-  async function handleExportToPowerPoint(): Promise<void> {
-    closeFileMenu()
-    const deckApi = getSlideDeckApi()
-    const deck = deckApi?.getActiveDeck()
-    if (!deckApi?.exportPptx || !deck) {
-      await openAlertModal({
-        title: t('Export failed'),
-        message: t('Open the presentation to export it.')
-      })
-      return
-    }
-    await deckApi.exportPptx(deck.editor, deck.editorId)
-  }
-
-  async function handleExportToPicture(): Promise<void> {
-    closeFileMenu()
-    await promptAndExport('picture')
-  }
-
-  async function handleExportToExcel(): Promise<void> {
-    closeFileMenu()
-    await promptAndExportActiveSheet()
-  }
-
-  async function handleExportSelection(format: 'html' | 'markdown' | 'txt'): Promise<void> {
-    closeFileMenu()
-    await exportSelectionToFile({ format })
-  }
-
-  async function handleExportTables(
-    format: 'csv' | 'markdown' | 'html',
-    scope: 'all' | 'selected' = 'all'
-  ): Promise<void> {
-    closeFileMenu()
-    await exportTablesToFile({ format, scope })
-  }
-
-  async function handlePrint(): Promise<void> {
-    closeFileMenu()
-    await promptAndExport('print')
-  }
-
-  async function handleSendEmail(): Promise<void> {
-    closeFileMenu()
-    await openAlertModal({
-      title: t('Send E-mail'),
-      message: t('Attach the exported PDF to email. Built-in email integration is coming soon.')
-    })
-  }
-
-  async function handleDocumentEncryption(): Promise<void> {
-    closeFileMenu()
-    if (!isSecureLeaseAvailable()) {
-      await notifySecureLeaseRequired(
-        'Secure saving is currently unavailable. Please renew your secure writing license.'
-      )
-      return
-    }
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active) {
-      await openAlertModal({
-        title: t('Document Encryption'),
-        message: t('No active document found.')
-      })
-      return
-    }
-    const sealOptions = await openSealOptionsModal(active.document?.name || '')
-    if (!sealOptions) return
-    await saveActiveDocument({
-      saveAs: true,
-      saveAsSecured: true,
-      require2fa: sealOptions.require2fa
-    })
-  }
-
-  async function handleBackupRestore(): Promise<void> {
-    closeFileMenu()
-    await openAlertModal({
-      title: t('Backup & Restore'),
-      message: t('Versioned backups are in progress. We will enable restore flows here.')
-    })
-  }
-
-  async function handleHelp(): Promise<void> {
-    closeFileMenu()
-    await openAlertModal({
-      title: t('Help'),
-      message: t('Documentation is coming soon. Use the in-app help command palette for now.')
-    })
-  }
-
-  async function handleOptions(): Promise<void> {
-    closeFileMenu()
-    await openSettingsModal('general')
-  }
-
-  async function handleDocumentProperties(): Promise<void> {
-    closeFileMenu()
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active?.document) {
-      await openAlertModal({
-        title: t('Document Properties'),
-        message: t('No active document found.')
-      })
-      return
-    }
-    const doc = active.document
-    await openAlertModal({
-      title: doc.name || t('Document Properties'),
-      message: t('Path: {path}\nType: {type}\nUpdated: {updated}', {
-        values: {
-          path: doc.path,
-          type: doc.extension,
-          updated: formatDate(doc.info?.updatedAt)
-        }
-      })
-    })
-  }
-
-  function togglePin(file: RecentFile): void {
-    if (!file?.id) return
-    _$_pinnedRecentDocuments.update((list) => {
-      const next = Array.isArray(list) ? [...list] : []
-      const idx = next.indexOf(file.id)
-      if (idx >= 0) {
-        next.splice(idx, 1)
-      } else {
-        next.unshift(file.id)
-      }
-      return next
-    })
-  }
-
-  async function removeRecent(file: RecentFile): Promise<void> {
-    const confirmed = await openConfirmModal({
-      title: t('Remove from recent'),
-      message: t('Remove "{name}" from recent list? This will close the tab if it is open.', {
-        values: { name: file.name }
-      }),
-      confirmText: t('Remove'),
-      cancelText: t('Cancel'),
-      destructive: true
-    })
-    if (!confirmed) return
-    _$_pinnedRecentDocuments.update((list) =>
-      Array.isArray(list) ? list.filter((id) => id !== file.id) : []
-    )
-    _$_documentEditorsList.closeTab(file.id)
-  }
-
-  async function revealInFolder(file: RecentFile): Promise<void> {
-    closeFileMenu()
-    if (!file?.documentPath) return
-    const directory = file.path || nodeApi.path.dirname(file.documentPath)
-    await window.api.openFile(directory)
-  }
-
-  function openSubmenu(item: MenuItem, event: MouseEvent): void {
-    if (!item.submenu?.length) return
-    submenuId = submenuId === item.id ? null : item.id
-    if (!submenuId) return
-    const target = event.currentTarget as HTMLElement | null
-    const asideRect = asideEl?.getBoundingClientRect()
-    const rect = target?.getBoundingClientRect()
-    if (asideRect && rect) {
-      submenuTop = rect.top - asideRect.top
-    }
-  }
-
-  function closeSubmenu(): void {
-    submenuId = null
-  }
-
-  async function refreshSnapshots(editor?: DocumentEditorModel | null): Promise<void> {
-    if (!editor) {
-      snapshots = []
-      return
-    }
-    snapshots = await listSnapshots(editor)
-  }
-
-  async function handleRestoreSnapshot(snapshotPath: string): Promise<void> {
-    closeFileMenu()
-    const active = _$_documentEditorsList.getActiveSync?.()
-    if (!active) return
-    await restoreSnapshot(active, snapshotPath)
-  }
-
-  $effect(() => {
-    if (!activeDoc) return
-    void refreshSnapshots(activeDoc)
-    if (!snapshotTimer) {
-      snapshotTimer = window.setInterval(() => {
-        if (activeDoc) {
-          void refreshSnapshots(activeDoc)
-        }
-      }, 30_000)
+    return {
+      hasSelection: !editor.state.selection.empty,
+      hasTable,
+      isInTable: editor.isActive('table')
     }
   })
 
   $effect(() => {
-    if (!cacheDir && window.api) {
-      // 1. Define an async function inside the effect
-      async function loadCacheDir() {
-        cacheDir = await window.api.getCacheDir()
-        // cacheDir = isDesktopPlatform
-        //   ? await window.api.getCacheDir()
-        //   : await window.api.getStorageDir();
-      }
-
-      // 2. Call it
-      loadCacheDir()
-    }
-
-    // Optional: return a cleanup function if needed
+    if (!$_$_fileBackstageOpen) return
+    const wanted = $_$_fileBackstagePage
+    const before = document.activeElement as HTMLElement | null
+    page = wanted || 'recent'
+    isPageShown = !!wanted
+    void window.api?.getCacheDir?.().then((folder: string) => (cacheDir = folder || ''))
+    void tick().then(() => {
+      const first = box?.querySelector<HTMLElement>('nav [aria-current="page"]')
+      if (first?.offsetParent) first.focus()
+      else box?.focus()
+    })
     return () => {
-      // perform any teardown here
+      // Back to where the keyboard was, unless an action took it elsewhere.
+      if (document.activeElement === document.body) before?.focus?.({ preventScroll: true })
     }
   })
 
-  function handleKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && $_$_fileBackstageOpen) {
-      closeFileBackstage()
+  function run(action: () => unknown): void {
+    closeFileBackstage()
+    // The menu is gone before a question or a window comes up.
+    void tick()
+      .then(action)
+      .catch((error) => console.warn('File menu action failed', error))
+  }
+
+  function choose(entry: Entry): void {
+    if (entry.action) {
+      run(entry.action)
+      return
+    }
+    page = entry.page as FilePage
+    isPageShown = true
+    if (pageBox) pageBox.scrollTop = 0
+    if (isPhone) void tick().then(() => box?.querySelector<HTMLElement>('.back')?.focus())
+  }
+
+  async function backToList(): Promise<void> {
+    isPageShown = false
+    await tick()
+    box?.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus()
+  }
+
+  const canFocus = (element: HTMLElement): boolean =>
+    !(element as HTMLButtonElement).disabled && element.offsetParent !== null
+  const focusable = (root: HTMLElement | null | undefined): HTMLElement[] =>
+    [...(root?.querySelectorAll<HTMLElement>('button, input, a[href]') || [])].filter(canFocus)
+
+  function onKey(event: KeyboardEvent): void {
+    if (!$_$_fileBackstageOpen || !box) return
+    // A button that was used and is gone leaves the keyboard on the page.
+    const target = box.contains(event.target as Node) ? (event.target as HTMLElement) : box
+    const isTyping = target instanceof HTMLInputElement && target.type === 'search'
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (isPhone && isPageShown) void backToList()
+      else closeFileBackstage()
+      return
+    }
+    if (event.key === 'Tab') {
+      const all = focusable(box)
+      const edge = event.shiftKey ? all[0] : all[all.length - 1]
+      if (target === edge || target === box) {
+        event.preventDefault()
+        ;(event.shiftKey ? all[all.length - 1] : all[0])?.focus()
+      }
+      return
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const isInList = !!target.closest('nav')
+    const isUpDown = event.key === 'ArrowDown' || event.key === 'ArrowUp'
+    if (isUpDown || (isInList && (event.key === 'Home' || event.key === 'End'))) {
+      const all = focusable(isInList ? box?.querySelector('nav') : pageBox).filter(
+        (element) => !element.matches('.tool')
+      )
+      const row = target.matches('.tool')
+        ? target.parentElement?.querySelector<HTMLElement>('.open')
+        : target
+      const at = all.indexOf(row || target)
+      const last = all.length - 1
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? last
+            : event.key === 'ArrowDown'
+              ? Math.min(last, at + 1)
+              : Math.max(0, at - 1)
+      event.preventDefault()
+      all[next]?.focus()
+      return
+    }
+    if (isTyping) return
+    if (isInList && event.key === 'ArrowRight' && !isPhone) {
+      event.preventDefault()
+      focusable(pageBox)[0]?.focus()
+    } else if (
+      !isInList &&
+      event.key === 'ArrowRight' &&
+      target.nextElementSibling?.matches('.tool')
+    ) {
+      event.preventDefault()
+      ;(target.nextElementSibling as HTMLElement).focus()
+    } else if (!isInList && event.key === 'ArrowLeft' && !isPhone) {
+      event.preventDefault()
+      const previous = target.matches('.tool') ? target.previousElementSibling : null
+      ;(
+        (previous as HTMLElement) || box?.querySelector<HTMLElement>('nav [aria-current="page"]')
+      )?.focus()
     }
   }
+
+  const noDocument = $derived(active ? '' : $_('Open a document first.'))
+  const noSheet = $derived(noDocument || (hasSheet ? '' : $_('Click in a spreadsheet first.')))
+  const noDeck = $derived(noDocument || (isDeck ? '' : $_('Only for presentations.')))
+  const isText = $derived(
+    !['sheet', 'slide', 'design'].includes(active?.document?.info?.contentType || '')
+  )
+  const noText = $derived(noDocument || (isText ? '' : $_('Only for text documents.')))
+  const noSelection = $derived(
+    noDocument || (content.hasSelection ? '' : $_('Select something in the document first.'))
+  )
+  const noTable = $derived(
+    noDocument || (content.hasTable ? '' : $_('There is no table in this document.'))
+  )
+  const noSelectedTable = $derived(
+    noTable || (content.isInTable ? '' : $_('Click in a table first.'))
+  )
+  type TableFormat = 'csv' | 'html' | 'markdown'
+  const TABLE_FORMATS = [
+    ['csv', 'CSV'],
+    ['html', 'HTML'],
+    ['markdown', 'Markdown']
+  ]
+  const parts = $derived([
+    {
+      title: 'Only the selection',
+      reason: noSelection,
+      formats: [
+        ['txt', 'Plain Text'],
+        ['markdown', 'Markdown'],
+        ['html', 'HTML']
+      ],
+      go: (format: string) => actions.exportSelection(format as 'txt' | 'markdown' | 'html')
+    },
+    {
+      title: 'Every table',
+      reason: noTable,
+      formats: TABLE_FORMATS,
+      go: (format: string) => actions.exportTables(format as TableFormat, 'all')
+    },
+    {
+      title: 'The table with the cursor',
+      reason: noSelectedTable,
+      formats: TABLE_FORMATS,
+      go: (format: string) => actions.exportTables(format as TableFormat, 'selected')
+    }
+  ])
+  const office = (format: actions.ExportFormat) => () => run(() => actions.exportDocument(format))
 </script>
 
-{#if open}
-  <div
-    class="fixed inset-0 z-[999] bg-black/20 flex"
-    onclick={closeFileBackstage}
-    role="presentation"
-  >
+{#snippet card(
+  icon: string,
+  title: string,
+  text: string,
+  reason: string,
+  onclick: () => void,
+  brand = ''
+)}
+  <FileCard
+    {icon}
+    title={$_(title)}
+    text={text && $_(text)}
+    {reason}
+    {onclick}
+    tile={brand ? `var(--brand-tile-${brand})` : undefined}
+    tint={brand ? `var(--brand-tint-${brand})` : undefined}
+  />
+{/snippet}
+
+<svelte:window onkeydowncapture={onKey} />
+
+{#if $_$_fileBackstageOpen}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div class="veil" role="presentation" onclick={closeFileBackstage}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
-      class="ml-3 mt-[86px] w-[min(94vw,900px)] h-[calc(100%-120px)] max-h-[760px] bg-base-100 rounded-xl border border-base-200 shadow-2xl overflow-hidden flex"
-      onclick={(e) => e.stopPropagation()}
+      class="file-backstage"
+      class:page-shown={isPageShown}
       role="dialog"
       aria-modal="true"
+      aria-label={$_('File')}
+      tabindex="-1"
+      bind:this={box}
+      onclick={(event) => event.stopPropagation()}
     >
-      <aside
-        class="w-64 bg-base-200 border-r border-base-200 flex flex-col py-4 relative"
-        bind:this={asideEl}
-        onmouseleave={closeSubmenu}
-      >
-        <div class="px-6 mb-6">
-          <div class="flex items-center gap-2">
-            <img src={icon} alt="" class="w-10 h-10" />
-            <span class="font-black text-sm uppercase tracking-widest">{t('ddoc-office')}</span>
-          </div>
-        </div>
-
-        <nav class="flex-grow overflow-y-auto px-2 space-y-0.5">
-          {#each menuItems as item (item.id)}
-            {#if item.type === 'separator'}
-              <div class="h-px bg-base-100 my-3 mx-4"></div>
-            {:else}
-              <button
-                disabled={item.disabled}
-                onclick={(event) =>
-                  item.submenu?.length ? openSubmenu(item, event) : runMenuAction(item.action)}
-                class="w-full flex items-center px-4 py-2.5 rounded-md text-[13px] font-medium transition-all group
-                  {item.active
-                  ? 'bg-primary text-primary-content shadow-md'
-                  : item.disabled
-                    ? 'opacity-40 cursor-not-allowed'
-                    : 'hover:bg-base-300 text-base-content/70 hover:text-base-content'}"
-              >
-                <i
-                  class="{item.icon?.replace('i-carbon-', 'ph-light ph-')} text-lg mr-4 {item.active
-                    ? 'text-base-content'
-                    : item.disabled
-                      ? 'opacity-30'
-                      : 'opacity-50 group-hover:opacity-100'}"
-                ></i>
-
-                <span class="flex-grow text-left">{item.label}</span>
-
-                {#if item.shortcut}
-                  <span
-                    class="text-[10px] opacity-40 font-mono ml-2 group-hover:opacity-60 transition-opacity"
-                  >
-                    CMD+{item.shortcut}
-                  </span>
-                {/if}
-
-                {#if item.hasSubmenu}
-                  <i class="ph-light ph-caret-right text-[10px] ml-2"></i>
-                {/if}
-              </button>
-            {/if}
-          {/each}
-        </nav>
-
-        {#if submenuId}
-          {#each menuItems as item (item.id)}
-            {#if item.id === submenuId && item.submenu?.length}
-              <div class="absolute left-[250px] z-3" style={`top: ${submenuTop}px`}>
-                <FileMenuSubmenu items={item.submenu} __onAction={runMenuAction} />
-              </div>
-            {/if}
-          {/each}
-        {/if}
-
-        <div class="px-4 mt-4 pt-4 border-t border-base-200">
-          <button
-            class="w-full flex items-center px-4 py-2 text-[12px] opacity-50 hover:opacity-100 transition-opacity"
-            onclick={handleDocumentProperties}
-          >
-            <i class="ph-light ph-info mr-3"></i>
-            {t('Document Properties')}
-          </button>
-        </div>
-      </aside>
-
-      <main class="flex-1 flex flex-col min-w-0 bg-base-100">
-        <header class="flex items-center justify-between px-8 py-6 border-b border-base-200">
-          <div>
-            <h2 class="text-xl font-black tracking-tight">{t('Recent Documents')}</h2>
-            <p class="text-[11px] opacity-50 uppercase tracking-wider font-bold mt-1">
-              {t('Last synced:')}
-              {lastSyncLabel}
-            </p>
-            <p class="text-[11px] opacity-60 mt-2">
-              {activeDoc?.document?.path || t('Unsaved document')}
-              {#if isUnsaved}
-                <span class="ml-2 text-warning font-semibold uppercase tracking-wide"
-                  >{t('Unsaved')}</span
-                >
-              {/if}
-              {#if isLocked}
-                <span class="ml-2 text-error font-semibold uppercase tracking-wide"
-                  >{t('Locked')}</span
-                >
-              {/if}
-            </p>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <div class="join border border-base-200 bg-base-200 p-0.5 rounded-md">
-              <button
-                class="join-item btn btn-xs btn-ghost"
-                class:active={viewMode === 'list'}
-                onclick={() => (viewMode = 'list')}
-              >
-                <i class="ph-light ph-list"></i>
-              </button>
-              <button
-                class="join-item btn btn-xs btn-ghost"
-                class:active={viewMode === 'grid'}
-                onclick={() => (viewMode = 'grid')}
-              >
-                <i class="ph-light ph-squares-four"></i>
-              </button>
-            </div>
+      <aside>
+        <div class="brand">
+          <img src={icon} alt="" />
+          <span>dynadoc</span>
+          {#if isPhone}
             <button
-              class="btn btn-sm btn-circle btn-ghost"
-              onclick={() => (searchOpen = !searchOpen)}
+              type="button"
+              class="round"
+              aria-label={$_('Close')}
+              onclick={closeFileBackstage}
             >
-              <i class="ph-light ph-magnifying-glass text-lg"></i>
+              <i class="ph-light ph-x"></i>
             </button>
-            <button
-              class="btn btn-sm btn-ghost text-[11px] uppercase tracking-widest font-bold"
-              class:opacity-50={!showPinnedOnly}
-              onclick={() => (showPinnedOnly = !showPinnedOnly)}
-            >
-              {t('Pinned')}
-            </button>
-          </div>
-        </header>
-
-        <div class="px-8 py-4 border-b border-base-200 flex flex-wrap gap-2 items-center">
-          <span class="text-[11px] uppercase tracking-widest font-bold opacity-50"
-            >{t('Quick Create')}</span
-          >
-          <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('text')}>
-            <i class="ph-light ph-file-text mr-1"></i>
-            {t('Text')}
-          </button>
-          <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('slide')}>
-            <i class="ph-light ph-file-ppt mr-1"></i>
-            {t('Slide')}
-          </button>
-          <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('sheet')}>
-            <i class="ph-light ph-file-xls mr-1"></i>
-            {t('Sheet')}
-          </button>
-          <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('design')}>
-            <i class="ph-light ph-paint-brush mr-1"></i>
-            {t('Design')}
-          </button>
-          <button class="btn btn-xs btn-ghost" onclick={() => handleNewDocument('meeting')}>
-            <i class="ph-light ph-video-camera mr-1"></i>
-            {t('Meeting')}
-          </button>
-
-          {#if searchOpen}
-            <div class="ml-auto flex items-center bg-base-200 rounded-md px-3">
-              <i class="ph-light ph-magnifying-glass opacity-40 text-base"></i>
-              <input
-                type="text"
-                placeholder={t('Search recent documents...')}
-                class="bg-transparent border-none py-1.5 pl-2 pr-1 text-xs w-60 focus:outline-none outline-none"
-                bind:value={searchQuery}
-              />
-            </div>
           {/if}
         </div>
-
-        <div class="flex-1 overflow-y-auto px-4 py-2 scrollbar-thin">
-          {#if recentFiles.length === 0}
-            <div
-              class="h-full flex flex-col items-center justify-center text-center gap-2 opacity-70"
-            >
-              <i class="ph-light ph-folder-dashed text-4xl"></i>
-              <div class="text-sm font-semibold">{t('No recent documents')}</div>
-              <div class="text-[11px] opacity-60">
-                {t('Create a new file or open an existing one to get started.')}
-              </div>
-            </div>
-          {:else if viewMode === 'grid'}
-            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {#each recentFiles as file (file.id || file.documentPath)}
-                {@const status = ephemeralStatus[file.id]}
-                <div
-                  class="p-4 rounded-md border border-base-200 bg-base-100 hover:border-primary/40 hover:shadow-lg transition-all cursor-pointer"
-                  onclick={() => handleOpenRecent(file)}
+        <nav aria-label={$_('File')}>
+          {#each groups as group, index (index)}
+            <div class="group" class:last={index === groups.length - 1}>
+              {#if index === 1 && active}
+                <p class="current" title={active.document?.name}>
+                  {active.document?.name || $_('Untitled')}
+                </p>
+              {/if}
+              {#each group as entry (entry.id)}
+                <button
+                  type="button"
+                  disabled={entry.needsDocument && !active}
+                  aria-current={entry.page === page ? 'page' : undefined}
+                  onclick={() => choose(entry)}
                 >
-                  <div class="flex items-center justify-between">
-                    <i
-                      class="{TYPE_ICONS[file.type]?.icon || 'ph-light ph-file'} {TYPE_ICONS[
-                        file.type
-                      ]?.color || 'text-base-content/40'} text-2xl"
-                    ></i>
-                    {#if file.isActive}
-                      <span class="text-[9px] uppercase tracking-widest text-primary font-bold"
-                        >{t('Active')}</span
-                      >
-                    {/if}
-                  </div>
-                  <div class="mt-3 text-[12px] font-semibold truncate flex items-center gap-2">
-                    {file.name}
-
-                    {#if status}
-                      {@const remainingMs = status.remainingMs - (Date.now() - nowTick)}
-                      <span
-                        class="text-[9px] uppercase tracking-[0.18em] px-1.5 py-0.5 rounded
-                          {badgeTone(remainingMs) === 'danger'
-                          ? 'bg-rose-500/25 text-rose-200'
-                          : badgeTone(remainingMs) === 'warning'
-                            ? 'bg-amber-500/20 text-amber-200'
-                            : 'bg-emerald-500/20 text-emerald-200'}"
-                        title={`${t('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
-                      >
-                        {remainingMs <= 0
-                          ? t('Expired')
-                          : `${formatRemaining(remainingMs)} ${t('...left')}`}
-                      </span>
-                    {/if}
-                  </div>
-                  <div class="text-[10px] opacity-50 truncate mt-1">{file.path}</div>
-                  <div class="flex items-center justify-between mt-4 text-[10px] opacity-50">
-                    <span>{file.date}</span>
-                    <div class="flex gap-1">
-                      <button
-                        class="btn btn-xs btn-ghost btn-square hover:text-primary"
-                        onclick={(e) => {
-                          e.stopPropagation()
-                          togglePin(file)
-                        }}
-                      >
-                        <i class="ph-light {file.isPinned ? 'ph-star-fill' : 'ph-star'}"></i>
-                      </button>
-                      <button
-                        class="btn btn-xs btn-ghost btn-square hover:text-error"
-                        onclick={(e) => {
-                          e.stopPropagation()
-                          removeRecent(file)
-                        }}
-                      >
-                        <i class="ph-light ph-trash"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  <i class="ph-light ph-{entry.icon}" aria-hidden="true"></i>
+                  <span>{$_(entry.label)}</span>
+                  {#if entry.keys}
+                    <kbd class="file-backstage__key">{entry.keys}</kbd>
+                  {:else if isPhone && entry.page}
+                    <i class="ph-light ph-caret-right more" aria-hidden="true"></i>
+                  {/if}
+                </button>
               {/each}
             </div>
-          {:else}
-            {#each recentFiles as file (file.id || file.documentPath)}
-              {@const status = ephemeralStatus[file.id]}
-              <div
-                class="flex items-center p-3 rounded-md hover:bg-base-200 cursor-pointer group transition-all border border-transparent hover:border-base-200"
-                onclick={() => handleOpenRecent(file)}
-              >
-                <div
-                  class="w-10 h-10 flex-shrink-0 flex items-center justify-center bg-base-200 rounded-sm group-hover:bg-base-100 transition-colors"
-                >
-                  <i
-                    class="{TYPE_ICONS[file.type]?.icon || 'ph-light ph-file'} {TYPE_ICONS[
-                      file.type
-                    ]?.color || 'text-base-content/40'} text-2xl"
-                  ></i>
-                </div>
+          {/each}
+        </nav>
+      </aside>
 
-                <div class="ml-4 flex-grow flex flex-col overflow-hidden">
-                  <span
-                    class="text-[13px] font-bold text-base-content truncate group-hover:text-primary transition-colors"
-                  >
-                    {file.name}
-                    {#if status}
-                      {@const remainingMs = status.remainingMs - (Date.now() - nowTick)}
-                      <span
-                        class="ml-2 text-[9px] uppercase tracking-[0.18em] px-1.5 py-0.5 rounded
-                          {badgeTone(remainingMs) === 'danger'
-                          ? 'bg-rose-500/25 text-rose-200'
-                          : badgeTone(remainingMs) === 'warning'
-                            ? 'bg-amber-500/20 text-amber-200'
-                            : 'bg-emerald-500/20 text-emerald-200'}"
-                        title={`${t('Expires at')}: ${new Date(status.deadlineAt).toLocaleString()}`}
-                      >
-                        {remainingMs <= 0
-                          ? t('Expired')
-                          : `${formatRemaining(remainingMs)} ${t('...left')}`}
-                      </span>
-                    {/if}
-                  </span>
-                  <div
-                    class="flex items-center gap-2 text-[11px] opacity-50 truncate mt-0.5 font-medium"
-                  >
-                    <i class="ph-light ph-folder text-[12px]"></i>
-                    {file.path}
-                  </div>
+      <main>
+        <header>
+          {#if isPhone}
+            <button type="button" class="round back" aria-label={$_('Back')} onclick={backToList}>
+              <i class="ph-light ph-arrow-left"></i>
+            </button>
+          {/if}
+          <h2>{$_(TITLES[page])}</h2>
+          {#if !isPhone}
+            <button
+              type="button"
+              class="round"
+              title={$_('Close')}
+              aria-label={$_('Close')}
+              onclick={closeFileBackstage}
+            >
+              <i class="ph-light ph-x"></i>
+            </button>
+          {/if}
+        </header>
+        <div class="page" bind:this={pageBox}>
+          {#if page === 'recent'}
+            <RecentPage {cacheDir} {isDesktop} {run} />
+          {:else if page === 'new'}
+            <div class="cards">
+              {#each NEW_KINDS as kind (kind.id)}
+                {@render card(
+                  kind.icon,
+                  kind.label,
+                  '',
+                  '',
+                  () => run(() => actions.newDocument(kind.id)),
+                  kind.brand
+                )}
+              {/each}
+            </div>
+            <div class="cards apart">
+              {@render card(
+                'squares-four',
+                'Start from a template',
+                'Letters, reports, invoices and more.',
+                '',
+                () => run(goToNewDocumentScreen)
+              )}
+            </div>
+          {:else if page === 'folder'}
+            <FolderPage {run} />
+          {:else if page === 'info' && active}
+            <InfoPage editor={active} {cacheDir} {isDesktop} {run} />
+          {:else if page === 'save-as'}
+            <div class="cards">
+              {@render card(
+                'file-text',
+                'dynadoc document (.xddoc)',
+                'Keeps everything. Best for going on with your work.',
+                noDocument,
+                () => run(actions.saveAs),
+                'document'
+              )}
+              {@render card(
+                'shield-check',
+                'Protected document (.sddoc)',
+                isSecureLeaseAvailable()
+                  ? 'Only the people you choose can open it.'
+                  : 'Needs a licence for protected documents.',
+                noDocument,
+                () => run(actions.saveProtected),
+                'meeting'
+              )}
+            </div>
+            <h3>{$_('For other applications')}</h3>
+            <div class="cards">
+              {@render card('file-doc', 'Word (.docx)', '', noDocument, office('docx'), 'document')}
+              {@render card(
+                'file-xls',
+                'Excel (.xlsx)',
+                '',
+                noSheet,
+                office('xlsx'),
+                'spreadsheet'
+              )}
+              {@render card(
+                'file-ppt',
+                'PowerPoint (.pptx)',
+                '',
+                noDeck,
+                office('pptx'),
+                'presentation'
+              )}
+            </div>
+          {:else if page === 'export'}
+            <div class="cards">
+              {@render card(
+                'file-pdf',
+                'PDF (.pdf)',
+                'Looks the same everywhere.',
+                noDocument,
+                office('pdf'),
+                'presentation'
+              )}
+              {@render card(
+                'image',
+                'Picture',
+                'One picture of the whole document.',
+                noDocument,
+                office('picture'),
+                'design'
+              )}
+              {@render card('file-doc', 'Word (.docx)', '', noDocument, office('docx'), 'document')}
+              {#if canOpenDocument}
+                {@render card(
+                  'file-text',
+                  'OpenDocument Text (.odt)',
+                  'For LibreOffice. Needs an account and internet.',
+                  noDocument,
+                  office('odt'),
+                  'document'
+                )}
+              {/if}
+              {@render card(
+                'file-xls',
+                'Excel (.xlsx)',
+                '',
+                noSheet,
+                office('xlsx'),
+                'spreadsheet'
+              )}
+              {@render card(
+                'file-ppt',
+                'PowerPoint (.pptx)',
+                '',
+                noDeck,
+                office('pptx'),
+                'presentation'
+              )}
+              {#if canOpenDocument}
+                {@render card(
+                  'presentation-chart',
+                  'OpenDocument Presentation (.odp)',
+                  'For LibreOffice. Needs an account and internet.',
+                  noDeck,
+                  office('odp'),
+                  'presentation'
+                )}
+              {/if}
+              {@render card(
+                'markdown-logo',
+                'Markdown (.md)',
+                'For notes and code projects. Without the pictures of the document.',
+                noText,
+                office('markdown'),
+                'design'
+              )}
+            </div>
+            {#each parts as part (part.title)}
+              <div class="part" role="group" aria-label={$_(part.title)}>
+                <div>
+                  <h3>{$_(part.title)}</h3>
+                  {#if part.reason}<p>{part.reason}</p>{/if}
                 </div>
-
-                <div class="flex items-center gap-4 ml-4">
-                  <span class="text-[11px] opacity-40 whitespace-nowrap font-mono tabular-nums">
-                    {file.date}
-                  </span>
-                  {#if file.isActive}
-                    <span class="text-[10px] uppercase tracking-widest text-primary font-bold"
-                      >{t('Active')}</span
-                    >
-                  {/if}
-                  <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
-                      class="btn btn-xs btn-ghost btn-square hover:text-primary"
-                      onclick={(e) => {
-                        e.stopPropagation()
-                        togglePin(file)
-                      }}
-                    >
-                      <i class="ph-light {file.isPinned ? 'ph-star-fill' : 'ph-star'}"></i>
-                    </button>
-                    <button
-                      class="btn btn-xs btn-ghost btn-square hover:text-base-content"
-                      onclick={(e) => {
-                        e.stopPropagation()
-                        revealInFolder(file)
-                      }}
-                    >
-                      <i class="ph-light ph-folder-open"></i>
-                    </button>
-                    <button
-                      class="btn btn-xs btn-ghost btn-square hover:text-error"
-                      onclick={(e) => {
-                        e.stopPropagation()
-                        removeRecent(file)
-                      }}
-                    >
-                      <i class="ph-light ph-trash"></i>
-                    </button>
-                  </div>
-                </div>
+                {#each part.formats as [format, label] (format)}
+                  <button
+                    type="button"
+                    disabled={!!part.reason}
+                    onclick={() => run(() => part.go(format))}
+                  >
+                    {$_(label)}
+                  </button>
+                {/each}
               </div>
             {/each}
+          {:else if page === 'versions'}
+            <VersionsPage editor={active} {run} />
+          {:else if page === 'help'}
+            <HelpPage hasDocument={!!active} {isDesktop} {run} />
           {/if}
         </div>
-
-        <footer class="p-4 bg-base-200 border-t border-base-200 flex justify-end">
-          <button
-            class="btn btn-sm btn-primary px-6 rounded-full font-bold text-[11px] uppercase tracking-widest shadow-lg"
-            onclick={handleOpenDocuments}
-          >
-            {t('Explore Files')}
-          </button>
-        </footer>
       </main>
     </div>
   </div>
 {/if}
 
 <style>
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
+  .veil {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgb(0 0 0 / 0.25);
   }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
+  .file-backstage {
+    display: flex;
+    width: min(96vw, 980px);
+    height: min(calc(100% - 110px), 720px);
+    margin: 78px 0 0 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.28);
+    outline: none;
   }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply bg-[var(--color-base-300)] rounded-full;
+  aside {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 232px;
+    border-right: 1px solid var(--line);
+    background: var(--chrome, var(--panel));
   }
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    @apply bg-neutral/20;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: none;
+    height: 54px;
+    padding: 0 16px;
+    font-size: 14px;
+    font-weight: 700;
   }
-
-  :global(.ph-light) {
-    vertical-align: middle;
+  .brand img {
+    width: 26px;
+    height: 26px;
+  }
+  .brand .round {
+    margin-left: auto;
+  }
+  nav {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px;
+  }
+  .group {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .group.last {
+    margin: auto 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .current {
+    margin: 4px 10px 3px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  nav button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 33px;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+    text-align: left;
+  }
+  nav button > i:first-child {
+    font-size: 17px;
+  }
+  nav button span {
+    flex: 1;
+    min-width: 0;
+  }
+  nav button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  nav button[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  nav button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  kbd {
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .more {
+    color: var(--muted);
+  }
+  .file-backstage :global(button:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 54px;
+    padding: 0 12px 0 22px;
+  }
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .round {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 17px;
+  }
+  .round:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .page {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 22px 20px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
+  }
+  .apart {
+    margin-top: 18px;
+  }
+  h3 {
+    margin: 20px 0 8px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .part {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 52px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .cards + .part {
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .part > div {
+    flex: 1;
+    min-width: 200px;
+  }
+  .part h3,
+  .part p {
+    margin: 0;
+  }
+  .part p {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .part button {
+    height: 32px;
+    padding: 0 13px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 12.5px;
+  }
+  .part button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+  .part button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 </style>

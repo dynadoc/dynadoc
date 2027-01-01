@@ -1,8 +1,12 @@
 import '../lib/api'
 import Platform from '../libs/platform'
 import Utils from './Utils'
+import { picturesAsFiles, picturesBeside } from '../services/conversion/importedPictures'
+import { withReadableSymbols } from '../services/export/officeShapes'
 import { defaultPaginationOptions } from '../extensions/tiptap/utils/common.utils'
 import { nodeApi } from './shims/node'
+import { pickUniqueName } from './uniqueName'
+import { queueFileWrite } from './fileWriteQueue'
 import {
   convertDocxFileToHtml,
   convertHtmlFileToDocx,
@@ -192,46 +196,20 @@ function extractPageFormatFromHtml(html: string): {
   }
 }
 
+/** Does not wait for the write; the ones of a same file still run in order. */
 export function writeFileEnsuringDir(
   filePath: string,
   content: string | Buffer | Uint8Array = '',
   encoding?: string
-) {
-  console.log('writeFileSyncwriteFileSync writeFileEnsuringDir', { filePath, content })
-
-  const safePath = normalizePathForPlatform(filePath)
+): void {
+  // Thrown at once, not logged later: at startup the drive may not be there
+  // yet, and the callers handle that.
   if (!nodeApi.fsPromises?.mkdir || !nodeApi.path?.dirname || !nodeApi.fsPromises?.writeFile) {
     throw new Error('Filesystem API not available for writeFileEnsuringDir')
   }
-
-  void (async () => {
-    try {
-      console.log('writeFileSyncwriteFileSync writeFileEnsuringDir mkdir', {
-        filePath,
-        content,
-        encoding
-      })
-      await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
-
-      if (encoding) {
-        console.log('writeFileSyncwriteFileSync writeFileEnsuringDir writeFile encoding', {
-          filePath,
-          content,
-          encoding
-        })
-        await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-      } else {
-        console.log('writeFileSyncwriteFileSync writeFileEnsuringDir writeFile else', {
-          filePath,
-          content,
-          encoding
-        })
-        await nodeApi.fsPromises.writeFile(safePath, content)
-      }
-    } catch (err) {
-      console.error('writeFileEnsuringDir failed:', err)
-    }
-  })()
+  writeFileEnsuringDirAsync(filePath, content, encoding).catch((err) => {
+    console.error('writeFileEnsuringDir failed:', err)
+  })
 }
 
 export async function writeFileEnsuringDirAsync(
@@ -243,12 +221,11 @@ export async function writeFileEnsuringDirAsync(
   if (!nodeApi.fsPromises?.mkdir || !nodeApi.path?.dirname || !nodeApi.fsPromises?.writeFile) {
     throw new Error('Filesystem API not available for writeFileEnsuringDirAsync')
   }
-  await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
-  if (encoding) {
-    await nodeApi.fsPromises.writeFile(safePath, content, encoding)
-    return
-  }
-  await nodeApi.fsPromises.writeFile(safePath, content)
+  await queueFileWrite(safePath, async () => {
+    await nodeApi.fsPromises.mkdir(nodeApi.path.dirname(safePath), { recursive: true })
+    if (encoding) await nodeApi.fsPromises.writeFile(safePath, content, encoding)
+    else await nodeApi.fsPromises.writeFile(safePath, content)
+  })
 }
 
 export type UniqueNameOptions = {
@@ -284,7 +261,7 @@ export async function generateUniqueNameAsync({
 
   if (!safeBase) safeBase = 'Untitled'
 
-  let existing: string[] = []
+  let existing: unknown[] = []
   const normalizedParent = normalizePathForPlatform(parentDir)
   try {
     existing = await nodeApi.fsPromises.readdir(normalizedParent)
@@ -292,27 +269,7 @@ export async function generateUniqueNameAsync({
     await nodeApi.fsPromises.mkdir(normalizedParent, { recursive: true })
   }
 
-  const escaped = safeBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const numberRegex = copyStyle
-    ? new RegExp(`^${copyStyle} ${escaped}(?:${separator}(\\d+))?${extension}$`)
-    : new RegExp(`^${escaped}(?:${separator}(\\d+))?${extension}$`)
-
-  let maxIndex = 0
-  for (const name of existing) {
-    const candidate = typeof name === 'string' ? name : String(name ?? '')
-    const match = candidate.match(numberRegex)
-    if (!match) continue
-    const num = match[1] ? parseInt(match[1], 10) : 1
-    if (num > maxIndex) maxIndex = num
-  }
-
-  if (maxIndex === 0) {
-    return copyStyle ? `${copyStyle} ${safeBase}${extension}` : `${safeBase}${extension}`
-  }
-
-  return copyStyle
-    ? `${copyStyle} ${safeBase}${separator}${maxIndex + 1}${extension}`
-    : `${safeBase}${separator}${maxIndex + 1}${extension}`
+  return pickUniqueName(existing, safeBase, extension, separator, copyStyle)
 }
 
 export function getFileRootFromBaseDir(baseDir: string, filePath: string): string {
@@ -422,7 +379,7 @@ export async function convertDocxToHtml(
 
   try {
     let htmlPath = await convertDocxFileToHtml(safeFilePath, resolvedOutput, true)
-    
+
     // If htmlPath is a directory, look for the first .html file
     const stat = await nodeApi.fsPromises.lstat(htmlPath).catch(() => null)
     if (stat?.isDirectory?.()) {
@@ -438,7 +395,7 @@ export async function convertDocxToHtml(
     }
 
     const actualOutputDir = nodeApi.path.dirname(htmlPath)
-    
+
     // Ensure the main file is named 'index.html' for standard structure
     const currentBaseName = nodeApi.path.basename(htmlPath, nodeApi.path.extname(htmlPath))
     if (currentBaseName !== Utils.MAIN_DOCUMENT_FILE_NAME) {
@@ -451,7 +408,11 @@ export async function convertDocxToHtml(
     }
 
     const generatedBaseName = Utils.MAIN_DOCUMENT_FILE_NAME
-    const res = await window.api.readFileContent(htmlPath)
+    const converted = await window.api.readFileContent(htmlPath)
+    const pictures = await picturesBeside(converted, actualOutputDir)
+    const readable = withReadableSymbols(converted)
+    const res = pictures.size ? picturesAsFiles(readable, actualOutputDir, pictures) : readable
+    if (res !== converted) await writeFileEnsuringDirAsync(htmlPath, res, 'utf-8')
     const format = extractPageFormatFromHtml(res)
     if (format?.pageWidth && format?.pageHeight) {
       const infoPath = nodeApi.path.join(
@@ -471,7 +432,10 @@ export async function convertDocxToHtml(
           infoData = {}
         }
       }
-      const originalBaseName = nodeApi.path.basename(safeFilePath, nodeApi.path.extname(safeFilePath))
+      const originalBaseName = nodeApi.path.basename(
+        safeFilePath,
+        nodeApi.path.extname(safeFilePath)
+      )
       const mergedInfo = {
         ...infoData,
         name: infoData.name || originalBaseName,

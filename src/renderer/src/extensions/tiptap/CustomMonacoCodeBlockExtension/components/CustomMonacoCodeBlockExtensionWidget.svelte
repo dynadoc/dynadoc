@@ -1,5 +1,3 @@
-
-
 <!--
  Copyright (C) 2025 Dashmake Inc.
 
@@ -21,7 +19,7 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   import Platform from '../../../../libs/platform'
-  import * as monaco from 'monaco-editor'
+  import type * as monaco from 'monaco-editor'
   import { ModelOperations } from '@vscode/vscode-languagedetection'
   import { onMount, onDestroy } from 'svelte'
   import { get } from 'svelte/store'
@@ -35,7 +33,11 @@
   import katex from 'katex'
   import 'katex/dist/katex.min.css'
   import { nodeApi } from '../../../../utils/shims/node'
-  import { registerMonacoContent, unregisterMonacoContent } from '../../../tiptap/CustomFindReplaceExtension/monacoContentRegistry'
+  import { writeFileEnsuringDirAsync } from '../../../../utils/documentFileUtils'
+  import {
+    registerMonacoContent,
+    unregisterMonacoContent
+  } from '../../../tiptap/CustomFindReplaceExtension/monacoContentRegistry'
 
   let {
     node,
@@ -50,10 +52,10 @@
   } = $props()
 
   // Node environment API (from Electron preload)
-//   const nodeApi =
-//     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-//   const fs = nodeApi?.fs
-//   const path = nodeApi?.path
+  //   const nodeApi =
+  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
+  //   const fs = nodeApi?.fs
+  //   const path = nodeApi?.path
 
   const getExtension = (lang: string) => {
     switch (lang) {
@@ -125,10 +127,7 @@
     // Relative file name
     const fileRelativePath =
       node.attrs.src ||
-      DocumentModel.getAssetRelativePath(
-        DocumentModel.AssetType.CODE,
-        fileNameWithParentFolder
-      )
+      DocumentModel.getAssetRelativePath(DocumentModel.AssetType.CODE, fileNameWithParentFolder)
     // const fileRelativePath = node.attrs.src || `${_fileNameToCreate}.${getExtension(_language)}`
     // const fileRelativePath = node.attrs.src || `code${node.attrs.index}.${getExtension(language)}`
     // return {(nodeApi.path.join(dir, fileRelativePath)),fileRelativePath}

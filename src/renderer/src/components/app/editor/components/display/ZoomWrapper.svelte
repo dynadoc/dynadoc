@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte'
+  import { onMount, onDestroy, tick } from 'svelte'
   import { _ } from 'svelte-i18n'
   import {
     registerZoomControls,
@@ -10,7 +10,15 @@
   import type { DocumentEditorModel } from '../../../../../models/Document'
 
   // Props in Svelte 5
-  let { __zoomControlContainer = null, __zoomKey = null, min = 10, max = 400, step = 10 } = $props()
+  let {
+    __zoomControlContainer = null,
+    __zoomKey = null,
+    /** The width of the page. When there is less room, the page is made to fit. */
+    __pageWidth = 0,
+    min = 10,
+    max = 400,
+    step = 10
+  } = $props()
   const activeDocumentEditorStore = _$_documentEditorsList.getActive()
   let _activeEditor = $state<DocumentEditorModel | null>(null)
 
@@ -25,25 +33,40 @@
   let containerEl = $state<HTMLElement>()
   let contentEl = $state<HTMLElement>()
 
-  let zoom = $state(100)
-  let originX = $state(50)
-  let originY = $state(50)
+  /** What the user chose. Until then, the page fits the room there is. */
+  let _chosen = $state<number | null>(null)
+  let _room = $state(0)
+  let _contentHeight = $state(0)
 
-  let scale = $derived(zoom / 100)
-  let zoomLabel = $derived(Math.round(zoom))
-  let presetSteps = [25, 50, 75, 100, 125, 150, 200, 300, 400]
+  const _fit = $derived(
+    _room && __pageWidth > _room ? Math.max(MIN_ZOOM, (_room / __pageWidth) * 100) : 100
+  )
+  const zoom = $derived(_chosen ?? _fit)
+  const scale = $derived(zoom / 100)
+  const zoomLabel = $derived(Math.round(zoom))
+  // A transform does not change the room its element takes. With another size than 100%,
+  // the box around it gets the size that is seen, so that each side can be scrolled to.
+  const _isSized = $derived(scale !== 1 || __pageWidth > _room)
+  const _contentWidth = $derived(Math.max(_room / scale, __pageWidth))
 
-  // Use an effect to attach the listener manually with { passive: false }
   $effect(() => {
-    if (containerEl) {
-      containerEl.addEventListener('wheel', handleWheel, { passive: false })
-
-      // Return a cleanup function to remove the listener
-      return () => {
-        containerEl?.removeEventListener('wheel', handleWheel)
-      }
+    if (!containerEl || !contentEl) return undefined
+    const [container, content] = [containerEl, contentEl]
+    const observer = new ResizeObserver(() => {
+      _room = container.clientWidth
+      _contentHeight = content.offsetHeight
+    })
+    observer.observe(container)
+    observer.observe(content)
+    container.addEventListener('wheel', handleWheel, { passive: false })
+    container.addEventListener('touchstart', startPinch, { passive: false })
+    container.addEventListener('touchmove', pinch, { passive: false })
+    return () => {
+      observer.disconnect()
+      container.removeEventListener('wheel', handleWheel)
+      container.removeEventListener('touchstart', startPinch)
+      container.removeEventListener('touchmove', pinch)
     }
-    // return false
   })
 
   function clampZoom(value: number) {
@@ -51,7 +74,20 @@
   }
 
   function setZoom(value: number) {
-    zoom = clampZoom(value)
+    _chosen = clampZoom(value)
+  }
+
+  /** Zooms, and keeps what is at a point of the window where it is. */
+  async function zoomAt(value: number, x: number, y: number) {
+    const scroller = containerEl?.closest('.editor-shell')
+    const before = contentEl?.getBoundingClientRect()
+    const old = scale
+    setZoom(value)
+    if (!scroller || !before) return
+    await tick()
+    const after = contentEl!.getBoundingClientRect()
+    scroller.scrollLeft += after.left + ((x - before.left) / old) * scale - x
+    scroller.scrollTop += after.top + ((y - before.top) / old) * scale - y
   }
 
   function zoomIn() {
@@ -62,30 +98,47 @@
     setZoom(zoom - step)
   }
 
+  /** The width of the page fits again, and follows the window. */
   function fitToWindow() {
-    if (!containerEl) return
+    _chosen = null
+    if (__pageWidth && __pageWidth <= _room) return
+    if (__pageWidth || !containerEl) return
     const target = contentEl?.firstElementChild as HTMLElement | null
-    const contentWidth = target?.scrollWidth || containerEl.clientWidth
-    const contentHeight = target?.scrollHeight || containerEl.clientHeight
-    if (!contentWidth || !contentHeight) return
-    const scaleFactor = Math.min(
-      containerEl.clientWidth / contentWidth,
-      containerEl.clientHeight / contentHeight
-    )
-    originX = 50
-    originY = 50
-    setZoom(scaleFactor * 100)
+    const width = target?.scrollWidth || containerEl.clientWidth
+    const height = target?.scrollHeight || containerEl.clientHeight
+    if (width && height) {
+      setZoom(Math.min(containerEl.clientWidth / width, containerEl.clientHeight / height) * 100)
+    }
   }
+
   function handleWheel(event: WheelEvent) {
     if (!event.ctrlKey && !event.metaKey) return
-    event.preventDefault() // This works now!
+    event.preventDefault()
+    void zoomAt(zoom + (event.deltaY < 0 ? step : -step), event.clientX, event.clientY)
+  }
 
-    // Your zoom math here...
-    const rect = containerEl!.getBoundingClientRect()
-    originX = ((event.clientX - rect.left) / rect.width) * 100
-    originY = ((event.clientY - rect.top) / rect.height) * 100
-    const delta = event.deltaY < 0 ? step : -step
-    setZoom(zoom + delta)
+  let _pinch: { distance: number; zoom: number } | null = null
+  const spread = ([a, b]: TouchList): number =>
+    Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+
+  function startPinch(event: TouchEvent) {
+    if (event.touches.length !== 2) {
+      _pinch = null
+      return
+    }
+    event.preventDefault()
+    _pinch = { distance: spread(event.touches), zoom }
+  }
+
+  function pinch(event: TouchEvent) {
+    if (!_pinch || event.touches.length !== 2) return
+    event.preventDefault()
+    const [a, b] = event.touches
+    void zoomAt(
+      (_pinch.zoom * spread(event.touches)) / _pinch.distance,
+      (a.clientX + b.clientX) / 2,
+      (a.clientY + b.clientY) / 2
+    )
   }
 
   onMount(() => {
@@ -112,16 +165,21 @@
   })
 </script>
 
-<div class="zoom-container" bind:this={containerEl} style="touch-action: none;">
+<div class="zoom-container" bind:this={containerEl}>
   <div
-    class="zoom-content"
-    bind:this={contentEl}
-    style="
-      transform: scale({scale}); 
-      transform-origin: {originX}% {originY}%;
-    "
+    class="zoom-size"
+    style:width={_isSized ? `${_contentWidth * scale}px` : null}
+    style:height={_isSized ? `${_contentHeight * scale}px` : null}
   >
-    <slot />
+    <div
+      class="zoom-content"
+      class:is-sized={_isSized}
+      bind:this={contentEl}
+      style:transform="scale({scale})"
+      style:width={_isSized ? `${_contentWidth}px` : null}
+    >
+      <slot />
+    </div>
   </div>
 </div>
 
@@ -151,7 +209,7 @@ ucao ceremonie, geometre, video demo dynadoc
         <i class="ph-bold ph-minus"></i>
       </button>
 
-      <div class="relative w-20 h-0.5 bg-[#333]">
+      <div class="relative w-20 h-0.5 bg-[var(--hover)]">
         <div
           class="absolute h-full bg-base-variant"
           style="width: {(zoom / MAX_ZOOM) * 100}%"
@@ -161,7 +219,8 @@ ucao ceremonie, geometre, video demo dynadoc
           type="range"
           min={MIN_ZOOM}
           max={MAX_ZOOM}
-          bind:value={zoom}
+          value={zoom}
+          oninput={(event) => setZoom(event.currentTarget.valueAsNumber)}
           class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
       </div>
@@ -197,19 +256,26 @@ ucao ceremonie, geometre, video demo dynadoc
   .zoom-container {
     width: 100%;
     height: 100%;
-    /* overflow: hidden; */
     /* Ensure the container is the relative parent */
     position: relative;
+    /* A finger scrolls. Two of them are read by this component. */
+    touch-action: pan-x pan-y;
   }
 
+  .zoom-size,
   .zoom-content {
     width: 100%;
     height: 100%;
-    /* Using transition: transform can feel laggy for mouse wheel zoom.
-       Consider removing it or reducing duration for wheel events specifically.
-    */
-    transition: transform 0.1s ease-out;
-    will-change: transform;
+  }
+
+  .zoom-content {
+    transform-origin: 0 0;
+    /* No `will-change` here: it kept the whole document, not just the visible
+       part, in a graphics layer of its own for as long as it was open. */
+  }
+
+  .zoom-content.is-sized {
+    height: max-content;
   }
 
   .zoom-controls-container.hidden {
@@ -223,12 +289,12 @@ ucao ceremonie, geometre, video demo dynadoc
 
   /* The Thumb - Classic Adobe Square Thumb */
   .theme-range-slider::-webkit-slider-thumb {
-    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors shadow-sm;
+    @apply appearance-none w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors shadow-sm;
     margin-top: -1px; /* Center alignment */
   }
 
   .theme-range-slider::-moz-range-thumb {
-    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-primary transition-colors;
+    @apply w-2 h-4 bg-[#bbb] border bg-[var(--color-base-400)] rounded-[1px] hover:bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] active:bg-[var(--accent)] transition-colors;
   }
 
   /* Remove default focuses */

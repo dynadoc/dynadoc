@@ -12,11 +12,13 @@ import {
   desktopCapturer,
   systemPreferences,
   session,
-  WebContentsView,
-  nativeTheme
+  WebContentsView
 } from 'electron'
+import { backupUnsavedCache } from './utils/unsavedCacheBackup'
 import { grantDialogResult, grantUserChosenPath, requirePath } from './ipc/filesystemPolicyHost'
 import { registerFilesystemIpc } from './ipc/filesystem'
+import { registerTerminalIpc } from './ipc/terminal'
+import { convertOffice } from './conversion/officeServer'
 import { handleDocumentAssetProtocol, registerDocumentAssetScheme } from './protocol/documentAssets'
 import { bundleUrl } from './protocol/documentAssetRequest'
 import { pathToFileURL } from 'url'
@@ -73,7 +75,7 @@ import {
   type SearchFsPayload
 } from './search/fileSearch'
 import { createOfficeWorkerExtractor } from './search/officeWorker'
-import { loadNodePty } from './utils/optionalNative'
+import { readPackedDocument } from './search/packedDocument'
 
 import { spawn, execFile, exec } from 'child_process'
 // const { spawn, execFile, exec } = require('child_process')
@@ -89,17 +91,8 @@ import {
   isExecutablePath,
   parseUrl
 } from './utils/ExternalOpenPolicy'
-import {
-  IPC_MEETING_DATA,
-  IPC_MEETING_START,
-  IPC_PRESENTATION_DATA,
-  IPC_PRESENTATION_NAVIGATE,
-  IPC_PRESENTATION_START,
-  IPC_PRESENTATION_STOP,
-  IPC_PRESENTATION_UPDATE,
-  IPC_PRESENTATION_WINDOW_FOCUS,
-  PresentationPayload
-} from '../renderer/src/shared/ipc'
+import { IPC_MEETING_DATA, IPC_MEETING_START } from '../renderer/src/shared/ipc'
+import { setupShowWindow } from './showWindow'
 // import setupWSConnection from "y-websocket/bin/utils.js"
 
 // Prevent Chromium from suspending or discarding the renderer when the window is occluded.
@@ -132,10 +125,6 @@ let _laserCursorInterval: ReturnType<typeof setInterval> | null = null
 let _meetingSharingToolbar: BrowserWindow | null = null
 let _meetingWindow: BrowserWindow | null = null
 const _spreadsheetManager = new SpreadsheetManager()
-let _presentationWindow: BrowserWindow | null = null
-let _presenterWindow: BrowserWindow | null = null
-let _splashWindow: BrowserWindow | null = null
-let _cachedPayload: PresentationPayload | null = null
 let _recentMenuEntries: { label: string; path: string; parentPath?: string | null }[] = []
 let _allowWindowClose = false
 let _closeRequestInFlight = false
@@ -275,12 +264,12 @@ const buildAppMenu = () => {
             { label: 'Word (.docx)', click: () => sendMenuAction('file:export-docx') },
             { label: 'Excel (.xlsx)', click: () => sendMenuAction('file:export-xlsx') },
             { label: 'Picture', click: () => sendMenuAction('file:export-picture') },
-            { label: 'Selection', click: () => sendMenuAction('file:export-selection') },
-            { label: 'Tables', click: () => sendMenuAction('file:export-tables') }
+            { type: 'separator' },
+            { label: 'More Formats…', click: () => sendMenuAction('file:export-more') }
           ]
         },
         { label: 'Share…', click: () => sendMenuAction('file:share') },
-        { label: 'Print…', click: () => sendMenuAction('file:print') },
+        { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: () => sendMenuAction('file:print') },
         { type: 'separator' },
         { label: 'Close', accelerator: 'CmdOrCtrl+W', click: () => sendMenuAction('file:close') },
         ...(isMac
@@ -309,7 +298,8 @@ const buildAppMenu = () => {
         { label: 'Find…', accelerator: 'CmdOrCtrl+F', click: () => sendMenuAction('edit:find') },
         {
           label: 'Replace…',
-          accelerator: 'CmdOrCtrl+H',
+          // Cmd+H hides the application on macOS.
+          accelerator: isMac ? 'Cmd+Alt+F' : 'Ctrl+H',
           click: () => sendMenuAction('edit:replace')
         }
       ]
@@ -330,8 +320,7 @@ const buildAppMenu = () => {
           accelerator: 'CmdOrCtrl+/',
           click: () => sendMenuAction('view:ribbon')
         },
-        { label: 'Toggle Sidebar', click: () => sendMenuAction('view:sidebar') },
-        { label: 'Focus Mode', click: () => sendMenuAction('view:focus') }
+        { label: 'Toggle Sidebar', click: () => sendMenuAction('view:sidebar') }
       ]
     },
     {
@@ -339,11 +328,9 @@ const buildAppMenu = () => {
       submenu: [
         { label: 'Table', click: () => sendMenuAction('insert:table') },
         { label: 'Image', click: () => sendMenuAction('insert:image') },
-        { label: 'Video', click: () => sendMenuAction('insert:video') },
-        { label: 'Audio', click: () => sendMenuAction('insert:audio') },
+        { label: 'Video or Audio…', click: () => sendMenuAction('insert:media') },
         { label: 'Link', click: () => sendMenuAction('insert:link') },
         { label: 'Code Block', click: () => sendMenuAction('insert:codeblock') },
-        { label: 'Equation', click: () => sendMenuAction('insert:equation') },
         { label: 'Slide', click: () => sendMenuAction('insert:slide') },
         { label: 'Spreadsheet', click: () => sendMenuAction('insert:spreadsheet') }
       ]
@@ -412,7 +399,7 @@ const buildAppMenu = () => {
       submenu: [
         { label: 'Help Center', click: () => sendMenuAction('help:docs') },
         { label: 'Report Issue', click: () => sendMenuAction('help:report') },
-        { label: 'About', click: () => sendMenuAction('help:about') }
+        ...(isMac ? [] : [{ role: 'about' }])
       ]
     }
   ]
@@ -1039,10 +1026,21 @@ function getFilePathFromArgv(argv: string[]): string | null {
   )
 }
 
+/**
+ * Asks the window to open a file the user opened from the system: a double
+ * click, a drop on the dock icon, a launch argument. That is a choice made
+ * outside the page, like a file dialog, so it carries the same grant. Without
+ * it the filesystem policy answered "File not found" for the document.
+ */
+function openFileFromSystem(window: BrowserWindow, filePath: string): void {
+  grantUserChosenPath({ path: filePath, directory: false })
+  window.webContents.send('app:open-file', filePath)
+}
+
 app.on('open-file', (event, filePath) => {
   event.preventDefault()
   if (_mainWindow && !_mainWindow.isDestroyed()) {
-    _mainWindow.webContents.send('app:open-file', filePath)
+    openFileFromSystem(_mainWindow, filePath)
   } else {
     _fileToOpen = filePath
   }
@@ -1146,176 +1144,6 @@ function createOverlayView() {
   _embeddedViews?.setOverlayView(_overlayView)
   _browserTabs?.setOverlayView(_overlayView)
   setOverlayVisible(false)
-}
-
-function createSplashWindow() {
-  if (_splashWindow) return
-  const readSavedThemeMode = (): 'system' | 'light' | 'dark' => {
-    try {
-      const themeFile = path.join(app.getPath('userData'), 'storage', 'ui', 'ui__themeMode.json')
-      if (!fs.existsSync(themeFile)) return 'system'
-      const raw = fs.readFileSync(themeFile, 'utf8')
-      const parsed = JSON.parse(raw)
-      return parsed === 'dark' || parsed === 'light' || parsed === 'system' ? parsed : 'system'
-    } catch {
-      return 'system'
-    }
-  }
-  const themeMode = readSavedThemeMode()
-  const resolvedTheme =
-    themeMode === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : themeMode
-  const splashBackground = resolvedTheme === 'dark' ? '#0b0b0e' : '#edf2f8'
-  const rootVariables =
-    resolvedTheme === 'dark'
-      ? `
-            --bg: radial-gradient(700px 360px at 20% 20%, #1e1f24 0%, #111115 55%, #0b0b0e 100%);
-            --accent: rgba(0, 190, 172, 1);
-            --accent-2: rgba(0, 190, 172, 0.7);
-            --text: #e6e6f0;
-            --muted: #a0a0b3;
-            --panel: rgba(255, 255, 255, 0.04);
-            --panel-border: rgba(255, 255, 255, 0.08);
-            --bar-bg: rgba(255,255,255,0.14);
-            --status: rgba(255,255,255,0.55);
-          `
-      : `
-            --bg: radial-gradient(700px 360px at 20% 20%, #eef6ff 0%, #f8fbff 55%, #edf2f8 100%);
-            --accent: rgba(0, 190, 172, 1);
-            --accent-2: rgba(0, 190, 172, 0.7);
-            --text: #112033;
-            --muted: #5f738b;
-            --panel: rgba(255, 255, 255, 0.72);
-            --panel-border: rgba(17, 32, 51, 0.08);
-            --bar-bg: rgba(17,32,51,0.1);
-            --status: rgba(17,32,51,0.45);
-          `
-  const html = `
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>
-          :root {
-            ${rootVariables}
-          }
-          html, body {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            /* This window is built by the main process and loads no font
-               file, so the system face is what paints; the product face is
-               named for consistency, not because it can arrive here. */
-            font-family: -apple-system, BlinkMacSystemFont, "Archivo", "Segoe UI", sans-serif;
-            background: transparent;
-          }
-          body {
-            display: grid;
-            place-items: center;
-            background: var(--bg);
-            color: var(--text);
-          }
-          .card {
-            width: min(420px, 86vw);
-            padding: 20px 22px;
-            border-radius: 28px;
-            text-align: center;
-            display: grid;
-            gap: 16px;
-            justify-items: center;
-            background: var(--panel);
-            border: 1px solid var(--panel-border);
-            box-shadow: 0 20px 50px rgba(0,0,0,0.12);
-            backdrop-filter: blur(18px) saturate(115%);
-          }
-          .logo {
-            width: 80px;
-            height: 80px;
-            border-radius: 24px;
-            display: grid;
-            place-items: center;
-            font-weight: 700;
-            font-size: 30px;
-            background: linear-gradient(140deg, var(--accent), var(--accent-2));
-            box-shadow: 0 16px 40px rgba(0,0,0,0.35), inset 0 0 18px rgba(255,255,255,0.12);
-          }
-          .title {
-            font-size: 20px;
-            font-weight: 700;
-          }
-          .subtitle {
-            font-size: 12px;
-            color: var(--muted);
-          }
-          .bar {
-            width: 100%;
-            height: 6px;
-            border-radius: 999px;
-            background: var(--bar-bg);
-            overflow: hidden;
-          }
-          .bar::after {
-            content: "";
-            display: block;
-            height: 100%;
-            width: 40%;
-            background: linear-gradient(90deg, rgba(255,255,255,0.15), var(--accent), var(--accent-2));
-            border-radius: inherit;
-            animation: move 1.4s ease-in-out infinite;
-          }
-          .status {
-            font-size: 11px;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: var(--status);
-          }
-          @keyframes move {
-            0% { transform: translateX(-30%); }
-            50% { transform: translateX(60%); }
-            100% { transform: translateX(140%); }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <div class="logo">d</div>
-          <div class="title">Warming up</div>
-          <div class="subtitle">Preparing your workspace and restoring sessions.</div>
-          <div class="bar"></div>
-          <div class="status">Launching</div>
-        </div>
-      </body>
-    </html>
-  `
-
-  _splashWindow = new BrowserWindow({
-    width: 520,
-    height: 320,
-    show: true,
-    frame: false,
-    resizable: false,
-    transparent: true,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    center: true,
-    backgroundColor: splashBackground,
-    webPreferences: {
-      sandbox: false,
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  })
-
-  _splashWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-  _splashWindow.on('closed', () => {
-    _splashWindow = null
-  })
-}
-
-function closeSplashWindow() {
-  if (!_splashWindow || _splashWindow.isDestroyed()) return
-  _splashWindow.close()
-  _splashWindow = null
 }
 
 function registerDevFileAssociationsOld() {
@@ -1481,7 +1309,7 @@ if (!app.requestSingleInstanceLock()) {
 
       const filePath = getFilePathFromArgv(argv)
       if (filePath) {
-        _mainWindow.webContents.send('app:open-file', filePath)
+        openFileFromSystem(_mainWindow, filePath)
       }
     }
   })
@@ -1499,8 +1327,6 @@ console.log(store.get('unicorn')) */
     // macOS requires explicit dock icon setting during dev
     app?.dock?.setIcon(nativeImage.createFromPath(iconPath))
   }
-
-  createSplashWindow()
 
   // Get the primary display
   const primaryDisplay = screen.getPrimaryDisplay()
@@ -1651,10 +1477,10 @@ console.log(store.get('unicorn')) */
   })
 
   _mainWindow.on('ready-to-show', () => {
+    // Fires on the first paint, which is the splash screen in index.html. There
+    // used to be a second splash window beside this one; it said the same thing
+    // and cost the launch another renderer process.
     _mainWindow.show()
-    setTimeout(() => {
-      closeSplashWindow()
-    }, 180)
   })
 
   _mainWindow.on('resize', () => {
@@ -1677,14 +1503,10 @@ console.log(store.get('unicorn')) */
       ;(_overlayView.webContents as any).destroy()
     }
     _overlayView = null
-    closeSplashWindow()
     app.quit()
   })
 
-  _mainWindow.webContents.setWindowOpenHandler((details) => {
-    openExternalIfAllowed(details.url)
-    return { action: 'deny' }
-  })
+  _mainWindow.webContents.setWindowOpenHandler(setupShowWindow(_mainWindow, openExternalIfAllowed))
 
   _mainWindow.webContents.once('did-finish-load', () => {
     // console.log("render-complete ",Date.now() - startLoading)
@@ -1704,7 +1526,7 @@ console.log(store.get('unicorn')) */
     }
 
     if (launchFilePath) {
-      _mainWindow.webContents.send('app:open-file', launchFilePath)
+      openFileFromSystem(_mainWindow, launchFilePath)
     }
   })
 
@@ -2069,11 +1891,6 @@ function getWindowOptions(
     // fullscreen: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      // Used by the presentation window (createPresentationWindow below). Its
-      // payload is the editor root's outerHTML, injected with {@html} by
-      // CustomPresentationExtension/components/SlideViewport.svelte:128, so a
-      // document embedding a service carries the serialized <webview> element
-      // into this window. Kept until the presentation payload is sanitized.
       webviewTag: true,
       sandbox: false,
       contextIsolation: true,
@@ -2093,41 +1910,13 @@ function getWindowOptions(
 
 function loadWindow(
   win: BrowserWindow,
-  route:
-    'presentation' | 'presenter' | 'meeting' | 'meeting-sharing-toolbar' | 'meeting-laser-pointer'
+  route: 'meeting' | 'meeting-sharing-toolbar' | 'meeting-laser-pointer'
 ) {
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${route}`)
   } else {
     win.loadURL(bundleUrl(`#${route}`))
   }
-}
-
-function createPresentationWindow(payload: PresentationPayload) {
-  if (_presentationWindow) {
-    _presentationWindow.focus()
-    _presentationWindow.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-    return
-  }
-
-  const win = new BrowserWindow(getWindowOptions(payload.pageWidth, payload.pageHeight))
-  _presentationWindow = win
-
-  loadWindow(win, 'presentation')
-
-  win.once('ready-to-show', () => {
-    win.show()
-    if (payload.fullscreen) win.setFullScreen(true)
-    win.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-  })
-  win.on('closed', () => {
-    // A newer show may already be open: leave it alone. (Stopping the show
-    // clears the reference before this event arrives, so null still ends it.)
-    if (_presentationWindow && _presentationWindow !== win) return
-    _presentationWindow = null
-    // Lets the presenter view in the main window close with the show.
-    _mainWindow?.webContents.send(IPC_PRESENTATION_STOP)
-  })
 }
 
 function createSharingToolbar() {
@@ -2591,7 +2380,16 @@ app.whenReady().then(async () => {
       }
 
       const pipelineAsync = promisify(pipeline)
-      return await Utils.unddocify(pipelineAsync, zipFilePath, outputDir, isSecured)
+      // Earlier releases unpacked "Report.sddoc" into the folder of
+      // "Report.xddoc": what is in there may be the sealed text, and the copy
+      // made here would be a readable one.
+      const { dir, name } = path.parse(zipFilePath)
+      const mayHoldSealedText = fs.existsSync(path.join(dir, `${name}.sddoc`))
+      return await Utils.unddocify(pipelineAsync, zipFilePath, outputDir, isSecured, {
+        onBeforeReplace: async (folder) => {
+          if (!mayHoldSealedText) await backupUnsavedCache(folder, getCacheDirPath())
+        }
+      })
       // return '✅ Done'
     }
   )
@@ -2599,7 +2397,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(
     'decrypt-file-to-memory',
     async (_event, encPath: string, password: string | Buffer) => {
-      console.log('decrypt-file-to-memory', encPath, 'to', password)
+      console.log('decrypt-file-to-memory', encPath)
       // const pipelineAsync = promisify(pipeline)
 
       return await SecurityHelpers.decryptFileToMemory(encPath, password)
@@ -2857,6 +2655,9 @@ app.whenReady().then(async () => {
 
       if (pageSize) {
         pdfOptions.pageSize = pageSize
+      }
+      if (printOptions.pageRanges) {
+        pdfOptions.pageRanges = String(printOptions.pageRanges)
       }
 
       // Print the live renderer window directly — the @media print CSS in main.css
@@ -3272,6 +3073,10 @@ app.whenReady().then(async () => {
       return { ok: false, restored: [], skippedFiles: [], error: 'Restore failed' }
     }
   })
+
+  ipcMain.handle('search:read-packed-document', (_event, filePath: string) =>
+    readPackedDocument(requirePath(filePath))
+  )
 
   type SearchFileNamesPayload = {
     rootPath: string
@@ -5533,66 +5338,7 @@ app.whenReady().then(async () => {
      ptyProcess.write(data)
    }) */
 
-  // import { ipcMain } from 'electron'
-  // import { spawn } from 'node-pty'
-  // import os from 'os'
-
-  const terminals = new Map<number, any>()
-  let nextTerminalId = 1
-
-  ipcMain.handle('terminal-open', async (event, folderPath?: string) => {
-    console.log('Opening terminal in folder:', folderPath)
-    const shellNodePtySpawn =
-      process.platform === 'win32' ? 'powershell.exe' : process.env.SHELL || '/bin/bash'
-
-    // const shellNodePtySpawn = process.platform === 'win32' ? 'powershell.exe' : '/bin/bash'
-
-    const cwd = folderPath || os.homedir()
-    const termId = nextTerminalId++
-
-    console.log('Opening terminal in shellNodePtySpawn:', shellNodePtySpawn, { cwd, termId })
-    const { spawn: nodePtySpawn } = await loadNodePty()
-    const ptyProcess = nodePtySpawn(shellNodePtySpawn, [], {
-      name: 'xterm-color',
-      cwd,
-      env: process.env
-
-      // cols: 80,
-      // rows: 30,
-    })
-
-    terminals.set(termId, ptyProcess)
-
-    ptyProcess.onData((data) => {
-      // console.log('terminal in shellNodePtySpawn onData:', { data, ptyProcess })
-      event.sender.send('terminal-output', { id: termId, data })
-    })
-
-    ptyProcess.onExit(() => {
-      // console.log('terminal in shellNodePtySpawn onExit:', { ptyProcess })
-
-      terminals.delete(termId)
-      event.sender.send('terminal-closed', { id: termId })
-    })
-
-    return { id: termId, folderPath: cwd }
-  })
-
-  ipcMain.on('terminal-input', (event, { id, data }) => {
-    // console.log('terminal-input in shellNodePtySpawn onData:', { id, data })
-
-    const term = terminals.get(id)
-    if (term) term.write(data)
-    // console.log('terminal-input in shellNodePtySpawn term:', { term })
-  })
-
-  ipcMain.on('terminal-kill', (event, id) => {
-    // console.log('terminal-kill in shellNodePtySpawn onData:', shellNodePtySpawn, { id })
-
-    const term = terminals.get(id)
-    if (term) term.kill()
-    terminals.delete(id)
-  })
+  registerTerminalIpc()
 
   /* function getBinaryPath() {
     let basePath
@@ -5655,6 +5401,14 @@ app.whenReady().then(async () => {
       }
     })
   }
+
+  ipcMain.handle('convert-office', (_event, kind, bytes) =>
+    convertOffice(kind, bytes, {
+      baseUrl: AUTH_SERVER_BASE_URL,
+      getToken: () => getDriveAuthToken(),
+      fetch: fetchWithHttpFallback
+    })
+  )
 
   ipcMain.handle('convert-docx', async (event, inputPath, outputPath) => {
     // ipcMain.handle('convert-docx-to-html', async (event, inputPath, outputPath) => {
@@ -6234,238 +5988,6 @@ Hello from Dynadoc \\LaTeX!
     // }
   })
 
-  // Presentation
-
-  ipcMain.on(IPC_PRESENTATION_UPDATE, (_, payload: PresentationPayload) => {
-    if (!_presentationWindow) return
-    // Navigation reads the cached payload; keep it the one on screen.
-    _cachedPayload = payload
-    console.log('IPC_PRESENTATION_UPDATE', { payload })
-    _presentationWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-    _mainWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-    // _presenterWindow?.webContents.send(IPC_PRESENTATION_UPDATE, payload)
-  })
-
-  ipcMain.on(IPC_PRESENTATION_WINDOW_FOCUS, () => {
-    console.log('IPC_PRESENTATION_WINDOW_FOCUS')
-    _presentationWindow?.focus()
-  })
-
-  ipcMain.on(IPC_PRESENTATION_STOP, (_event, scope: 'presenter' | 'all' = 'presenter') => {
-    console.log('IPC_PRESENTATION_STOP', scope)
-    if (scope === 'all') {
-      _presentationWindow?.close()
-      _presenterWindow?.close()
-      _presentationWindow = null
-      _presenterWindow = null
-      _cachedPayload = null as any
-      return
-    }
-    _presenterWindow?.close()
-    _presenterWindow = null
-  })
-
-  ipcMain.on(IPC_PRESENTATION_NAVIGATE, (_, index: number) => {
-    console.log('IPC_PRESENTATION_NAVIGATE', index)
-
-    if (!_cachedPayload) return
-
-    // _cachedPayload.currentIndex = index;
-    const max = _cachedPayload.pageCount - 1
-    const nextIndex = Math.max(0, Math.min(index, max))
-
-    _cachedPayload.currentIndex = nextIndex
-
-    console.log('IPC_PRESENTATION_NAVIGATE final', nextIndex)
-
-    _presentationWindow?.webContents.send(IPC_PRESENTATION_UPDATE, _cachedPayload)
-    _mainWindow?.webContents.send(
-      // _presenterWindow?.webContents.send(
-      IPC_PRESENTATION_UPDATE,
-      _cachedPayload
-    )
-  })
-  /* 
-  ipcMain.on(IPC_PRESENTATION_START, (_, payload: PresentationPayload) => {
-    console.log("IPC_PRESENTATION_START")
-
-    _cachedPayload = payload;
-
-    if (!_presentationWindow) {
-      _presentationWindow = new BrowserWindow({
-        width: payload.pageWidth,
-        height: payload.pageHeight,
-
-        ...(process.platform === 'linux' ? { icon } : {}),
-        webPreferences: {
-          preload: join(__dirname, '../preload/index.js'),
-          webviewTag: true,          // 🔴 REQUIRED
-          sandbox: false,
-          // Same correction as the main window: a preload loads fine under
-          // contextIsolation, and document content reaching require() is the
-          // hole this spec closes.
-          contextIsolation: true,
-          nodeIntegration: false,
-          additionalArguments: [`--disable-features=SecurityByDefaultWithCSP`],
-
-          webSecurity: false, // Disables web security
-
-
-          // For seecurity
-          /* nodeIntegration: false,           // essential
-          contextIsolation: true,           // essential
-          sandbox: true,                    // strongly recommended
-          // enableRemoteModule: false,
-          webviewTag: false,
-          // worldSafeExecuteJavaScript: true, +/
-        },
-        // fullscreen: true,
-        /* webPreferences: {
-          // preload: __dirname + '/preload.js',
-          // preload: join(__dirname, '../preload/presentation.js'),
-          preload: join(__dirname, '../preload/index.js'),
-
-        }, +/
-      });
-
-      /* if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        presentationWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-      } else {
-        presentationWindow.loadFile(join(__dirname, '../renderer/src/components/presentation/index.html'))
-      } +/
-
-      if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        // DEV: load Vite dev server route
-        _presentationWindow.loadURL(
-          `${process.env.ELECTRON_RENDERER_URL}/presentation`
-        )
-      } else {
-        // PROD: load built HTML
-        _presentationWindow.loadFile(
-          join(__dirname, '../renderer/index.html'),
-          { hash: 'presentation' }
-        )
-
-        // presentationWindow.loadFile(join(__dirname, '../renderer/src/components/presentation/index.html'))
-
-      }
-
-      // presentationWindow.loadURL(
-      //   `file://${__dirname}/presentation/index.html`
-      // );
-
-      _presentationWindow.on('closed', () => {
-        _presentationWindow = null;
-      });
-
-      _presentationWindow.webContents.once('did-finish-load', () => {
-        _presentationWindow?.webContents.send(
-          IPC_PRESENTATION_DATA,
-          _cachedPayload
-        );
-      });
-    } else if (!_presenterWindow) {
-      _presenterWindow = new BrowserWindow({
-        width: payload.pageWidth,
-        height: payload.pageHeight,
-
-        ...(process.platform === 'linux' ? { icon } : {}),
-        webPreferences: {
-          preload: join(__dirname, '../preload/index.js'),
-          webviewTag: true,          // 🔴 REQUIRED
-          sandbox: false,
-          // Same correction as the main window: a preload loads fine under
-          // contextIsolation, and document content reaching require() is the
-          // hole this spec closes.
-          contextIsolation: true,
-          nodeIntegration: false,
-          additionalArguments: [`--disable-features=SecurityByDefaultWithCSP`],
-
-          webSecurity: false, // Disables web security
-
-
-          // For seecurity
-          /* nodeIntegration: false,           // essential
-          contextIsolation: true,           // essential
-          sandbox: true,                    // strongly recommended
-          // enableRemoteModule: false,
-          webviewTag: false,
-          // worldSafeExecuteJavaScript: true, +/
-        },
-        // fullscreen: true,
-        /* webPreferences: {
-          // preload: __dirname + '/preload.js',
-          // preload: join(__dirname, '../preload/presenter.js'),
-          preload: join(__dirname, '../preload/index.js'),
-
-        }, +/
-      });
-
-      /* if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        presenterWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
-      } else {
-        presenterWindow.loadFile(join(__dirname, '../renderer/src/components/presenter/index.html'))
-      } +/
-
-      if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-        // DEV: load Vite dev server route
-        _presenterWindow.loadURL(
-          `${process.env.ELECTRON_RENDERER_URL}/presenter`
-        )
-      } else {
-        // PROD: load built HTML
-        _presenterWindow.loadFile(
-          join(__dirname, '../renderer/index.html'),
-          { hash: 'presenter' }
-        )
-
-        // presenterWindow.loadFile(join(__dirname, '../renderer/src/components/presenter/index.html'))
-
-      }
-
-      // presenterWindow.loadURL(
-      //   `file://${__dirname}/presenter/index.html`
-      // );
-
-      _presenterWindow.on('closed', () => {
-        _presenterWindow = null;
-      });
-
-      _presenterWindow.webContents.once('did-finish-load', () => {
-        _presenterWindow?.webContents.send(
-          IPC_PRESENTATION_DATA,
-          _cachedPayload
-        );
-      });
-    } else {
-      _presentationWindow.webContents.send(
-        IPC_PRESENTATION_DATA,
-        _cachedPayload
-      );
-      _presenterWindow.webContents.send(
-        IPC_PRESENTATION_DATA,
-        _cachedPayload
-      );
-    }
-  }); */
-
-  ipcMain.on(IPC_PRESENTATION_START, (_, payload: PresentationPayload) => {
-    console.log('IPC_PRESENTATION_START', { payload })
-
-    _cachedPayload = payload
-
-    createPresentationWindow(payload)
-
-    _mainWindow?.webContents.send(IPC_PRESENTATION_DATA, _cachedPayload)
-
-    // createPresenterWindow(payload)
-  })
-
-  ipcMain.handle('presentation:get-initial-data', () => {
-    console.log('presentation:get-initial-data requested, returning:', _cachedPayload)
-    return _cachedPayload
-  })
-
   /*  ipcMain.handle('meeting:open', (event, url) => {
      try {
        let meetingWin = new BrowserWindow({
@@ -6874,8 +6396,13 @@ app.on('web-contents-created', (_event, contents) => {
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
-app.on('before-quit', () => {
-  _allowWindowClose = true
+//
+// From the Dock, or when the computer shuts down, this comes before anyone
+// asked about the documents that are not saved.
+app.on('before-quit', (event) => {
+  if (_allowWindowClose) return
+  event.preventDefault()
+  requestMainWindowClose('app-quit')
 })
 
 app.on('window-all-closed', () => {

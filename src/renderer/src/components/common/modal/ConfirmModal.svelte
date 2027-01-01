@@ -1,6 +1,7 @@
 <script lang="ts">
   import { _$_confirmModal } from '../../../stores/confirmModal.store'
   import { isOverlayMode, sendOverlayAction } from '../../../utils/overlayBridge'
+  import { holdFocus } from '../../../utils/holdFocus'
   import { _ } from 'svelte-i18n'
 
   const modal = _$_confirmModal
@@ -47,13 +48,12 @@
     class="modal-shell fixed inset-0 z-[1190] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
     onclick={onBackdropClick}
     onkeydown={onKeydown}
+    use:holdFocus
     role="dialog"
     aria-modal="true"
     aria-label={$modal.title || $_('Confirmation')}
   >
-    <div
-      class="modal-card w-full max-w-[440px] rounded-xl p-6 animate-in zoom-in-95 duration-200"
-    >
+    <div class="modal-card w-full max-w-[440px] rounded-xl p-6 animate-in zoom-in-95 duration-200">
       <h3 class="modal-title">{$modal.title || $_('Please confirm')}</h3>
       <p class="modal-message">
         {$modal.message || $_('Are you sure you want to continue?')}
@@ -63,24 +63,26 @@
         <button
           onclick={decline}
           class="modal-button modal-button-ghost"
+          data-focus-first={$modal.destructive || undefined}
         >
           {$modal.cancelText || $_('Cancel')}
         </button>
         {#if $modal.extraActionText}
           <button
             onclick={handleExtraAction}
-            class="modal-button modal-button-solid text-base-content {($modal.extraActionDestructive
-              ? 'bg-amber-600 hover:bg-amber-700'
-              : 'bg-blue-600 hover:bg-blue-700')}"
+            class="modal-button modal-button-solid {$modal.extraActionDestructive
+              ? 'bg-amber-600 text-white hover:bg-amber-700'
+              : 'border border-[var(--fieldline)] bg-[var(--field)] text-base-content hover:bg-[var(--hover)]'}"
           >
             {$modal.extraActionText}
           </button>
         {/if}
         <button
           onclick={accept}
-          class="modal-button modal-button-solid text-base-content {($modal.destructive
-            ? 'bg-red-600 hover:bg-red-700'
-            : 'bg-base-300 hover:opacity-90')}"
+          data-focus-first={!$modal.destructive || undefined}
+          class="modal-button modal-button-solid {$modal.destructive
+            ? 'bg-red-600 text-white hover:bg-red-700'
+            : 'bg-primary text-[var(--accent-on)] hover:brightness-110'}"
         >
           {$modal.confirmText || $_('Confirm')}
         </button>

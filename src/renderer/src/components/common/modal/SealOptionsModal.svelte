@@ -60,7 +60,7 @@
         </button>
         <button
           onclick={confirm}
-          class="modal-button modal-button-solid text-base-content bg-base-300 hover:opacity-90"
+          class="modal-button modal-button-solid text-[var(--accent-on)] bg-primary hover:opacity-90"
         >
           {$_('Seal')}
         </button>
@@ -102,7 +102,7 @@
 
   .option input {
     margin-top: 2px;
-    accent-color: #2a4a67;
+    accent-color: var(--accent);
   }
 
   .option strong {

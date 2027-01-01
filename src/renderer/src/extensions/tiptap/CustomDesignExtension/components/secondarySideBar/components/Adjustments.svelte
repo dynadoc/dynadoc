@@ -1,5 +1,3 @@
-
-
 <script lang="ts">
   import { _ } from 'svelte-i18n'
   /* 
@@ -11,11 +9,11 @@
 
   // Preset categories data
   const presetCategories = [
-    { name: 'Portraits', color: 'bg-blue-900/30' },
+    { name: 'Portraits', color: 'bg-primary/30' },
     { name: 'Landscapes', color: 'bg-green-900/30' },
     { name: 'Photo Repair', color: 'bg-amber-900/30' },
     { name: 'Creative', color: 'bg-purple-900/30' },
-    { name: 'Black & White', color: 'bg-gray-700/30' },
+    { name: 'Black & White', color: 'bg-[var(--hover)]' },
     { name: 'Cinematic', color: 'bg-red-900/30' }
   ]
 
@@ -122,7 +120,9 @@
     </div>
   </div>
 
-  <div class="p-3 text-[10px] leading-relaxed text-base-content/45 italic border-t border-base-content/10">
+  <div
+    class="p-3 text-[10px] leading-relaxed text-base-content/45 italic border-t border-base-content/10"
+  >
     {$_('Select an adjustment icon to create a new adjustment layer.')}
   </div>
 </div>

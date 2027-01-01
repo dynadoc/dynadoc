@@ -1,11 +1,20 @@
 <script lang="ts">
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import { _ } from 'svelte-i18n'
 
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group } from '../utils/utils'
 
-  import { GenericFormattingComponentMap, GenericFormatingEditorCommands } from '../../../../common/actions/formatting'
-  import { _$_ribbonContext, _$_ribbonAutoHidden, _$_ribbonUserVisible } from '../../../../../stores/ribbon.store'
+  import {
+    GenericFormattingComponentMap,
+    GenericFormatingEditorCommands
+  } from '../../../../common/actions/formatting'
+  import {
+    _$_ribbonContext,
+    _$_ribbonAutoHidden,
+    _$_ribbonUserVisible
+  } from '../../../../../stores/ribbon.store'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import type { PaginationPlusOptions } from '../../../../../extensions/tiptap/utils/common.utils'
   import { createExcelItemSafe, createTableItem } from '../excel/utils/excelRibbonUtils'
@@ -31,13 +40,16 @@
     props: Record<string, any>
   }
 
-  type RibbonGroup = {
+  type ToolGroup = {
     id: string
     label: string
     items: RibbonItem[]
   }
 
-  const makeItem = (key: keyof typeof GenericFormattingComponentMap, overrides: Record<string, any> = {}) => {
+  const makeItem = (
+    key: keyof typeof GenericFormattingComponentMap,
+    overrides: Record<string, any> = {}
+  ) => {
     const entry = GenericFormattingComponentMap[key]
     if (!entry) return null
     const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
@@ -69,9 +81,7 @@
   }
 
   const applyMargins = () => {
-   
-
-          // return
+    // return
     const top = inchToPx(marginTop)
     const bottom = inchToPx(marginBottom)
     const left = inchToPx(marginLeft)
@@ -265,9 +275,11 @@
     {
       id: 'sheet-themes',
       title: 'Themes',
-      items: [createExcelItemSafe('Themes'), createExcelItemSafe('Colors'), createExcelItemSafe('Fonts')].filter(
-        Boolean
-      )
+      items: [
+        createExcelItemSafe('Themes'),
+        createExcelItemSafe('Colors'),
+        createExcelItemSafe('Fonts')
+      ].filter(Boolean)
     },
     {
       id: 'sheet-scale',
@@ -313,7 +325,7 @@
       ]
     : []
 
-  const editorGroups: RibbonGroup[] = [
+  const editorGroups: ToolGroup[] = [
     {
       id: 'page-setup',
       label: $_('Page Setup'),
@@ -362,202 +374,82 @@
     : [...positioningGroups, ...baseGroups]
 </script>
 
-{#if $_$_ribbonContext.inSheet}
-  <div class="editor-layout" on:pointerdown|capture={keepRibbonVisible}>
+<div on:pointerdown|capture={keepRibbonVisible}>
+  {#if $_$_ribbonContext.inSheet}
     <GenericRibbon __groups={groups} />
-  </div>
-{:else}
-  <div class="editor-layout" on:pointerdown|capture={keepRibbonVisible}>
-    <div class="editor-ribbon">
+  {:else}
+    <RibbonScroller>
       {#if $_$_ribbonContext.hasPositionableNode}
-        <div class="editor-group">
-          <div class="editor-group-body">
-            <div class="editor-item">
-              <svelte:component this={PositioningRibbonGroup} />
-            </div>
-          </div>
-          <div class="editor-group-label">{ $_('Position')}</div>
-        </div>
-        <div class="editor-separator"></div>
+        <RibbonGroup label="Position">
+          <PositioningRibbonGroup />
+        </RibbonGroup>
       {/if}
-
-      {#each editorGroups as group, idx}
-        <div class="editor-group">
-          <div class="editor-group-body">
-            {#if group.id === 'page-setup'}
-              <div class="editor-margins">
-                <div class="editor-margins-row">
-                  <label>{ $_('Top')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    bind:value={marginTop}
-                    on:focus={() => (isEditingMargins = true)}
-                    on:blur={() => (isEditingMargins = false)}
-                    on:change={applyMargins}
-                  />
-                  <span>in</span>
-                  <label>{ $_('Bottom')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    bind:value={marginBottom}
-                    on:focus={() => (isEditingMargins = true)}
-                    on:blur={() => (isEditingMargins = false)}
-                    on:change={applyMargins}
-                  />
-                  <span>in</span>
-                </div>
-                <div class="editor-margins-row">
-                  <label>{ $_('Left')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    bind:value={marginLeft}
-                    on:focus={() => (isEditingMargins = true)}
-                    on:blur={() => (isEditingMargins = false)}
-                    on:change={applyMargins}
-                  />
-                  <span>in</span>
-                  <label>{ $_('Right')}</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    bind:value={marginRight}
-                    on:focus={() => (isEditingMargins = true)}
-                    on:blur={() => (isEditingMargins = false)}
-                    on:change={applyMargins}
-                  />
-                  <span>in</span>
-                </div>
-                {#if paginationOptions}
-                  <div class="editor-page-meta">
-                    <span>{ $_('Size')}:</span>
-                    <strong>{formatPageSize(paginationOptions)}</strong>
-                    <span class="editor-dot">•</span>
-                    <span>{ $_('Orientation')}:</span>
-                    <strong>{getOrientationLabel(paginationOptions)}</strong>
-                  </div>
-                {/if}
-              </div>
-            {/if}
-            {#each group.items as item}
-              <div class="editor-item">
-                <svelte:component this={item.component} {...item.props} {compact} />
-              </div>
-            {/each}
-          </div>
-          <div class="editor-group-label">{group.label}</div>
-        </div>
-        {#if idx < editorGroups.length - 1}
-          <div class="editor-separator"></div>
-        {/if}
+      {#each editorGroups as group (group.id)}
+        <RibbonGroup label={group.label} items={group.items} {compact}>
+          {#if group.id === 'page-setup'}
+            <div
+              class="rb-fields"
+              style="--rb-field-name: 44px"
+              title={paginationOptions
+                ? `${formatPageSize(paginationOptions)}, ${getOrientationLabel(paginationOptions)}`
+                : undefined}
+            >
+              <label class="rb-field">
+                <span>{$_('Top')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  bind:value={marginTop}
+                  on:focus={() => (isEditingMargins = true)}
+                  on:blur={() => (isEditingMargins = false)}
+                  on:change={applyMargins}
+                />
+                <span class="rb-unit">in</span>
+              </label>
+              <label class="rb-field">
+                <span>{$_('Bottom')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  bind:value={marginBottom}
+                  on:focus={() => (isEditingMargins = true)}
+                  on:blur={() => (isEditingMargins = false)}
+                  on:change={applyMargins}
+                />
+                <span class="rb-unit">in</span>
+              </label>
+              <label class="rb-field">
+                <span>{$_('Left')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  bind:value={marginLeft}
+                  on:focus={() => (isEditingMargins = true)}
+                  on:blur={() => (isEditingMargins = false)}
+                  on:change={applyMargins}
+                />
+                <span class="rb-unit">in</span>
+              </label>
+              <label class="rb-field">
+                <span>{$_('Right')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  bind:value={marginRight}
+                  on:focus={() => (isEditingMargins = true)}
+                  on:blur={() => (isEditingMargins = false)}
+                  on:change={applyMargins}
+                />
+                <span class="rb-unit">in</span>
+              </label>
+            </div>
+          {/if}
+        </RibbonGroup>
       {/each}
-    </div>
-  </div>
-{/if}
-
-<style>
-  .editor-layout {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 160px;
-  }
-
-  .editor-group-body {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-group-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: rgba(255, 255, 255, 0.35);
-    text-align: center;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .editor-margins {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 2px 6px;
-  }
-
-  .editor-margins-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.7);
-  }
-
-  .editor-margins-row label {
-    min-width: 36px;
-  }
-
-  .editor-margins-row input {
-    width: 56px;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(15, 23, 42, 0.8);
-    color: white;
-    padding: 2px 6px;
-  }
-
-  .editor-page-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 10px;
-    color: rgba(255, 255, 255, 0.55);
-  }
-
-  .editor-page-meta strong {
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  .editor-dot {
-    opacity: 0.4;
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
-  }
-</style>
+    </RibbonScroller>
+  {/if}
+</div>
