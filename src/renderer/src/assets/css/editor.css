@@ -1127,7 +1127,15 @@ meeting[animate='true'] {
 }
 
 /* A slide fills its page. Safari gives the header more room than Chrome, and the slide went
-   to the next page; the empty line after the last slide made one more, blank. */
-:root[data-doctype='slides'] .tiptap.rm-with-pagination > :is(.rm-first-page-header, p:last-child) {
+   to the next page. */
+:root[data-doctype='slides'] .tiptap.rm-with-pagination > .rm-first-page-header {
+  display: none !important;
+}
+
+/* The empty line after the last slide makes one more page there, blank. With a mouse and a
+   keyboard it stays: text can be written under the slides. */
+:root[data-doctype='slides'][data-touch]
+  .tiptap.rm-with-pagination
+  > p:last-child:has(> br:only-child) {
   display: none !important;
 }
