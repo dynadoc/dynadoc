@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.8.0](https://github.com/dynadoc/dynadoc/compare/v1.7.1...v1.8.0) (2027-01-01)
+
+
+### Features
+
+* **editor:** manage the files of a document, live page layout ([#283](https://github.com/dynadoc/dynadoc/issues/283)) ([43b12fb](https://github.com/dynadoc/dynadoc/commit/43b12fba88e03deeee3e0a844840f6a0fe4955d3))
+* **editor:** new File menu, terminal and live document code ([#280](https://github.com/dynadoc/dynadoc/issues/280)) ([e6c60f2](https://github.com/dynadoc/dynadoc/commit/e6c60f26ba6263e89e02c84c9e0697accc0e3be4))
+* **mobile:** use dynadoc on phones and tablets ([#277](https://github.com/dynadoc/dynadoc/issues/277)) ([a592b3b](https://github.com/dynadoc/dynadoc/commit/a592b3b459d2d801c46759616c08c1be1078d31b))
+* **tables:** formulas in tables, linked over a whole document ([#272](https://github.com/dynadoc/dynadoc/issues/272)) ([d40e944](https://github.com/dynadoc/dynadoc/commit/d40e94467c4062c00612e2ec3c45c4f5a670c63e))
+* **tables:** tables that work as in an office suite ([#270](https://github.com/dynadoc/dynadoc/issues/270)) ([ac1da49](https://github.com/dynadoc/dynadoc/commit/ac1da499a7aa249fe6bbd16f1098c50fba270731))
+* **variables:** suggest variables from repeated text in a folder ([#221](https://github.com/dynadoc/dynadoc/issues/221)) ([9864f21](https://github.com/dynadoc/dynadoc/commit/9864f21a92a2f481ce32bb5b7fce1e6f72a81688))
+
+
+### Fixes
+
+* **deps:** close the two xlsx (sheetjs) advisories ([#220](https://github.com/dynadoc/dynadoc/issues/220)) ([dcf60e4](https://github.com/dynadoc/dynadoc/commit/dcf60e4e3d161723142be3ae5da441619d996899)), refs [#135](https://github.com/dynadoc/dynadoc/issues/135)
+* **editor:** apply the limits of a document while typing ([#246](https://github.com/dynadoc/dynadoc/issues/246)) ([a38e690](https://github.com/dynadoc/dynadoc/commit/a38e690a140ff2038705f05d5404779ebea00d76))
+* **pdf:** draw pdfs embedded in documents ([#275](https://github.com/dynadoc/dynadoc/issues/275)) ([8f60e79](https://github.com/dynadoc/dynadoc/commit/8f60e793b51069404599645cf70b55f7e786340f))
+* **tables:** read the numbers and dates of a table right ([#274](https://github.com/dynadoc/dynadoc/issues/274)) ([eadb6d9](https://github.com/dynadoc/dynadoc/commit/eadb6d923635e5bc970b38d4f48cc2d986c18337))
+
 ## [1.7.1](https://github.com/dynadoc/dynadoc/compare/v1.7.0...v1.7.1) (2026-12-31)
 
 
