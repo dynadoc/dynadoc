@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { fly } from 'svelte/transition'
   import { get, writable } from 'svelte/store'
   import './assets/css/vendor/daisyui@5.css'
@@ -120,6 +120,14 @@
     )
   })
   import { viewport } from './stores/viewport.store'
+  import {
+    _$_openDrawer,
+    _$_phoneToolsOpen,
+    closeDrawers,
+    keepOneDrawer
+  } from './stores/mobileView.store'
+  import MobileTopBar from './components/app/mobile/MobileTopBar.svelte'
+  import MobileRibbon from './components/app/ribbon/MobileRibbon.svelte'
   import StatusBarRight from './components/titleBar/StatusBarRight.svelte'
   import StatusBarRightP from './components/titleBar/StatusBarRightP.svelte'
   import TabList from './components/app/navigation/TabList.svelte'
@@ -699,14 +707,15 @@
   })
 
   $effect(() => {
-    _isMobileScreen = Boolean($viewport?.isMobile)
-    if (_isMobileScreen) {
-      _$_leftSidebarVisible.set(false)
-      _$_primarySidebarVisible.set(false)
-      _$_secondarySidebarVisible.set(false)
-      _$_rightSidebarVisible.set(false)
-      _$_terminalVisible.set(false)
-    }
+    _isMobileScreen = $viewport.isMobile
+  })
+  $effect(() => keepOneDrawer())
+  // What was opened from a drawer is behind it.
+  const _place = $derived(`${$_$_currentView} ${_activeEditor?.id}`)
+  $effect(() => {
+    void _place
+    untrack(() => $_$_openDrawer && closeDrawers())
+    _$_phoneToolsOpen.set(false)
   })
 
   const componentName = import.meta.url.split('/').pop()
@@ -718,13 +727,6 @@
     const renderEnd = performance.now()
     console.log('Svelte page render time:', renderEnd - renderStart, 'ms')
   }) */
-  function toggleLeftSidebar() {
-    _$_leftSidebarVisible.update((v) => !v)
-  }
-  function toggleRightSidebar() {
-    console.log('toggleRightSidebar 6')
-    _$_rightSidebarVisible.update((v) => !v)
-  }
   function togglePrimarySidebar() {
     _$_primarySidebarVisible.update((v) => !v)
   }
@@ -767,75 +769,7 @@
   </div> -->
 
       {#if _isMobileScreen}
-        <!-- {#if _isMobileScreen && $isLoading} -->
-
-        <!-- Mobile toggle buttons -->
-        <!-- <div class="navbar fixed top-0 left-0 right-0 z-50 bg-base-100 shadow-sm"> -->
-
-        <div
-          class="navbar bg-base-100 shadow-sm fixed top-0 left-0 right-0 z-50 transition-all duration-300"
-          class:py-2={!scrolled}
-          class:py-1={scrolled}
-          class:text-xl={!scrolled}
-          class:text-lg={scrolled}
-        >
-          <div class="flex-1">
-            <ul class="menu menu-horizontal bg-base-200 rounded-box">
-              <li>
-                <a
-                  class="tooltip tooltip-bottom"
-                  data-tip={$_('Left Sidebar')}
-                  on:click={toggleLeftSidebar}
-                >
-                  <i class="ph-light ph-sidebar"></i>
-                </a>
-              </li>
-              <!-- <li>
-            <a
-              class="tooltip tooltip-bottom"
-              data-tip="Primary Sidebar"
-              on:click={togglePrimarySidebar}
-            >
-              <i class="ph-light ph-layout"></i>
-            </a>
-          </li> -->
-              <!-- <li>
-            <a
-              class="tooltip tooltip-bottom"
-              data-tip="Secondary Sidebar"
-              on:click={toggleSecondarySidebar}
-            >
-              <i class="ph-light ph-sidebar inline-block transform scale-x-[-1]"></i>
-            </a>
-          </li> -->
-              <li>
-                <a
-                  class="tooltip tooltip-bottom"
-                  data-tip={$_('Right Sidebar')}
-                  on:click={toggleRightSidebar}
-                >
-                  <i class="ph-light ph-square-half"></i>
-                </a>
-              </li>
-            </ul>
-            <!-- <button class="btn btn-square btn-ghost"> </button> -->
-          </div>
-          <div class="flex-none">
-            <!-- <div class="flex-1"> -->
-            <a class="btn btn-ghost text-xl">{$_('ddoc-office')}</a>
-          </div>
-        </div>
-
-        <!-- Prevent content from hiding under navbar -->
-        <div class="pt-16"></div>
-        <!-- <div class="top-2 left-2 z-50 space-x-2 flex"> -->
-        <!-- <div class="fixed top-2 left-2 z-50 space-x-2 flex"> -->
-        <!-- <button class="btn btn-primary btn-sm" on:click={toggleLeftSidebar}>☰ Left</button>
-      <button class="btn btn-primary btn-sm" on:click={togglePrimarySidebar}>☰ Primary</button>
-      <button class="btn btn-primary btn-sm" on:click={toggleSecondarySidebar}>☰ Secondary</button>
-      <button class="btn btn-primary btn-sm" on:click={toggleRightSidebar}>☰ Right</button> -->
-        <!-- <button class="btn btn-primary btn-sm" on:click={toggleTerminal}>☰ Terminal</button> -->
-        <!-- </div> -->
+        <MobileTopBar />
       {/if}
 
       <!-- <button on:click={() => setLocale('ja')}>日本語</button>
@@ -853,7 +787,10 @@
       <div id="main" class="app-layout-container min-h-0 flex-1 overflow-hidden flex flex-col">
         <!-- <fluent-button appearance="primary" on:click={toggleRightSidebar}>Save</fluent-button> -->
 
-        <div class="navigation-tablist-wrapper bg-base-100 shrink-0 overflow-hidden">
+        <div
+          class="navigation-tablist-wrapper bg-base-100 shrink-0 overflow-hidden"
+          class:hidden={_isMobileScreen}
+        >
           <TabList
             __elements={[
               // ..._documentEditors.map((de) => DocumentModel.toNavigationTab(de.document))
@@ -911,8 +848,8 @@
           <WpsGuestBanner />
         {/if}
 
-        <div class="main-container flex-1 min-h-0 p-x-1 overflow-hidden">
-          <div class="flex -mx-2 h-full min-h-0 overflow-hidden">
+        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-hidden">
+          <div class="flex -mx-2 max-md:mx-0 h-full min-h-0 overflow-hidden">
             <!-- {#if _ischildReadyForRender.activityBar}  -->
             {#if $_$_leftSidebarVisible}
               <!-- <div
@@ -959,6 +896,7 @@
                   data-initial="25"
                   data-min="5"
                   data-max="40"
+                  data-overlay={$viewport.hasDrawers ? 'left' : undefined}
                   class="h-full min-h-0 overflow-hidden"
                 >
                   <!-- <div
@@ -1082,6 +1020,7 @@
                       data-initial="25"
                       data-min="5"
                       data-max="40"
+                      data-overlay={$viewport.hasDrawers ? 'right' : undefined}
                       class="h-full min-h-0 overflow-hidden"
                     >
                       <!-- <div
@@ -1158,7 +1097,7 @@
           </div>
         </div>
 
-        {#if !_isMobileScreen && !$_$_leftSidebarVisible}
+        {#if !_isMobileScreen && !$_$_openDrawer && !$_$_leftSidebarVisible}
           <SidebarEdgeHandle
             side="left"
             onExpand={() => {
@@ -1167,7 +1106,7 @@
             }}
           />
         {/if}
-        {#if !_isMobileScreen && !$_$_rightSidebarVisible}
+        {#if !_isMobileScreen && !$_$_openDrawer && !$_$_rightSidebarVisible}
           <SidebarEdgeHandle
             side="right"
             onExpand={() => {
@@ -1274,28 +1213,14 @@
         </div>
       {/if}
 
-      {#if _isMobileScreen && _activeEditor}
-        <div
-          id="status-bar-mobile"
-          class="fixed bottom-[calc(var(--mobile-bottom-bar)+76px)] right-3 z-[90] bg-base-100/90 border border-[var(--line)] text-base-content/70 text-[10px] px-3 py-1 rounded-full shadow-lg backdrop-blur"
-        >
-          <span class="truncate">{_activeEditor?.document?.name || $_('Document')}</span>
-        </div>
+      {#if _isMobileScreen && _activeEditor && $_$_currentView === 'editor'}
+        <MobileRibbon />
       {/if}
 
-      <!-- Overlay to close sidebars on mobile -->
-      <!-- {#if _isMobileScreen && ($_$_leftSidebarVisible || $_$_primarySidebarVisible || $_$_secondarySidebarVisible || $_$_rightSidebarVisible || $_$_terminalVisible)}
-    <div
-      class="overlay"
-      on:click={() => {
-        _$_leftSidebarVisible.set(false)
-        _$_primarySidebarVisible.set(false)
-        _$_secondarySidebarVisible.set(false)
-        _$_rightSidebarVisible.set(false)
-        _$_terminalVisible.set(false)
-      }}
-    ></div>
-  {/if} -->
+      {#if $_$_openDrawer}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="drawer-back" onclick={closeDrawers}></div>
+      {/if}
     {/if}
   </div>
 
@@ -1333,7 +1258,7 @@
 {/key}
 
 <Toaster
-  position="bottom-start"
+  position={$viewport.isMobile ? 'top-center' : 'bottom-start'}
   toastOptions={{
     class: 'ddoc-toast',
     success: { iconTheme: { primary: 'var(--accent)', secondary: 'var(--accent-on)' } },

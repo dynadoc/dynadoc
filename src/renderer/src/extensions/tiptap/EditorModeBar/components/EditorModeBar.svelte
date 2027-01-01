@@ -681,9 +681,9 @@
             <span>{$_('modeBar.vars.sheetLabel')}</span>
             <span class="emb-sheet-switch-hint">{$_(varsState.descriptionKey)}</span>
           </span>
-          <span class="emb-track emb-track-lg" aria-hidden="true"
-            ><span class="emb-knob"></span></span
-          >
+          <span class="emb-track emb-track-lg" aria-hidden="true">
+            <span class="emb-knob"></span>
+          </span>
         </button>
       {/if}
     </div>
@@ -1062,6 +1062,22 @@
     align-items: center;
     gap: 10px;
   }
+  /* Above the tools of a phone or the status bar of a tablet, and gone while one types. */
+  :global(html[data-touch]) .emb-compact {
+    bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  }
+  :global(html[data-device='phone']) .emb-compact {
+    inset-inline-end: 12px;
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+  :global(:root[data-doctype='slides'][data-device='phone']) .emb-compact {
+    bottom: calc(262px + env(safe-area-inset-bottom, 0px));
+  }
+  :global(html[data-keyboard]:not([data-doctype='sheets'])) .emb-compact,
+  :global(html:has(.mobile-ribbon-tools):not([data-doctype='sheets'])) .emb-compact {
+    display: none;
+  }
   /* In a spreadsheet even the compact controls stay in the docked strip. */
   :global(:root[data-doctype='sheets']) .emb-compact {
     position: static;
@@ -1288,5 +1304,10 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
+  }
+  :global(html[data-device='phone']) :is(.emb-fab, .emb-fab-vars) {
+    height: 40px;
+    padding-inline: 12px;
+    font-size: 13px;
   }
 </style>

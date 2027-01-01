@@ -162,20 +162,9 @@ export function startHomeTour() {
     { __title: 'dynadoc - Privacy First, Performance Oriented' }
   )
 
-  addSvelteStep(
-    tour,
-    HomeThemeStep,
-    {
-      id: 'home-theme',
-      attachTo: { element: '.theme-switcher', on: 'bottom' },
-      buttons: [
-        { text: 'Skip tour', classes: 'shepherd-button-skip', action: () => tour.cancel() },
-        { text: 'Back', classes: 'shepherd-button-secondary', action: () => tour.back() },
-        { text: 'Next', action: () => tour.next() }
-      ]
-    },
-    { __title: 'Theme' }
-  )
+  // A phone has the theme in its account sheet.
+  const hasThemeSwitcher = document.querySelector('.theme-switcher')?.getClientRects().length
+  if (hasThemeSwitcher) addThemeStep(tour)
 
   addSvelteStep(
     tour,
@@ -193,6 +182,23 @@ export function startHomeTour() {
 
   tour.start()
   return tour
+}
+
+function addThemeStep(tour) {
+  addSvelteStep(
+    tour,
+    HomeThemeStep,
+    {
+      id: 'home-theme',
+      attachTo: { element: '.theme-switcher', on: 'bottom' },
+      buttons: [
+        { text: 'Skip tour', classes: 'shepherd-button-skip', action: () => tour.cancel() },
+        { text: 'Back', classes: 'shepherd-button-secondary', action: () => tour.back() },
+        { text: 'Next', action: () => tour.next() }
+      ]
+    },
+    { __title: 'Theme' }
+  )
 }
 
 export function startEditorTour() {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { connectTranslationWorker } from '../workers/translationWorker'
   import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import SvelteVirtualList from '@humanspeak/svelte-virtual-list'
@@ -55,11 +56,7 @@
   // Count items that are outdated (source changed)
   let outdatedCount = $derived(staleNodeIds.size)
 
-  // const worker = new SharedWorker(new URL('../workers/translation-worker.ts', import.meta.url))
-  const _worker = new SharedWorker(
-    new URL('../workers/translation-worker.ts', import.meta.url),
-    { type: 'module' } // Critical for Vite/TypeScript workers
-  )
+  const _worker = connectTranslationWorker()
   // --- Intersection Observer for Phantom Sync ---
   const observer = new IntersectionObserver(
     (entries) => {

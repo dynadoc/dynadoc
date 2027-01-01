@@ -1117,3 +1117,17 @@ meeting[animate='true'] {
 }
 
 /* ===================================================================== */
+
+/* `tiptap-pagination-plus` makes an empty paragraph a table, so that it keeps clear of
+   the page breaks. Safari types the first letter beside a table and not in it: on an iPad
+   each new line got a second paragraph, or lost its first letter. This keeps as clear. */
+.tiptap.rm-with-pagination
+  :is(p, h1, h2, h3, h4, h5, h6):has(> br.ProseMirror-trailingBreak:only-child) {
+  display: flow-root;
+}
+
+/* A slide fills its page. Safari gives the header more room than Chrome, and the slide went
+   to the next page; the empty line after the last slide made one more, blank. */
+:root[data-doctype='slides'] .tiptap.rm-with-pagination > :is(.rm-first-page-header, p:last-child) {
+  display: none !important;
+}

@@ -67,6 +67,13 @@
     color: var(--text);
     border-top: 1px solid var(--line);
   }
+  /* A phone has the tools there, and no status bar. */
+  :global(html[data-device='phone']) .slide-notes-bar {
+    padding-bottom: 6px;
+  }
+  :global(html[data-device='phone'][data-keyboard]) .slide-notes-bar:not(:focus-within) {
+    display: none;
+  }
   .notes-toggle {
     display: inline-flex;
     align-items: center;

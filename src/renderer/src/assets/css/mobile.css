@@ -1,0 +1,317 @@
+/* Phones and tablets. The attributes are set by stores/viewport.store.ts:
+   data-device = phone | tablet | desktop, data-touch, data-keyboard. */
+
+html[data-device='phone'] #main {
+  margin-top: 0;
+}
+
+/* Fingers: no grey flash on a tap, no wait for a second tap. */
+html[data-touch] :is(button, a, [role='button'], [role='menuitem'], label) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* --- Home ---------------------------------------------------------------- */
+
+/* The rail becomes the bar at the bottom of the screen. */
+html[data-device='phone'] .brand-ui:has(> .dash-rail) {
+  flex-direction: column-reverse;
+}
+
+html[data-device='phone'] .brand-ui:has(> .dash-rail) > main {
+  flex: 1;
+  min-height: 0;
+}
+
+html[data-device='phone'] .dash-rail {
+  flex-direction: row;
+  justify-content: space-around;
+  gap: 0;
+  width: 100%;
+  padding: 2px 4px env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-base-300);
+  border-right: 0;
+  background: var(--color-base-100);
+}
+
+html[data-device='phone'] .dash-rail > :is(div, nav + button, div + button) {
+  display: none;
+}
+
+html[data-device='phone'] .dash-rail > nav {
+  flex-direction: row;
+  justify-content: space-around;
+  gap: 0;
+}
+
+html[data-device='phone'] .dash-rail > nav:first-of-type {
+  flex: 1;
+}
+
+html[data-device='phone'] .brand-ui > main > header {
+  padding: 8px 12px;
+}
+
+/* What the header has besides the search is in the bottom bar and in the account sheet. */
+html[data-device='phone'] .brand-ui > main > header > :is(nav, div:last-child) {
+  display: none;
+}
+
+html[data-device='phone'] .brand-ui > main > header + div {
+  padding: 16px 14px 32px;
+}
+
+html:is([data-device='phone'], [data-device='tablet']) .grid > .dash-create:not(.nd-blank) {
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 2px;
+  font-size: 12px;
+}
+
+html:is([data-device='phone'], [data-device='tablet'])
+  .grid
+  > .dash-create:not(.nd-blank)
+  .dash-create__icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+html[data-device='phone'] .nd > div {
+  gap: 24px;
+  padding: 18px 14px 40px;
+}
+
+/* A finger has no hover: a template says at once what can be done with it. */
+html[data-touch] .nd-template__overlay {
+  justify-content: flex-end;
+  padding-bottom: 8px;
+  background: none;
+  opacity: 1;
+}
+
+/* --- File ---------------------------------------------------------------- */
+
+html[data-device='phone'] .file-backstage {
+  width: 100%;
+  height: var(--app-height, 100%);
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  border: 0;
+  border-radius: 0;
+}
+
+html[data-device='phone'] .file-backstage > aside {
+  width: 100%;
+  padding-top: 8px;
+  border: 0;
+  background: var(--color-base-100);
+}
+
+/* The recent documents are on the home screen. */
+html[data-device='phone'] .file-backstage > main {
+  display: none;
+}
+
+html[data-device='phone'] .file-backstage nav button {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+/* Keys are for keyboards. */
+html[data-touch] .file-backstage__key {
+  display: none;
+}
+
+html[data-device='phone'] .file-backstage__submenu {
+  position: fixed;
+  inset: auto 0 0 !important;
+  max-height: 75%;
+  overflow-y: auto;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-base-300);
+  border-radius: 16px 16px 0 0;
+  background: var(--color-base-100);
+  box-shadow: 0 -8px 30px rgb(0 0 0 / 0.25);
+}
+
+html[data-device='phone'] .file-backstage__submenu .submenu-panel {
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-device='phone'] .file-backstage__submenu .submenu-panel button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+html[data-device='phone'] .file-backstage__submenu .submenu-child {
+  position: static;
+  height: auto;
+  padding-left: 18px;
+}
+
+/* --- Windows and menus ---------------------------------------------------- */
+
+html[data-device='phone'] [role='dialog'][aria-modal='true'],
+html[data-device='phone'] .modal-box {
+  min-width: 0 !important;
+  max-width: 100vw !important;
+  max-height: var(--app-height, 100vh) !important;
+}
+
+/* Centred windows: one that is taller than the screen had its top out of reach. */
+html[data-device='phone'] .modal-shell {
+  height: var(--app-height, 100%);
+  padding: 8px;
+}
+
+html[data-device='phone'] :is(.modal-shell, .fixed.inset-0.items-center.justify-center) > * {
+  max-width: 100%;
+  max-height: calc(var(--app-height, 100vh) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-device='phone'] .ld-dialog {
+  width: calc(100vw - 16px);
+  max-height: calc(var(--app-height, 100vh) - 16px) !important;
+  font-size: 14px;
+}
+
+html[data-touch] .ld-dialog header button {
+  width: 40px;
+  height: 40px;
+}
+
+html[data-touch]
+  .ld-dialog
+  :is(input:not([type='radio'], [type='checkbox'], [type='color']), select) {
+  height: 34px;
+}
+
+html[data-device='phone'] .settings-window .tab-header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+html[data-device='phone'] .settings-window .body > main {
+  padding: 14px;
+}
+
+html[data-device='phone'] .settings-window .body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* --- Side bars as drawers (their place is in main.css) --------------------- */
+
+body:has([data-overlay]) .sidebar-collapse-control {
+  display: none;
+}
+
+body:has([data-overlay]) :is(#activity-bar, #action-bar) {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  scrollbar-width: none;
+}
+
+body:has([data-overlay]) :is(.activity-btn, .action-btn) {
+  flex: none;
+  height: 44px;
+}
+
+/* --- Forms ---------------------------------------------------------------- */
+
+html[data-device='phone'] .spectrum-toolbar,
+html[data-device='phone'] .spectrum-toolbar > div:last-child,
+html[data-device='phone'] .spectrum-card :is(.advanced-grid, .flex:not(.flex-col)) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-device='phone'] .spectrum-container :is(input, select, textarea) {
+  max-width: 100%;
+}
+
+html[data-device='phone'] .spectrum-card {
+  padding: 12px;
+}
+
+/* --- Messages: under the top bar, not over the tools ------------------------ */
+
+html[data-device='phone'] .svelte-hot-french-toast__toaster {
+  top: calc(52px + env(safe-area-inset-top)) !important;
+}
+
+/* A finger scrolls, and cannot drag these: they would only cover the text. */
+html[data-touch] :is(.custom-drag-handle, .custom-drag-handle-ui, .drag-handle) {
+  display: none !important;
+}
+
+/* Styled scroll bars stay on the screen of an Android phone. A finger does not need them. */
+html[data-touch] ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* The hint of an empty page takes two lines on a phone: the quick start is under it. */
+html[data-device='phone'] .editor-placeholder {
+  top: 44px;
+  padding: 0 4px;
+}
+
+html[data-device='phone'] .find-bar {
+  top: 0;
+  right: 0;
+  left: 0;
+  min-width: 0;
+}
+
+html[data-device='phone'] .find-bar .find-input {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-touch] .find-bar button {
+  min-width: 34px;
+  min-height: 38px;
+}
+
+html[data-device='phone'] .editor-shell:has(.find-bar) {
+  padding-top: 68px;
+}
+
+/* A sheet on a phone: its rows get the height while one types, or uses the tools. */
+html[data-device='phone'][data-doctype='sheets']:is([data-keyboard], :has(.mobile-ribbon-tools))
+  .editor-mode-bar-host {
+  display: none;
+}
+
+@media (max-height: 480px) {
+  html[data-device='phone'][data-doctype='sheets'] :is(.editor-mode-bar-host, .fortune-stat-area) {
+    display: none;
+  }
+}
+
+/* A tablet on its side, with the keyboard: the text and the ribbon are what one needs. */
+html[data-device='tablet'][data-low]
+  :is(#title-bar, #status-bar, .editor-files-row, .editor-mode-bar-host) {
+  display: none !important;
+}
+
+html[data-device='tablet'][data-low] .editor-shell {
+  padding-top: 8px;
+}
+
+html[data-device='tablet'][data-low] #main {
+  margin-top: 0;
+}
+
+html[data-device='tablet'][data-low][data-doctype='sheets']
+  :is(.ribbon-body-wrapper, .fortune-stat-area) {
+  display: none;
+}

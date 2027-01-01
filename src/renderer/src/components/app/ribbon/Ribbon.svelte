@@ -69,6 +69,9 @@
   import { CustomChartExtensionProps } from '../../../extensions/tiptap/CustomChartExtension/utils/common.utils'
   import { CustomImageExtensionProps } from '../../../extensions/tiptap/CustomImageExtension/utils/common.utils'
 
+  /** Drawn for a phone: the tools go on in lines, and are scrolled up and down. */
+  let { __sheet = false }: { __sheet?: boolean } = $props()
+
   // --- Runes: Reactive State ---
   let activeTabId = $state<keyof typeof RibbonType>(RibbonType.home)
   let ribbonCollapsed = $state(false)
@@ -388,6 +391,7 @@
 
 <div
   class="theme-ribbon-system flex flex-col w-full bg-base-100 border-b border-base-300 select-none"
+  class:is-sheet={__sheet}
   bind:this={ribbonContainer}
 >
   <nav class="flex items-center px-2 gap-1 bg-base-100">
@@ -397,9 +401,11 @@
       File
     </button> -->
 
-    <div class="flex-shrink-0 flex items-center mr-1">
-      <LeftQuickAccessToolBar />
-    </div>
+    {#if !__sheet}
+      <div class="flex-shrink-0 flex items-center mr-1">
+        <LeftQuickAccessToolBar />
+      </div>
+    {/if}
 
     <div
       class="ribbon-tab-strip flex flex-1 min-w-0 overflow-x-auto"
@@ -434,7 +440,10 @@
     </div>
 
     <!-- WPS right cluster: cloud status + Share -->
-    <div class="flex-shrink-0 flex items-center gap-2 pl-2 pr-1">
+    <div
+      class="flex-shrink-0 flex items-center gap-2 pl-2 pr-1"
+      style:display={__sheet ? 'none' : null}
+    >
       <span class="hidden md:flex items-center gap-1 text-[11px] text-base-content/50">
         <i class="ph-light ph-cloud-slash text-[14px]"></i>
         {$_('Not uploaded')}
@@ -521,5 +530,44 @@
 
   .ribbon-body {
     padding: 6px;
+  }
+
+  .is-sheet {
+    height: 100%;
+    border-bottom: 0;
+  }
+  .is-sheet nav button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .is-sheet .ribbon-tab-list button:not(.text-primary) {
+    color: color-mix(in srgb, var(--color-base-content) 80%, transparent);
+  }
+  .is-sheet .ribbon-body-wrapper {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .is-sheet .ribbon-body {
+    height: auto;
+    padding: 8px;
+  }
+  .is-sheet .ribbon-body :global(:is(.ribbon-row, .rb-group, .rb-tools, .layout-horizontal)) {
+    flex-wrap: wrap;
+    width: auto;
+    max-width: 100%;
+  }
+  .is-sheet .ribbon-body :global(.ribbon-row) {
+    gap: 6px;
+  }
+  .is-sheet .ribbon-body :global(.rb-group) {
+    padding: 4px 6px;
+    border: 1px solid var(--color-base-300);
+    border-radius: 8px;
+  }
+  .is-sheet .ribbon-body :global(button) {
+    min-height: 34px;
   }
 </style>

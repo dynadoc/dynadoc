@@ -695,6 +695,8 @@ export default class EditorExtensionHelpers {
           if (selection.empty) {
             return false
           }
+          // A phone or tablet puts its own menu (Cut, Copy…) in this place.
+          if (document.documentElement.hasAttribute('data-touch')) return false
           // const { from, to } = state.selection
 
           return !EditorHelpers.bubbleNotAllowedTags.some(

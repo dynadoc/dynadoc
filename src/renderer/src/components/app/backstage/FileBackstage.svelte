@@ -18,6 +18,7 @@
 -->
 <!-- WPS-style "File" backstage overlay with the richer File menu experience. -->
 <script lang="ts">
+  import { viewport } from '../../../stores/viewport.store'
   import icon from '@resources/img/icon.png'
   import { _ } from 'svelte-i18n'
   import { get } from 'svelte/store'
@@ -1081,7 +1082,7 @@
     role="presentation"
   >
     <div
-      class="ml-3 mt-[86px] w-[min(94vw,900px)] h-[calc(100%-120px)] max-h-[760px] bg-base-100 rounded-xl border border-base-200 shadow-2xl overflow-hidden flex"
+      class="file-backstage ml-3 mt-[86px] w-[min(94vw,900px)] h-[calc(100%-120px)] max-h-[760px] bg-base-100 rounded-xl border border-base-200 shadow-2xl overflow-hidden flex"
       onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
@@ -1095,6 +1096,15 @@
           <div class="flex items-center gap-2">
             <img src={icon} alt="" class="w-10 h-10" />
             <span class="font-black text-sm uppercase tracking-widest">{t('ddoc-office')}</span>
+            {#if $viewport.isMobile}
+              <button
+                class="ml-auto w-11 h-11 text-xl"
+                aria-label={t('Close')}
+                onclick={closeFileBackstage}
+              >
+                <i class="ph-light ph-x"></i>
+              </button>
+            {/if}
           </div>
         </div>
 
@@ -1126,7 +1136,7 @@
 
                 {#if item.shortcut}
                   <span
-                    class="text-[10px] opacity-40 font-mono ml-2 group-hover:opacity-60 transition-opacity"
+                    class="file-backstage__key text-[10px] opacity-40 font-mono ml-2 group-hover:opacity-60 transition-opacity"
                   >
                     CMD+{item.shortcut}
                   </span>
@@ -1143,7 +1153,10 @@
         {#if submenuId}
           {#each menuItems as item (item.id)}
             {#if item.id === submenuId && item.submenu?.length}
-              <div class="absolute left-[250px] z-3" style={`top: ${submenuTop}px`}>
+              <div
+                class="file-backstage__submenu absolute left-[250px] z-3"
+                style={`top: ${submenuTop}px`}
+              >
                 <FileMenuSubmenu items={item.submenu} __onAction={runMenuAction} />
               </div>
             {/if}

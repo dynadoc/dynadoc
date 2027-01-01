@@ -86,10 +86,12 @@ test('the home rail expands to show its labels and stays expanded', async ({ pag
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(rail.getByText('Home', { exact: true })).toBeVisible()
 
-  // On a narrow window the open rail covers the content instead of crushing it.
+  // On a narrow window the rail is a bar under the content, as in an app for phones.
   await page.setViewportSize({ width: 600, height: 900 })
-  await expect.poll(contentStart).toBe(68)
-  expect(await railWidth()).toBe(232)
+  await expect.poll(contentStart).toBe(0)
+  await expect.poll(railWidth).toBe(600)
+  const bar = (await rail.boundingBox())!
+  expect(Math.round(bar.y + bar.height)).toBe(900)
 
   // In a low window (a phone in landscape) the rail scrolls: no button shrinks.
   await page.setViewportSize({ width: 844, height: 390 })

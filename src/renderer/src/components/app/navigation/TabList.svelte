@@ -913,11 +913,8 @@
           <DocumentEditor key={element.__key}>
             <svelte:fragment slot="ribbon">
               <!-- {#if $_$_ribbbonVisible} -->
-              {#if $viewport.isMobile}
-                {#await import('../ribbon/MobileRibbon.svelte') then { default: MobileRibbon }}
-                  <MobileRibbon />
-                {/await}
-              {:else}
+              <!-- A phone has its tools at the bottom, see Main.svelte. -->
+              {#if !$viewport.isMobile}
                 <div class="bg-base-100 animate-in fade-in duration-300">
                   {#await import('../ribbon/Ribbon.svelte') then { default: Ribbon }}
                     <Ribbon />

@@ -586,4 +586,51 @@
   .item-actions button:hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.2);
   }
+
+  /* A phone: one line of tools over one line of slides, under the slide. */
+  :global(html[data-device='phone']) .slide-sorter {
+    width: 100%;
+    flex: 1 1 auto;
+    border-right: 0;
+    border-top: 1px solid var(--color-base-300);
+  }
+  :global(html[data-device='phone']) :is(.sorter-toolbar, .tool-group, .sorter-list) {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  :global(html[data-device='phone']) .sorter-toolbar {
+    padding: 4px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(html[data-device='phone']) .tool {
+    height: 36px;
+    min-width: 36px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  :global(html[data-device='phone']) .sorter-list {
+    display: flex;
+    padding: 4px 8px;
+    overflow: auto hidden;
+  }
+  /* The line of tools would cut off a menu that hangs from it. */
+  :global(html[data-device='phone']) .menu {
+    position: fixed;
+    inset: auto 8px calc(env(safe-area-inset-bottom) + 60px);
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  :global(html[data-device='phone']) .menu button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  :global(html[data-touch]) .item-actions button {
+    width: 32px;
+    height: 32px;
+  }
+  /* A finger has no hover: only the slide that is chosen shows its actions. */
+  :global(html[data-touch]) .sorter-item:not(.current) .item-actions {
+    display: none;
+  }
 </style>

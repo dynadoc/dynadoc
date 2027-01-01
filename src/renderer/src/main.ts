@@ -1,3 +1,4 @@
+import './utils/shims/browser'
 import './utils/shims/node'
 import './lib/api' // <-- optimized for lazy loading
 import './utils/shims/process'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touchHandles } from '../../../konva/touchHandles'
   import { onDestroy, onMount } from 'svelte'
   import { NodeViewWrapper } from 'svelte-tiptap'
   import type { Shape } from '../../../../utils/canvas.types'
@@ -128,7 +129,8 @@
         borderStroke: 'var(--color-base-300)',
         anchorFill: '#ffffff',
         anchorStroke: 'var(--color-base-300)',
-        anchorCornerRadius: 2
+        anchorCornerRadius: 2,
+        ...touchHandles(_layer)
       })
       _layer.add(_transformer)
 
@@ -167,7 +169,7 @@
     if (!_shapeMap.size) return
     const updated: Shape[] = []
     _shapeMap.forEach((node, id) => {
-      const shape = shapes.find((s) => s.id === id) || { id } as Shape
+      const shape = shapes.find((s) => s.id === id) || ({ id } as Shape)
       let x = node.x()
       let y = node.y()
       let w = node.width?.() || shape.w || 0
@@ -207,7 +209,8 @@
 
   const addShape = async (type: ShapeType) => {
     const next: Shape = {
-      id: (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+      id:
+        globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       name: 'Shape',
       type,
       x: 24,
@@ -280,7 +283,9 @@
         <button class="inline-canvas-btn" onclick={() => setFloat('left')}>Wrap Left</button>
         <button class="inline-canvas-btn" onclick={() => setFloat('right')}>Wrap Right</button>
         <button class="inline-canvas-btn" onclick={() => setFloat('none')}>Inline</button>
-        <button class="inline-canvas-btn inline-canvas-done" onclick={() => toggleEdit()}>Done</button>
+        <button class="inline-canvas-btn inline-canvas-done" onclick={() => toggleEdit()}>
+          Done
+        </button>
       </div>
     {/if}
   </span>
