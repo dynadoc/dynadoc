@@ -2,15 +2,16 @@
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
   import { v4 as uuidv4 } from 'uuid'
-  import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+  // The legacy build brings its own Map.prototype.getOrInsertComputed, which the
+  // default one expects from the browser (Chrome 145 and later).
+  import pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
   import { _$_wysiwygEditorsList } from '../../stores/editor.store'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
   import { nodeApi } from '../../utils/shims/node'
-  import Platform from '../../libs/platform'
   import { toLocalPath } from '../../utils/assetUrl'
 
-  const loadPdfjs = async (): Promise<typeof import('pdfjs-dist')> => {
-    const pdfjsLib = await import('pdfjs-dist')
+  const loadPdfjs = async (): Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> => {
+    const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs')
     pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
     return pdfjsLib
   }
@@ -33,54 +34,54 @@
   let container = $state<HTMLDivElement | null>(null)
   let _exists = $state<boolean | 'checking'>('checking')
   let _rendering = $state(false)
+  let _failed = $state(false)
   let _reloadToken = $state(0)
 
-  let _pdfDoc: any = null
-  let _blobUrl: string | null = null
+  let _loadingTask: import('pdfjs-dist').PDFDocumentLoadingTask | null = null
+  // Changes with each render: one that is no longer the latest stops there.
+  let _renderId = 0
   const _watchCallerId = `pdf-renderer-${uuidv4()}`
-  let _watchedPath: string | null = null
 
   // --- Utilities ---
   const isExternalUrl = (val: string) => /^(blob:|data:|https?:)/i.test(val || '')
 
-  const _normalizedSrc = $derived.by(() => {
-    if (!__src) return ''
-    const raw = toLocalPath(__src)
-    return decodeURIComponent(raw.split('?')[0])
-  })
+  // A plain path is used as it is: a file name may contain a "%".
+  const _normalizedSrc = $derived(toLocalPath(__src).split('?')[0])
 
   // --- Core Methods ---
   const clearRender = () => {
+    _renderId += 1
+    _rendering = false
     if (container) container.innerHTML = ''
-    if (_blobUrl) {
-      URL.revokeObjectURL(_blobUrl)
-      _blobUrl = null
-    }
-    if (_pdfDoc) {
-      _pdfDoc.destroy()
-      _pdfDoc = null
-    }
+    void _loadingTask?.destroy()
+    _loadingTask = null
+  }
+
+  // The web reads through readAssetBlob, because its readFile answers text to a
+  // guest. The desktop has no readAssetBlob: its readFile answers bytes.
+  const readPdf = async (path: string): Promise<ArrayBuffer | Uint8Array> => {
+    if (!nodeApi.fsPromises.readAssetBlob) return nodeApi.fsPromises.readFile(path)
+    const asset = await nodeApi.fsPromises.readAssetBlob(path)
+    URL.revokeObjectURL(asset.url)
+    return asset.blob.arrayBuffer()
   }
 
   const renderPdf = async (path: string) => {
     if (!path || !container) return
-    _rendering = true
     clearRender()
+    const renderId = _renderId
+    _rendering = true
+    _failed = false
 
     try {
-      // Fetch via your optimized Go serveAsset bridge
-      const asset = await nodeApi.fsPromises.readAssetBlob(path)
+      const data = await readPdf(path)
       const pdfjsLib = await loadPdfjs()
-      if (Platform.isDesktopPlatform) {
-        _blobUrl = asset.url
-        _pdfDoc = await pdfjsLib.getDocument(_blobUrl).promise
-      } else {
-        const arrayBuffer = await asset.blob.arrayBuffer()
-        _pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-      }
+      if (renderId !== _renderId) return
+      _loadingTask = pdfjsLib.getDocument({ data })
+      const pdfDoc = await _loadingTask.promise
 
-      for (let i = 1; i <= _pdfDoc.numPages; i++) {
-        const page = await _pdfDoc.getPage(i)
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = await pdfDoc.getPage(i)
         const unscaled = page.getViewport({ scale: 1 })
         const scale = Math.min(__maxPageWidth / unscaled.width, __maxPageHeight / unscaled.height)
         const viewport = page.getViewport({ scale })
@@ -91,16 +92,21 @@
         canvas.height = viewport.height
 
         const ctx = canvas.getContext('2d')
-        if (ctx) await page.render({ canvasContext: ctx, viewport }).promise
+        if (ctx) await page.render({ canvas, canvasContext: ctx, viewport }).promise
+        if (renderId !== _renderId) return
         container.appendChild(canvas)
       }
     } catch (err) {
+      // Releasing the document makes the render it interrupts fail.
+      if (renderId !== _renderId) return
       console.error('[dynadoc] PDF Render Error:', err)
-      _exists = false // Treat render failure as "missing/unreadable"
+      _failed = true
     } finally {
-      _rendering = false
-      if (__wysiwygEditorIdToUpdate) {
-        _$_wysiwygEditorsList.getItem(__wysiwygEditorIdToUpdate)?.commands.updatePagination()
+      if (renderId === _renderId) {
+        _rendering = false
+        if (__wysiwygEditorIdToUpdate) {
+          _$_wysiwygEditorsList.getItem(__wysiwygEditorIdToUpdate)?.commands.updatePagination()
+        }
       }
     }
   }
@@ -129,32 +135,25 @@
       })
   })
 
-  // 2. Render & Watcher Management
+  // 2. Render
   $effect(() => {
     const path = _normalizedSrc
-    const token = _reloadToken // Track reload requests
+    void _reloadToken // Track reload requests
 
     if (_exists === true && path) {
       renderPdf(path)
-
-      // Setup file watcher
-      if (!isExternalUrl(path) && window?.api?.watchFile) {
-        if (_watchedPath && _watchedPath !== path) {
-          window.api.unwatchFile(_watchedPath, _watchCallerId)
-        }
-        _watchedPath = path
-        window.api.watchFile(path, _watchCallerId)
-      }
     } else {
       clearRender()
     }
+  })
 
-    return () => {
-      if (_watchedPath && window?.api?.unwatchFile) {
-        window.api.unwatchFile(_watchedPath, _watchCallerId)
-        _watchedPath = null
-      }
-    }
+  // 3. File watcher. Apart from the render, so that a reload keeps it: the
+  // desktop drops a watch asked for again while the previous one is closing.
+  $effect(() => {
+    const path = _normalizedSrc
+    if (_exists !== true || !path || isExternalUrl(path)) return undefined
+    window?.api?.watchFile?.(path, _watchCallerId)
+    return () => window?.api?.unwatchFile?.(path, _watchCallerId)
   })
 
   onMount(() => {
@@ -178,7 +177,7 @@
     </div>
   {/if}
 
-  {#if _exists === false}
+  {#if _exists === false || _failed}
     <MissingFilePlaceholder
       __title={$_('Document unreachable')}
       __subtitle={$_('The PDF could not be found or loaded.')}
@@ -189,7 +188,7 @@
   <div
     bind:this={container}
     class="pdf-preview-container flex flex-col items-center gap-6 p-8"
-    class:opacity-0={_exists !== true}
+    class:opacity-0={_exists !== true || _failed}
   ></div>
 </div>
 
