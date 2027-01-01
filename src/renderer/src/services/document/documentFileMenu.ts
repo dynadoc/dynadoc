@@ -18,6 +18,7 @@ import { TreeActions, type FileNode } from '../../utils/treeActions'
 import { addFilesTo, namesIn } from './newFile'
 import { isInside, translationOf } from './documentFiles'
 import Utils from '../../utils/Utils'
+import { readFromFiles } from './undoDelete'
 
 /** The document of a tab; null for a file that is in none. */
 export function rootOf(tab?: DocumentEditorModel | null): DocumentRoot | null {
@@ -106,6 +107,7 @@ export async function duplicateChild(item: FileNode, open = true): Promise<void>
 export async function relocate(item: FileNode, path: string): Promise<void> {
   // What was typed a moment ago goes to the old place, which is about to go.
   await Utils.flushPendingWrites().catch(() => undefined)
+  await readFromFiles({ ...item, to: path })
   await nodeApi.fsPromises.rename(item.path, path)
   if (!item.isFolder) await TreeActions.transferSidecars(item.path, path, false, false)
   TreeActions.updateEditorsAfterMove(item.path, path, false)
@@ -125,6 +127,7 @@ export async function moveInto(folder: string, items: FileNode[]): Promise<void>
     }
     try {
       await relocate(item, join(folder, item.name))
+      taken.push(item.name.toLowerCase())
     } catch (error) {
       console.error('A file could not be moved', error)
       refused.push(item.name)

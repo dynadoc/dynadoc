@@ -128,6 +128,21 @@ export function isSidecar(name: string, folder: readonly string[]): boolean {
   return Boolean(suffix) && folder.includes(name.slice(0, -suffix!.length - 1) + HTML)
 }
 
+/** A file named like the translation of a page; `data.raw.json` is named like one too. */
+export function maybeTranslation(name: string, folder: readonly string[]): boolean {
+  const ending = /\.([^.]+\.json)$/.exec(name)?.[1] ?? ''
+  return LANGUAGE.test(ending) && isSidecar(name, folder)
+}
+
+/** A translation holds a text of the editor. Any other JSON is a file of the user. */
+export function isTranslationText(text: string): boolean {
+  try {
+    return (JSON.parse(text) as { type?: unknown } | null)?.type === 'doc'
+  } catch {
+    return false
+  }
+}
+
 /** What is wrong with a name, as a message to translate; '' when nothing is. */
 export function nameProblem(
   name: string,

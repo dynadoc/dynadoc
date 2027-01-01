@@ -11,6 +11,7 @@ import {
   shareCacheStat,
   shareCacheWriteFile
 } from '../../../utils/shareCache'
+import { leavePlace } from './folderSync'
 import { directoryEntryName } from '../../../utils/uniqueName'
 
 if (typeof window !== 'undefined' && !(window as any).Buffer) {
@@ -599,6 +600,7 @@ export const webNode = {
     rename: async (oldPath: string, newPath: string) => {
       const [from, to] = [normalizeRemotePath(oldPath), normalizeRemotePath(newPath)]
       if (from === to) return true
+      await leavePlace(from)
       // Not fs:renameSync: no bridge implements it.
       await invoke<unknown>('fs:move', { asResponse: false }, from, to)
       clearSyncCache()
@@ -610,6 +612,7 @@ export const webNode = {
       return invoke<any>('fs:open', { asResponse: false }, resolved, flags)
     },
     unlink: async (filePath: string) => {
+      await leavePlace(normalizeRemotePath(filePath))
       const result = await invoke<boolean>(
         'fs:unlinkSync',
         { asResponse: false },
@@ -624,6 +627,7 @@ export const webNode = {
       if (!target.replace(/\/+$/, '').includes('/') || target.split('/').includes('..')) {
         throw new Error(`EPERM: refused to delete ${filePath}`)
       }
+      await leavePlace(target)
       if (!(await invoke<boolean>('fs:existsSync', { asResponse: false }, target))) {
         if (options?.force) return true
         throw new Error(`ENOENT: no such file or directory, rm '${filePath}'`)

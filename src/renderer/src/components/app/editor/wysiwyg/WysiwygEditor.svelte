@@ -271,6 +271,7 @@
     refreshIfFileChanged,
     rememberFileText,
     rememberLiveSession,
+    isTextFromFile,
     takeReplaceTextFromFile
   } from '../../../../utils/localTextState'
   import { getShareLinkContext } from '../../../../stores/shareLink.store'
@@ -1377,7 +1378,8 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
     const isRestored = takeReplaceTextFromFile(filePath)
     const isChanged = isRestored || isFileTextChanged(filePath, fileText)
     rememberFileText(filePath, fileText)
-    if (!isChanged || !_editorContent || xmlFragment.length === 0) return
+    if (!isChanged || xmlFragment.length === 0) return
+    if (!_editorContent && !isRestored) return
 
     const schema = EditorExtensionHelpers.getHeadlessSchema(__wysiwygEditorId)
     const localDoc = yXmlFragmentToProseMirrorRootNode(xmlFragment, schema)
@@ -1541,7 +1543,10 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       // ignore persistence sync errors
     }
     _openTiming?.mark('persistence-synced')
-    if (!isDesktopPlatform && !shareContext && !_isReadOnly) {
+    const isFromFile = isTextFromFile(__filePathToOpenFromDocument)
+    // A path on the drive can look like a shared one: a file that was just made
+    // or put back is compared all the same.
+    if ((isFromFile || (!isDesktopPlatform && !shareContext)) && !_isReadOnly) {
       try {
         await reconcileWithFile(__filePathToOpenFromDocument, collabDocId)
       } catch (error) {

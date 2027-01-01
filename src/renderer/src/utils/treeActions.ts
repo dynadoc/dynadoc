@@ -18,7 +18,8 @@ import {
   renamed,
   sidecarsOf
 } from '../services/document/documentFiles'
-import { keepForUndo, offerUndo } from '../services/document/undoDelete'
+import { withoutLookalikes } from '../services/document/ownFiles'
+import { keepForUndo, offerUndo, readFromFiles } from '../services/document/undoDelete'
 
 export type TreeSourceType = 'local' | 'drive'
 
@@ -176,6 +177,7 @@ export class TreeActions {
         'default',
         content
       )
+      await readFromFiles({ path: fullPath, isFolder: false })
       return
     }
     await nodeApi.fsPromises.mkdir(folder, { recursive: true })
@@ -271,6 +273,7 @@ export class TreeActions {
       // Not `rename-file`: it also renames `a.md` and `a.b.html` along with `a.html`.
       newPath = nodeApi.path.join(folder, finalName)
       try {
+        await readFromFiles({ ...item, to: newPath })
         await nodeApi.fsPromises.rename(item.path, newPath)
       } catch (error) {
         console.error('Rename failed', error)
@@ -489,7 +492,9 @@ export class TreeActions {
     const entries = ((await nodeApi.fsPromises.readdir(folder).catch(() => [])) || []) as string[]
     return [
       item.path,
-      ...sidecarsOf(basename(item.path), entries).map((name) => join(folder, name))
+      ...sidecarsOf(basename(item.path), await withoutLookalikes(folder, entries)).map((name) =>
+        join(folder, name)
+      )
     ]
   }
 
@@ -595,6 +600,7 @@ export class TreeActions {
       if (!item.isFolder) {
         await this.transferSidecars(item.path, newPath, true, false)
       }
+      await readFromFiles({ path: newPath, isFolder: item.isFolder })
       options.onRefresh?.(parentDir)
     }
 
@@ -634,7 +640,8 @@ export class TreeActions {
     const [from, to] = [dirname(sourcePath), dirname(destinationPath)]
     const base = (path: string): string => basename(path, extname(path))
     const entries = ((await nodeApi.fsPromises.readdir(from).catch(() => [])) || []) as string[]
-    for (const sidecar of sidecarsOf(basename(sourcePath), entries)) {
+    const own = await withoutLookalikes(from, entries)
+    for (const sidecar of sidecarsOf(basename(sourcePath), own)) {
       const target = join(to, base(destinationPath) + sidecar.slice(base(sourcePath).length))
       try {
         if (isCopy) await this.copyEntryRecursive(join(from, sidecar), target)
@@ -801,6 +808,7 @@ export class TreeActions {
           await this.transferSidecars(sourcePath, destinationPath, true, false)
         }
       } else {
+        await readFromFiles({ path: sourcePath, isFolder: sourceIsFolder, to: destinationPath })
         await nodeApi.fsPromises.rename(sourcePath, destinationPath)
         if (!sourceIsFolder) {
           await this.transferSidecars(sourcePath, destinationPath, false, false)

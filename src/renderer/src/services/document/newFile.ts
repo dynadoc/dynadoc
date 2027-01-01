@@ -2,6 +2,8 @@ import { nodeApi } from '../../utils/shims/node'
 import { TreeActions } from '../../utils/treeActions'
 import Utils from '../../utils/Utils'
 import type { DocumentContentType } from '../../models/Document'
+import { replaceTextFromFile } from '../../utils/localTextState'
+import { withoutLookalikes } from './ownFiles'
 import { freeName, hasFileType, isTechnical, sidecarsOf, withoutExtension } from './documentFiles'
 
 export type FileKind = {
@@ -132,6 +134,7 @@ export async function listDocument(root: string, maxDepth = 8): Promise<ListedFi
       isFolder: entry.isFolder ?? entry.is_dir ?? false
     }))
     const names = nodes.map((node) => node.name)
+    const own = await withoutLookalikes(dir, names)
     const order = (node: { name: string; isFolder: boolean }): number =>
       !folder && isMain(node.name) ? 0 : node.isFolder ? 1 : 2
     nodes.sort(
@@ -143,8 +146,8 @@ export async function listDocument(root: string, maxDepth = 8): Promise<ListedFi
     )
     for (const { name, path, isFolder } of nodes) {
       if (name.startsWith('.')) continue
-      const info = sidecarsOf(name, names).find((file) => file.endsWith('.info.json'))
-      const isOurs = technical || isTechnical(name, names, !folder)
+      const info = sidecarsOf(name, own).find((file) => file.endsWith('.info.json'))
+      const isOurs = technical || (own.includes(name) && isTechnical(name, names, !folder))
       found.push({
         name,
         path,
@@ -194,6 +197,7 @@ export async function addFilesTo(folder: string, files: File[]): Promise<string[
     const name = freeName(wanted.replace(/[<>:"/\\|?*]/g, '-').replace(/^\.+/, ''), names)
     const path = nodeApi.path.join(folder, name)
     await nodeApi.fsPromises.writeFile(path, new Uint8Array(await file.arrayBuffer()))
+    replaceTextFromFile(path)
     names.push(name)
     added.push(path)
   }

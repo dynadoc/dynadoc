@@ -124,6 +124,34 @@ test.describe('on a computer', () => {
     await page.getByRole('button', { name: 'Undo' }).filter({ visible: true }).last().click()
     await expect(row('Annexes')).toBeVisible()
   })
+
+  test('a page made again under an old name is empty', async ({ page }) => {
+    await newTextDocument(page)
+    await add(page, 'text', 'Notes')
+    await shownEditor(page).click()
+    await typeKeys(page, 'old text')
+    await expectSavedToDisk('old text')
+    await plus(page).click()
+    await menuItem(page, /Files of this document/).click()
+    const row = tree(page).getByRole('treeitem', { name: 'Notes' })
+    await row.click({ button: 'right' })
+    await menuItem(page, /^Delete/).click()
+    await expect(row).toHaveCount(0)
+    await expect(documentTabs(page)).toHaveCount(1)
+    await page
+      .getByRole('button', { name: 'Close', exact: true })
+      .filter({ visible: true })
+      .last()
+      .click()
+    await expect(tree(page)).toBeHidden()
+
+    await add(page, 'text', 'Notes')
+    await expect(documentTabs(page)).toHaveCount(2)
+    await expect(shownEditor(page)).toBeVisible()
+    // The kept text would come a moment after the page.
+    await page.waitForTimeout(1500)
+    await expect(shownEditor(page)).toHaveText('')
+  })
 })
 
 for (const [device, name] of [

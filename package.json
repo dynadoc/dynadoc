@@ -86,7 +86,7 @@
     "test:smoke:document-code": "node --test tests/smoke/document-code.test.mjs",
     "test:smoke:code-languages": "node --test tests/smoke/code-languages.test.mjs",
     "test:smoke:file-menu": "node --test tests/smoke/file-menu.test.mjs",
-    "test:smoke:document-files": "node --test tests/smoke/document-files.test.mjs",
+    "test:smoke:document-files": "node --test tests/smoke/document-files.test.mjs tests/smoke/document-files-safety.test.mjs",
     "test:smoke:office-server": "node --test tests/smoke/office-server.test.mjs",
     "test:smoke:export-formats": "node --test tests/smoke/export-formats.test.mjs",
     "test:smoke:file-write-queue": "node tests/smoke/file-write-queue.test.mjs",
