@@ -119,20 +119,22 @@ test('the Search sidebar finds text inside .docx and .xlsx files, with its locat
   const input = pane.getByPlaceholder('Search', { exact: true })
 
   await input.fill(`${token} Acme Corp`)
-  await expect(pane.getByText(/3 results in 1 files/)).toBeVisible()
+  await expect(pane.getByText('3 results in 1 files')).toBeVisible()
   await expect(pane.getByText('body, paragraph 1', { exact: true })).toBeVisible()
   await expect(pane.getByText('header 1, paragraph 1', { exact: true })).toBeVisible()
   // Stored twice by Word (DrawingML and VML), listed once.
-  await expect(pane.getByText(/^text box 1 \(body, paragraph 2\), paragraph 1$/)).toHaveCount(1)
-  await expect(pane.getByText(/1 file\(s\) not read/)).toBeVisible()
+  await expect(
+    pane.getByText('text box 1 (body, paragraph 2), paragraph 1', { exact: true })
+  ).toHaveCount(1)
+  await expect(pane.getByText('1 file(s) not read')).toBeVisible()
 
   // Nothing matches: the unread package is still reported.
   await input.fill(`${token} nowhere`)
   await expect(pane.getByText('No results found', { exact: true })).toBeVisible()
-  await expect(pane.getByText(/1 file\(s\) not read/)).toBeVisible()
+  await expect(pane.getByText('1 file(s) not read')).toBeVisible()
 
   await input.fill(`Rate${token}`)
-  await expect(pane.getByText(/2 results in 1 files/)).toBeVisible()
+  await expect(pane.getByText('2 results in 1 files')).toBeVisible()
   await expect(pane.getByText(`defined name Rate${token}`, { exact: true })).toBeVisible()
   await expect(pane.getByText(`Data${token}!B3 (formula)`, { exact: true })).toBeVisible()
 
@@ -147,8 +149,12 @@ test('the Search sidebar finds text inside .docx and .xlsx files, with its locat
 })
 
 test('clicking a result selects a match split by formatting, in the right paragraph', async ({
-  page
+  page,
+  guard
 }) => {
+  const why = 'opening any search result probes the entry file as a folder.'
+  guard.allowStubFailure('fs:readdir', /\/index\.html$/, /^ENOTDIR/, why)
+  guard.allowStubFailure('fs:mkdirSync', /\/index\.html$/, /^EEXIST/, why)
   const token = uniqueToken()
   await newTextDocument(page)
   // Paragraph 1 plain, paragraph 2 with `Corp` in bold, paragraph 3 plain:
@@ -175,7 +181,7 @@ test('clicking a result selects a match split by formatting, in the right paragr
   await page.getByText('Search', { exact: true }).first().click()
   const pane = page.locator('#search-pane').last()
   await pane.getByPlaceholder('Search', { exact: true }).fill(`${token} Acme Corp`)
-  await expect(pane.getByText(/3 results in 1 files/)).toBeVisible()
+  await expect(pane.getByText('3 results in 1 files')).toBeVisible()
 
   // The third result is in the third paragraph, not in the first.
   await pane.locator('.search-match-row').nth(2).click()

@@ -79,7 +79,7 @@ test('replace across files changes visible text only, after a preview, and can b
   const pane = page.locator('#search-pane').last()
   await expect(pane).toBeVisible()
   await pane.getByPlaceholder('Search', { exact: true }).fill('Acme Corp')
-  await expect(pane.getByText(/2 results in 2 files/)).toBeVisible()
+  await expect(pane.getByText('2 results in 2 files')).toBeVisible()
 
   // Open the replace row and ask for Replace all.
   await pane.locator('button:has(i.ph-caret-right)').first().click()
@@ -91,7 +91,7 @@ test('replace across files changes visible text only, after a preview, and can b
   await expect(
     preview.getByText('Open in an editor: close it to replace in this file.')
   ).toBeVisible()
-  await expect(preview.getByText(/Replace 1 occurrence\(s\) in 1 file\(s\)\?/)).toBeVisible()
+  await expect(preview.getByText('Replace 1 occurrence(s) in 1 file(s)?')).toBeVisible()
   // Nothing written yet.
   expect(readFileSync(notesPath, 'utf8')).toBe(notes)
 
