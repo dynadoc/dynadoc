@@ -31,6 +31,7 @@
   import { convertPptxToSlidesHtml } from '../../../../../extensions/tiptap/CustomSlideExtension/utils/pptxImport'
   import { DocumentModel } from '../../../../../models/Document'
   import TreeView from '../../../../common/react/treeView/TreeView.svelte'
+  import { openVariableSuggestions } from '../../../../../extensions/tiptap/CustomVarExtension/suggestions/suggestions.store'
   import { nodeApi } from '../../../../../utils/shims/node'
 
   type FileNode = {
@@ -441,6 +442,14 @@
             collectConvertibleFilesInDir(item.path),
             t('Convert all supported files in this folder to Dynadoc?')
           )
+      })
+    }
+    if (item.isFolder && item.path) {
+      actions.push({
+        icon: 'ph-bold ph-brackets-curly',
+        label: t('Suggest variables'),
+        group: 1,
+        action: () => openVariableSuggestions(item.path)
       })
     }
     if (conversionQueue.length > 0) {

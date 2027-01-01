@@ -5,7 +5,8 @@
  * extension and checks that a match may span formatting, that the replacement
  * takes the formatting of its first character, that Replace all is one undo
  * step, and that chips, code blocks, included files, suggested deletions,
- * read-only documents and Suggesting mode are left alone.
+ * read-only documents and Suggesting mode are left alone. Also the variable
+ * suggestions (dynadoc#146), which replace matches with chips.
  */
 
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
@@ -38,6 +39,7 @@ const check = (what, got, expected) => {
 const outDir = mkdtempSync(path.join(tmpdir(), 'find-replace-'))
 const compiled = path.join(outDir, 'bundle.mjs')
 const ext = './src/renderer/src/extensions/tiptap/CustomFindReplaceExtension'
+const suggestions = './src/renderer/src/extensions/tiptap/CustomVarExtension/suggestions'
 // The API, not the command: node_modules/esbuild/bin/esbuild is a script or a
 // native program depending on the platform and on --ignore-scripts.
 buildSync({
@@ -49,13 +51,18 @@ buildSync({
       `export * from '${ext}/CustomFindReplaceExtension.ts'`,
       `export * from '${ext}/findMatches.ts'`,
       `export * from '${ext}/findBar.store.ts'`,
-      `export * from '${ext}/monacoContentRegistry.ts'`
+      `export * from '${ext}/monacoContentRegistry.ts'`,
+      `export * from '${suggestions}/replaceWithChips.ts'`
     ].join('\n')
   },
   outfile: compiled,
   bundle: true,
   platform: 'node',
   format: 'esm',
+  // Packages written for require() ask for Node's own modules with it.
+  banner: {
+    js: `import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);`
+  },
   logLevel: 'error'
 })
 const m = await import(pathToFileURL(compiled).href)
@@ -78,6 +85,15 @@ const Chip = m.Node.create({
   parseHTML: () => [{ tag: 'chip' }],
   renderHTML: () => ['chip']
 })
+const Variable = m.Node.create({
+  name: 'variable',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addAttributes: () => ({ name: { default: '' }, value: { default: '' } }),
+  parseHTML: () => [{ tag: 'variable' }],
+  renderHTML: ({ HTMLAttributes }) => ['variable', HTMLAttributes]
+})
 const Review = m.Node.create({
   name: 'review',
   group: 'inline',
@@ -95,6 +111,14 @@ const Include = m.Node.create({
   parseHTML: () => [{ tag: 'include' }],
   renderHTML: () => ['include', 0]
 })
+const SheetTable = m.Node.create({
+  name: 'sheetTable',
+  group: 'block',
+  content: 'block+',
+  addAttributes: () => ({ 'data-excel-table-sheet': { default: null } }),
+  parseHTML: () => [{ tag: 'sheet-table' }],
+  renderHTML: ({ HTMLAttributes }) => ['sheet-table', HTMLAttributes, 0]
+})
 const Monaco = m.Node.create({
   name: 'monacoCodeBlock',
   group: 'block',
@@ -109,7 +133,16 @@ const open = (content) => {
   win.document.body.appendChild(element)
   return new m.Editor({
     element,
-    extensions: [m.StarterKit, Chip, Review, Include, Monaco, m.CustomFindReplaceExtension],
+    extensions: [
+      m.StarterKit,
+      Chip,
+      Variable,
+      Review,
+      Include,
+      SheetTable,
+      Monaco,
+      m.CustomFindReplaceExtension
+    ],
     content
   })
 }
@@ -294,6 +327,66 @@ check(
   check('the document did not change', editor.getHTML(), '<p>Acme</p>')
   editor.destroy()
 }
+
+/** The HTML and the counts after the values became chips, then the HTML after one undo. */
+const chipped = (html, items) => {
+  const editor = open(html)
+  const { tr } = editor.state
+  const counts = m.replaceWithChips(tr, items).map(({ replaced, skipped }) => [replaced, skipped])
+  editor.view.dispatch(tr)
+  const result = editor.getHTML()
+  editor.commands.undo()
+  const undone = editor.getHTML() === html
+  editor.destroy()
+  return [result, counts, undone]
+}
+const client = { text: 'ACME SARL', name: 'client' }
+const chipOf = (name, value) => `<variable name="${name}" value="${value}"></variable>`
+const acme = chipOf('client', 'ACME SARL')
+check(
+  'every occurrence becomes a chip with its formatting, undone at once',
+  chipped('<p>Pour ACME SARL et <strong>chez ACME SARL.</strong></p><p>ACME SARL</p>', [client]),
+  [`<p>Pour ${acme} et <strong>chez ${acme}.</strong></p><p>${acme}</p>`, [[3, 0]], true]
+)
+check(
+  'mixed formatting, code and included text are skipped',
+  chipped(
+    '<include><p>ACME SARL</p></include><p>ACME <strong>SARL</strong> <code>ACME SARL</code> ACME SARL</p>',
+    [client]
+  ),
+  [
+    `<include><p>ACME SARL</p></include><p>ACME <strong>SARL</strong> <code>ACME SARL</code> ${acme}</p>`,
+    [[1, 3]],
+    true
+  ]
+)
+check(
+  'the numbers of a table that calculates stay numbers',
+  chipped(
+    '<sheet-table data-excel-table-sheet="Table1"><p>1200</p></sheet-table><sheet-table><p>1200</p></sheet-table><p>End</p>',
+    [{ text: '1200', name: 'prix' }]
+  ),
+  [
+    `<sheet-table data-excel-table-sheet="Table1"><p>1200</p></sheet-table><sheet-table><p>${chipOf('prix', '1200')}</p></sheet-table><p>End</p>`,
+    [[1, 1]],
+    true
+  ]
+)
+check(
+  'the longest value first, whole words only',
+  chipped('<p>Rue 12, 69000 Lyon, Lyon, Lyonnais</p>', [
+    { text: 'Lyon', name: 'ville' },
+    { text: 'Rue 12, 69000 Lyon', name: 'adresse' }
+  ]),
+  [
+    `<p>${chipOf('adresse', 'Rue 12, 69000 Lyon')}, ${chipOf('ville', 'Lyon')}, Lyonnais</p>`,
+    [
+      [1, 0],
+      [1, 0]
+    ],
+    true
+  ]
+)
 
 await win.happyDOM.close()
 rmSync(outDir, { recursive: true, force: true })
