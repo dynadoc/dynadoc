@@ -661,7 +661,8 @@
   <footer>
     <button
       type="button"
-      class="status {status.kind}"
+      class="sync-state {status.kind}"
+      title={status.text}
       disabled={!problem}
       onclick={goToProblem}
       aria-live="polite"
@@ -677,7 +678,7 @@
       <span>{status.text}</span>
     </button>
     <span class="space"></span>
-    <span>
+    <span class="place" class:aside={status.kind === 'warning' || status.kind === 'error'}>
       {$_('Line {line}, column {column}', { values: { line: place.line, column: place.column } })}
       {#if place.selected}
         · {$_('{count} selected', { values: { count: place.selected } })}
@@ -789,6 +790,10 @@
     .languages {
       margin-right: 2px;
     }
+    /* A warning needs the whole line. */
+    .place.aside {
+      display: none;
+    }
   }
   @container (max-width: 350px) {
     .tool.view {
@@ -819,30 +824,30 @@
     outline: 2px solid var(--accent);
     outline-offset: -1px;
   }
-  .status {
+  .sync-state {
     display: flex;
     align-items: center;
     gap: 5px;
     min-width: 0;
     overflow: hidden;
   }
-  .status span {
+  .sync-state span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .status.ok i {
+  .sync-state.ok i {
     color: var(--accent-text);
   }
-  .status.warning {
+  .sync-state.warning {
     color: #b45309;
   }
-  :global(.dark) .status.warning {
+  :global(.dark) .sync-state.warning {
     color: #ffd166;
   }
-  .status.warning:not(:disabled):hover {
+  .sync-state.warning:not(:disabled):hover {
     text-decoration: underline;
   }
-  .status.error {
+  .sync-state.error {
     color: #d9364f;
   }
   .document-code :global(.document-line) {
