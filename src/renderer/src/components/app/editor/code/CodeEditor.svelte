@@ -66,6 +66,8 @@
 
   let live = $state(true)
   let waiting = $state(false)
+  /** The last change was sent, and the document did not take it. */
+  let refused = $state(false)
   let readOnly = $state(false)
   /** The document keeps a trace of what is typed in the page, not of the code. */
   let suggesting = $state(false)
@@ -80,6 +82,9 @@
     if (failed) return { kind: 'error', text: failed }
     if (readOnly) return { kind: 'quiet', text: $_('Read only') }
     if (problem) return { kind: 'warning', text: explain(problem) }
+    if (refused && waiting) {
+      return { kind: 'warning', text: $_('The document did not take this change') }
+    }
     if (waiting && !live) return { kind: 'warning', text: $_('Not applied yet') }
     if (suggesting) {
       return { kind: 'warning', text: $_('Changes made in the code are not tracked') }
@@ -125,11 +130,19 @@
       failed = ''
       waiting = false
       if (result.state === 'changed') {
+        const before = editor.state.doc
         applying = true
         try {
           editor.view.dispatch(result.transaction)
         } finally {
           applying = false
+        }
+        // Over a limit of the document, for one.
+        refused = editor.state.doc === before
+        if (refused) {
+          code.refused()
+          waiting = true
+          return
         }
         edit(code.settle(editor.state.doc, text))
       }
@@ -211,6 +224,8 @@
     if (!pane || !code || !editor || editor.isDestroyed) return
     applyCode()
     if (problem) return goToProblem()
+    // What was typed is not in the document: writing it again would lose it.
+    if (refused && waiting) return
     const text = code.read(editor.state.doc)
     if (text === pane.getValue()) return
     const position = pane.getPosition()
@@ -432,7 +447,8 @@
     let startLanguage: CodeLanguage | null = null
 
     const readMode = (): void => {
-      suggesting = !!editor?.storage.review?.enabled
+      suggesting = !!(editor?.storage as { review?: { enabled?: boolean } } | undefined)?.review
+        ?.enabled
     }
     const onTransaction = ({ transaction }: { transaction: Transaction }): void => {
       readMode()

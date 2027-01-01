@@ -53,5 +53,6 @@
   "It is not in the document yet, and will be lost if you change the language now.": "まだドキュメントに反映されておらず、今言語を変えると失われます。",
   "Change anyway": "それでも変更する",
   "Click to scroll/edit": "クリックしてスクロール・編集",
-  "Changes made in the code are not tracked": "コードでの変更は記録されません"
+  "Changes made in the code are not tracked": "コードでの変更は記録されません",
+  "The document did not take this change": "ドキュメントはこの変更を受け付けませんでした"
 }

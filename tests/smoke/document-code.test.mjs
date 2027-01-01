@@ -183,6 +183,26 @@ test('typing in the code changes only the letters typed', () => {
   same(pane)
 })
 
+test('a change the document refuses is asked again with the next one', () => {
+  const pane = open('<p>one</p><p>two</p><p>three</p>')
+  const before = pane.editor.state.doc
+  const wanted = pane.text
+  const refused = pane.code.apply(wanted.replace('two', 'two and more'), pane.editor.state)
+  assert.equal(refused.state, 'changed')
+  // Nothing is dispatched, as when a limit of the document is reached.
+  pane.code.refused()
+  assert.equal(pane.editor.state.doc, before)
+  // The next change holds both.
+  pane.type(wanted.replace('two', 'two+').replace('three', 'four'))
+  assert.equal(pane.words(), 'one|two+|four')
+  same(pane)
+  // Back to what the document holds: nothing to do.
+  const text = pane.text
+  pane.code.apply(text.replace('one', 'one more'), pane.editor.state)
+  pane.code.refused()
+  assert.equal(pane.code.apply(text, pane.editor.state).state, 'same')
+})
+
 test('an unfinished tag leaves the document alone', () => {
   const pane = open('<p>one</p><p>two</p>')
   const before = pane.editor.state.doc

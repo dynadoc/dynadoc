@@ -102,6 +102,8 @@ export class DocumentCode {
   private pieces: Piece[] = []
   /** What `apply` took from the code, until the document has it. */
   private typed: { piece: Piece; index: number; after: number } | null = null
+  /** The blocks before the last change of `apply`. */
+  private before: Piece[] = []
   private readonly printed = new WeakMap<Node, Printed>()
   private readonly serializer: DOMSerializer
   private readonly parser: DOMParser
@@ -679,6 +681,7 @@ export class DocumentCode {
       anchors: [{ pos: 0, line: 0 }],
       nodes: old
     }
+    this.before = [...this.pieces]
     this.pieces.splice(first, last - first, ...(edited.lines ? [typed] : []))
     this.typed = { piece: typed, index, after: children.length - index - nodes.length }
     const from = doc.content.findDiffStart(target.content)
@@ -715,6 +718,12 @@ export class DocumentCode {
       end += nodeSize
     }
     return { start, end }
+  }
+
+  /** The document did not take the change of `apply`: it is asked again with the next one. */
+  refused(): void {
+    this.pieces = this.before
+    this.typed = null
   }
 
   /**
