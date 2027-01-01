@@ -219,7 +219,7 @@
 
   // import FloatingMenu from '../components/formatting/FloatingMenu.svelte'
 
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, untrack } from 'svelte'
   import { debounce } from 'lodash'
   import Platform from '../../../../libs/platform'
   import BubbleMenuWidget from '../components/formatting/BubbleMenuWidget.svelte'
@@ -254,7 +254,11 @@
   import WordCommentGutter from '../../../../extensions/tiptap/CustomWordCommentExtension/components/WordCommentGutter.svelte'
   import FindBar from '../../../../extensions/tiptap/CustomFindReplaceExtension/components/FindBar.svelte'
   import { CustomFindReplaceExtension } from '../../../../extensions/tiptap/CustomFindReplaceExtension/CustomFindReplaceExtension'
-  import { _$_isTextDocument } from '../../../../stores/docKind.store'
+  import {
+    _$_isTextDocument,
+    docKindFromContentType,
+    docKindFromExtension
+  } from '../../../../stores/docKind.store'
   import { _$_findBar } from '../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
   import MeetingFloatingToolbar from '../meeting/MeetingFloatingToolbar.svelte'
   import { CustomMeetingNoteTakingExtension } from '../../../../extensions/tiptap/CustomMeetingNoteTakingExtension/CustomMeetingNoteTakingExtension'
@@ -273,6 +277,8 @@
   import { getShareLinkContext } from '../../../../stores/shareLink.store'
   import { isGuestMode } from '../../../../utils/authMode'
   import { authStore } from '../../../../stores/auth.store'
+  import { viewport } from '../../../../stores/viewport.store'
+  import { _$_phoneView } from '../../../../stores/mobileView.store'
   import { resolveLocalCollabPresence } from '../../../../utils/collabPresence'
   import { isShareCachePath } from '../../../../lib/api/web/node'
   import { nodeApi } from '../../../../utils/shims/node'
@@ -337,29 +343,6 @@
   const _isSlideDeck = $derived(
     !_isReadOnly && isSlideDeckInfo($_documentEditorStore?.document?.info)
   )
-  // A presentation's page (one slide wide) is zoomed down to the width there
-  // is, so the slide is never cut off. CSS zoom, unlike a transform, also
-  // shrinks the layout, so no horizontal scrolling is left.
-  let _deckZoom = $state(1)
-  $effect(() => {
-    const shell = _editorContainerRoot as HTMLElement | null
-    const pageWidth = Number(_editorPaginationOptions?.pageWidth) || 1280
-    if (!_isSlideDeck || !shell) {
-      _deckZoom = 1
-      return
-    }
-    let last = 1
-    const fit = (): void => {
-      // the shell's horizontal padding (px-6) and the page's own frame
-      const available = shell.clientWidth - 96
-      const next = Math.max(0.3, Math.min(1, available / pageWidth))
-      if (Math.abs(next - last) > 0.005) _deckZoom = last = next
-    }
-    const observer = new ResizeObserver(fit)
-    observer.observe(shell)
-    fit()
-    return () => observer.disconnect()
-  })
   // export let handleWysiwygChange = (event, content: string = null): void => {}
   // export let handleWysiwygKeydown = (event): void => {}
   // export let handleWysiwygInput = (event): void => {}
@@ -763,7 +746,21 @@
   let paginationUnsubscribe: (() => void) | null = null
 
   // Now $derived will track $paginationStore correctly!
-  let _editorPaginationOptions = $derived($paginationStore)
+  // A phone shows the lines of a text as long as the screen is wide. The setting of the
+  // document stays what it is.
+  const _kind = $derived(
+    docKindFromContentType($_documentEditorStore?.document?.info?.contentType) ??
+      docKindFromExtension($_documentEditorStore?.document?.extension)
+  )
+  const _isReflowed = $derived(
+    $viewport.isMobile &&
+      $_$_phoneView === 'lines' &&
+      !_isSlideDeck &&
+      (_kind === 'form' || (_kind !== 'sheets' && Boolean($paginationStore?.enabled)))
+  )
+  let _editorPaginationOptions = $derived(
+    _isReflowed && $paginationStore ? { ...$paginationStore, enabled: false } : $paginationStore
+  )
 
   let _paginationImpactedExtensionOptions = getPaginationImpactedExtensionOptions(
     _paginationOptions,
@@ -784,9 +781,15 @@
     return window.setTimeout(callback, 200)
   }
 
+  $effect(() => {
+    _isReflowed
+    if (_isEditorReady) untrack(() => applyPaginationOptions(get(paginationStore)))
+  })
+
   const applyPaginationOptions = (next: PaginationPlusOptions | null) => {
     if (!next || !_editor || _editor.isDestroyed) return
     Object.assign(_paginationOptions, next)
+    if (untrack(() => _isReflowed)) next = { ...next, enabled: false }
 
     // Extension instances are read-only; rely on storage + forced recalculation instead.
 
@@ -2792,6 +2795,7 @@ if (yXml.length === 0) {
     id="editor-{__parentContainerKey}"
     class="editor-shell flex flex-1 min-h-0 w-full overflow-auto px-6 py-8"
     style="width: 100%; margin: 0;"
+    class:is-reflowed={_isReflowed}
     bind:this={_editorContainerRoot}
   >
     <!-- <pdf src="./2.pdf" width="100%" height="600px" type="application/pdf"></pdf> -->
@@ -2800,8 +2804,11 @@ if (yXml.length === 0) {
     <ZoomWrapper
       __zoomControlContainer={document.getElementById('status-bar-right')}
       __zoomKey={__filePathToOpenFromDocument || __wysiwygEditorId}
+      __pageWidth={_isReflowed || _kind === 'sheets'
+        ? 0
+        : Number(_editorPaginationOptions?.pageWidth) || (_isSlideDeck ? 1280 : 0)}
     >
-      <div class="editor-stage" style:zoom={_isSlideDeck && _deckZoom < 1 ? _deckZoom : null}>
+      <div class="editor-stage">
         <div bind:this={_editorContainer} class="editor-container relative">
           {#if $_$_findBar.open && _editor}
             <FindBar editor={_editor} />
@@ -2865,9 +2872,11 @@ if (yXml.length === 0) {
           {/if}
 
           <div
-            class="relative m-auto {_editorPaginationOptions?.enabled
+            class="page-frame relative m-auto {_editorPaginationOptions?.enabled
               ? 'bg-[white]'
-              : 'bg-checkerboard'} {_isEditorReady ? '' : 'wysiwyg-hidden'}"
+              : _isReflowed
+                ? ''
+                : 'bg-checkerboard'} {_isEditorReady ? '' : 'wysiwyg-hidden'}"
             style:margin-left={!_editorPaginationOptions?.enabled
               ? `-${_editorPaginationOptions?.marginLeft}px`
               : 'none'}
@@ -2952,6 +2961,60 @@ if (yXml.length === 0) {
     bottom: 0;
     left: 0;
     display: flex;
+  }
+  :global(html[data-device='phone']) .editor-shell {
+    padding: 12px;
+  }
+  /* The lines of a text, as long as the screen is wide. Its page has set sizes inline. */
+  .is-reflowed {
+    background: var(--color-base-100);
+  }
+  .is-reflowed .editor-container {
+    width: 100%;
+    min-width: 0;
+  }
+  .is-reflowed .page-frame {
+    width: 100% !important;
+    min-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+  .is-reflowed :global(.tiptap.ProseMirror) {
+    width: 100% !important;
+    min-height: 60vh !important;
+    padding: 4px 4px 96px !important;
+    border: 0 !important;
+  }
+  .is-reflowed :global(:is(img, video, iframe, canvas)) {
+    max-width: 100%;
+  }
+  .is-reflowed :global(.node-survey .select-none.group) {
+    width: 100% !important;
+  }
+  .is-reflowed :global(.tableWrapper) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .is-reflowed :global(.ms-gutter-system) {
+    display: none;
+  }
+  /* A phone: the slides are in a line under the slide. */
+  :global(html[data-device='phone']) .slide-deck-layout {
+    padding-left: 0;
+    padding-bottom: 158px;
+  }
+  :global(html[data-device='phone']) .slide-deck-sorter {
+    top: auto;
+    right: 0;
+    height: 158px;
+  }
+  /* The keyboard leaves room for the slide only. */
+  :global(html[data-device='phone'][data-keyboard]) .slide-deck-layout {
+    padding-bottom: 0;
+  }
+  :global(html[data-device='phone'][data-keyboard]) .slide-deck-sorter {
+    display: none;
   }
   /* A deck's comments are per slide (notes bar): the page's comment gutter,
      which sits beyond the page's right edge, would only make it scroll. */

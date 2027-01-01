@@ -21,6 +21,7 @@
   //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
   // const fs = nodeApi?.fs
   // const path = nodeApi?.path
+  import { connectTranslationWorker } from '../workers/translationWorker'
   import { sanitizeDocumentHtml } from '../../../../utils/documentHtml'
   import { _ } from 'svelte-i18n'
   import { Editor, generateHTML } from '@tiptap/core'
@@ -52,10 +53,7 @@
 
   let { __originalPath, __translatedPath, __wysiwygEditorId } = $props()
 
-  const _worker = new SharedWorker(
-    new URL('../workers/translation-worker.ts', import.meta.url),
-    { type: 'module' } // Critical for Vite/TypeScript workers
-  )
+  const _worker = connectTranslationWorker()
 
   let _editorEl: HTMLElement
   let _editor: Editor

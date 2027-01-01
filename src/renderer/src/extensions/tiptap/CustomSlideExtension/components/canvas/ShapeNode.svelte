@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte'
   import Konva from 'konva'
   import { applySlideZOrder } from './zOrder'
+  import { touchHandles } from '../../../../konva/touchHandles'
   import * as Y from 'yjs'
   import { gsap } from 'gsap'
 
@@ -179,6 +180,7 @@
     if (__locked || !_group || !__layer) return
     if (!_transformer) {
       _transformer = new Konva.Transformer({
+        ...touchHandles(__layer),
         enabledAnchors: [
           'top-left',
           'top-center',
@@ -319,7 +321,6 @@
       if (__locked) return
       commitTransform()
     })
-
   })
 
   onDestroy(() => {

@@ -5,6 +5,7 @@
   import { onDestroy, onMount } from 'svelte'
   import Konva from 'konva'
   import { applySlideZOrder } from './zOrder'
+  import { touchHandles } from '../../../../konva/touchHandles'
   import { Editor } from '@tiptap/core'
   import { Selection } from '@tiptap/pm/state'
   import { gsap } from 'gsap'
@@ -280,6 +281,7 @@
     if (_transformer) return
 
     _transformer = new Konva.Transformer({
+      ...touchHandles(__layer),
       enabledAnchors: [
         'top-left',
         'top-center',

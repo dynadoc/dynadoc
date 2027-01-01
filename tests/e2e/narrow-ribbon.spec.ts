@@ -115,17 +115,15 @@ for (const theme of ['light', 'dark'] as const) {
     await newTextDocument(page)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     const ribbon = await narrowRibbon(page)
-    await ribbon.getByRole('button', { name: 'More' }).click()
-    await expect(ribbon.locator('.sheet-item').first()).toBeVisible()
+    await ribbon.getByRole('button', { name: 'Tools' }).click()
+    await expect(ribbon.locator('.ribbon-tab-list > button').first()).toBeVisible()
     await page.mouse.move(350, 200)
 
-    const labels = ribbon.locator(
-      '.mobile-ribbon-btn > span, .sheet-header > span, .close-btn, .sheet-item > span, .sheet-footer > span'
-    )
+    const labels = ribbon.locator('.mr-tools > span, .ribbon-tab-list > button')
     // Polled: the buttons fade between colours.
     await expect
       .poll(async () => (await contrasts(labels)).filter(({ ratio }) => ratio < 4.5))
       .toEqual([])
-    expect((await contrasts(labels)).length).toBeGreaterThan(14)
+    expect((await contrasts(labels)).length).toBeGreaterThan(7)
   })
 }

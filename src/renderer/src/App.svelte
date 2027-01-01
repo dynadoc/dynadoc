@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewport } from './stores/viewport.store'
   import { get } from 'svelte/store'
   import { _$_documentEditorsList } from './stores/editor.store'
 
@@ -323,6 +324,8 @@
     if (!becameNonEmpty) return
 
     if (get(_$_editorTourCompleted)) return
+    // It shows the ribbon and the panels as they are beside a document.
+    if (get(viewport).hasDrawers) return
 
     void (async () => {
       try {

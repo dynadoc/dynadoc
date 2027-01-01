@@ -710,6 +710,10 @@
     width: 1280px;
     height: 720px; */
   }
+  /* Too small for a finger on a slide that is made to fit; the tools below have them. */
+  :global(html[data-touch]) .slide-mini-toolbar {
+    display: none;
+  }
   .slide-mini-toolbar {
     position: absolute;
     transform: translate(-50%, -100%);

@@ -134,9 +134,19 @@
     box-shadow:
       0 10px 15px -3px rgba(0, 0, 0, 0.1),
       0 4px 6px -2px rgba(0, 0, 0, 0.05);
-    max-width: inherit;
+    max-width: calc(100vw - 24px);
     width: 50%;
     padding: 0.5rem;
+  }
+  /* The buttons under the text stay in reach on a low screen. */
+  :global(.shepherd-element .shepherd-text) {
+    max-height: calc(var(--app-height, 100vh) - 170px);
+    overflow-y: auto;
+  }
+  @media (max-width: 1023px) {
+    :global(.shepherd-element) {
+      width: min(560px, calc(100vw - 24px));
+    }
   }
 
   /* The arrow pointing to the element */

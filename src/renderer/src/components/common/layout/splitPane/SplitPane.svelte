@@ -72,10 +72,16 @@ Usage example
 
   function collectPaneElements() {
     if (!container) return []
-    return Array.from(container.children).filter((el) => !el.classList.contains('sash'))
+    // An overlay lies over the panes: it has no share of the room.
+    return Array.from(container.children).filter(
+      (el) => !el.classList.contains('sash') && !el.hasAttribute('data-overlay')
+    )
   }
 
   function syncItems() {
+    container?.querySelectorAll(':scope > [data-overlay]').forEach((el) => {
+      el.style.cssText = ''
+    })
     const paneElements = collectPaneElements()
     const previousByElement = new Map(items.map((item) => [item.el, item]))
 
@@ -95,6 +101,13 @@ Usage example
     items = normalizeItems(nextItems)
   }
 
+  function watchPanes() {
+    mutationObserver.observe(container, { childList: true })
+    for (const el of container.children) {
+      mutationObserver.observe(el, { attributes: true, attributeFilter: ['data-overlay'] })
+    }
+  }
+
   onMount(async () => {
     await tick()
 
@@ -106,26 +119,26 @@ Usage example
     syncItems()
 
     mutationObserver = new MutationObserver(() => {
+      watchPanes()
       syncItems()
     })
-
-    mutationObserver.observe(container, {
-      childList: true
-    })
+    watchPanes()
   })
 
   onDestroy(() => {
     mutationObserver?.disconnect?.()
-    window.removeEventListener('mousemove', onDrag)
-    window.removeEventListener('mouseup', stopDrag)
+    window.removeEventListener('pointermove', onDrag)
+    window.removeEventListener('pointerup', stopDrag)
+    window.removeEventListener('pointercancel', stopDrag)
     document.body.style.cursor = 'default'
   })
 
   function startDrag(index) {
     isDragging = true
     activeIndex = index
-    window.addEventListener('mousemove', onDrag)
-    window.addEventListener('mouseup', stopDrag)
+    window.addEventListener('pointermove', onDrag)
+    window.addEventListener('pointerup', stopDrag)
+    window.addEventListener('pointercancel', stopDrag)
     document.body.style.cursor = direction === 'horizontal' ? 'col-resize' : 'row-resize'
   }
 
@@ -166,8 +179,9 @@ Usage example
     if (__id) {
       localStorage.setItem(`layout-size-${__id}`, JSON.stringify(items.map((i) => i.size)))
     }
-    window.removeEventListener('mousemove', onDrag)
-    window.removeEventListener('mouseup', stopDrag)
+    window.removeEventListener('pointermove', onDrag)
+    window.removeEventListener('pointerup', stopDrag)
+    window.removeEventListener('pointercancel', stopDrag)
     document.body.style.cursor = 'default'
   }
 </script>
@@ -188,7 +202,7 @@ Usage example
       style={direction === 'horizontal'
         ? `left: ${position}%; top: 0; bottom: 0; width: 6px; margin-left: -3px;`
         : `top: ${position}%; left: 0; right: 0; height: 6px; margin-top: -3px;`}
-      onmousedown={() => startDrag(i)}
+      onpointerdown={() => startDrag(i)}
     >
       <div
         class="pointer-events-none transition-all duration-200
@@ -200,3 +214,15 @@ Usage example
     </div>
   {/each}
 </div>
+
+<style>
+  .sash {
+    touch-action: none;
+  }
+  /* A finger needs more to hold than a mouse. */
+  :global(html[data-touch]) .sash::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+</style>

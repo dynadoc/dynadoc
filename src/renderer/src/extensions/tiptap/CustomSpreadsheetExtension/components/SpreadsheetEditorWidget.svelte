@@ -203,7 +203,7 @@
 
 {#snippet inner()}
   <div
-    class="relative items-center m-auto border border-ligt dark:border-dark rounded-[5px]"
+    class="relative items-center m-auto border border-[var(--line)] rounded-[5px]"
     style:width={__maxPageWidth ? `${__maxPageWidth}px` : '100%'}
     style:height={__maxPageHeight ? `${__maxPageHeight}px` : '100%'}
     style:max-width={__maxPageWidth ? `${__maxPageWidth}px` : '100%'}
@@ -244,7 +244,9 @@
           use:setParentDoc={{ doc: __parentDoc, userInfo: __userInfo }}
         ></react-spreadsheet-editor>
       {:else}
-        <div class="flex items-center justify-center w-full h-full text-base-content/50 text-[12px]">
+        <div
+          class="flex items-center justify-center w-full h-full text-base-content/50 text-[12px]"
+        >
           {$_('Loading...')}
         </div>
       {/if}
