@@ -11,7 +11,8 @@
  *     viewer saved there after the file was picked, even when the sheet editor
  *     takes longer to load than the 12 seconds the import used to wait. The
  *     imported cells are saved with the new document. The picked file, still in
- *     memory, only serves when the drive cannot give it.
+ *     memory, only serves when the drive cannot give it;
+ *   - an .xls, converted by SheetJS first, shows its cells (dynadoc#135).
  *
  * The stub has no upload endpoint, so the test plays the bridge's part, as in
  * xlsx-import.spec.ts: it writes the file on the stub's drive and answers with
@@ -25,6 +26,7 @@ import { enterCell, selectCell, sheetCanvas, waitForSheet } from './support/shee
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import ExcelJS from 'exceljs'
+import * as XLSX from 'xlsx'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 
 async function workbook(value: string): Promise<Buffer> {
@@ -62,7 +64,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 /** Imports a file from the dashboard into the viewer; returns it on the drive. */
-async function openInSpreadsheet(page: Page, bytes: Buffer): Promise<string> {
+async function openInSpreadsheet(page: Page, bytes: Buffer, ext = 'xlsx'): Promise<string> {
   let onDrive = ''
   await page.route(/\/fs\/(public\/)?upload\?/, async (route) => {
     const remote = new URL(route.request().url()).searchParams.get('path') || ''
@@ -80,8 +82,11 @@ async function openInSpreadsheet(page: Page, bytes: Buffer): Promise<string> {
   await (
     await chooser
   ).setFiles({
-    name: `open-${uniqueToken()}.xlsx`,
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    name: `open-${uniqueToken()}.${ext}`,
+    mimeType:
+      ext === 'xls'
+        ? 'application/vnd.ms-excel'
+        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: bytes
   })
   await page.getByRole('button', { name: 'Open in Spreadsheet' }).click()
@@ -193,4 +198,22 @@ test('"Convert to Dynadoc" uses the picked file when the drive no longer has it'
   await selectCell(page, 'B2')
   await selectCell(page, 'A1')
   await expect(formulaBar(page)).toHaveText('picked')
+})
+
+test('an .xls shows its sheets and its cells', async ({ page }) => {
+  const book = XLSX.utils.book_new()
+  const budget = [['rent', 42]]
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(budget), 'Budget')
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[7]]), 'Notes')
+  const bytes = XLSX.write(book, { type: 'buffer', bookType: 'biff8' }) as Buffer
+  await openInSpreadsheet(page, bytes, 'xls')
+  await waitForSheet(page)
+  await expect(page.locator('.luckysheet-sheets-item-name').filter({ visible: true })).toHaveText([
+    'Budget',
+    'Notes'
+  ])
+  await selectCell(page, 'A1')
+  await expect(formulaBar(page)).toHaveText('rent')
+  await selectCell(page, 'B1')
+  await expect(formulaBar(page)).toHaveText('42')
 })

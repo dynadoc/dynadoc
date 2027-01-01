@@ -44,8 +44,9 @@ const isCsv = (file: File): boolean => file.type === 'text/csv' || /\.csv$/i.tes
 const isXls = (name: string): boolean => /\.xls$/i.test(name || '')
 
 /**
- * An .xls converted to .xlsx, the only way the converters read it. Uses
- * SheetJS until #135 replaces it; what the conversion drops cannot be listed.
+ * An .xls converted to .xlsx, the only way the converters read it. What
+ * the conversion drops cannot be listed. SheetJS comes from its own CDN: the
+ * last version on npm (0.18.5) has two known advisories (dynadoc#135).
  */
 export async function xlsToXlsxFile(bytes: Uint8Array, name: string): Promise<File> {
   const xlsx = await import('xlsx')
