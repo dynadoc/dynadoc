@@ -80,6 +80,8 @@ jobs:
       cancel-in-progress: true
     container:
       # Keep in step with @playwright/test in package.json (checked below).
+      # A new version needs new screenshot baselines in the same pull request:
+      # see "Screenshots" in tests/e2e/README.md.
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --ipc=host
     env:
