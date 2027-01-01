@@ -42,6 +42,7 @@ import { showExportToast } from './export.common.utils'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 import { CustomFileExtensionProps } from '../../extensions/tiptap/CustomFileFolderExtension/utils/common.utils'
 import { toLocalPath } from '../../utils/assetUrl'
+import { addressOf, bytesAt, dropAddress } from '../../utils/fileAddress'
 import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/utils/variableDisplay.utils'
 
 /** In the language of the moment. */
@@ -160,16 +161,14 @@ async function finishDocx(
   if (!filePath) return filePath
   const isAddress = filePath.startsWith('blob:')
   try {
-    const file = isAddress
-      ? await (await fetch(filePath)).arrayBuffer()
-      : await nodeApi.fsPromises.readFile(filePath)
+    const file = isAddress ? await bytesAt(filePath) : await nodeApi.fsPromises.readFile(filePath)
     const given = new Uint8Array(file as ArrayBuffer)
     let next = await withoutAddressesAsDescriptions(given)
     if (!selectionOnly) next = await withHeadersFooters(next, context)
     if (next === given) return filePath
     if (isAddress) {
-      URL.revokeObjectURL(filePath)
-      return URL.createObjectURL(new Blob([next as BlobPart], { type: DOCX_TYPE }))
+      dropAddress(filePath)
+      return addressOf(new Blob([next as BlobPart], { type: DOCX_TYPE }))
     }
     await nodeApi.fsPromises.writeFile(filePath, next)
   } catch (error) {
@@ -182,15 +181,13 @@ async function finishDocx(
 async function docxToOdt(docxPath: string, odtPath: string): Promise<string> {
   const isAddress = docxPath.startsWith('blob:')
   try {
-    const docx = isAddress
-      ? await (await fetch(docxPath)).arrayBuffer()
-      : await nodeApi.fsPromises.readFile(docxPath)
+    const docx = isAddress ? await bytesAt(docxPath) : await nodeApi.fsPromises.readFile(docxPath)
     const odt = await convertOffice('docx-to-odt', new Uint8Array(docx as ArrayBuffer))
-    if (isAddress) return URL.createObjectURL(new Blob([odt]))
+    if (isAddress) return addressOf(new Blob([odt]))
     await nodeApi.fsPromises.writeFile(odtPath, odt)
     return odtPath
   } finally {
-    if (isAddress) URL.revokeObjectURL(docxPath)
+    if (isAddress) dropAddress(docxPath)
     else await nodeApi.fsPromises.unlink(docxPath).catch(() => undefined)
   }
 }

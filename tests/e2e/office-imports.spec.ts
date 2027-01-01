@@ -115,7 +115,9 @@ test('a Word export carries the images and the font of the text', async ({ page 
   let sent = ''
   await page.route(/\/api\/document\/convert$/, async (route) => {
     sent = route.request().postDataBuffer()?.toString('utf8') ?? ''
-    const files = [{ path: 'document.docx', data: base64('converted') }]
+    // The converter describes a picture with its whole address.
+    const made = new JSZip().file('word/document.xml', '<w:p descr="data:image/png;base64,AA"/>')
+    const files = [{ path: 'document.docx', data: await made.generateAsync({ type: 'base64' }) }]
     await route.fulfill({ json: { ok: true, data: 'document.docx', files } })
   })
   const remote = `home/${uniqueToken()}.png`
@@ -137,7 +139,8 @@ test('a Word export carries the images and the font of the text', async ({ page 
     .click()
   const file = await download
   expect(file.suggestedFilename()).toMatch(/\.docx$/)
-  expect(readFileSync(await file.path(), 'utf8')).toBe('converted')
+  const word = await JSZip.loadAsync(readFileSync(await file.path()))
+  expect(await word.file('word/document.xml')?.async('string')).toBe('<w:p/>')
   expect(sent).toContain(text)
   expect(sent).toContain(`src="data:image/png;base64,${PNG}"`)
   expect(sent).toMatch(/<style>body\{font-family:/)

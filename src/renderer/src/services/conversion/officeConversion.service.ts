@@ -3,6 +3,7 @@ import Utils from '../../utils/Utils'
 import Platform from '../../libs/platform'
 import { nodeApi } from '../../utils/shims/node'
 import { queueFileWrite } from '../../utils/fileWriteQueue'
+import { dropAddress } from '../../utils/fileAddress'
 
 export type OfficeConversionKind = 'docx-to-html' | 'html-to-docx' | 'pptx-to-presentation'
 
@@ -228,7 +229,7 @@ function downloadUrl(url: string, downloadName: string): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
+  setTimeout(() => dropAddress(url), 1500)
 }
 
 export async function triggerBrowserDownloadFromPath(

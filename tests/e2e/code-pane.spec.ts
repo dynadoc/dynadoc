@@ -77,3 +77,41 @@ test('the code follows what is typed in the document', async ({ page }) => {
   await page.keyboard.type(' and two')
   await expect.poll(() => code(page)).toBe('One and two')
 })
+
+test('a change the document refuses stays in the code, and goes in with the next one', async ({
+  page
+}) => {
+  const editor = await newTextDocument(page)
+  await page.keyboard.type('One')
+  await openCode(page)
+  await use(page, 'Markdown')
+  await expect.poll(() => code(page)).toBe('One')
+
+  // As a limit of the document does: nothing over ten letters is taken.
+  await editor.evaluate((element) => {
+    const { editor: tiptap } = element as unknown as {
+      editor: {
+        state: { plugins: { constructor: new (spec: object) => unknown }[] }
+        registerPlugin: (plugin: unknown) => void
+      }
+    }
+    const Plugin = tiptap.state.plugins[0].constructor
+    tiptap.registerPlugin(
+      new Plugin({
+        filterTransaction: (transaction: { docChanged: boolean; doc: { textContent: string } }) =>
+          !transaction.docChanged || transaction.doc.textContent.length <= 10
+      })
+    )
+  })
+
+  await typeAfter(page, 'One', ' and much more')
+  const refused = pane(page).getByText('The document did not take this change')
+  await expect(refused).toBeVisible()
+  expect(await code(page)).toBe('One and much more')
+
+  for (let letter = 0; letter < ' much more'.length; letter++)
+    await page.keyboard.press('Backspace')
+  await expect(editor.locator('p').first()).toHaveText('One and')
+  await expect(refused).toBeHidden()
+  expect(await code(page)).toBe('One and')
+})

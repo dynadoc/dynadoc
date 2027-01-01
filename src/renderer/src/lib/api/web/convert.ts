@@ -1,6 +1,7 @@
 import { convertDocumentMultipart, RpcError } from './rpc'
 import { webNode } from './node'
 import Utils from '../../../utils/Utils'
+import { addressOf } from '../../../utils/fileAddress'
 import { picturesAsFiles } from '../../../services/conversion/importedPictures'
 
 type ConvertedFile = { path: string; data: string }
@@ -40,7 +41,7 @@ export async function convertToDownload(conversion: Conversion): Promise<string>
   const file = files?.find(({ path }) => path === data)
   // An older server answers the path of a public copy.
   if (!file) return data
-  return URL.createObjectURL(new Blob([toBytes(file.data)]))
+  return addressOf(new Blob([toBytes(file.data)]))
 }
 
 /** A Word or PowerPoint file to its OpenDocument equivalent, or back. */
