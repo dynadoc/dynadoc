@@ -18,9 +18,11 @@ name: Release
 # built-in GITHUB_TOKEN, and `push: true` with the released version as its tag.
 
 #
-# At noon and at 18:00 the release pull request is merged, when all is green (job
-# `merge`). Nothing to release, nothing happens. A red check stops the run and
-# the release waits for the next run. Nothing is deployed here.
+# The release pull request is merged twice a day, when all is green (job
+# `merge`): between 12:00 and 14:00, and between 18:00 and 20:00. GitHub starts
+# scheduled runs late or drops them, so each slot has a try every 15 minutes and
+# releases at most once. Nothing to release, nothing happens. A red check stops
+# the run and the release waits for the next one. Nothing is deployed here.
 #
 # Both jobs act as the GitHub App `dynadoc-release`. No key is stored: the app
 # has a workload federation policy that trusts this file, on `main`, in the
@@ -31,7 +33,7 @@ on:
     branches: ['main']
   schedule:
     # Not on the hour: scheduled runs are delayed or dropped at busy times.
-    - cron: '7 12,18 * * *'
+    - cron: '7,22,37,52 12,13,18,19 * * *'
       timezone: 'Europe/Zurich'
   workflow_dispatch:
     inputs:
@@ -110,6 +112,22 @@ jobs:
         run: |
           set -euo pipefail
           stop() { echo "::error::$1"; exit 1; }
+          skip() { echo "::notice::$1"; exit 0; }
+
+          # A scheduled run can start hours late: it must still be in a slot, and
+          # the slot must not have had its release. A manual run has no slot.
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            export TZ=Europe/Zurich
+            case "$(date +%H)" in
+              12 | 13) slot=12 ;;
+              18 | 19) slot=18 ;;
+              *) skip "Too late for this slot ($(date +%H:%M)), the release waits for the next one" ;;
+            esac
+            last="$(gh api "repos/$REPO/releases/latest" --jq .published_at)"
+            if [ "$(date -d "$last" +%s)" -ge "$(date -d "today $slot:00" +%s)" ]; then
+              skip "This slot already had its release"
+            fi
+          fi
 
           # Prints green, pending or missing for the required checks of a commit.
           # web-image.yml runs the same suite as "e2e-web / e2e-web".
@@ -144,7 +162,7 @@ jobs:
           }
 
           pr="$(gh api "repos/$REPO/pulls?state=open&base=main&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')"
-          if [ -z "$pr" ]; then echo "::notice::Nothing to release"; exit 0; fi
+          if [ -z "$pr" ]; then skip "Nothing to release"; fi
 
           data="$(gh api "repos/$REPO/pulls/$pr")"
           head="$(jq -r .head.sha <<<"$data")"
@@ -169,7 +187,7 @@ jobs:
           if [ "$DRY_RUN" = true ]; then echo "::notice::Dry run: $title (#$pr) was not merged"; exit 0; fi
 
           [ "$(gh api "repos/$REPO/commits/main" --jq .sha)" = "$main" ] ||
-            stop "main moved during the checks, the release waits for the next run"
+            skip "main moved during the checks, the release waits for the next run"
 
           {
             echo "pr=$pr"
