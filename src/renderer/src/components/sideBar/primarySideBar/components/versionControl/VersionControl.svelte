@@ -5,6 +5,7 @@
   import { openConfirmModal } from '../../../../../stores/confirmModal.store'
   import { openTextInputModal } from '../../../../../stores/textInputModal.store'
   import { _ } from 'svelte-i18n'
+  import { shownName, shownPath } from '../../../../../services/document/documentFiles'
   import { get } from 'svelte/store'
   import { authStore } from '../../../../../stores/auth.store'
   import ContextMenu from '../../../../common/contextMenu/ContextMenu.svelte'
@@ -170,6 +171,12 @@
 
   function getCachePath() {
     return $activeEditorStore?.document?.cachePath || ''
+  }
+
+  /** The main page has the name of its document. */
+  const fileLabel = (path: string, isShort = false): string => {
+    if (/^index\.html?$/i.test(path)) return getDocLabel()
+    return isShort ? shownName(path) : shownPath(path)
   }
 
   function getDocLabel() {
@@ -1218,7 +1225,7 @@
                           class={`ph-bold i-icon text-[11px] ${isExpanded(entry) ? 'ph-caret-down' : 'ph-caret-right'}`}
                         ></i>
                         <span class="text-[10px] text-base-content/90 truncate">
-                          {entry.relativePath}
+                          {fileLabel(entry.relativePath)}
                         </span>
                       </div>
                       <span class={`text-[9px] ${getStatusColor(entry.status)}`}>
@@ -1319,10 +1326,10 @@
                                           <div class="diff-header">
                                             <div>
                                               <div class="text-[11px] font-bold text-base-content">
-                                                {entry.name}
+                                                {fileLabel(entry.relativePath || entry.name, true)}
                                               </div>
                                               <div class="text-[9px] text-base-content/50">
-                                                {entry.relativePath}
+                                                {fileLabel(entry.relativePath)}
                                               </div>
                                             </div>
                                             <div class="text-[9px] text-base-content/40">

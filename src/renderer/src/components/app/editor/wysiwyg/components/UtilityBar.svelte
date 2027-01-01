@@ -2,7 +2,7 @@
   import { _ } from 'svelte-i18n'
   import { onDestroy, onMount } from 'svelte'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
-  import type { PaginationPlusOptions } from '../../../../../extensions/tiptap/utils/common.utils'
+  import { _$_activeDocKind } from '../../../../../stores/docKind.store'
   import { PAGE_SIZES, type PageSize } from 'tiptap-pagination-plus'
 
   const _activeEntryStore = _$_wysiwygEditorsList.getActive()
@@ -67,20 +67,15 @@
     onDestroy(() => window.clearInterval(timer))
   })
 
-  function togglePagination() {
-    if (!_editor) return
-    _paginationEnabled = !_paginationEnabled
-    const options: PaginationPlusOptions = {
+  function setPaginated(enabled: boolean): void {
+    if (!_editor || enabled === _paginationEnabled) return
+    // The editor follows its entry in the list (WysiwygEditor.svelte).
+    _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, {
       ..._editorPaginationOptions,
-      enabled: _paginationEnabled
-    }
-    _editor.commands?.updatePagination?.(_paginationEnabled)
-    _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, options)
+      enabled
+    })
     _$_documentEditorsList.updateDocumentConfig(__wysiwygEditorId, (doc) => {
-      doc.config.pagination = {
-        ...(doc.config.pagination || {}),
-        ...options
-      }
+      doc.config.pagination = { ...doc.config.pagination, ..._editorPaginationOptions, enabled }
     })
   }
 
@@ -96,32 +91,42 @@
   class="utility-bar flex items-center justify-between px-2 h-full bg-base-200 select-none font-sans"
 >
   <div class="flex items-center gap-1">
-    <div class="flex bg-base-300 p-0.5 rounded-[4px] border border-base-100/10">
-      <button
-        onclick={togglePagination}
-        title={$_('Paginated')}
-        class="px-2 py-1 text-[10px] font-bold uppercase tracking-tighter rounded-[3px] transition-all
-               {_paginationEnabled
-          ? 'bg-primary text-primary-content shadow-sm'
-          : 'hover:bg-base-100 opacity-50'}"
+    <!-- A click leaves the cursor in the text. A sheet and a plain file have no pages. -->
+    {#if !['sheets', 'file', 'pdf'].includes($_$_activeDocKind ?? '')}
+      <div
+        role="group"
+        aria-label={$_('View')}
+        class="flex bg-base-300 p-0.5 rounded-[4px] border border-base-100/10"
+        onmousedown={(event) => event.preventDefault()}
       >
-        <i class="utility-mode-icon ph-light ph-file-text"></i>
-        <span class="utility-mode-label">{$_('Paginated')}</span>
-      </button>
-      <button
-        onclick={togglePagination}
-        title={$_('Flow')}
-        class="px-2 py-1 text-[10px] font-bold uppercase tracking-tighter rounded-[3px] transition-all
-               {!_paginationEnabled
-          ? 'bg-primary text-primary-content shadow-sm'
-          : 'hover:bg-base-100 opacity-50'}"
-      >
-        <i class="utility-mode-icon ph-light ph-text-align-left"></i>
-        <span class="utility-mode-label">{$_('Flow')}</span>
-      </button>
-    </div>
+        <button
+          onclick={() => setPaginated(true)}
+          aria-pressed={_paginationEnabled}
+          title={$_('Paginated')}
+          class="px-2 py-1 text-[10px] font-bold uppercase tracking-tighter rounded-[3px] transition-all
+                 {_paginationEnabled
+            ? 'bg-primary text-primary-content shadow-sm'
+            : 'hover:bg-base-100 opacity-50'}"
+        >
+          <i class="utility-mode-icon ph-light ph-file-text"></i>
+          <span class="utility-mode-label">{$_('Paginated')}</span>
+        </button>
+        <button
+          onclick={() => setPaginated(false)}
+          aria-pressed={!_paginationEnabled}
+          title={$_('Flow')}
+          class="px-2 py-1 text-[10px] font-bold uppercase tracking-tighter rounded-[3px] transition-all
+                 {!_paginationEnabled
+            ? 'bg-primary text-primary-content shadow-sm'
+            : 'hover:bg-base-100 opacity-50'}"
+        >
+          <i class="utility-mode-icon ph-light ph-text-align-left"></i>
+          <span class="utility-mode-label">{$_('Flow')}</span>
+        </button>
+      </div>
 
-    <div class="h-4 w-px bg-base-300 mx-1"></div>
+      <div class="h-4 w-px bg-base-300 mx-1"></div>
+    {/if}
 
     <div class="dropdown dropdown-bottom">
       <button tabindex="0" class="theme-util-btn" title={$_('Page size')}>

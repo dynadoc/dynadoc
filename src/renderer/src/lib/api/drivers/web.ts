@@ -10,6 +10,7 @@ import {
 } from '../web/rpc'
 import { resolveApiBaseUrl } from '../shared/baseUrl'
 import { CALLBACK_NONCE_PARAM, issueCallbackNonce } from '../web/authCallbackNonce'
+import { forEachFile } from '../web/folderSync'
 import { webNode } from '../web/node'
 import { convertIntoFolder, convertOfficeOnServer, convertToDownload } from '../web/convert'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../utils/common.utils'
@@ -930,12 +931,12 @@ async function syncDocFolderWeb(cachePath: string) {
   const walk = async (dir: string) => {
     let entries: any[] = []
     try {
-      entries = ((await webNode.fsPromises.readdir(dir)) as any) || []
+      entries = ((await webNode.fsPromises.readdir(dir, { withFileTypes: true })) as any) || []
     } catch {
       return
     }
     for (const entry of entries) {
-      const isDir = entry?.is_dir === true || entry?.isDirectory === true
+      const isDir = entry?.isDirectory?.() === true
       const childPath = entry?.path || `${dir.replace(/\/+$/, '')}/${entry?.name ?? String(entry)}`
       if (isDir) await walk(childPath)
       else collected.push(childPath)
@@ -945,12 +946,12 @@ async function syncDocFolderWeb(cachePath: string) {
   if (!collected.length) return { ok: false, message: 'No files to sync.' }
 
   let uploaded = 0
-  for (const filePath of collected) {
+  await forEachFile(collected, async (filePath) => {
     let content: any
     try {
       content = await webNode.fsPromises.readFile(filePath)
     } catch {
-      continue
+      return
     }
     const blob =
       content instanceof Uint8Array || content instanceof ArrayBuffer
@@ -959,7 +960,7 @@ async function syncDocFolderWeb(cachePath: string) {
     const name = filePath.split('/').pop() || 'file'
     const res = await uploadDriveMultipart({ files: [new File([blob], name)], path: filePath })
     if (res?.ok) uploaded += 1
-  }
+  })
   return { ok: uploaded > 0, uploadedCount: uploaded, totalCount: collected.length }
 }
 

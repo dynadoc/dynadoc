@@ -574,7 +574,8 @@ const api = {
 
   saveDialogFile: (options) => ipcRenderer.invoke('dialog:saveFile', options),
 
-  openDialogDirectory: () => ipcRenderer.invoke('dialog:openDirectory'),
+  openDialogDirectory: (options?: { defaultPath?: string }) =>
+    ipcRenderer.invoke('dialog:openDirectory', options),
   printFile: (filePath: string, options?: any) =>
     ipcRenderer.invoke('print-file', { filePath, options }),
   loadSystemFont: () => ipcRenderer.invoke('load-system-font')

@@ -469,7 +469,8 @@ export default class EditorExtensionHelpers {
 
       // ...(_paginationOptions ? [PaginationPlus.configure(_paginationOptions)] : []),
 
-      ...(_paginationOptions && _paginationOptions.enabled !== false
+      // Also without pages: they are then shown and hidden in the open editor.
+      ...(_paginationOptions
         ? [
             PaginationPlus.configure(_paginationOptions)
 

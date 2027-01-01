@@ -29,6 +29,8 @@ export class NavigationTab {
   isSecured: boolean // is the document encrypted or protected
   isReadOnly: boolean // is the document read-only
   isLoading: boolean // is the document currently loading
+  documentName: string // the document it is in, or is
+  isChild: boolean // a file inside a document
   lastAccessed: Date // timestamp of last access
 
   constructor(params: {
@@ -42,6 +44,8 @@ export class NavigationTab {
     isSecured?: boolean
     isReadOnly?: boolean
     isLoading?: boolean
+    documentName?: string
+    isChild?: boolean
     lastAccessed?: Date
   }) {
     this.id = params.id
@@ -54,6 +58,8 @@ export class NavigationTab {
     this.isSecured = params.isSecured ?? false
     this.isReadOnly = params.isReadOnly ?? false
     this.isLoading = params.isLoading ?? false
+    this.documentName = params.documentName ?? params.title
+    this.isChild = params.isChild ?? false
     this.lastAccessed = params.lastAccessed ?? new Date()
   }
 
@@ -73,6 +79,8 @@ export class NavigationTab {
       isSecured: this.isSecured,
       isReadOnly: this.isReadOnly,
       isLoading: this.isLoading,
+      documentName: this.documentName,
+      isChild: this.isChild,
       lastAccessed: this.lastAccessed.toISOString()
     }
   }
@@ -93,6 +101,8 @@ export class NavigationTab {
       isSecured: json.isSecured,
       isReadOnly: json.isReadOnly,
       isLoading: json.isLoading,
+      documentName: json.documentName,
+      isChild: json.isChild,
       lastAccessed: new Date(json.lastAccessed)
     })
   }

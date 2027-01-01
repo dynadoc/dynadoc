@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { _ } from 'svelte-i18n'
+  import { _, locale } from 'svelte-i18n'
+  import { languageName } from '../../../../services/document/documentFiles'
   import ISO6391 from 'iso-639-1'
   import { fade, scale, slide } from 'svelte/transition'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../stores/editor.store'
@@ -160,8 +161,8 @@
                 <span class="text-xs font-bold text-base-content/90 uppercase tracking-tighter">
                   {t.language}
                 </span>
-                <span class="text-[9px] text-[var(--muted)] font-mono truncate w-40">
-                  {t.path.split(/[/\\]/).pop()}
+                <span class="text-[11px] text-[var(--muted)] truncate w-40">
+                  {languageName(t.language, $locale)}
                 </span>
               </div>
 

@@ -100,12 +100,11 @@ async function closeOnlyTab(page: Page, guard: Guard): Promise<void> {
   await expect(dashboardHeading(page)).toBeVisible()
 }
 
-/** Opens variable mode from the file tree of the active document; returns its input. */
+/** Opens variable mode from the files of the active document; returns its input. */
 async function findVariableUsagesFromTree(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Show left sidebar' }).click()
   await page.getByTitle('Explorer', { exact: true }).first().click()
-  await page.getByText('vars.json', { exact: true }).first().click({ button: 'right' })
-  await page.getByText('Variables & Includes').first().hover()
+  await page.getByRole('treeitem').first().click({ button: 'right' })
   await page.getByText('Find Variable Usages').first().click()
   return page.getByPlaceholder('Variable key…')
 }

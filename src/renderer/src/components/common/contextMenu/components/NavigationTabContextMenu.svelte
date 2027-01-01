@@ -12,6 +12,14 @@
     notifySecureLeaseRequired
   } from '../../../../stores/secureLease.store'
   import { ShareActions, type ShareTarget } from '../../../../utils/shareUtils'
+  import {
+    askRename,
+    deleteChildren,
+    duplicateChild,
+    itemOfTab,
+    rootOf,
+    showFiles
+  } from '../../../../services/document/documentFileMenu'
   import { authStore } from '../../../../stores/auth.store'
 
   interface ContextMenuItem {
@@ -169,6 +177,42 @@
           }
         }
       )
+    }
+
+    const editor = getEditor()
+    const root = rootOf(editor)
+    if (__tab?.isChild && editor && root) {
+      items.push(
+        {
+          icon: 'ph-pencil-simple',
+          label: t('Rename or move…'),
+          group: 2,
+          action: () => askRename(root, itemOfTab(editor))
+        },
+        {
+          icon: 'ph-copy',
+          label: t('Duplicate'),
+          group: 2,
+          action: () => duplicateChild(itemOfTab(editor))
+        },
+        {
+          icon: 'ph-trash',
+          label: t('Delete'),
+          group: 2,
+          action: () => deleteChildren([itemOfTab(editor)])
+        }
+      )
+    }
+    if (root) {
+      items.push({
+        icon: 'ph-tree-structure',
+        label: t('Files of this document…'),
+        group: 2,
+        action: () => {
+          _$_documentEditorsList.setActive(editor!.uuid)
+          showFiles()
+        }
+      })
     }
 
     items.push(

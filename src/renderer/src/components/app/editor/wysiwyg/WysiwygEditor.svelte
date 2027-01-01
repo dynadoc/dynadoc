@@ -271,12 +271,14 @@
     refreshIfFileChanged,
     rememberFileText,
     rememberLiveSession,
+    isTextFromFile,
     takeReplaceTextFromFile
   } from '../../../../utils/localTextState'
   import { getShareLinkContext } from '../../../../stores/shareLink.store'
   import { isGuestMode } from '../../../../utils/authMode'
   import { authStore } from '../../../../stores/auth.store'
   import { viewport } from '../../../../stores/viewport.store'
+  import { rememberPlace } from '../../../../extensions/tiptap/CustomPaginationExtension/keepPlace'
   import { _$_phoneView } from '../../../../stores/mobileView.store'
   import { resolveLocalCollabPresence } from '../../../../utils/collabPresence'
   import { isShareCachePath } from '../../../../lib/api/web/node'
@@ -761,6 +763,20 @@
     _isReflowed && $paginationStore ? { ...$paginationStore, enabled: false } : $paginationStore
   )
 
+  /** The sheet under the text: pages, one long page in Flow, or none under a grid or slides. */
+  const _frameStyle = $derived.by(() => {
+    const page = _editorPaginationOptions
+    const width = `width:${page?.pageWidth}px;`
+    if (page?.enabled) {
+      return `${width} min-height:${page.pageHeight || 1100}px; background:white;`
+    }
+    if (_kind === 'sheets') return `${width} background:var(--page);`
+    const top = (page?.marginTop ?? 0) + (page?.contentMarginTop ?? 0)
+    const bottom = (page?.marginBottom ?? 0) + (page?.contentMarginBottom ?? 0)
+    const margins = `padding:${top}px ${page?.marginRight ?? 0}px ${bottom}px ${page?.marginLeft ?? 0}px;`
+    return `${width} min-height:${page?.pageHeight || 1100}px; ${margins} background:${_isSlideDeck || _isReflowed ? 'none' : 'white'};`
+  })
+
   let _paginationImpactedExtensionOptions = getPaginationImpactedExtensionOptions(
     _paginationOptions,
     __wysiwygEditorId
@@ -788,25 +804,19 @@
   const applyPaginationOptions = (next: PaginationPlusOptions | null) => {
     if (!next || !_editor || _editor.isDestroyed) return
     Object.assign(_paginationOptions, next)
-    if (untrack(() => _isReflowed)) next = { ...next, enabled: false }
 
-    // Extension instances are read-only; rely on storage + forced recalculation instead.
-
-    if (_editor?.storage?.PaginationPlus) {
-      Object.assign(_editor.storage.PaginationPlus, next)
-      ;(_editor.storage.PaginationPlus as any)._forceRecalc =
-        ((_editor.storage.PaginationPlus as any)._forceRecalc ?? 0) + 1
-    }
-
-    if (typeof next.enabled === 'boolean') {
-      const currentEnabled = _editor.storage?.PaginationPlus?.enabled
-      if (currentEnabled !== next.enabled) {
-        _editor.commands.enablePagination?.(next.enabled)
-      } else {
-        _editor.commands.updatePagination?.(next.enabled)
-      }
-    } else {
-      _editor.commands.updatePagination?.()
+    const { enabled: wanted = true, ...layout } = next
+    const enabled = wanted && !untrack(() => _isReflowed)
+    Object.assign(_editor.storage.PaginationPlus, layout)
+    const goBack = rememberPlace(_editor.view)
+    _editor.commands.updatePagination(enabled)
+    goBack()
+    if (enabled) return
+    // Their boxes are on the pages. The keyboard leaves them before they go.
+    for (const edit of [_$_edgeEdit, _$_pageNumberEdit]) {
+      if (get(edit)?.editorId !== __wysiwygEditorId) continue
+      _editor.view.focus()
+      edit.set(null)
     }
   }
 
@@ -1368,7 +1378,8 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
     const isRestored = takeReplaceTextFromFile(filePath)
     const isChanged = isRestored || isFileTextChanged(filePath, fileText)
     rememberFileText(filePath, fileText)
-    if (!isChanged || !_editorContent || xmlFragment.length === 0) return
+    if (!isChanged || xmlFragment.length === 0) return
+    if (!_editorContent && !isRestored) return
 
     const schema = EditorExtensionHelpers.getHeadlessSchema(__wysiwygEditorId)
     const localDoc = yXmlFragmentToProseMirrorRootNode(xmlFragment, schema)
@@ -1532,7 +1543,10 @@ _collaborationExtensionProvider.on('sync', (isSynced) => {
       // ignore persistence sync errors
     }
     _openTiming?.mark('persistence-synced')
-    if (!isDesktopPlatform && !shareContext && !_isReadOnly) {
+    const isFromFile = isTextFromFile(__filePathToOpenFromDocument)
+    // A path on the drive can look like a shared one: a file that was just made
+    // or put back is compared all the same.
+    if ((isFromFile || (!isDesktopPlatform && !shareContext)) && !_isReadOnly) {
       try {
         await reconcileWithFile(__filePathToOpenFromDocument, collabDocId)
       } catch (error) {
@@ -2331,8 +2345,11 @@ if (yXml.length === 0) {
       _$_edgeEdit.set({ editorId: __wysiwygEditorId, page, edge })
     }
 
+    // The store also answers when another editor of the list changes.
+    let appliedOptions: PaginationPlusOptions | null = null
     paginationUnsubscribe = paginationStore?.subscribe((nextOptions) => {
-      if (!nextOptions) return
+      if (!nextOptions || nextOptions === appliedOptions) return
+      appliedOptions = nextOptions
       applyPaginationOptions(nextOptions)
     })
 
@@ -2877,24 +2894,9 @@ if (yXml.length === 0) {
           {/if}
 
           <div
-            class="page-frame relative m-auto {_editorPaginationOptions?.enabled
-              ? 'bg-[white]'
-              : _isReflowed
-                ? ''
-                : 'bg-checkerboard'} {_isEditorReady ? '' : 'wysiwyg-hidden'}"
-            style:margin-left={!_editorPaginationOptions?.enabled
-              ? `-${_editorPaginationOptions?.marginLeft}px`
-              : 'none'}
-            style:background={!_editorPaginationOptions?.enabled ? `none` : 'white'}
-            style:margin-right={!_editorPaginationOptions?.enabled
-              ? `-${_editorPaginationOptions?.marginRight}px`
-              : 'none'}
-            style="width:{_editorPaginationOptions?.pageWidth}px;
-                padding:{!_editorPaginationOptions?.enabled ? '2% 1%' : 'none'};
-                min-height:{_editorPaginationOptions?.enabled
-              ? `${_editorPaginationOptions?.pageHeight || 1100}px`
-              : '100rem'};
-                "
+            class="page-frame relative m-auto"
+            class:wysiwyg-hidden={!_isEditorReady}
+            style={_frameStyle}
           >
             <div
               class="editor-content w-full h-full"
@@ -2940,7 +2942,6 @@ if (yXml.length === 0) {
   {#if _isSlideDeck && _editor}
     <SlideNotesBar editor={_editor} />
   {/if}
-
 
   {#if !_isReadOnly}
     <ContextMenuWidget

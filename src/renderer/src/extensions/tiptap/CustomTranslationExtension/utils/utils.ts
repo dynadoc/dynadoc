@@ -1,6 +1,7 @@
 import Utils from "../../../../utils/Utils";
 import ISO6391 from 'iso-639-1'
 import { nodeApi } from '../../../../utils/shims/node'
+import { isOwnText } from '../../../../services/document/documentFiles'
 
 // const fs = nodeApi.fs
 // const path = nodeApi.path
@@ -132,6 +133,8 @@ function saveTranslationBatchForPath(changes, translatedFilePath: string) {
     // 1. Read existing Tiptap Doc
     if (nodeApi.fs.existsSync(translatedFilePath)) {
       const fileContent = nodeApi.fs.readFileSync(translatedFilePath, 'utf-8')
+      // `data.raw.json` is named like a translation of `data.html`.
+      if (isOwnText(fileContent)) return { success: false }
       doc = safeParseDoc(fileContent, translatedFilePath)
     }
 

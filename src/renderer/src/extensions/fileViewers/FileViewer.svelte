@@ -6,7 +6,8 @@
   import PdfViewer from './PdfViewer.svelte'
   import ImageRenderer from '../fileRenderers/ImageRenderer.svelte'
   import VideoRenderer from '../fileRenderers/VideoRenderer.svelte'
-  import CodeRenderer from '../fileRenderers/CodeRenderer.svelte'
+  import CodeEditorCore, { savedTexts } from '../fileRenderers/CodeEditorCore.svelte'
+  import UnsupportedFile from './UnsupportedFile.svelte'
   import AudioRenderer from '../fileRenderers/Audio/AudioRenderer.svelte'
   import SpreadsheetRenderer from '../fileRenderers/SpreadsheetRenderer.svelte'
   import { isWebmVideoType } from '../fileRenderers/utils/utils'
@@ -58,11 +59,6 @@
       : ''
   )
   const fileExtension = $derived(rawPath ? nodeApi.path.extname(rawPath).toLowerCase() : '')
-  const isAssetPath = $derived.by(() => {
-    if (!__src || !nodeApi.path?.sep) return false
-    const rawPath = toLocalPath(__src)
-    return rawPath.includes(`${nodeApi.path.sep}assets${nodeApi.path.sep}`)
-  })
   const isExternalUrl = (value: string) => /^(blob:|data:|https?:)/i.test(value || '')
   const normalizeRemotePath = (value: string) => {
     if (!value) return value
@@ -265,8 +261,10 @@
 
   onMount(() => {
     const unsubscribe =
-      window?.api?.onFileChange?.((_content: string, callerId: string) => {
+      window?.api?.onFileChange?.((content: string, callerId: string) => {
         if (callerId !== watchCallerId) return
+        // What was just typed here is no reason to open the file again.
+        if (isCode && savedTexts.get(rawPath) === content) return
         bumpReload()
       }) ?? null
 
@@ -414,28 +412,47 @@
   {:else if needsBinaryBlob && !isDesktopPlatform && !isExternalUrl(rawPath) && !remoteBlobUrl && remoteLoading}
     <div class="text-[var(--muted)] p-4">{$_('Loading preview…')}</div>
   {:else if !isPreviewable}
-    <div class="text-[var(--muted)] p-4">File not supported: {fileExtension}</div>
+    <UnsupportedFile path={rawPath} />
   {:else if isPdf}
     <!-- By path: pdf.js refuses a file served by another origin, as the drive is. -->
     <PdfViewer __src={isDesktopPlatform || isDriveStreamPath ? rawPath : resolvedBinarySrc} />
     <!-- <PdfViewer src={fileUrl} /> -->
   {:else if isImage}
-    <ImageRenderer __src={resolvedBinarySrc} __editable={false} />
+    <div class="viewer-stage">
+      <ImageRenderer __src={resolvedBinarySrc} __editable={false} />
+    </div>
   {:else if isVideo}
-    <VideoRenderer __src={resolvedBinarySrc} />
+    <div class="viewer-stage"><VideoRenderer __src={resolvedBinarySrc} /></div>
   {:else if isAudio}
-    <AudioRenderer __src={resolvedBinarySrc} />
+    <div class="viewer-stage"><AudioRenderer __src={resolvedBinarySrc} /></div>
   {:else if isSpreadsheet}
     <SpreadsheetRenderer __src={rawPath} __readOnly={false} />
   {:else if isCode}
-    <CodeRenderer __src={rawPath} __editable={isAssetPath} />
+    <!-- The editor itself refuses a file that is not in the document. -->
+    <CodeEditorCore __src={rawPath} />
   {:else}
-    <div class="text-[var(--muted)] p-4">Unsupported file type: {fileExtension}</div>
+    <UnsupportedFile path={rawPath} />
   {/if}
 {/key}
 
 <style>
   div {
     font-size: 0.9rem;
+  }
+  /* A picture, a film or a sound, whole and in the middle. */
+  .viewer-stage {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    overflow: auto;
+    padding: clamp(12px, 4vmin, 40px);
+  }
+  .viewer-stage :global(img) {
+    min-height: 0;
+    max-height: calc(100vh - 220px);
+    object-fit: contain;
+  }
+  .viewer-stage > :global(:not(img)) {
+    width: min(100%, 960px);
   }
 </style>

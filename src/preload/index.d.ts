@@ -163,7 +163,7 @@ declare global {
         defaultPath?: string
         filters?: Array<{ name: string; extensions: string[] }>
       }) => Promise<string | null>
-      openDialogDirectory: () => Promise<string | null>
+      openDialogDirectory: (options?: { defaultPath?: string }) => Promise<string | null>
       printFile: (filePath: string, options?: any) => Promise<boolean>
       clipboard: {
         readText: () => string

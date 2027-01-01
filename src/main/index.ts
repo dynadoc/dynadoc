@@ -5858,6 +5858,7 @@ Hello from Dynadoc \\LaTeX!
     // If for some reason the window instance can't be resolved, fall back to safe instantiation
     if (!win) return null
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      defaultPath: typeof options?.defaultPath === 'string' ? options.defaultPath : undefined,
       properties: ['openDirectory']
       // filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg'] }]
     })
