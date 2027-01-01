@@ -8,7 +8,6 @@
   import { _$_wysiwygEditorsList } from '../../stores/editor.store'
   import MissingFilePlaceholder from './MissingFilePlaceholder.svelte'
   import { nodeApi } from '../../utils/shims/node'
-  import Platform from '../../libs/platform'
   import { toLocalPath } from '../../utils/assetUrl'
 
   const loadPdfjs = async (): Promise<typeof import('pdfjs-dist/legacy/build/pdf.mjs')> => {
@@ -38,7 +37,6 @@
   let _reloadToken = $state(0)
 
   let _pdfDoc: any = null
-  let _blobUrl: string | null = null
   const _watchCallerId = `pdf-renderer-${uuidv4()}`
   let _watchedPath: string | null = null
 
@@ -54,14 +52,19 @@
   // --- Core Methods ---
   const clearRender = () => {
     if (container) container.innerHTML = ''
-    if (_blobUrl) {
-      URL.revokeObjectURL(_blobUrl)
-      _blobUrl = null
-    }
     if (_pdfDoc) {
       _pdfDoc.destroy()
       _pdfDoc = null
     }
+  }
+
+  // On the web, readFile answers text, so the bytes come from readAssetBlob. The
+  // desktop has no readAssetBlob: its readFile reads the bytes from the disk.
+  const readPdf = async (path: string): Promise<ArrayBuffer | Uint8Array> => {
+    if (!nodeApi.fsPromises.readAssetBlob) return nodeApi.fsPromises.readFile(path)
+    const asset = await nodeApi.fsPromises.readAssetBlob(path)
+    URL.revokeObjectURL(asset.url)
+    return asset.blob.arrayBuffer()
   }
 
   const renderPdf = async (path: string) => {
@@ -70,16 +73,9 @@
     clearRender()
 
     try {
-      // Fetch via your optimized Go serveAsset bridge
-      const asset = await nodeApi.fsPromises.readAssetBlob(path)
+      const data = await readPdf(path)
       const pdfjsLib = await loadPdfjs()
-      if (Platform.isDesktopPlatform) {
-        _blobUrl = asset.url
-        _pdfDoc = await pdfjsLib.getDocument(_blobUrl).promise
-      } else {
-        const arrayBuffer = await asset.blob.arrayBuffer()
-        _pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise
-      }
+      _pdfDoc = await pdfjsLib.getDocument({ data }).promise
 
       for (let i = 1; i <= _pdfDoc.numPages; i++) {
         const page = await _pdfDoc.getPage(i)
