@@ -3,7 +3,6 @@ import { isTerminalAvailable } from '../../../../../stores/terminal.store'
 import { get } from 'svelte/store'
 import { _ as base_, locale as svelteLocale } from 'svelte-i18n'
 import type { Editor } from '@tiptap/core'
-import { DOMSerializer } from 'prosemirror-model'
 import { CustomVarExtensionProps } from '../../../../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 import { getVariable } from '../../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
@@ -34,6 +33,21 @@ import { openTextInputModal } from '../../../../../stores/textInputModal.store'
 import { openTranslationPickerModal } from '../../../../../stores/translationPickerModal.store'
 import { openAlertModal } from '../../../../../stores/alertModal.store'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
+import { _$_pasteMode } from '../../../../../stores/pasteMode.store'
+import type { CanvasCommands } from '../../../../../commands/canvasCommands.types'
+import { canvasInFront } from '../../../../../commands/canvasClipboard'
+import type { PasteMode } from '../../../../../services/clipboard/clipboardData'
+import { ClipboardRefused, readClipboard } from '../../../../../services/clipboard/systemClipboard'
+import { copyFrom, cutFrom, pasteInto } from '../../../../../services/clipboard/editorClipboard'
+import { copyCells, pasteCells } from '../../../../../services/clipboard/sheetClipboard'
+import {
+  giveLook,
+  isPainting,
+  keepPainting,
+  startPainting,
+  stopPainting,
+  takeLook
+} from '../../../../../services/clipboard/formatPainter.svelte'
 import { openIncludeFromDocumentModal } from '../../../../../stores/includeFromDocumentModal.store'
 
 import { nodeApi } from '../../../../../utils/shims/node'
@@ -1949,42 +1963,6 @@ function getActiveSlideNodeviewId(): string | null {
   return activeNodeview.id
 }
 
-function captureEditorStyle(editor: Editor) {
-  const textStyle = editor.getAttributes('textStyle') || {}
-  const isBoldValue = (value?: string | null) => {
-    if (!value) return false
-    if (value === 'bold' || value === 'bolder') return true
-    const numeric = Number.parseInt(value, 10)
-    return Number.isFinite(numeric) && numeric >= 600
-  }
-  const isItalicValue = (value?: string | null) => {
-    if (!value) return false
-    return value === 'italic' || value === 'oblique'
-  }
-  const hasDecoration = (value: string | null | undefined, token: string) => {
-    if (!value) return false
-    return value.split(/\s+/).some((entry) => entry === token)
-  }
-  const marks = {
-    bold: isBoldValue(textStyle.fontWeight),
-    italic: isItalicValue(textStyle.fontStyle),
-    underline: hasDecoration(textStyle.textDecoration, 'underline'),
-    strike: hasDecoration(textStyle.textDecoration, 'line-through')
-  }
-  const highlight = editor.getAttributes('highlight') || {}
-  const paragraph = editor.getAttributes('paragraph') || {}
-  const heading = editor.getAttributes('heading') || {}
-  const attrs = {
-    color: textStyle.color ?? null,
-    highlight: highlight.color ?? null,
-    fontFamily: textStyle.fontFamily ?? null,
-    fontSize: textStyle.fontSize ?? null,
-    letterSpacing: textStyle.letterSpacing ?? null,
-    textAlign: paragraph.textAlign ?? heading.textAlign ?? null
-  }
-  return { marks, attrs }
-}
-
 function applyMarkState(editor: Editor, mark: string, desired: boolean) {
   const textStyle = editor.getAttributes('textStyle') || {}
   const isBoldValue = (value?: string | null) => {
@@ -2019,66 +1997,6 @@ function applyMarkState(editor: Editor, mark: string, desired: boolean) {
   if (typeof (chain as any)[commandName] === 'function') {
     ;(chain as any)[commandName]().run()
   }
-}
-
-function applyStyleToEditor(
-  editor: Editor,
-  style: typeof slideFormatPainterCache,
-  applyAll: boolean = false
-) {
-  if (!style) return
-  const chain = editor.chain().focus()
-  if (applyAll && !editor.isFocused) {
-    chain.selectAll()
-  }
-
-  applyMarkState(editor, 'bold', style.marks.bold)
-  applyMarkState(editor, 'italic', style.marks.italic)
-  applyMarkState(editor, 'underline', style.marks.underline)
-  applyMarkState(editor, 'strike', style.marks.strike)
-
-  if (style.attrs.color && typeof (chain as any).setColor === 'function') {
-    ;(chain as any).setColor(style.attrs.color).run()
-  }
-  if (style.attrs.highlight && typeof (chain as any).setHighlight === 'function') {
-    ;(chain as any).setHighlight({ color: style.attrs.highlight }).run()
-  }
-  if (style.attrs.fontFamily && typeof (chain as any).setFontFamily === 'function') {
-    ;(chain as any).setFontFamily(style.attrs.fontFamily).run()
-  }
-  if (style.attrs.fontSize && typeof (chain as any).setFontSize === 'function') {
-    ;(chain as any).setFontSize(style.attrs.fontSize).run()
-  }
-  if (style.attrs.letterSpacing && typeof (chain as any).setLetterSpacing === 'function') {
-    ;(chain as any).setLetterSpacing(style.attrs.letterSpacing).run()
-  }
-  if (style.attrs.textAlign && typeof (chain as any).setTextAlign === 'function') {
-    ;(chain as any).setTextAlign(style.attrs.textAlign).run()
-  }
-}
-
-function applyStyleToSelectedSlideShapes(style: typeof slideFormatPainterCache) {
-  const nodeviewId = getActiveSlideNodeviewId()
-  if (!nodeviewId || !style) return false
-  const canvas = _$_canvasCommands.get(nodeviewId)
-  const selectedIds = canvas?.getSelectedIds?.() ?? []
-  if (selectedIds.length === 0) return false
-
-  selectedIds.forEach((id) => {
-    const editor = _$_wysiwygEditorsList.getItem(id)
-    if (!editor) return
-    applyStyleToEditor(editor, style, true)
-  })
-  return true
-}
-
-function applySlideFormatPainterIfArmed(): boolean {
-  if (!slideFormatPainterCache) return false
-  const applied = applyStyleToSelectedSlideShapes(slideFormatPainterCache)
-  if (applied) {
-    slideFormatPainterCache = null
-  }
-  return applied
 }
 
 function applyPresetToSelectedShapes(preset: 'title' | 'subtitle' | 'body') {
@@ -2166,24 +2084,6 @@ function getSheetRangeIndices(methods: ReturnType<typeof getActiveSheetMethods>)
     range
   }
 }
-
-let sheetFormatPainterCache: Partial<Record<string, any>> | null = null
-let slideFormatPainterCache: {
-  marks: {
-    bold: boolean
-    italic: boolean
-    underline: boolean
-    strike: boolean
-  }
-  attrs: {
-    color?: string | null
-    highlight?: string | null
-    fontFamily?: string | null
-    fontSize?: string | number | null
-    letterSpacing?: string | number | null
-    textAlign?: string | null
-  }
-} | null = null
 
 function columnIndexToLabel(index: number): string {
   let result = ''
@@ -2978,15 +2878,9 @@ function updateListMarkerStyle(attrs: {
   return editor.chain().focus().updateAttributes('listItem', attrs).run()
 }
 
-function runClipboardCommand(command: 'copy' | 'cut' | 'paste'): boolean {
-  try {
-    return Boolean(document.execCommand(command))
-  } catch {
-    return false
-  }
-}
-
 async function readClipboardFilePath(): Promise<string | null> {
+  // Only the desktop app has files to find, and a browser would ask for the clipboard.
+  if (!window.api?.clipboard) return null
   let text = ''
   try {
     const payload = await EditorCommonUtils.readFromClipboard()
@@ -3209,19 +3103,6 @@ function getActiveEditorContext() {
   return { editor, activeWysiwyg, activeNodeview }
 }
 
-function serializeSelection(editor: Editor) {
-  const { selection } = editor.state
-  if (selection.empty) return null
-  const slice = editor.state.doc.slice(selection.from, selection.to)
-  const serializer = DOMSerializer.fromSchema(editor.schema)
-  const fragment = serializer.serializeFragment(slice.content)
-  const wrapper = document.createElement('div')
-  wrapper.appendChild(fragment)
-  const html = wrapper.innerHTML
-  const text = slice.content.textBetween(0, slice.content.size, '\n\n')
-  return { html, text }
-}
-
 function resolveVariableText(node: any, documentEditor: any) {
   const name =
     node?.attrs?.[CustomVarExtensionProps.tagAttributeName] ||
@@ -3267,112 +3148,127 @@ function serializeSelectionAsText(editor: Editor, documentEditor: any) {
   return { text }
 }
 
-async function copyToClipboard(): Promise<boolean> {
+type ClipboardTarget =
+  { kind: 'text'; editor: Editor } | { kind: 'sheet' } | { kind: 'canvas'; canvas: CanvasCommands }
+
+/** What the clipboard is for: what has the focus, or the last thing that was clicked. */
+function getClipboardTarget(): ClipboardTarget | null {
+  const focused = document.activeElement
+  const inFront = canvasInFront(focused)
+  if (inFront) return { kind: 'canvas', canvas: inFront }
+  const writing = focused?.closest<HTMLElement & { editor?: Editor }>('.ProseMirror')
   const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'copy')
-    return true
+  const nodeview = context?.activeNodeview
+  const isCanvas =
+    nodeview?.type === CustomSlideExtensionProps.name ||
+    nodeview?.type === CustomDesignExtensionProps.name
+  // The text around a slide keeps the focus: it is not what is being written in.
+  const isAround =
+    writing?.editor === context?.editor &&
+    (focused !== writing || !context?.editor.state.selection.$from.parent.isTextblock)
+  if (isCanvas && (!writing?.editor || isAround)) {
+    const canvas = _$_canvasCommands.get(nodeview.id)
+    if (canvas) return { kind: 'canvas', canvas }
   }
-
-  context.editor.commands.focus()
-  const serialized = serializeSelection(context.editor)
-  if (!serialized) return runClipboardCommand('copy')
-
-  try {
-    await EditorCommonUtils.copyToClipboard({
-      text: serialized.text || '',
-      html: serialized.html || undefined
-    })
-    return true
-  } catch {
-    // fall through
+  if (getActiveSheetMethods()) return { kind: 'sheet' }
+  if (writing?.editor && !writing.editor.isDestroyed) {
+    return { kind: 'text', editor: writing.editor }
   }
+  return context ? { kind: 'text', editor: context.editor } : null
+}
 
-  return runClipboardCommand('copy')
+async function copyToClipboard(isCut = false): Promise<boolean> {
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') return copyCells(isCut)
+  if (target.kind === 'text') return isCut ? cutFrom(target.editor) : copyFrom(target.editor)
+  const content = isCut ? target.canvas.cutObjects() : target.canvas.copyObjects()
+  if (!content) return false
+  await EditorCommonUtils.copyToClipboard(content)
+  return true
 }
 
 async function copySelectionAsText(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'copy')
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') {
+    const methods = getActiveSheetMethods()
+    const rows = methods && readSheetSelectionMatrix(methods)?.rows
+    if (!rows?.length) return false
+    // As it is shown: a date is a date, and not its number.
+    const shown = (cell: any): string =>
+      cell?.ct?.s?.map?.(({ v }) => v).join('') ??
+      String(cell?.m ?? sheetCellPlainValue(cell) ?? '')
+    const text = rows.map((row) => row.map(shown).join('\t')).join('\n')
+    await EditorCommonUtils.copyToClipboard(text)
     return true
   }
-
-  context.editor.commands.focus()
-  const serialized = serializeSelectionAsText(
-    context.editor,
-    context.activeDoc?.document || context.activeDoc
-  )
-  if (!serialized) return runClipboardCommand('copy')
-
-  try {
-    await EditorCommonUtils.copyToClipboard(serialized.text || '')
-    return true
-  } catch {
-    // fall through
-  }
-
-  return runClipboardCommand('copy')
+  const text =
+    target.kind === 'canvas'
+      ? target.canvas.copyObjects()?.text
+      : serializeSelectionAsText(target.editor, getActiveEditorContext()?.activeWysiwyg)?.text
+  if (!text) return false
+  await EditorCommonUtils.copyToClipboard(text)
+  return true
 }
 
-async function cutToClipboard(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'cut')
-    return true
-  }
-
-  const copied = await copyToClipboard()
-  if (!copied) return false
-  return context.editor.chain().focus().deleteSelection().run()
-}
-
-async function pasteFromClipboard(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'paste')
-    return true
-  }
-
-  const editor = context.editor
-  editor.commands.focus()
+async function pasteFromClipboard(mode: PasteMode | null = null): Promise<boolean> {
+  // Asking for the clipboard may take the focus away.
+  const target = getClipboardTarget()
+  if (!target) return false
   try {
-    const payload = await EditorCommonUtils.readFromClipboard({ mode: 'rich' })
-    if (payload.imageDataUrl) {
-      const inserted =
-        typeof (editor.commands as any).insertImage === 'function'
-          ? (editor.commands as any).insertImage({ src: payload.imageDataUrl })
-          : editor.chain().focus().insertContent(`<img src="${payload.imageDataUrl}" />`).run()
-      if (inserted) return true
-    }
-    if (payload.html) {
-      editor.chain().focus().insertContent(payload.html).run()
-      return true
-    }
-    if (payload.text) {
-      return editor.chain().focus().insertContent(payload.text).run()
-    }
-  } catch {
-    // fall through
-  }
-
-  return runClipboardCommand('paste')
-}
-
-async function pasteFromClipboardAsText(): Promise<boolean> {
-  try {
-    const { text } = await EditorCommonUtils.readFromClipboard()
-    if (!text) return false
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return editor.chain().focus().insertContent(text).run()
-  } catch {
+    const content = await readClipboard()
+    if (target.kind === 'sheet') return pasteCells(content, mode ?? 'source')
+    if (target.kind === 'canvas') return target.canvas.pasteObjects(content, mode ?? 'source')
+    return pasteInto(target.editor, content, mode)
+  } catch (error) {
+    if (!(error instanceof ClipboardRefused)) throw error
+    await openAlertModal({
+      title: t('Paste'),
+      message: t(
+        'The browser does not let dynadoc read the clipboard. Press Ctrl+V (⌘V on a Mac), or allow the clipboard for this site.'
+      )
+    })
     return false
   }
+}
+
+/** The look of the cells, and the objects of a slide: each has its own way. */
+function startFormatPainter(): boolean {
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') {
+    const methods = getActiveSheetMethods()
+    const cell = methods && getPrimarySheetCell(methods)
+    if (!methods || !cell) return false
+    const names = ['bl', 'it', 'un', 'cl', 'ff', 'fs', 'fc', 'bg', 'ht', 'vt', 'tb', 'rt', 'ct']
+    // What the cell does not have is taken away from the others.
+    const look = Object.fromEntries(names.map((name) => [name, cell[name] ?? null]))
+    startPainting((element) => {
+      const sheet = element.closest('.fortune-sheet-overlay') && getActiveSheetMethods()
+      return sheet ? applySheetStyleToRange(sheet, look) : false
+    })
+    return true
+  }
+  const objects = (): Editor[] =>
+    target.kind === 'canvas'
+      ? target.canvas
+          .getSelectedIds()
+          .map((id) => _$_wysiwygEditorsList.getItem(id))
+          .filter((editor): editor is Editor => !!editor)
+      : []
+  const from = target.kind === 'text' ? target.editor : objects()[0]
+  if (!from) return false
+  const look = takeLook(from)
+  startPainting((element) => {
+    const text = element.closest<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor
+    const isObject = target.kind === 'canvas' && !!element.closest('.konvajs-content')
+    if (!isObject) return text ? giveLook(text, look) : false
+    return objects()
+      .map((editor) => giveLook(editor, look, true))
+      .some(Boolean)
+  })
+  return true
 }
 
 export const EditorTableCommands = {
@@ -3741,15 +3637,19 @@ const EditorClipboardCommands = {
     return true
   },
   cut: () => {
-    void cutToClipboard()
+    void copyToClipboard(true)
     return true
   },
-  paste: () => {
-    void pasteFromClipboard()
+  paste: (mode: PasteMode | null = null) => {
+    void pasteFromClipboard(mode)
     return true
   },
   pasteAsText: () => {
-    void pasteFromClipboardAsText()
+    void pasteFromClipboard('text')
+    return true
+  },
+  setDefaultPaste: (mode: PasteMode) => {
+    _$_pasteMode.set(mode)
     return true
   }
 }
@@ -5319,46 +5219,12 @@ const EditorFormattingCommands = {
   },
   openDataValidation: () => false,
   openSplitColumn: () => false,
-  formatPainter: () => {
-    const slideNodeviewId = getActiveSlideNodeviewId()
-    if (slideNodeviewId) {
-      if (slideFormatPainterCache) {
-        const applied = applyStyleToSelectedSlideShapes(slideFormatPainterCache)
-        slideFormatPainterCache = null
-        return applied
-      }
-      const editor = getActiveEditorInstance()
-      if (editor) {
-        slideFormatPainterCache = captureEditorStyle(editor)
-        return true
-      }
-    }
-
-    return (
-      withSheetMethods((methods) => {
-        const cell = getPrimarySheetCell(methods)
-        if (!cell) return null
-        sheetFormatPainterCache = {
-          bl: cell.bl,
-          it: cell.it,
-          un: cell.un,
-          cl: cell.cl,
-          ff: cell.ff,
-          fs: cell.fs,
-          fc: cell.fc,
-          bg: cell.bg,
-          ht: cell.ht,
-          vt: cell.vt,
-          tb: cell.tb,
-          rt: cell.rt,
-          ct: cell.ct
-        }
-        if (sheetFormatPainterCache) {
-          return applySheetStyleToRange(methods, sheetFormatPainterCache)
-        }
-        return null
-      }) || (void copyToClipboard(), true)
-    )
+  /** A click paints once. The second click of a double click keeps it on. */
+  formatPainter: (isDouble = false) => {
+    if (!isPainting()) return startFormatPainter()
+    if (isDouble) keepPainting()
+    else stopPainting()
+    return true
   },
   setNumberFormat: () => applySheetNumberFormat('number') || false,
   setCurrencyFormat: () => applySheetNumberFormat('currency') || false,
@@ -5439,7 +5305,6 @@ const EditorFormattingCommands = {
     getActiveSheetMethods() ? false : executeEditorCommand('insertImage', { ...options }),
   insertImageFromDevice: async (options: InsertImageOptions = { src: '' }) =>
     insertImageFromDeviceInternal(options),
-  applySlideFormatPainterIfArmed,
   slidePresetTitle: () => applyPresetToSelectedShapes('title'),
   slidePresetSubtitle: () => applyPresetToSelectedShapes('subtitle'),
   slidePresetBody: () => applyPresetToSelectedShapes('body')

@@ -17,6 +17,7 @@ import {
 } from '../../../../../services/conversion/importFidelity'
 import { showImportFidelityReport } from '../../../../../services/conversion/importFidelityToast'
 import { fitGridToHost } from '../../utils/fitGridToHost'
+import { keepCopyOutside } from '../../../../../services/clipboard/sheetClipboard'
 import { GRID_LANGUAGE } from '../../utils/gridLanguage'
 import { rememberViewerReport } from '../../../../../services/conversion/importReportStore'
 import {
@@ -144,9 +145,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     const base = nodeApi.path.basename(original).replace(/\.(xlsx|xls|csv)$/i, '')
     for (let n = 1; ; n++) {
       const candidate = nodeApi.path.join(dir, `${base} (copy${n > 1 ? ` ${n}` : ''}).xlsx`)
-      const taken = await Promise.resolve(nodeApi.fsPromises.exists?.(candidate)).catch(
-        () => false
-      )
+      const taken = await Promise.resolve(nodeApi.fsPromises.exists?.(candidate)).catch(() => false)
       if (!taken) return candidate
     }
   }
@@ -282,7 +281,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-    useEffect(() => {
+  useEffect(() => {
     if (!filePath) return
     let cancelled = false
 
@@ -332,7 +331,10 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
                 ? 'application/vnd.ms-excel'
                 : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         })
-        const result = await importXlsxFile(file, () => `sheet-${Math.random().toString(36).slice(2, 10)}`)
+        const result = await importXlsxFile(
+          file,
+          () => `sheet-${Math.random().toString(36).slice(2, 10)}`
+        )
         const imported = JSON.parse(JSON.stringify(result.sheets))
         if (cancelled) return
         reportRef.current = result.report
@@ -362,6 +364,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
   }, [filePath])
 
   // The grid's own box, which gets shorter when a bar shows above it.
+  useEffect(keepCopyOutside, [])
   useEffect(() => fitGridToHost(gridRef.current), [loading, error])
 
   useCellEditorCaret(hostRef, !readOnly)
@@ -416,11 +419,7 @@ function ReactSpreadsheetFileViewer({ filePath, readOnly = false }) {
         </div>
       ) : null}
       {savingTo && !readOnly ? (
-        <div
-          className="react-spreadsheet-file-saving-to"
-          role="status"
-          style={barStyle}
-        >
+        <div className="react-spreadsheet-file-saving-to" role="status" style={barStyle}>
           {savingTo}
         </div>
       ) : null}

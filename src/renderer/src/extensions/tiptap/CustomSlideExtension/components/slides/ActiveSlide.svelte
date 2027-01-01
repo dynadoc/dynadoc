@@ -8,6 +8,7 @@
   import { DocumentModel } from '../../../../../models/Document'
   import { createCanvasCommands } from '../../../../../commands/canvasCommands'
   import type { CanvasCommands } from '../../../../../commands/canvasCommands.types'
+  import { isForCanvas, listenToClipboard } from '../../../../../commands/canvasClipboard'
   import { _$_canvasCommands } from '../../../../../stores/canvas.store'
   import { _$_wysiwygEditorsList, _$_documentEditorsList } from '../../../../../stores/editor.store'
   import { CustomSlideExtensionProps } from '../../utils/common.utils'
@@ -70,7 +71,7 @@
     })
     return { name: presence.name, color: presence.color }
   })
-  
+
   let _collabDocId = $state('')
   $effect(() => {
     if (_parentDoc && __slidePath) {
@@ -129,7 +130,9 @@
         isLoaded: false,
         error: ''
       }
-    _slide = await enqueueSlideLoad(() => createSlide(__slideId, resolvedPath, _parentDoc, _userInfo))
+      _slide = await enqueueSlideLoad(() =>
+        createSlide(__slideId, resolvedPath, _parentDoc, _userInfo)
+      )
     } catch (err) {
       console.error('[ActiveSlide] createSlide failed', err)
       _loadError = 'Failed to load slide'
@@ -255,6 +258,9 @@
     })
     _containeEl.addEventListener('focus', (e) => {
       console.log('yes focus _containeEl', e)
+      // A text box that was written in stays the active editor: Undo and the
+      // ribbon would then be for it, and not for the slide.
+      _$_wysiwygEditorsList.setActive(__wysiwygEditorIdToUpdate)
       // Set this nodeview as active
       _$_wysiwygEditorsList.setActiveNodeview(
         __wysiwygEditorIdToUpdate,
@@ -275,9 +281,7 @@
     const transition = {
       type: __transition ?? null,
       durationMs:
-        typeof __transitionDuration === 'number'
-          ? Math.max(0, __transitionDuration) * 1000
-          : null,
+        typeof __transitionDuration === 'number' ? Math.max(0, __transitionDuration) * 1000 : null,
       sound: __transitionSound ?? null,
       advance: __transitionAdvance ?? null,
       advanceAfter: __transitionAdvanceAfter ?? null
@@ -312,7 +316,13 @@
   // Capture phase: ahead of the presentation's editor, which holds the focus.
   window.addEventListener('keydown', onWindowKeydown, true)
 
+  const stopClipboard = listenToClipboard(
+    () => (get(_$_currentSlideId) === __slideId ? _commands : null),
+    ({ target }) => isForCanvas(_containeEl, target)
+  )
+
   onDestroy(() => {
+    stopClipboard()
     window.removeEventListener('keydown', onWindowKeydown, true)
     if (_scrollParent && _scrollHandler) {
       _scrollParent.removeEventListener('scroll', _scrollHandler)

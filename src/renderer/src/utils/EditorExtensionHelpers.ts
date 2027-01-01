@@ -161,6 +161,7 @@ import { TableCell, TableKit } from '@tiptap/extension-table'
 import { tableNodes } from '../extensions/tiptap/CustomTableExtension/tableNodes'
 import { TableControls } from '../extensions/tiptap/CustomTableExtension/TableControls'
 import { _$_tableDialog } from '../stores/tableDialog.store'
+import { PasteModeExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/PasteModeExtension'
 import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension'
 import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension'
 import { CustomHtmlCommentExtension } from '../extensions/tiptap/CustomHtmlCommentExtension/CustomHtmlCommentExtension'
@@ -614,6 +615,7 @@ export default class EditorExtensionHelpers {
         } */
       }),
       CustomDummyContentExtension,
+      PasteModeExtension,
       CustomPasteOptionsExtension.configure({ editorId }),
       CustomLineParagraphSpacingExtension,
       CustomFormFieldExtension,

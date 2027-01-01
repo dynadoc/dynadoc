@@ -2665,3 +2665,8 @@ body:has([data-overlay]) #action-bar-wrapper {
     background-color: #c7edcc !important;
   }
 }
+
+/* The Format Painter is on: the next text that is selected gets the look. */
+.is-format-painting :is(.ProseMirror, .ProseMirror *, .fortune-sheet-overlay, .konvajs-content) {
+  cursor: copy !important;
+}

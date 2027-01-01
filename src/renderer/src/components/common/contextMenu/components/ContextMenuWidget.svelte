@@ -39,6 +39,7 @@
     currentItem
   } from '../../../../extensions/tiptap/CustomListStyleExtension/listStructure'
   import { _$_listDialog } from '../../../../stores/listDialog.store'
+  import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
   import { _$_wysiwygEditorsList } from '../../../../stores/editor.store'
   import { openTextInputModal } from '../../../../stores/textInputModal.store'
   import { onDestroy, onMount } from 'svelte'
@@ -373,10 +374,6 @@
     }
   }
 
-  function pasteFromClipboardAsText() {
-    run(() => GenericFormatingEditorCommands.pasteAsText())
-  }
-
   function pruneHiddenMenuItems(items: InternalContextMenuItem[]): ContextMenuItem[] {
     const result: ContextMenuItem[] = []
 
@@ -706,6 +703,14 @@
 
       // GROUP 1: CLIPBOARD / BASIC EDIT
       {
+        icon: 'ph-bold ph-scissors',
+        label: 'Cut',
+        shortcut: '⌘X',
+        group: 1,
+        action: () => run(() => GenericFormatingEditorCommands.cut()),
+        disabled: !ctx.hasSelection
+      },
+      {
         icon: 'ph-bold ph-copy',
         label: 'Copy',
         shortcut: '⌘C',
@@ -715,46 +720,49 @@
       },
       {
         icon: 'ph-bold ph-copy',
-        label: t('Copy as Text'),
+        label: 'Copy as Text',
         shortcut: '⇧⌘C',
         group: 1,
         action: () => run(() => GenericFormatingEditorCommands.copyAsText()),
         disabled: !ctx.hasSelection
       },
       {
-        icon: 'ph-bold ph-scissors',
-        label: 'Cut',
-        shortcut: '⌘X',
-        group: 1,
-        action: () => run(() => GenericFormatingEditorCommands.cut()),
-        disabled: !ctx.hasSelection || ctx.inCodeBlock
-      },
-      {
         icon: 'ph-bold ph-clipboard-text',
         label: 'Paste',
         shortcut: '⌘V',
         group: 1,
+        action: () => run(() => GenericFormatingEditorCommands.paste())
+      },
+      {
+        icon: 'ph-bold ph-clipboard',
+        label: 'Paste Options',
+        group: 1,
         children: [
           {
-            icon: 'ph-bold ph-clipboard-text',
+            icon: 'ph-bold ph-paint-brush',
             label: 'Keep Source Formatting',
-            shortcut: '⌘V',
-            group: 1,
-            action: () => run(() => GenericFormatingEditorCommands.paste())
+            action: () => run(() => GenericFormatingEditorCommands.paste('source'))
+          },
+          {
+            icon: 'ph-bold ph-text-t',
+            label: 'Matching Current Format',
+            action: () => run(() => GenericFormatingEditorCommands.paste('match'))
           },
           {
             icon: 'ph-bold ph-text-aa',
-            label: 'Paste as Plain Text',
+            label: 'Unformatted Text',
             shortcut: '⇧⌘V',
-            group: 1,
-            action: () => run(() => pasteFromClipboardAsText())
+            action: () => run(() => GenericFormatingEditorCommands.paste('text'))
           },
           {
             icon: 'ph-bold ph-link-simple',
             label: 'Paste as Reference',
-            shortcut: 'Ctrl+Alt+R',
-            group: 1,
             action: () => run(() => GenericFormatingEditorCommands.pasteAsReference())
+          },
+          {
+            icon: 'ph-bold ph-sliders-horizontal',
+            label: 'Paste Special...',
+            action: () => run(() => _$_isPasteSpecial.set(true))
           }
         ]
       },
