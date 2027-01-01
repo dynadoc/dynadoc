@@ -143,6 +143,11 @@ export function isTranslationText(text: string): boolean {
   }
 }
 
+/** Something else than a translation is in the file: it is never written over. */
+export function isOwnText(text: unknown): boolean {
+  return typeof text === 'string' && text.trim() !== '' && !isTranslationText(text)
+}
+
 /** What is wrong with a name, as a message to translate; '' when nothing is. */
 export function nameProblem(
   name: string,

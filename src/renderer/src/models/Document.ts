@@ -96,7 +96,7 @@ import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
-import { isInside, type DocumentPlace } from '../services/document/documentFiles'
+import { isInside, isOwnText, type DocumentPlace } from '../services/document/documentFiles'
 import {
   claimFolder,
   compareArchive,
@@ -1250,6 +1250,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       console.log('getDocumentTranslations baseName', baseName, fullPath, locale)
 
       if (!locale) continue
+      try {
+        if (isOwnText(nodeFs.readFileSync(fullPath, 'utf-8'))) continue
+      } catch {
+        // Listed by its name when it cannot be read.
+      }
 
       const translation = new DocumentTranslation({
         path: fullPath,

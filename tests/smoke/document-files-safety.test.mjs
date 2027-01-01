@@ -121,6 +121,31 @@ test('deleting a page leaves the files of the user that are named like a transla
   assert.deepEqual(fs.readdirSync(folder).sort(), ['data.big.json', 'data.raw.json'])
 })
 
+test('a translation is never written over a file of the user', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [`${root}extensions/tiptap/CustomTranslationExtension/utils/utils.ts`],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    write: false,
+    plugins: [stubs]
+  })
+  const { saveTranslationBatch } = await import(
+    `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
+  )
+  const written = []
+  known.Utils.saveToFileDebounced = (file) => written.push(path.basename(file))
+  write('data.raw.json', '{"mine":1}')
+  write('data.fr.json', JSON.stringify({ type: 'doc', content: [] }))
+  const save = (name) => {
+    const json = { type: 'paragraph', attrs: { uuid: 'a' } }
+    return saveTranslationBatch([['a', { json, translatedFilePath: at(name) }]])
+  }
+  assert.equal(save('data.raw.json').success, false)
+  assert.equal(save('data.fr.json').success, true)
+  assert.deepEqual(written, ['data.fr.json'])
+})
+
 test('a page that takes another place is read from its file', async () => {
   write('Notes.html', 'new')
   write('c/keep.txt', '')
