@@ -248,6 +248,31 @@ test('going from one language to the next changes nothing', () => {
   assert.equal(pane.text, html)
 })
 
+test('backslashes stay where they are, in addresses and in tables', () => {
+  const content = String.raw`<p><a href="https://example.com/a\_b\(c)\d" title="t\&quot;u\">link</a></p>
+<table><tbody><tr><th><p>a\|b \</p></th><th><p><code>c\|d\</code></p></th></tr><tr><td><p>\\||</p></td><td><p><code>|</code></p></td></tr></tbody></table><p></p>`
+  for (const language of Object.values(LANGUAGES)) {
+    const pane = open(content, language)
+    const all = pane.editor.state.doc.children
+    // No block to lean on: each is read from its code alone.
+    const plain = (nodes) =>
+      JSON.stringify(nodes.map((node) => node.toJSON())).replace(/"uuid":"[^"]*"/g, '"uuid":null')
+    assert.equal(plain(pane.code.parse(pane.text, all)), plain(all))
+    const copy = open('<p></p>', language)
+    copy.type(pane.text.replace(/ data-uuid="~\d+"/g, ''))
+    assert.equal(copy.editor.state.doc.textContent, pane.editor.state.doc.textContent)
+    const links = (html) => html.match(/(href|title)="[^"]*"/g)
+    assert.deepEqual(links(copy.html()), links(pane.html()))
+    assert.equal(links(pane.html()).length, 2)
+    if (language === lib.markdown) {
+      assert.ok(
+        pane.text.includes(String.raw`[link](<https://example.com/a\\_b\\(c)\\d>`),
+        pane.text
+      )
+    }
+  }
+})
+
 test('markdown reads like markdown', () => {
   const pane = open(RICH, lib.markdown)
   const text = pane.text

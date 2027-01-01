@@ -56,7 +56,7 @@ function withTag(element: Element, place: Place, way: number): string {
 }
 
 const address = (url: string): string =>
-  /[\s()<>]/.test(url) ? `<${url.replace(/[<>]/g, '\\$&')}>` : url
+  /[\s()<>\\]/.test(url) ? `<${url.replace(/[\\<>]/g, '\\$&')}>` : url
 const caption = (title: string | null): string =>
   title ? ` "${title.replace(/[\\"]/g, '\\$&')}"` : ''
 
@@ -143,7 +143,8 @@ function tableOf(table: HTMLElement, way: number): string | null {
       const spans = ['colspan', 'rowspan'].some((name) => Number(cell.getAttribute(name) || 1) > 1)
       const [line, ...more] = Array.from(cell.children)
       if (spans || more.length || (line && line.tagName !== 'P')) return null
-      cells.push(line ? inlineOf(line, 'line', way).replace(/\|/g, '\\|') : '')
+      // Only the bar: a table takes one backslash before it, and leaves the others.
+      cells.push(line ? inlineOf(line, 'line', way).split('|').join('\\|') : '')
     }
     if (!cells.length || (width && cells.length !== width)) return null
     width = cells.length
