@@ -1,0 +1,381 @@
+/*
+ * The buttons of the ribbon and of the bubble menu.
+ *
+ * Sizes follow WPS and Word: two rows of 26 px with 18 px icons, or one tool as
+ * high as both rows with its name under it. Colors come from the theme.
+ */
+:root {
+  --rb-hover: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+  --rb-press: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+  --rb-line: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+  --rb-row: 26px;
+}
+
+.rb-tool {
+  display: inline-flex;
+  flex: none;
+  border-radius: 4px;
+  color: var(--color-base-content);
+  font-size: 12px;
+  line-height: 1.15;
+}
+.rb-tool button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--rb-row);
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
+}
+.rb-tool button:hover {
+  background: var(--rb-hover);
+}
+.rb-tool button:active {
+  background: var(--rb-press);
+}
+.rb-tool.is-disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+/* A tool with a menu is one shape: both halves show when either is pointed at. */
+.rb-split:hover {
+  background: var(--rb-hover);
+}
+.rb-split .rb-more {
+  gap: 3px;
+}
+.rb-small.rb-split .rb-more {
+  width: 14px;
+  padding: 0;
+}
+.rb-more > i {
+  flex: none;
+  font-size: 9px !important;
+  opacity: 0.65;
+}
+
+.rb-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+.rb-icon > * {
+  max-width: none !important;
+}
+.rb-icon > div:not(.rb-bar) {
+  width: 100% !important;
+}
+.rb-icon i {
+  font-size: inherit !important;
+}
+.rb-icon svg,
+.rb-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The color a click gives. */
+.rb-icon > .rb-bar {
+  position: absolute;
+  right: 1px;
+  bottom: -1px;
+  left: 1px;
+  height: 4px;
+  border: 1px solid var(--rb-line);
+  border-radius: 1px;
+}
+
+.rb-large {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 44px;
+}
+.rb-large button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 6px 0;
+  height: auto;
+}
+.rb-large .rb-icon {
+  width: 26px;
+  height: 26px;
+  font-size: 26px;
+}
+.rb-large .rb-label {
+  max-width: 92px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* Two lines, no wider than their words. */
+.rb-large .rb-label.is-long {
+  width: min-content;
+  min-width: 62px;
+  overflow-wrap: normal;
+}
+.rb-large.rb-split button.rb-more {
+  flex-direction: row;
+  width: 100%;
+  min-height: 18px;
+  padding: 2px 5px;
+}
+.rb-large > span {
+  display: block;
+}
+
+.rb-row button {
+  justify-content: flex-start;
+}
+.rb-row:not(.rb-split) button {
+  width: 100%;
+  padding: 0 6px;
+}
+
+/* On, as set by GenericFormattingComponent around the tool. */
+.is-active > .rb-tool {
+  background: var(--rb-press);
+}
+
+/* --- Groups of the ribbon -------------------------------------------------- */
+.rb-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+}
+/* A line between two groups, not as high as the ribbon. */
+.rb-group + .rb-group {
+  background: linear-gradient(var(--rb-line), var(--rb-line)) left / 1px 42px no-repeat;
+}
+.rb-tools {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+}
+.rb-lines {
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+}
+
+/* Fields and check boxes: two rows, filled from top to bottom. */
+.rb-fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, var(--rb-row));
+  gap: 2px 14px;
+  align-items: center;
+  padding: 0 5px;
+  color: var(--color-base-content);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rb-fields label,
+.rb-field {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.rb-fields input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.rb-field > span:first-child {
+  min-width: var(--rb-field-name, 0);
+}
+.rb-fields input[type='number'] {
+  box-sizing: border-box;
+  width: 58px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rb-line);
+  border-radius: 4px;
+  background: var(--color-base-100);
+  color: inherit;
+  font: inherit;
+}
+.rb-fields input[type='number']:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+.rb-fields .rb-unit {
+  opacity: 0.6;
+}
+.rb-push {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--rb-line);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.rb-push:hover {
+  background: var(--rb-hover);
+}
+
+/* A row of samples to choose from. */
+.rb-gallery {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rb-line);
+  border-radius: 5px;
+}
+.rb-gallery button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 48px;
+  min-width: 50px;
+  margin: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-base-content);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.rb-gallery button:hover {
+  background: var(--rb-hover);
+}
+.rb-gallery button.active {
+  border-color: var(--color-primary);
+}
+
+/* --- Menus ---------------------------------------------------------------- */
+.menu-panel {
+  box-sizing: border-box;
+  border: 1px solid var(--rb-line);
+  border-radius: 6px;
+  background: var(--color-base-100);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+  color: var(--color-base-content);
+  font-family: var(--brand-font-sans);
+  font-size: 12.5px;
+  user-select: none;
+}
+.menu-list {
+  min-width: 190px;
+  padding: 4px;
+}
+.menu-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  cursor: default;
+}
+.menu-row:hover:enabled,
+.menu-row:focus-visible,
+.menu-row.is-open {
+  outline: none;
+  background: var(--rb-hover);
+}
+.menu-row.is-active {
+  background: var(--rb-press);
+}
+.menu-row:disabled {
+  opacity: 0.4;
+}
+.menu-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+.menu-icon > * {
+  max-width: none !important;
+  width: 100% !important;
+}
+.menu-icon i {
+  font-size: inherit !important;
+}
+.menu-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.menu-text {
+  flex: 1;
+  min-width: 0;
+}
+.menu-text small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.menu-keys {
+  padding-left: 20px;
+  font-size: 11.5px;
+  opacity: 0.55;
+}
+.menu-row > .ph-caret-right {
+  font-size: 10px !important;
+  opacity: 0.6;
+}
+.menu-line {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--rb-line);
+}
+.menu-head {
+  padding: 6px 8px 3px;
+  font-size: 11.5px;
+  opacity: 0.6;
+}
+.submenu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1002;
+}
+/* Covers the gap to the row that opened it: the pointer crosses it. */
+.submenu::before {
+  position: absolute;
+  inset: 0 auto 0 -10px;
+  width: 12px;
+  content: '';
+}

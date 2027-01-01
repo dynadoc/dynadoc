@@ -407,14 +407,6 @@ myChart.setOption({
   })
 
   const editChart = async () => {
-    if (sourceType === 'table' && sourceTableId) {
-      const mod = await import(
-        '../../CustomExcelTableExtension/CustomExcelTableExtension.svelte'
-        // 'src/renderer/src/extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension.svelte.ts'
-      )
-      const opened = mod?.openTableExcelModalForChart?.(editor, sourceTableId)
-      if (opened) return
-    }
     await openChartInspector({
       chartType,
       sourcePath,
@@ -614,6 +606,7 @@ myChart.setOption({
 
   .chart-toolbar {
     @apply flex items-center justify-between px-4 py-2 bg-black/5 dark:bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[12px] uppercase tracking-widest;
+    font-family: var(--brand-font-sans, system-ui, sans-serif);
   }
 
   .chart-badge {
@@ -629,7 +622,14 @@ myChart.setOption({
   }
 
   .chart-btn {
-    @apply rounded-full px-3 py-1 text-[10px] font-semibold bg-[color-mix(in_srgb,var(--color-base-white)_90%,transparent)] dark:bg-black/40 border border-black/10 dark:border-white/10;
+    @apply rounded-full px-3 py-1 text-[10px] font-semibold;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 15%, transparent);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+  }
+
+  .chart-btn:hover {
+    background: var(--color-base-200);
   }
 
   .chart-body {

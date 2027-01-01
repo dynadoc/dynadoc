@@ -15,10 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 
-
 // import { _$_documentEditorsList, _$_documentEditorStorePath } from '../stores/editor.store'
 import { Node as ProseMirrorNode, Schema, DOMParser as PMDOMParser } from 'prosemirror-model'
-
 
 import { DragHandle } from '@tiptap/extension-drag-handle'
 import Collaboration, { isChangeOrigin } from '@tiptap/extension-collaboration'
@@ -55,7 +53,8 @@ import {
   CustomBibliographyExtension,
   CustomCitationExtension
 } from '../extensions/tiptap/CustomCitationExtension/CustomCitationExtension'
-import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension.svelte'
+import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTableExtension/CustomExcelTableExtension'
+import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
 import { CustomDocumentRestrictionExtension } from '../extensions/tiptap/CustomDocumentRestrictionExtension/CustomDocumentRestrictionExtension.svelte'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
@@ -64,14 +63,23 @@ import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/Cust
 import { CustomMonacoCodeBlockExtension } from '../extensions/tiptap/CustomMonacoCodeBlockExtension/CustomMonacoCodeBlockExtension'
 import { CustomAIExtension } from '../extensions/tiptap/CustomAIExtension/CustomAIExtension.svelte'
 import { ListItem } from '@tiptap/extension-list-item'
-import { TaskItem } from '@tiptap/extension-task-item'
-import { CustomBulletList, CustomListItem, CustomOrderedListAutoContinue, CustomTaskList } from '../extensions/tiptap/CustomListStyleExtension/CustomListStyleExtension'
+import {
+  CustomBulletList,
+  CustomListItem,
+  CustomOrderedList,
+  CustomTaskItem,
+  CustomTaskList,
+  ListCommands
+} from '../extensions/tiptap/CustomListStyleExtension/CustomListStyleExtension'
 import { CustomReviewExtension } from '../extensions/tiptap/CustomReviewExtension/CustomReviewExtension.svelte'
 import {
   CustomFileTagExtension,
   CustomFolderTagExtension
 } from '../extensions/tiptap/CustomFileFolderExtension/CustomFileFolderExtension.svelte'
-import { CustomFileExtensionProps, CustomFolderExtensionProps } from '../extensions/tiptap/CustomFileFolderExtension/utils/common.utils'
+import {
+  CustomFileExtensionProps,
+  CustomFolderExtensionProps
+} from '../extensions/tiptap/CustomFileFolderExtension/utils/common.utils'
 import { CustomFileIncludeExtension } from '../extensions/tiptap/CustomFileIncludeExtension/CustomFileIncludeExtension.svelte'
 import { CustomFileIncludeExtensionProps } from '../extensions/tiptap/CustomFileIncludeExtension/utils/common.utils'
 import { CustomProgrammingStyleCommentExtension } from '../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension'
@@ -119,20 +127,16 @@ import { CustomDummyContentExtension } from '../extensions/tiptap/CustomDummyCon
 // } from '../extensions/tiptap/tiptap-pagination-plus/src/index'
 
 import {
-  PaginationPlus,
+  PaginationPlus
   // PAGE_SIZES
-}
-  from '../extensions/tiptap/CustomPaginationExtension/CustomPaginationExtension'
+} from '../extensions/tiptap/CustomPaginationExtension/CustomPaginationExtension'
 // from 'tiptap-pagination-plus'
 import CustomPageBreakExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageBreakExtension'
+import { PageFieldExtension } from '../extensions/tiptap/CustomPaginationExtension/PageFieldExtension'
+import { HeadersFootersExtension } from '../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
+import { PageNumbersExtension } from '../extensions/tiptap/CustomPaginationExtension/PageNumbersExtension'
 import CustomPageSpacerExtension from '../extensions/tiptap/CustomPaginationExtension/CustomPageSpacerExtension'
 import CustomLinkExtension from '../extensions/tiptap/CustomLinkExtension/CustomLinkExtension'
-
-
-import {
-  PaginationTable
-  // TablePlus
-} from '../extensions/tiptap/tiptap-table-plus/src/index'
 
 import {
   CustomTagExtension,
@@ -141,22 +145,24 @@ import {
   CustomStyleTag
 } from '../extensions/tiptap/CustomCustomTagExtension'
 import ImageResizeWithCaption from '../extensions/tiptap/tiptap-extension-figure/src/index'
-import EditorHelpers from './EditorHelpers';
-import { CustomWebviewExtension } from '../extensions/tiptap/CustomWebviewExtension/CustomWebviewExtension';
-import { CustomImageExtension } from '../extensions/tiptap/CustomImageExtension/CustomImageExtension';
-import { CustomDesignExtension } from '../extensions/tiptap/CustomDesignExtension/CustomDesignExtension';
-import { CustomInlineCanvasExtension } from '../extensions/tiptap/CustomInlineCanvasExtension/CustomInlineCanvasExtension';
-import type { PaginationPlusOptions } from '../extensions/tiptap/utils/common.utils';
-import { CustomDynamicReferenceNodeExtension } from '../extensions/tiptap/CustomDynamicReferenceNodeExtension/CustomDynamicReferenceNodeExtension.svelte';
-import { CustomSlashCommandExtension } from '../extensions/tiptap/CustomSlashCommandExtension/CustomSlashCommandExtension.svelte';
-import { getSchema } from '@tiptap/core';
-import { CustomGrammarCheckExtension } from '../extensions/tiptap/CustomGrammarCheckExtension/CustomGrammarCheckExtension';
-import { CustomSurveyExtension } from '../extensions/tiptap/CustomSurveyExtension/CustomSurveyExtension';
-import { CustomGalleryExtension } from '../extensions/tiptap/CustomGalleryExtension/CustomGalleryExtension';
-import { TableCell, TableKit } from '@tiptap/extension-table';
-import { CustomTableExtension } from '../extensions/tiptap/CustomTableExtension/CustomTableExtension';
-import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension';
-import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension';
+import EditorHelpers from './EditorHelpers'
+import { CustomWebviewExtension } from '../extensions/tiptap/CustomWebviewExtension/CustomWebviewExtension'
+import { CustomImageExtension } from '../extensions/tiptap/CustomImageExtension/CustomImageExtension'
+import { CustomDesignExtension } from '../extensions/tiptap/CustomDesignExtension/CustomDesignExtension'
+import { CustomInlineCanvasExtension } from '../extensions/tiptap/CustomInlineCanvasExtension/CustomInlineCanvasExtension'
+import type { PaginationPlusOptions } from '../extensions/tiptap/utils/common.utils'
+import { CustomDynamicReferenceNodeExtension } from '../extensions/tiptap/CustomDynamicReferenceNodeExtension/CustomDynamicReferenceNodeExtension.svelte'
+import { CustomSlashCommandExtension } from '../extensions/tiptap/CustomSlashCommandExtension/CustomSlashCommandExtension.svelte'
+import { getSchema } from '@tiptap/core'
+import { CustomGrammarCheckExtension } from '../extensions/tiptap/CustomGrammarCheckExtension/CustomGrammarCheckExtension'
+import { CustomSurveyExtension } from '../extensions/tiptap/CustomSurveyExtension/CustomSurveyExtension'
+import { CustomGalleryExtension } from '../extensions/tiptap/CustomGalleryExtension/CustomGalleryExtension'
+import { TableCell, TableKit } from '@tiptap/extension-table'
+import { tableNodes } from '../extensions/tiptap/CustomTableExtension/tableNodes'
+import { TableControls } from '../extensions/tiptap/CustomTableExtension/TableControls'
+import { _$_tableDialog } from '../stores/tableDialog.store'
+import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension'
+import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension'
 import { CustomHtmlCommentExtension } from '../extensions/tiptap/CustomHtmlCommentExtension/CustomHtmlCommentExtension'
 import { CustomHtmlStyleExtension } from '../extensions/tiptap/CustomHtmlStyleExtension/CustomHtmlStyleExtension'
 import { CustomInternalLinkExtension } from '../extensions/tiptap/CustomInternalLinkExtension'
@@ -211,7 +217,6 @@ const MarkdownPasteExtension = Extension.create({
 })
 
 export default class EditorExtensionHelpers {
-
   public static getMainWysiwygCollaborationExtensionCurrentUser(rand?: number) {
     // rand =  Math.floor(Math.random() * 100)
     rand = rand || Math.floor(Math.random() * 100)
@@ -225,7 +230,6 @@ export default class EditorExtensionHelpers {
 
     return _collaborationExtensionCurrentUser
   }
-
 
   /**
    * Generates a schema from extensions without creating an editor instance.
@@ -262,18 +266,22 @@ export default class EditorExtensionHelpers {
       editorId,
       undefined,
       { includeHeavy: true }
-    );
+    )
 
     // This is the correct, exported way to get the ProseMirror schema
-    return getSchema(extensions);
+    return getSchema(extensions)
   }
 
-
-
-  public static getMainWysiwygExtensions(_editorContainer?: HTMLElement,
-    _editorContainerRoot?: HTMLElement, placeholder?: string, _paginationOptions?: PaginationPlusOptions,
-    _paginationImpactedExtensionOptions?, editorId: string,
-    _collaborationExtensionProvider?, options: { includeHeavy?: boolean } = {}) {
+  public static getMainWysiwygExtensions(
+    _editorContainer?: HTMLElement,
+    _editorContainerRoot?: HTMLElement,
+    placeholder?: string,
+    _paginationOptions?: PaginationPlusOptions,
+    _paginationImpactedExtensionOptions?,
+    editorId: string,
+    _collaborationExtensionProvider?,
+    options: { includeHeavy?: boolean } = {}
+  ) {
     const tocUpdate = debounce((anchors) => {
       // anchors = [{ id, level, content, … }, …]
       console.log('TOC updated', anchors)
@@ -294,20 +302,26 @@ export default class EditorExtensionHelpers {
         listItem: false,
         taskList: false,
         taskItem: false,
-        paragraph: false
+        paragraph: false,
+        // `ListCommands` has the keys of lists.
+        listKeymap: false
       }),
 
-      CustomHtmlCommentExtension,  // handles <!-- --> and /* css */
-      CustomHtmlStyleExtension,    // handles <style> blocks + inline style/class attrs
+      CustomHtmlCommentExtension, // handles <!-- --> and /* css */
+      CustomHtmlStyleExtension, // handles <style> blocks + inline style/class attrs
 
       MarkdownPasteExtension,
       PreserveParagraph,
       // Placeholder.configure({
       //   placeholder: placeholder,
       // }),
-      ...(placeholder ? [Placeholder.configure({
-        placeholder: placeholder,
-      })] : []),
+      ...(placeholder
+        ? [
+            Placeholder.configure({
+              placeholder: placeholder
+            })
+          ]
+        : []),
 
       CustomDeleteWarningExtension,
 
@@ -321,11 +335,12 @@ export default class EditorExtensionHelpers {
       // FontSize,
       // ListKit,
       CustomBulletList,
-      CustomOrderedListAutoContinue,
+      CustomOrderedList,
       CustomListItem,
       // ListItem,
       CustomTaskList,
-      TaskItem,
+      CustomTaskItem,
+      ListCommands,
       TextStyleKit.configure({
         textStyle: false
       }),
@@ -341,6 +356,18 @@ export default class EditorExtensionHelpers {
       }), */
 
       DragHandle.configure({
+        // A table has a handle of its own.
+        onNodeChange: ({ node, editor, pos }) => {
+          const $pos =
+            pos >= 0 && pos <= editor.state.doc.content.size && editor.state.doc.resolve(pos)
+          const isTable =
+            node?.type.name === 'table' ||
+            (!!$pos &&
+              Array.from({ length: $pos.depth }, (_, i) => $pos.node(i + 1)).some(
+                (parent) => parent.type.name === 'table'
+              ))
+          editor.view.dom.parentElement?.classList.toggle('has-table-under-mouse', isTable)
+        },
         // Optional: Customise the HTML node used as the handle
         render: () => {
           const handle = document.createElement('div')
@@ -352,7 +379,7 @@ export default class EditorExtensionHelpers {
         computePositionConfig: {
           placement: 'left-start',
           // strategy: 'absolute',
-          strategy: 'fixed',
+          strategy: 'fixed'
         },
         // allowedContainers: [],
 
@@ -367,7 +394,7 @@ export default class EditorExtensionHelpers {
       // }),
       // Highlight,
       Highlight.configure({
-        multicolor: true,
+        multicolor: true
       }),
       CustomFontSizeExtension,
       // CustomFontSizeExtension.configure({ step: 2, defaultSize: '14px' }),
@@ -442,10 +469,11 @@ export default class EditorExtensionHelpers {
 
       // ...(_paginationOptions ? [PaginationPlus.configure(_paginationOptions)] : []),
 
-      ...(_paginationOptions && _paginationOptions.enabled !== false ? [
-        PaginationPlus.configure(_paginationOptions)
+      ...(_paginationOptions && _paginationOptions.enabled !== false
+        ? [
+            PaginationPlus.configure(_paginationOptions)
 
-        /* PaginationPlus.configure({
+            /* PaginationPlus.configure({
           pageHeight: 800,        // Height of each page in pixels
           pageWidth: 789,         // Width of each page in pixels
           pageGap: 50,            // Gap between pages in pixels
@@ -477,10 +505,16 @@ export default class EditorExtensionHelpers {
             console.log(`Footer clicked on page ${pageNumber}`)
           },
         }), */
-      ] : []),
+          ]
+        : []),
 
       // CustomPageSpacerExtension,
-      ...(_paginationOptions && _paginationOptions.enabled !== false ? [CustomPageBreakExtension] : []),
+      // Also without pages, as in a long document while it opens: a break the
+      // schema does not know would be lost.
+      CustomPageBreakExtension,
+      PageFieldExtension,
+      PageNumbersExtension.configure({ initial: _paginationOptions?.pageNumbers ?? null }),
+      HeadersFootersExtension.configure({ initial: _paginationOptions?.headersFooters ?? null }),
 
       /*PaginationPlus.configure(
         _paginationOptions
@@ -548,23 +582,8 @@ export default class EditorExtensionHelpers {
       }), */
       // PaginationTable.TablePlus,
 
-      PaginationTable.TablePlus.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }),
-      /* CustomTableExtension.configure({
-        resizeHandleStyle: {
-          background: 'gray'
-        }
-      }), */
-      PaginationTable.TableRowPlus,
-      PaginationTable.TableCellPlus,
-      PaginationTable.TableHeaderPlus,
-
-      // CustomTableExtension,
-
-
+      ...tableNodes(() => _$_tableDialog.set('deleteCells')),
+      TableControls,
 
       /*  CustomTranslationSyncExtension.configure({
         collaborationProvider: _collaborationExtensionProvider
@@ -575,7 +594,6 @@ export default class EditorExtensionHelpers {
         controller: _$_translationSyncController,
         filePath: __filePathToOpenFromDocument
       }), */
-
 
       CustomInternalLinkExtension.configure({
         /* onHoverIn: (event, fileId, rect) => {
@@ -593,14 +611,13 @@ export default class EditorExtensionHelpers {
           }
 
         } */
-      })
-      ,
+      }),
       CustomDummyContentExtension,
       CustomPasteOptionsExtension.configure({ editorId }),
       CustomLineParagraphSpacingExtension,
       CustomFormFieldExtension,
       CustomImageExtension,
-      // CustomExcelTableExtension.configure({ editorId: editorId }),
+      CustomExcelTableExtension.configure({ editorId, hostOf: tableHostOf }),
       CustomVarExtension.configure({ editorId: editorId, ..._paginationImpactedExtensionOptions }),
 
       // Heavy nodeviews injected below when needed.
@@ -622,10 +639,9 @@ export default class EditorExtensionHelpers {
         wysiwygEditorIdToUpdate: __wysiwygEditorId
       } */
       ),
-      CustomFolderTagExtension.configure(_paginationImpactedExtensionOptions)
-      // ]  : [])
-      ,
+      CustomFolderTagExtension.configure(_paginationImpactedExtensionOptions),
 
+      // ]  : [])
       // PaginationPlus,
       // TablePlus,
       // TableRow,
@@ -861,7 +877,7 @@ export default class EditorExtensionHelpers {
       CustomCitationExtension,
       CustomBibliographyExtension,
       CustomLatexProjectExtension.configure(_paginationImpactedExtensionOptions),
-      CustomMermaidExtension,
+      CustomMermaidExtension
 
       //editor.commands.setProgrammingStyleComment('This is a test comment')
 
@@ -874,7 +890,6 @@ export default class EditorExtensionHelpers {
       // editor.commands.setSpotlightMode("inline"); // only inline
       // editor.commands.setSpotlightMode("both");   // block + inline
       // editor.commands.setSpotlightMode("off");    // disable
-
     ]
 
     // if (includeHeavy) {
@@ -888,7 +903,6 @@ export default class EditorExtensionHelpers {
 
     // This should be always the last extension because it calls constants from other custom extensions
     extensions.push(CustomDynamicReferenceNodeExtension.configure({ editorId: editorId }))
-
 
     /* const ClassPreserver = Extension.create({
       name: 'classPreserver',
@@ -910,10 +924,7 @@ export default class EditorExtensionHelpers {
     // Then add ClassPreserver as the last item in your extensions array.
     extensions.push(ClassPreserver) */
 
-
-
     extensions.push(CustomDiv)
-
 
     return extensions
   }
@@ -926,15 +937,12 @@ export default class EditorExtensionHelpers {
         autocorrect: 'off',
         autocapitalize: 'off',
         // Specifically for Safari/Chrome's newer grammar engines
-        'data-gramm': 'false',
-      },
+        'data-gramm': 'false'
+      }
     }
   }
 
-  public static getHeavyWysiwygExtensions(
-    _paginationImpactedExtensionOptions?,
-    editorId?: string
-  ) {
+  public static getHeavyWysiwygExtensions(_paginationImpactedExtensionOptions?, editorId?: string) {
     return [
       CustomWebviewExtension.configure(_paginationImpactedExtensionOptions),
       CustomGalleryExtension.configure(_paginationImpactedExtensionOptions),
@@ -960,7 +968,6 @@ export default class EditorExtensionHelpers {
   //     ...(placeholder ? [Placeholder.configure({
   //       placeholder: placeholder,
   //     })] : []),
-
 
   //     // CustomScriptTag, // To allow script tags
   //     CustomStyleTag, // To allow style tags
@@ -1059,7 +1066,7 @@ export default class EditorExtensionHelpers {
   //       marginRight: 50, // Right margin for pages
   //       contentMarginTop: 10, // Top margin for content within pages
   //       contentMarginBottom: 10 // Bottom margin for content within pages
-  //     } 
+  //     }
   //     ),*/
 
   //     /* PaginationPlus.configure({
@@ -1112,8 +1119,6 @@ export default class EditorExtensionHelpers {
   //     PaginationTable.TableCellPlus,
   //     PaginationTable.TableHeaderPlus,
 
-
-
   //     /* CustomTranslationSyncExtension.configure({
   //       role: 'original', // or 'translated'
   //       controller: _$_translationSyncController,
@@ -1129,7 +1134,6 @@ export default class EditorExtensionHelpers {
 
   //     // ...(_paginationImpactedExtensionOptions ? [
   //     CustomSpreadsheetExtension.configure(_paginationImpactedExtensionOptions),
-
 
   //     CustomSlideExtension.configure(_paginationImpactedExtensionOptions),
   //     CustomDesignExtension.configure(_paginationImpactedExtensionOptions),
@@ -1208,7 +1212,7 @@ export default class EditorExtensionHelpers {
 
   //     // CustomCommentExtension,
 
-  //     /* 
+  //     /*
   //     npm install @tiptap/extension-bubble-menu
   //     npm install @tiptap/extension-text-style
   //     npm install @tiptap/extensions
@@ -1267,7 +1271,6 @@ export default class EditorExtensionHelpers {
   // class: 'my-custom-class',
   // },
   // })
-
 
   // Emoji.configure({
   // HTMLAttributes: {
@@ -1390,28 +1393,20 @@ export default class EditorExtensionHelpers {
   // }
 
   /**
- * Convert points (pt) to pixels (px)
- * MS Word uses pt (1pt = 1/72 inch)
- *
- * @param pt - value in points
- * @param dpi - dots per inch (default 96 for screens)
- */
+   * Convert points (pt) to pixels (px)
+   * MS Word uses pt (1pt = 1/72 inch)
+   *
+   * @param pt - value in points
+   * @param dpi - dots per inch (default 96 for screens)
+   */
   public static ptToPx(pt: number, dpi = 96): number {
     return (pt * dpi) / 72
   }
 
-  public static centerAbsolute(
-    parentW: number,
-    parentH: number,
-    childW: number,
-    childH: number
-  ) {
+  public static centerAbsolute(parentW: number, parentH: number, childW: number, childH: number) {
     return {
       left: (parentW - childW) / 2,
-      top: (parentH - childH) / 2,
+      top: (parentH - childH) / 2
     }
   }
-
-
-
 }

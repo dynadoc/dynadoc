@@ -1,8 +1,12 @@
+import { writeTableLooks } from './tableLooks'
+import { edgeDistance } from '../../extensions/tiptap/CustomPaginationExtension/edgeDrawing'
+import { bandOf } from '../../extensions/tiptap/CustomPaginationExtension/HeadersFootersExtension'
 import Utils from '../../utils/Utils'
 import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
 import { get } from 'svelte/store'
 import type { Editor } from '@tiptap/core'
+import { withPlainNumbers } from '../../extensions/tiptap/CustomListStyleExtension/listNumbering'
 import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../stores/editor.store'
 import { openAlertModal } from '../../stores/alertModal.store'
 import { openConfirmModal } from '../../stores/confirmModal.store'
@@ -56,6 +60,7 @@ export type OfficeExportOptions = {
 
 export type DocxExportOptions = OfficeExportOptions
 
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const LAST_DIR_KEY = 'ui:lastOfficeExportDir'
 const TOAST_STYLE_ID = 'dynadoc-office-export-toast'
 
@@ -99,8 +104,46 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
       return generateHTML(selectionDoc as any, editorExtensions)
     }
   }
-  const json = editor.getJSON()
-  return generateHTML(json, editorExtensions)
+  // The converter counts lists itself: each one tells it where to start.
+  const json = withPlainNumbers(editor.state.doc).toJSON()
+  const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  writeTableLooks(doc, editor.view.dom)
+  // The number of a page is known on the screen only.
+  const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
+    (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
+  )
+  doc.querySelectorAll('[data-page-field]').forEach((field, i) => {
+    field.textContent = shown[i]?.textContent ?? ''
+  })
+  return doc.body.innerHTML
+}
+
+/** Word gets its headers, footers and page numbers. Without them the export is still good. */
+async function addHeadersFooters(filePath: string, context: ActiveEditorContext): Promise<string> {
+  const { storage } = context.activeEntry.editor as Editor
+  const { numbers, pages } = storage.pageNumbers
+  const { settings } = storage.headersFooters
+  if (!filePath || (!numbers.looks.length && !Object.keys(settings.parts).length)) return filePath
+  try {
+    const { addHeadersFootersToDocx } = await import('./docxHeadersFooters')
+    const box = storage.PaginationPlus as unknown as Parameters<typeof bandOf>[0]
+    const distances = {
+      header: edgeDistance(settings, 'header', bandOf(box, 'header')),
+      footer: edgeDistance(settings, 'footer', bandOf(box, 'footer'))
+    }
+    const add = (file: ArrayBuffer): Promise<Uint8Array> =>
+      addHeadersFootersToDocx(new Uint8Array(file), numbers, pages, { settings, distances })
+    if (filePath.startsWith('blob:')) {
+      const next = await add(await (await fetch(filePath)).arrayBuffer())
+      URL.revokeObjectURL(filePath)
+      return URL.createObjectURL(new Blob([next as BlobPart], { type: DOCX_TYPE }))
+    }
+    const file = await nodeApi.fsPromises.readFile(filePath)
+    await nodeApi.fsPromises.writeFile(filePath, await add(file as ArrayBuffer))
+  } catch (error) {
+    console.warn('Word export: the headers, footers and page numbers were not added', error)
+  }
+  return filePath
 }
 
 function sanitizeHtmlForOffice(html: string, editorId: string): string {
@@ -463,6 +506,7 @@ export async function exportActiveEditorToOffice(options: OfficeExportOptions = 
 
       if (format === 'docx') {
         resultPath = await convertHtmlFileToDocx(tempFilePath, finalOutputPath, conversionOptions)
+        if (!selectionOnly) resultPath = await addHeadersFooters(resultPath, context)
       } else if (format === 'odt') {
         resultPath = await convertHtmlFileToOdt(tempFilePath, finalOutputPath, conversionOptions)
       } else if (format === 'odp') {

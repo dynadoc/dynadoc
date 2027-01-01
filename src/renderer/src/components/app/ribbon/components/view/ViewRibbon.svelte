@@ -1,6 +1,11 @@
 <script lang="ts">
-  const _ = (key: string) => key
+  const _ = (key: string): string => key
 
+  import { _ as translate } from 'svelte-i18n'
+  import GenericFormattingComponent from '../../../../common/actions/formatting/GenericFormattingComponent.svelte'
+  import Layout from '../../../../common/layout/layout'
+  import RibbonGroup from '../RibbonGroup.svelte'
+  import RibbonScroller from '../RibbonScroller.svelte'
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group } from '../utils/utils'
   import {
@@ -18,7 +23,7 @@
     props: Record<string, any>
   }
 
-  type RibbonGroup = {
+  type ToolGroup = {
     id: string
     label: string
     items: RibbonItem[]
@@ -38,11 +43,12 @@
     }
   }
 
-  let showRuler = $state(false)
+  const shown = GenericFormatingEditorCommands.getViewOptions()
+  let showRuler = $state(shown.ruler)
   let showMarkup = $state(true)
-  let showTableGridlines = $state(false)
+  let showTableGridlines = $state(shown.tableGridlines)
   let showTaskWindow = $state(false)
-  let showGridlines = $state(false)
+  let showGridlines = $state(shown.gridlines)
 
   const sheetGroups: Group[] = [
     {
@@ -76,7 +82,26 @@
     }
   ].filter((group) => group.items.length)
 
-  const viewGroups: RibbonGroup[] = [
+  const showItem = (id: string, icon: string, label: string, from: 'start' | 'current') => ({
+    id,
+    component: GenericFormattingComponent,
+    props: {
+      __icon: `<i class="ph-light ${icon}"></i>`,
+      __label: label,
+      __layout: Layout.LAYOUT.COLUMN,
+      __onClick: () => GenericFormatingEditorCommands.startPresentation(from)
+    }
+  })
+
+  const viewGroups: ToolGroup[] = [
+    {
+      id: 'slide-show',
+      label: _('Slide Show'),
+      items: [
+        showItem('show-start', 'ph-presentation', _('From Beginning'), 'start'),
+        showItem('show-current', 'ph-monitor-play', _('From Current Page'), 'current')
+      ]
+    },
     {
       id: 'document-views',
       label: _('Document Views'),
@@ -128,147 +153,58 @@
 {#if $_$_ribbonContext.inSheet}
   <GenericRibbon __groups={sheetGroups} />
 {:else}
-  <div class="editor-view">
-    <div class="editor-ribbon">
-      <div class="editor-group">
-        <div class="editor-group-body">
-          <div class="editor-toggle">
-            <label>
-              <input
-                type="checkbox"
-                bind:checked={showRuler}
-                on:change={() => GenericFormatingEditorCommands.toggleRuler(showRuler)}
-              />
-              <span>{_('Ruler')}</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                bind:checked={showMarkup}
-                on:change={() => GenericFormatingEditorCommands.toggleMarkup(showMarkup)}
-              />
-              <span>{_('Markup')}</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                bind:checked={showTableGridlines}
-                on:change={() => GenericFormatingEditorCommands.toggleTableGridlines()}
-              />
-              <span>{_('Table Gridlines')}</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                bind:checked={showTaskWindow}
-                on:change={() => GenericFormatingEditorCommands.toggleTaskWindow()}
-              />
-              <span>{_('Task Window')}</span>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                bind:checked={showGridlines}
-                on:change={() => GenericFormatingEditorCommands.toggleGridlines(showGridlines)}
-              />
-              <span>{_('Gridlines')}</span>
-            </label>
-          </div>
-        </div>
-        <div class="editor-group-label">{_('Show')}</div>
+  <RibbonScroller>
+    <RibbonGroup label="Show">
+      <div class="rb-fields">
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={showRuler}
+            on:change={() => GenericFormatingEditorCommands.toggleRuler(showRuler)}
+          />
+          <span>{$translate('Ruler')}</span>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={showMarkup}
+            on:change={() => GenericFormatingEditorCommands.toggleMarkup(showMarkup)}
+          />
+          <span>{$translate('Markup')}</span>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={showTableGridlines}
+            on:change={() => GenericFormatingEditorCommands.toggleTableGridlines()}
+          />
+          <span>{$translate('Table Gridlines')}</span>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={showGridlines}
+            on:change={() => GenericFormatingEditorCommands.toggleGridlines(showGridlines)}
+          />
+          <span>{$translate('Gridlines')}</span>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            bind:checked={showTaskWindow}
+            on:change={() => GenericFormatingEditorCommands.toggleTaskWindow()}
+          />
+          <span>{$translate('Task Window')}</span>
+        </label>
       </div>
-      <div class="editor-separator"></div>
-      {#each viewGroups as group, idx}
-        <div class="editor-group">
-          <div class="editor-group-body">
-            {#each group.items as item}
-              <div class="editor-item">
-                <svelte:component this={item.component} {...item.props} {compact} />
-              </div>
-            {/each}
-          </div>
-          <div class="editor-group-label">{group.label}</div>
-        </div>
-        {#if idx < viewGroups.length - 1}
-          <div class="editor-separator"></div>
-        {/if}
-      {/each}
-    </div>
-  </div>
+    </RibbonGroup>
+    {#each viewGroups as group (group.id)}
+      <RibbonGroup
+        label={group.label}
+        items={group.items}
+        stacked={group.id === 'side-by-side'}
+        {compact}
+      />
+    {/each}
+  </RibbonScroller>
 {/if}
-
-<style>
-  .editor-view {
-    width: 100%;
-    height: 100%;
-  }
-
-  .editor-ribbon {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px;
-    overflow-x: auto;
-  }
-
-  .editor-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 150px;
-  }
-
-  .editor-group-body {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .editor-item {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-  }
-
-  .editor-group-label {
-    font-size: 9px;
-    text-transform: uppercase;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  .editor-separator {
-    width: 1px;
-    height: 46px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-
-  .editor-toggle {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 11px;
-    color: var(--text);
-  }
-
-  .editor-toggle label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    white-space: nowrap;
-  }
-
-  .editor-toggle input {
-    width: 14px;
-    height: 14px;
-  }
-
-  :global(.editor-select .label) {
-    text-transform: none !important;
-    letter-spacing: normal !important;
-  }
-</style>

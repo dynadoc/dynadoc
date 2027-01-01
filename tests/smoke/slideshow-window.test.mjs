@@ -1,17 +1,16 @@
 #!/usr/bin/env node
-// Checks the two causes of #150 (the slideshow window crashing on the web)
-// in the sources, without a browser. tests/e2e/presentation.spec.ts drives
-// the real window.
+// Checks in the sources what broke the slide show's window before.
+// tests/e2e/presentation.spec.ts drives the real window.
 //
 // Why this exists
-//   1. On the #/presentation and #/presenter routes, main.ts mounted the
-//      window before the platform driver had installed
-//      window.presentationAPI, and the window threw on `getInitialData`.
-//      main.ts must wait for window.__ddocDriverReady on those routes before
-//      mount().
-//   2. The web (and mobile) driver opened the window with `noopener`, so
-//      window.open returned null although the window opened, and the
-//      "popup blocked" fallback opened a second one.
+//   1. A browser only opens a window during the click: startShow must open it
+//      before it waits for anything.
+//   2. With `noopener`, window.open returned null although the window opened,
+//      and a second one was opened (#150).
+//   3. A blank window has no doctype. Text was laid out by older rules there,
+//      and the audience did not see the page the speaker saw.
+//   4. The window must not be a second copy of the app: its splash screen and
+//      the loading of the document came before the first page.
 //
 // Usage
 //   npm run test:smoke:slideshow-window
@@ -24,54 +23,43 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const src = path.resolve(here, '..', '..', 'src', 'renderer', 'src')
+const src = path.resolve(here, '..', '..', 'src')
 const read = (...parts) => readFileSync(path.join(src, ...parts), 'utf8')
+const show = (file) =>
+  read('renderer', 'src', 'extensions', 'tiptap', 'CustomPresentationExtension', 'show', file)
 
 const log = (...args) => console.log('[slideshow-window]', ...args)
 let failures = 0
-function check(name, ok, detail = '') {
+function check(name, ok) {
   if (ok) {
     log(`  ok    ${name}`)
   } else {
     failures += 1
-    console.error(`  FAIL  ${name}${detail ? `\n          ${detail}` : ''}`)
+    console.error(`  FAIL  ${name}`)
   }
 }
 
-// 1. main.ts: the presentation routes wait for the driver before mount().
-const main = read('main.ts')
-const mountApp = main.slice(main.indexOf('async function mountApp'))
-const body = mountApp.slice(0, mountApp.indexOf('\n}\n'))
-const waitAt = body.search(
-  /if \(isPresentation \|\| isPresenterView\)\s*\{\s*await \(window as [^)]*\)\.__ddocDriverReady/
+const controller = show('controller.ts')
+const start = controller.slice(controller.indexOf('export async function startShow'))
+const opensAt = start.indexOf('openShowWindow(')
+const waitsAt = start.search(/\bawait\s/)
+check('the window is opened before anything is awaited', opensAt > 0 && opensAt < waitsAt)
+
+const showWindow = show('showWindow.ts')
+const features = showWindow.match(/const FEATURES = '([^']*)'/)?.[1]
+check('no noopener or noreferrer', Boolean(features) && !/noopener|noreferrer/.test(features))
+check('it opens a blank page', showWindow.includes("window.open('about:blank', SHOW_WINDOW_NAME"))
+check('the blank page gets a doctype', /page\.write\('<!doctype html>/i.test(showWindow))
+
+const main = read('main', 'showWindow.ts')
+check(
+  'the desktop app allows that window and no other',
+  /frameName === SHOW_WINDOW_NAME && url === 'about:blank'/.test(main)
 )
-const mountAt = body.indexOf('mount(ComponentModule.default')
-check('main.ts waits for __ddocDriverReady on the presentation routes', waitAt >= 0)
-check('main.ts waits before mount()', waitAt >= 0 && mountAt > waitAt)
-
-// 1b. The windows do not throw when the API is missing anyway.
-for (const file of ['PresentationWindow.svelte', 'PresenterWindow.svelte']) {
-  const text = read('extensions', 'tiptap', 'CustomPresentationExtension', 'components', file)
-  // The live onMount, not the one kept in a comment.
-  const onMount = text.slice(text.indexOf('\n  onMount(() => {'))
-  const guardAt = onMount.indexOf('if (!window.presentationAPI)')
-  const firstUse = onMount.indexOf('window.presentationAPI.')
-  check(`${file} checks the API before its first use`, guardAt >= 0 && guardAt < firstUse)
-}
-
-// 2. No noopener in the features of the window the drivers open.
-for (const file of ['web.ts', 'mobile.ts']) {
-  const text = read('lib', 'api', 'drivers', file)
-  const start = text.indexOf('const openPresentationWindow')
-  const fn = text.slice(start, text.indexOf('\n  }\n', start))
-  const opens = [...fn.matchAll(/window\.open\(([\s\S]*?)\)/g)].map((match) => match[1])
-  check(`${file} opens the slideshow window`, start >= 0 && opens.length > 0)
-  check(
-    `${file}: no noopener/noreferrer, so the returned handle is real`,
-    opens.every((args) => !/noopener|noreferrer/.test(args)),
-    opens.join(' | ')
-  )
-}
+check(
+  'no route starts the app in the window',
+  !/#\/present(ation|er)/.test(read('renderer', 'src', 'main.ts'))
+)
 
 if (failures) {
   console.error(`[slideshow-window] ${failures} check(s) failed`)

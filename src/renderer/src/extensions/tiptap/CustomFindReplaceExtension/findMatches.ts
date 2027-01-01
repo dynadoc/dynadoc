@@ -5,11 +5,13 @@
 import type { Node as PMNode } from 'prosemirror-model'
 import type { Transaction } from 'prosemirror-state'
 import { CustomFileIncludeExtensionProps } from '../CustomFileIncludeExtension/utils/common.utils'
+import { createTextMatcher } from '../../../shared/textMatch'
 import { getMonacoContentBySrc } from './monacoContentRegistry'
 
 export interface FindOptions {
   caseSensitive?: boolean
   wholeWord?: boolean
+  ignoreAccents?: boolean
 }
 
 export interface Match {
@@ -25,18 +27,16 @@ const MONACO_NODE_NAME = 'monacoCodeBlock'
 const OBJECT_CHAR = '\uFFFC'
 
 /**
- * Whole word uses Unicode classes: `\b` and `\w` only know ASCII letters. The
- * case is ignored by the regex, not by lowercasing the text, which can change
- * its length and shift every position after it.
+ * The find bar uses the same matcher as search across files: Unicode whole
+ * word, composed and decomposed accents, and optional accent folding. Offsets
+ * stay in the original text, so highlights cover the stored characters.
  */
-function createMatcher(query: string, options: FindOptions): RegExp | null {
+function createMatcher(
+  query: string,
+  options: FindOptions
+): ((text: string) => Generator<{ start: number; end: number }>) | null {
   if (!query || query.includes(OBJECT_CHAR)) return null
-  const source = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const wordChar = '[\\p{L}\\p{N}\\p{M}_]'
-  return new RegExp(
-    options.wholeWord ? `(?<!${wordChar})${source}(?!${wordChar})` : source,
-    options.caseSensitive ? 'gu' : 'giu'
-  )
+  return createTextMatcher(query, options)
 }
 
 /** The text of an inline container, one character per document position. */
@@ -71,9 +71,8 @@ export function findMatches(doc: PMNode, query: string, options: FindOptions = {
 
   const visit = (node: PMNode, start: number, locked: boolean): void => {
     if (node.inlineContent) {
-      for (const found of inlineText(node).matchAll(matcher)) {
-        const from = start + found.index
-        results.push({ from, to: from + found[0].length, locked })
+      for (const found of matcher(inlineText(node))) {
+        results.push({ from: start + found.start, to: start + found.end, locked })
       }
     }
     node.forEach((child, offset) => {
@@ -81,7 +80,7 @@ export function findMatches(doc: PMNode, query: string, options: FindOptions = {
       if (child.type.name === MONACO_NODE_NAME) {
         // Monaco code block: search in registered file content
         const content = getMonacoContentBySrc(child.attrs.src || '')
-        if (content && content.search(matcher) !== -1) {
+        if (content && !matcher(content).next().done) {
           results.push({ from: pos, to: pos + child.nodeSize, isAtom: true, locked: true })
         }
       } else if (!child.isLeaf) {

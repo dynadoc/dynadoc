@@ -54,6 +54,9 @@ mac:
   extraResources:
     - from: resources/bin/mac
       to: bin/mac
+    # Apple Silicon only: there is no resources/bin/mac-x64, so an Intel build skips it.
+    - from: resources/bin/mac-${arch}
+      to: bin/mac-${arch}
     - from: resources/languagetool
       to: languagetool
   extendInfo:

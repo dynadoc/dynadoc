@@ -46,6 +46,7 @@ export const RibbonType = {
   table_style: 'table_style',
   picture_tools: 'picture_tools',
   drawing_tools: 'drawing_tools',
+  header_footer: 'header_footer',
   formulas: 'formulas'
 } as const
 
@@ -102,7 +103,8 @@ export const _$_ribbonActiveTab = createUiPersistedStore<keyof typeof RibbonType
 )
 
 export type RibbonDisplayPreferences = {
-  showGroupNames: boolean
+  /** Names under the groups, as Word has. WPS has none. */
+  groupNames: boolean
   centerButtons: boolean
   autoCollapse: boolean
 }
@@ -110,7 +112,7 @@ export type RibbonDisplayPreferences = {
 export const _$_ribbonDisplayPreferences = createUiPersistedStore<RibbonDisplayPreferences>(
   ui('ribbonDisplayPreferences'),
   {
-    showGroupNames: true,
+    groupNames: false,
     centerButtons: true,
     autoCollapse: false
   }

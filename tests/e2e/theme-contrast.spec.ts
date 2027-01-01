@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark'] as const) {
     await newTextDocument(page)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await openRibbonTab(page, 'Layout')
-    await expectReadable(page.locator('.editor-margins-row input'), 4)
+    await expectReadable(page.locator('.rb-fields input[type="number"]'), 4)
   })
 
   test(`slide timings, notes and comments are readable in the ${theme} theme`, async ({ page }) => {
@@ -39,9 +39,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
 
     await openRibbonTab(page, 'Transitions')
-    await expectReadable(page.locator('.editor-timing input[type="number"]'), 1)
+    await expectReadable(page.locator('.rb-fields input[type="number"]'), 1)
     await openRibbonTab(page, 'Animations')
-    await expectReadable(page.locator('.editor-timing input[type="number"]'), 1)
+    await expectReadable(page.locator('.rb-fields input[type="number"]'), 1)
 
     await page.locator('.notes-toggle').click()
     const panel = page.locator('.slide-notes-panel')

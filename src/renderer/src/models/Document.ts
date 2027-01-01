@@ -3701,6 +3701,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
               }
               cacheDir = nodeApi.path.join(appCacheDir, nodeApi.path.dirname(normalized))
               cachePath = getFileRootFromBaseDir(cacheDir, documentPath)
+              // With the main file as parent, and not its folder, that is one
+              // level too deep: a file is no folder for what goes beside it.
+              if (cachePath === documentPath && documentExtension) {
+                cachePath = nodeApi.path.dirname(documentPath)
+              }
               //  cacheDir = nodeApi.path.join(appCacheDir, documentPath)
             } else if (
               nodeApi.path.basename(documentPath).toLowerCase() ===

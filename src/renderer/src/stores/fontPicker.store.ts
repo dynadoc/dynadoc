@@ -1,3 +1,4 @@
+import { persisted } from 'svelte-persisted-store'
 import { writable, type Readable } from 'svelte/store'
 import { _$_wysiwygEditorsList } from './editor.store'
 
@@ -22,32 +23,42 @@ function pxToPt(px: number): number {
   return (px * 72) / 96
 }
 
+/** Sizes go by half points: 10.5 is a size of its own. */
+const half = (size: number): number => Math.round(size * 2) / 2
+
 function normalizeFontFamily(value: unknown): string {
   const raw = String(value ?? '').trim()
   if (!raw) return DEFAULT_FONT_FAMILY
-  return raw.replace(/^['"]|['"]$/g, '') || DEFAULT_FONT_FAMILY
+  return (
+    raw
+      .split(',')[0]
+      .trim()
+      .replace(/^['"]|['"]$/g, '') || DEFAULT_FONT_FAMILY
+  )
 }
 
 function normalizeFontSizePt(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.max(1, Math.round(value))
+    return Math.max(1, half(value))
   }
 
-  const raw = String(value ?? '').trim().toLowerCase()
+  const raw = String(value ?? '')
+    .trim()
+    .toLowerCase()
   if (!raw) return DEFAULT_FONT_SIZE_PT
 
   if (raw.endsWith('pt')) {
     const parsed = Number.parseFloat(raw.replace('pt', ''))
-    return Number.isFinite(parsed) ? Math.max(1, Math.round(parsed)) : DEFAULT_FONT_SIZE_PT
+    return Number.isFinite(parsed) ? Math.max(1, half(parsed)) : DEFAULT_FONT_SIZE_PT
   }
 
   if (raw.endsWith('px')) {
     const parsedPx = Number.parseFloat(raw.replace('px', ''))
-    return Number.isFinite(parsedPx) ? Math.max(1, Math.round(pxToPt(parsedPx))) : DEFAULT_FONT_SIZE_PT
+    return Number.isFinite(parsedPx) ? Math.max(1, half(pxToPt(parsedPx))) : DEFAULT_FONT_SIZE_PT
   }
 
   const parsed = Number.parseFloat(raw)
-  return Number.isFinite(parsed) ? Math.max(1, Math.round(parsed)) : DEFAULT_FONT_SIZE_PT
+  return Number.isFinite(parsed) ? Math.max(1, half(parsed)) : DEFAULT_FONT_SIZE_PT
 }
 
 function getTextStyleFromEditor(editor: any): FontPickerState {
@@ -58,7 +69,9 @@ function getTextStyleFromEditor(editor: any): FontPickerState {
 
     // Cursor-only selection often relies on stored marks.
     if ((!fontFamily || !fontSize) && editor?.state?.storedMarks?.length) {
-      const storedTextStyle = editor.state.storedMarks.find((mark: any) => mark?.type?.name === 'textStyle')
+      const storedTextStyle = editor.state.storedMarks.find(
+        (mark: any) => mark?.type?.name === 'textStyle'
+      )
       if (storedTextStyle?.attrs) {
         fontFamily = fontFamily || storedTextStyle.attrs.fontFamily
         fontSize = fontSize || storedTextStyle.attrs.fontSize
@@ -130,6 +143,14 @@ export function setFontPickerFromUi(partial: Partial<FontPickerState>) {
       partial.fontFamily !== undefined ? normalizeFontFamily(partial.fontFamily) : prev.fontFamily,
     fontSize: partial.fontSize !== undefined ? normalizeFontSizePt(partial.fontSize) : prev.fontSize
   }))
+}
+
+/** The last fonts picked, for the top of the list. */
+const recent = persisted<string[]>('ddoc.recent-fonts', [])
+export const recentFonts = {
+  subscribe: recent.subscribe,
+  add: (font: string): void =>
+    recent.update((fonts) => [font, ...fonts.filter((other) => other !== font)].slice(0, 5))
 }
 
 export const fontPickerState = {

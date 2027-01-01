@@ -60,10 +60,27 @@ jobs:
           permission-pull-requests: write
 
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
         with:
           token: ${{ steps.app.outputs.token }}
           config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # GitHub mails the people mentioned. web-image.yml writes the second
+      # message, when the image is ready or when it failed.
+      - name: Tell the maintainers
+        if: steps.release.outputs.release_created == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.release.outputs.sha }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          pr="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number')"
+          gh pr comment "$pr" -R "$REPO" --body "@dynadoc/maintainers Release **$TAG** is on its way: the version is created and the web image is being built.
+
+          https://github.com/$REPO/releases/tag/$TAG"
 
   # The app may skip the review of `main`, so this job only accepts a pull
   # request written entirely by Release Please and limited to the version files.

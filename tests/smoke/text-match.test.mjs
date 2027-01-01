@@ -15,7 +15,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type --
    plain .mjs: there is no type annotation syntax to satisfy this rule here. */
 
-import { spawnSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -39,22 +39,16 @@ const check = (what, got, expected) => {
 const outDir = mkdtempSync(path.join(tmpdir(), 'text-match-'))
 try {
   const compiled = path.join(outDir, 'textMatch.mjs')
-  const build = spawnSync(
-    process.execPath,
-    [
-      path.join(repoRoot, 'node_modules', 'esbuild', 'bin', 'esbuild'),
-      path.join(repoRoot, 'src/renderer/src/shared/textMatch.ts'),
-      '--bundle',
-      '--format=esm',
-      '--platform=neutral',
-      `--outfile=${compiled}`
-    ],
-    { encoding: 'utf-8' }
-  )
-  if (build.status !== 0) {
-    console.error(`[text-match] FAIL: could not compile\n${build.stdout}${build.stderr}`)
-    process.exit(1)
-  }
+  // The API, not the command: node_modules/esbuild/bin/esbuild is a script or a
+  // native program depending on the platform and on --ignore-scripts.
+  buildSync({
+    entryPoints: [path.join(repoRoot, 'src/renderer/src/shared/textMatch.ts')],
+    outfile: compiled,
+    bundle: true,
+    platform: 'neutral',
+    format: 'esm',
+    logLevel: 'error'
+  })
   const { createTextMatcher, replaceMatches } = await import(pathToFileURL(compiled).href)
 
   const ranges = (text, query, options) =>
