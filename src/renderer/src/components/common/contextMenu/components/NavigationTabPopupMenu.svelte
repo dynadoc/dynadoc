@@ -1,18 +1,17 @@
 <script lang="ts">
   import { _ as base_ } from 'svelte-i18n'
+  import { default as Utils } from '../../../../utils/Utils'
+  import { FILE_KINDS } from '../../../../services/document/newFile'
+  import { shownName } from '../../../../services/document/documentFiles'
   import type { NavigationTab } from '../../../../models/Tab'
   import { get } from 'svelte/store'
   import EditorCommonUtils from '../../../../utils/common.utils'
   import { nodeApi } from '../../../../utils/shims/node'
+  import { fileIcon } from '../../../../services/document/fileIcon'
   import Platform from '../../../../libs/platform'
 
   const _ = base_
   const t = get(base_)
-
-  //   const nodeApi =
-  //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
-  //   const fs = nodeApi?.fs
-  //   const path = nodeApi?.path
 
   let {
     __tab = null,
@@ -28,10 +27,20 @@
     __onDuplicate?: () => void
   }>()
 
+  const badge = $derived(fileIcon(__tab?.documentExtension, __tab?.documentContentType))
+  const kind = $derived.by(() => {
+    const extension = (__tab?.documentExtension || '').replace('.', '').toLowerCase()
+    if (extension && !['html', 'xddoc', 'sddoc'].includes(extension)) return extension.toUpperCase()
+    const page = FILE_KINDS.find((one) => one.contentType === __tab?.documentContentType)
+    return $_(page?.label ?? 'Document')
+  })
   const fileName = $derived.by(() => __tab?.title || t('Untitled'))
   const filePath = $derived.by(() => {
     const raw = __tab?.documentPath || ''
     if (!raw || !nodeApi.path) return '—'
+    // The working folder of the app says nothing to the user.
+    if (__tab?.isChild) return `${__tab.documentName} › ${shownName(raw)}`
+    if (nodeApi.path.basename(raw) === Utils.MAIN_DOCUMENT_FILE) return __tab?.documentName
     return raw.split(nodeApi.path.sep).join(' › ')
   })
   const lastSave = $derived.by(() => {
@@ -59,15 +68,14 @@
 <div class="adobe-inspector-popup bg-base-100 text-base-content">
   <header class="inspector-header">
     <div class="file-icon-wrapper">
-      <i class="ph-fill ph-file-doc"></i>
-      <!-- <i class="ph-fill ph-file-doc text-[#4285F4]"></i> -->
+      <i class={badge.icon} style:color={badge.color} aria-hidden="true"></i>
       {#if __tab?.isDirty}
         <div class="sync-indicator"></div>
       {/if}
     </div>
     <div class="file-info">
       <h3 class="filename truncate" title={fileName}>{fileName}</h3>
-      <span class="file-extension">{__tab?.documentExtension?.replace('.', '') || 'DOC'}</span>
+      <span class="file-extension">{kind}</span>
     </div>
   </header>
 
@@ -83,9 +91,9 @@
     <div class="meta-row group" onclick={copyPath} role="button" tabindex="0">
       <div class="meta-label">
         <i class="ph-bold ph-desktop"></i>
-        <span>{$_('LOCAL_PATH')}</span>
+        <span>{$_('Location')}</span>
       </div>
-      <div class="meta-value font-mono">
+      <div class="meta-value">
         {filePath}
         <i class="ph-bold ph-copy opacity-0 group-hover:opacity-100 transition-opacity ml-1"></i>
       </div>
@@ -94,7 +102,7 @@
     <div class="meta-row">
       <div class="meta-label">
         <i class="ph-bold ph-clock-counter-clockwise"></i>
-        <span>{$_('LAST_MODIFIED')}</span>
+        <span>{$_('Last modified')}</span>
       </div>
       <div class="meta-value tabular-nums">{lastSave}</div>
     </div>
@@ -104,16 +112,11 @@
     {#if Platform.isDesktopPlatform}
       <button class="adobe-btn-primary" onclick={__onReveal}>
         <i class="ph-bold ph-folder-open"></i>
-        <span>{$_('REVEAL_IN_FOLDER')}</span>
+        <span>{$_('Show in folder')}</span>
       </button>
     {/if}
 
     <div class="quick-actions">
-      {#if Platform.isDesktopPlatform}
-        <button class="icon-action" title={$_('Reveal in Finder/Explorer')} onclick={__onReveal}>
-          <i class="ph-bold ph-folder-open"></i>
-        </button>
-      {/if}
       <button class="icon-action" title={$_('Pin tab')} onclick={__onPin}>
         <i class="ph-bold ph-push-pin"></i>
       </button>
@@ -156,7 +159,7 @@
     @apply text-[13px] font-700 text-[var(--color-base-content)] tracking-tight leading-tight;
   }
   .file-extension {
-    @apply text-[9px] font-900 text-[var(--color-base-content)] tracking-[0.15em] mt-0.5;
+    @apply text-[11px] text-[var(--muted)] mt-0.5;
   }
   .status-row {
     @apply flex flex-wrap gap-1 px-4 pb-2;
@@ -176,11 +179,11 @@
   }
 
   .meta-label {
-    @apply flex items-center gap-2 text-[9px] font-900 text-[var(--muted)] tracking-widest mb-1;
+    @apply flex items-center gap-2 text-[11px] text-[var(--muted)] mb-1;
   }
 
   .meta-value {
-    @apply text-[11px] text-[var(--color-base-content)] leading-relaxed break-all;
+    @apply text-[12px] text-[var(--color-base-content)] leading-relaxed break-words;
   }
 
   /* --- Footer Section --- */
@@ -190,7 +193,7 @@
 
   .adobe-btn-primary {
     @apply w-full h-9 flex items-center justify-center gap-2 bg-[var(--accent)] text-[var(--accent-on)]
-           font-900 text-[10px] uppercase tracking-widest rd-[3px] 
+           font-600 text-[12px] rd-[6px] 
            hover:bg-[var(--accent)] active:scale-[0.98] transition-all;
   }
 

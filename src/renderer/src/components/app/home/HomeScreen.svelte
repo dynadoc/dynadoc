@@ -6,6 +6,7 @@
   // Le rail fait 68 px : c'est le monogramme qui y tient, pas le lock-up.
   import brandMark from '@resources/img/brand/dynadoc-mark.png'
   import { _ } from 'svelte-i18n'
+  import { shownPath } from '../../../services/document/documentFiles'
   import { get } from 'svelte/store'
   import { onDestroy, onMount } from 'svelte'
   import debounce from 'lodash/debounce'
@@ -853,7 +854,7 @@
                     ></i>
                     <div class="min-w-0">
                       <div class="text-sm font-semibold truncate">{item.name}</div>
-                      <div class="text-xs opacity-60 truncate">{item.path}</div>
+                      <div class="text-xs opacity-60 truncate">{shownPath(item.path)}</div>
                       <div class="text-[10px] opacity-40 mt-1">{formatDate(item.updatedAt)}</div>
                     </div>
                   </div>
@@ -1332,7 +1333,7 @@
                             </span>
                           {/if}
                         </div>
-                        <div class="text-xs opacity-50 truncate">{file.path}</div>
+                        <div class="text-xs opacity-50 truncate">{shownPath(file.path)}</div>
                         <div class="text-[10px] opacity-40 mt-1">
                           {formatDate(file.updatedAt || file.openedAt)}
                         </div>

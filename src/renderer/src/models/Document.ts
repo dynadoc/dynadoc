@@ -96,6 +96,7 @@ import { nodeApi } from '../utils/shims/node'
 import { markFileReadable, markFileUnreadable } from '../utils/unreadableFiles'
 import { registerDocumentKind } from '../utils/documentContentGuard'
 import { awaitDriveReady } from '../utils/driveReady'
+import { isInside, type DocumentPlace } from '../services/document/documentFiles'
 import {
   claimFolder,
   compareArchive,
@@ -726,7 +727,9 @@ export class DocumentModel {
     this.uuid = params.uuid ?? this.info?.uuid ?? uuidv4()
     console.log('Document loadfrom createNewDocument construct 1', { params, this: this })
 
-    if (this.cachePath) {
+    // It names the folder of a document after its main file; a child has no say in it.
+    const isMain = nodeApi.path.basename(params.path || '') === Utils.MAIN_DOCUMENT_FILE
+    if (this.cachePath && (isMain || !isInside(this.cachePath, params.path))) {
       void ensureDocumentMarkerInCache(this.cachePath, this.uuid)
     }
     console.log('Document loadfrom createNewDocument construct 2', { params, this: this })
@@ -1992,10 +1995,17 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     if (!document) return null
     const tabId =
       documentEditor.uuid || documentEditor.id || document.getMainFilePath?.() || document.path
-    const isMainFile = document.isFileTheMainDocumentFile?.()
+    // `memo.txt` opened from the disk keeps its ending too.
+    const isPlainFile =
+      !document.isFilePartOfAParentDocument() && document.isDocumentLikeNonWysiwyg()
+    const isMainFile = document.isFileTheMainDocumentFile?.() && !isPlainFile
     let baseTitle = isMainFile
       ? document.name
-      : nodeApi.path.basename(document.path, nodeApi.path.extname(document.path))
+      : nodeApi.path.basename(
+          document.path,
+          // `notes.md` and `notes.txt` may be open together.
+          document.isDocumentLikeNonWysiwyg() ? '' : nodeApi.path.extname(document.path)
+        )
     const normalizedTitle = (baseTitle || '').toLowerCase()
     if (
       normalizedTitle === Utils.MAIN_DOCUMENT_FILE_NAME.toLowerCase() ||
@@ -2018,6 +2028,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
       documentContentType: document.info?.contentType,
       isActive: documentEditor.isActive,
       isDirty: document.isUnsavedDocument(),
+      documentName: document.getDocumentName(),
+      isChild: document.isFilePartOfAParentDocument(),
       isSecured: document.isSecured,
       isReadOnly: document.openMode === DocumentModel.OpenMode.READ,
       isLoading: false,
@@ -2035,17 +2047,49 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     return this.extension == Utils.DYNADOC_EXTENSIONS.secured
   }
 
+  /** The main page of the document `child` is in, as it is now in the working folder. */
+  static async loadMainOf(child: DocumentModel): Promise<DocumentModel | null> {
+    const { cachePath, cacheDirPath, parentPath } = child
+    const main = await DocumentModel.loadFrom(
+      nodeApi.path.join(cachePath, Utils.MAIN_DOCUMENT_FILE),
+      cachePath,
+      DocumentModel.OpenMode.WRITE
+    )
+    if (!main) return null
+    main.cachePath = cachePath
+    main.cacheDirPath = cacheDirPath
+    if (parentPath && !isInside(cachePath, parentPath)) {
+      const { dirname, basename, extname } = nodeApi.path
+      main.path = main.parentPath = parentPath
+      main.dirPath = dirname(parentPath)
+      main.extension = extname(parentPath)
+      main.name = basename(parentPath, main.extension)
+      main.isSecured = main.extension === Utils.DYNADOC_EXTENSIONS.secured
+    }
+    return main
+  }
+
   isFilePartOfAParentDocument(): boolean {
     const result =
-      this.cachePath &&
-      this.path.startsWith(this.cachePath) &&
+      !!this.cachePath &&
+      this.path !== this.cachePath &&
+      isInside(this.cachePath, this.path) &&
       this.path !== this.parentPath &&
       !this.isFileTheMainDocumentFile()
     // nodeApi.path.join(this.cacheDirPath, Utils.MAIN_DOCUMENT_FILE) !== this.path
-    console.log('getFile isFilePartOfAParentDocument ', { this: this, result })
 
     return result
     // nodeApi.path.basename(this.path) !== Utils.MAIN_DOCUMENT_FILE
+  }
+
+  /** The name of the document: for a file inside one, the name of that document. */
+  getDocumentName(): string {
+    if (!this.isFilePartOfAParentDocument()) return this.name
+    const { basename, extname } = nodeApi.path
+    const isUserFile = this.parentPath && !isInside(this.cachePath, this.parentPath)
+    return isUserFile
+      ? basename(this.parentPath, extname(this.parentPath))
+      : basename(this.cachePath)
   }
 
   /** The file of the user it is in, or was made from (Word, PowerPoint…); '' without one. */
@@ -2075,18 +2119,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     const docPath = this.path || ''
     const parentPath = this.parentPath || ''
 
-    console.log('isUnsavedDocument ', {
-      path: this.path,
-      cachePath: this.cachePath,
-      parentPath: this.parentPath,
-      cacheRoot: cacheRoot,
-      this: this,
-      isFileTheMainDocumentFile: this.isFileTheMainDocumentFile()
-    })
+    // A file inside a document is as unsaved as the document.
+    if (this.isFilePartOfAParentDocument()) return isInside(cacheRoot, parentPath)
     return (
       this.isFileTheMainDocumentFile() &&
-      ((docPath && docPath.startsWith(cacheRoot)) ||
-        (parentPath && parentPath.startsWith(cacheRoot)))
+      (isInside(cacheRoot, docPath) || isInside(cacheRoot, parentPath))
     )
   }
 
@@ -2350,7 +2387,10 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     // if (this.path && this.cachePath && this.path === this.cachePath) {
     //   return this.path
     // }
-    if (Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension)) {
+    if (
+      Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension) ||
+      this.isFilePartOfAParentDocument()
+    ) {
       // The web opens a document by its index.html, so this is its main file.
       registerDocumentKind(this.path, this.info?.contentType)
       return this.path
@@ -2376,7 +2416,10 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   }
 
   async getMainFileContent(): Promise<string> {
-    if (Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension)) {
+    if (
+      Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension) ||
+      this.isFilePartOfAParentDocument()
+    ) {
       return this.getFileContent(this.path)
     }
     const baseName = Utils.MAIN_DOCUMENT_FILE //  index file
@@ -2626,6 +2669,8 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   getConfigurationFilePath(ensurePathExist = false): string {
     if (!this.cachePath) return ''
     const fileBaseName = this.getConfigFileBaseName()
+    const own = this.getChildSidecarPath(Utils.DOCUMENT_CONFIG_FILE)
+    if (own) return own
     return DocumentModel._getConfigurationFilePath(this.cachePath, ensurePathExist, fileBaseName)
     // return DocumentModel._getConfigurationFilePath(this.cachePath, ensurePathExist, this.name != this.getMainFilePath() ? this.name : '')
   }
@@ -2633,7 +2678,21 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   getInfoFilePath(ensurePathExist = false): string {
     if (!this.cachePath) return ''
     const fileBaseName = this.getConfigFileBaseName()
+    const own = this.getChildSidecarPath(Utils.DOCUMENT_INFO_FILE)
+    if (own) return own
     return DocumentModel._getInfoFilePath(this.cachePath, ensurePathExist, fileBaseName)
+  }
+
+  /** The settings of a page inside the document are beside it, in whatever folder it is. */
+  private getChildSidecarPath(suffix: string): string {
+    if (!this.isFilePartOfAParentDocument()) return ''
+    const { dirname, join } = nodeApi.path
+    return join(dirname(this.path), `${this.getFileBaseNameFromPath(this.path)}.${suffix}`)
+  }
+
+  /** A note, a script or a picture of the document: a file with no settings of its own. */
+  private isPlainChild(): boolean {
+    return this.isFilePartOfAParentDocument() && this.extension !== Utils.DOCUMENT_FILE_EXTENSION
   }
 
   private static _normalizeBaseDir(baseDir: string): string {
@@ -2815,6 +2874,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     path?: string,
     documentConfiguration?: DocumentConfiguration
   ): void {
+    if (!path && this.isPlainChild()) return
     console.log('updatePaginationupdatePagination  ', {
       documentConfiguration,
       'this.config': this.config
@@ -2829,6 +2889,7 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
   }
 
   writeInfoFileContent(path?: string, documentInfo?: DocumentInfo): void {
+    if (!path && this.isPlainChild()) return
     writeFileEnsuringDir(
       path || this.getInfoFilePath(false),
       JSON.stringify((documentInfo || this.info).toJSON(), null, 2),
@@ -2849,8 +2910,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
 
   isDocumentLikeNonWysiwyg(): boolean {
     return (
-      Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension) &&
-      this.extension != Utils.DOCUMENT_FILE_EXTENSION
+      this.extension !== Utils.DOCUMENT_FILE_EXTENSION &&
+      (Utils.NON_WYSIWYG_FILE_EXTENSIONS_LIST.includes(this.extension) ||
+        this.isFilePartOfAParentDocument())
     )
   }
   isDocumentLoadedFromAssets(): boolean {
@@ -3385,7 +3447,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
     documentPath: string,
     documentParentPath: string | undefined | null,
     openMode: (typeof DocumentModel.OpenMode)[keyof typeof DocumentModel.OpenMode],
-    options: { openAsFile?: boolean } = {}
+    options: {
+      openAsFile?: boolean
+      /** The document this file is inside, when it is. */
+      place?: DocumentPlace | null
+    } = {}
   ): Promise<DocumentModel> {
     console.log('Document.loadFrom enter', { documentPath, documentParentPath })
 
@@ -3786,6 +3852,11 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
             // console.log('Other file type that is not supported')
             return null
           }
+          // Where the document is does not depend on where the click came from.
+          if (options.place) {
+            cachePath = options.place.cachePath
+            cacheDir = options.place.cacheDirPath || cachePath
+          }
           break
       }
       console.log('Document.loadFrom 222', {
@@ -3890,7 +3961,9 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
         const defaultConfig = defaultDocumentConfiguration.toJSON()
         const shouldPersistMeta = !isNonWysiwygFile
         const metaBaseName =
-          isChildOfDocument || isOfficeDoc ? Utils.MAIN_DOCUMENT_FILE_NAME : documentName
+          options.place || isChildOfDocument || isOfficeDoc
+            ? Utils.MAIN_DOCUMENT_FILE_NAME
+            : documentName
         // Optional means "the document may not have this file", not "any
         // failure here is the same as not having it". The fallback for the
         // configuration file is the default security -- no owner, empty reader
@@ -3994,10 +4067,33 @@ extractName("C:\\Users\\me\\Documents\\Project A\\")
           documentParentPath
         })
 
-        const mergedInfoData = {
-          ...(infoData || {})
-        }
-        const mergedConfigData = applyInfoToConfig(configData, mergedInfoData)
+        // A page inside the document has its own kind, page size and limits. Who may
+        // read the document and its identity are those of the document.
+        const isPage = documentExtension.toLowerCase() === Utils.DOCUMENT_FILE_EXTENSION
+        const ownBase = nodeApi.path.join(documentDir, documentName)
+        const ownInfo =
+          options.place && isPage
+            ? await readOptional(`${ownBase}.${Utils.DOCUMENT_INFO_FILE}`, {})
+            : {}
+        const ownConfig =
+          options.place && isPage
+            ? await readOptional(`${ownBase}.${Utils.DOCUMENT_CONFIG_FILE}`, {})
+            : {}
+        const mergedInfoData = options.place
+          ? {
+              ...(infoData || {}),
+              ...ownInfo,
+              uuid: infoData?.uuid,
+              contentType:
+                (ownInfo as { contentType?: string }).contentType || (isPage ? 'text' : null)
+            }
+          : { ...(infoData || {}) }
+        const mergedConfigData = applyInfoToConfig(
+          options.place
+            ? { ...configData, ...ownConfig, security: configData?.security }
+            : configData,
+          mergedInfoData
+        )
         if (cachePath && shouldPersistMeta && !isShareCachePath) {
           const configPath = await this._getConfigurationFilePathAsync(
             cachePath,

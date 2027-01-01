@@ -5,6 +5,7 @@
   import { openConfirmModal } from '../../../../../stores/confirmModal.store'
   import { openTextInputModal } from '../../../../../stores/textInputModal.store'
   import { _ } from 'svelte-i18n'
+  import { shownName, shownPath } from '../../../../../services/document/documentFiles'
   import { get } from 'svelte/store'
   import { authStore } from '../../../../../stores/auth.store'
   import ContextMenu from '../../../../common/contextMenu/ContextMenu.svelte'
@@ -1218,7 +1219,7 @@
                           class={`ph-bold i-icon text-[11px] ${isExpanded(entry) ? 'ph-caret-down' : 'ph-caret-right'}`}
                         ></i>
                         <span class="text-[10px] text-base-content/90 truncate">
-                          {entry.relativePath}
+                          {shownPath(entry.relativePath)}
                         </span>
                       </div>
                       <span class={`text-[9px] ${getStatusColor(entry.status)}`}>
@@ -1319,10 +1320,10 @@
                                           <div class="diff-header">
                                             <div>
                                               <div class="text-[11px] font-bold text-base-content">
-                                                {entry.name}
+                                                {shownName(entry.relativePath || entry.name)}
                                               </div>
                                               <div class="text-[9px] text-base-content/50">
-                                                {entry.relativePath}
+                                                {shownPath(entry.relativePath)}
                                               </div>
                                             </div>
                                             <div class="text-[9px] text-base-content/40">

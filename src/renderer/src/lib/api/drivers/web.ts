@@ -923,12 +923,12 @@ async function syncDocFolderWeb(cachePath: string) {
   const walk = async (dir: string) => {
     let entries: any[] = []
     try {
-      entries = ((await webNode.fsPromises.readdir(dir)) as any) || []
+      entries = ((await webNode.fsPromises.readdir(dir, { withFileTypes: true })) as any) || []
     } catch {
       return
     }
     for (const entry of entries) {
-      const isDir = entry?.is_dir === true || entry?.isDirectory === true
+      const isDir = entry?.isDirectory?.() === true
       const childPath = entry?.path || `${dir.replace(/\/+$/, '')}/${entry?.name ?? String(entry)}`
       if (isDir) await walk(childPath)
       else collected.push(childPath)

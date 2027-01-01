@@ -39,6 +39,13 @@ import { getValidStepUpToken } from '../services/auth/stepup.service'
 import { openStepUpModal } from '../stores/stepUpModal.store'
 import { setShareLinkContext } from '../stores/shareLink.store'
 import { nodeApi } from './shims/node'
+import {
+  childOfClosedDocument,
+  isInside,
+  mainTabOf,
+  tabsOfDocument
+} from '../services/document/documentFiles'
+import { placeInDocument } from '../services/document/placeInDocument'
 import { openTiming } from './openTiming'
 import { isLocalAssetRef } from './assetUrl'
 
@@ -929,6 +936,15 @@ export default class EditorCommonUtils {
 
   static recordRecentDocument(document: DocumentModel | null | undefined) {
     if (!document) return
+    // What was worked on is the document. Its files share its id, and one of them
+    // would take its place in the list.
+    if (document.isFilePartOfAParentDocument()) {
+      const tabs = _$_documentEditorsList.getList()
+      const tab = tabs.find((editor) => editor.document === document)
+      const main = tab && mainTabOf(tabs, tab)
+      if (main) EditorCommonUtils.recordRecentDocument(main.document)
+      return
+    }
     const mainPath = document.getMainFilePath?.() || document.path || ''
     if (!mainPath) return
     const authState = get(authStore)
@@ -1419,9 +1435,33 @@ export default class EditorCommonUtils {
           return documentEditors
         }
 
+        // A file inside a document belongs to it, wherever it was opened from.
+        let place = isShareLink ? null : await placeInDocument(documentPath)
+        if (
+          place &&
+          documentPath === nodeApi.path.join(place.cachePath, Utils.MAIN_DOCUMENT_FILE)
+        ) {
+          // The main file is the document itself, known by the file of the user.
+          if (!isInside(place.cachePath, place.parentPath)) {
+            documentPath = place.parentPath
+            documentParentPath = null
+          }
+          place = null
+        }
+        const openChild =
+          isDesktopPlatform && !isShareLink
+            ? childOfClosedDocument(_$_documentEditorsList.getList(), documentPath)
+            : undefined
+        if (openChild) {
+          await Utils.flushPendingWrites().catch(() => undefined)
+          documentToOpen = await DocumentModel.loadMainOf(openChild.document)
+          documentParentPath = null
+        }
+        if (place) documentParentPath = place.parentPath
+
         const ext = nodeApi.path.extname(documentPath).toLowerCase()
 
-        if (!documentParentPath) {
+        if (!documentParentPath && !openChild) {
           const activeEditor = _$_documentEditorsList.getActiveSync?.()
           const activeDoc = activeEditor?.document
           const activeCachePath = activeDoc?.cachePath
@@ -1429,7 +1469,12 @@ export default class EditorCommonUtils {
             documentParentPath = activeDoc.getMainFilePath?.() || activeDoc.path
           }
         }
-        if ([Utils.OFFICE_EXTENSIONS.excel, '.csv', '.xls'].includes(ext)) {
+        // Data kept in a document is shown there, not turned into another document.
+        if (
+          !place &&
+          !documentToOpen &&
+          [Utils.OFFICE_EXTENSIONS.excel, '.csv', '.xls'].includes(ext)
+        ) {
           const confirmConvert = await openConfirmModal({
             title: 'Open spreadsheet',
             message:
@@ -1455,7 +1500,7 @@ export default class EditorCommonUtils {
             documentPath,
             documentParentPath,
             DocumentModel.OpenMode.WRITE,
-            { openAsFile: true }
+            { openAsFile: true, place }
           )
 
           /* if (documentToOpen) {
@@ -1510,7 +1555,12 @@ export default class EditorCommonUtils {
           return documentEditors
         }
 
-        if (isDesktopPlatform && !isShareLink && !(await nodeApi.fsPromises.exists(documentPath))) {
+        if (
+          isDesktopPlatform &&
+          !isShareLink &&
+          !documentToOpen &&
+          !(await nodeApi.fsPromises.exists(documentPath))
+        ) {
           // Fallback: if index.html is missing, scan the folder for another .html
           // document file (e.g. legacy ked.html created before the folder convention)
           const resolved = await (async () => {
@@ -1548,7 +1598,7 @@ export default class EditorCommonUtils {
             // '/path/to/dynadoc/test/test.xddoc',
             // '/path/to/dynadoc/test/test.xddoc',
             DocumentModel.OpenMode.WRITE,
-            { openAsFile }
+            { openAsFile, place }
           ) // Load a document from a file path
         }
 
@@ -1842,16 +1892,23 @@ export default class EditorCommonUtils {
   /** The documents whose last changes are in no file: never saved, or changed since. */
   static async findUnsaved(editors: DocumentEditorModel[]): Promise<DocumentEditorModel[]> {
     await Utils.flushPendingWrites().catch(() => undefined)
+    // The tabs of one document are saved together: one of them stands for it.
+    editors = editors.filter(
+      (editor) => (mainTabOf(editors, editor) ?? tabsOfDocument(editors, editor)[0]) === editor
+    )
     const states = await Promise.all(
       editors.map(
-        async ({ uuid, document }) =>
-          !!document?.isUnsavedDocument?.() ||
-          !!(await document
+        async (editor) =>
+          !!editor.document?.isUnsavedDocument?.() ||
+          !!(await editor.document
             ?.hasChangesNotInFile?.(
-              !!_$_wysiwygEditorsList
-                .get2(uuid || document.uuid)
-                ?.can()
-                .undo?.()
+              tabsOfDocument(_$_documentEditorsList.getList(), editor).some(
+                ({ uuid, document }) =>
+                  !!_$_wysiwygEditorsList
+                    .get2(uuid || document.uuid)
+                    ?.can()
+                    .undo?.()
+              )
             )
             .catch(() => false))
       )
@@ -1862,6 +1919,11 @@ export default class EditorCommonUtils {
   static async confirmCloseIfUnsaved(documentEditor: DocumentEditorModel | null | undefined) {
     const document = documentEditor?.document
     if (!document) return true
+    // Its document stays open in another tab, with everything typed here.
+    if (tabsOfDocument(_$_documentEditorsList.getList(), documentEditor).length > 1) {
+      await Utils.flushPendingWrites().catch(() => undefined)
+      return true
+    }
     const isNew = document.isUnsavedDocument?.()
     if (!isNew && !(await EditorCommonUtils.findUnsaved([documentEditor])).length) return true
     try {
@@ -1870,7 +1932,7 @@ export default class EditorCommonUtils {
       // ignore snapshot failures
     }
     const t = get(_)
-    const name = document.name || t('Untitled')
+    const name = document.getDocumentName() || t('Untitled')
     let handledBySave = false
     return await openConfirmModal({
       title: t(isNew ? 'Close without saving?' : 'Save your changes?'),
@@ -1898,7 +1960,15 @@ export default class EditorCommonUtils {
   }
 
   static async confirmCloseManyIfUnsaved(documentEditors: DocumentEditorModel[]) {
-    const unsaved = await EditorCommonUtils.findUnsaved(documentEditors)
+    // A document with a tab that stays open loses nothing.
+    const staying = _$_documentEditorsList
+      .getList()
+      .filter((editor) => !documentEditors.includes(editor))
+    const unsaved = await EditorCommonUtils.findUnsaved(
+      documentEditors.filter(
+        (editor) => !staying.some((other) => tabsOfDocument([other], editor).includes(other))
+      )
+    )
     if (!unsaved.length) return true
     const t = get(_)
     return await openConfirmModal({
@@ -1917,7 +1987,9 @@ export default class EditorCommonUtils {
 
   static listNames(editors: DocumentEditorModel[]): string {
     const t = get(_)
-    const names = editors.slice(0, 3).map(({ document }) => `• ${document?.name || t('Untitled')}`)
+    const names = editors
+      .slice(0, 3)
+      .map(({ document }) => `• ${document?.getDocumentName() || t('Untitled')}`)
     const count = editors.length - names.length
     return [...names, ...(count > 0 ? [`• ${t('{count} more', { values: { count } })}`] : [])].join(
       '\n'

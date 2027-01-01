@@ -126,6 +126,7 @@
 
   let {
     __rootPath,
+    __rootName = '',
     __rootParentPath = '',
     __sourceType = 'local',
     __readDirHandler = null,
@@ -149,6 +150,7 @@
     __contextMenuItems = null
   } = $props<{
     __rootPath: string
+    __rootName?: string
     __rootParentPath?: string
     __sourceType?: TreeSourceType
     __readDirHandler?: TreeReadDirHandler | null
@@ -194,7 +196,7 @@
   let lastFocusedPath = $state<string | null>(null)
   let treeRootEl = $state<HTMLElement | null>(null)
   let knownNodes = $state(new Map<string, FileNode>())
-  let excludeExtensions = $state(['.tmp', '.DS_Store'])
+  let excludeExtensions = $state(['.tmp', '.DS_Store', `${Utils.DYNADOC_EXTENSIONS.default}.lock`])
   // let excludeExtensions = $state(['.json', '.tmp', '.DS_Store'])
   let refreshTick = $state(0)
   let docLockPath = $state('')
@@ -725,7 +727,10 @@
 
   function startInlineRename(item: FileNode) {
     if (item.isMainFile) {
-      void showAlert('The main index.html file cannot be renamed.', 'Rename')
+      void showAlert(
+        'The main page has the name of the document. Rename the document instead.',
+        'Rename'
+      )
       return
     }
     beginInlineInput({
@@ -2716,7 +2721,7 @@ Summary of the document.
             action: withAction(t('Sync TM'), async () => syncTM(item))
           },
           {
-            label: t('Export Locales (.json)'),
+            label: t('Export translations'),
             icon: 'ph-bold ph-export',
             action: withAction(t('Export locales'), async () => exportLocales(item))
           }
@@ -2770,7 +2775,7 @@ Summary of the document.
         t('Variables & Includes'),
         t('Add Locale...'),
         t('Sync Translation Memory'),
-        t('Export Locales (.json)'),
+        t('Export translations'),
         t('Define Variable'),
         t('Find Variable Usages'),
         t('Copy as Include-Link'),
@@ -2943,7 +2948,7 @@ Summary of the document.
 <!-- {  __rootParentPath }
     { __rootPath  } -->
 <div
-  class="tree-container h-full w-full overflow-y-auto overflow-x-hidden bg-base-100 relative"
+  class="tree-container h-full w-full overflow-y-auto overflow-x-hidden relative"
   bind:this={treeRootEl}
   tabindex="0"
   onkeydown={handleKeyDown}
@@ -3014,7 +3019,7 @@ Summary of the document.
   <ul class="m-0 p-0">
     <TreeItem
       item={{
-        name: isDriveSource ? t('Drive Root') : t('Project Root'),
+        name: __rootName || (isDriveSource ? t('Drive Root') : t('Project Root')),
         path: __rootPath,
         isFolder: true,
         ephemeralMeta: (() => {

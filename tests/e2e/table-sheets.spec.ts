@@ -143,12 +143,11 @@ test('two files of a document calculate together', async ({ page, guard }) => {
 
   await page.getByRole('button', { name: 'Show left sidebar' }).click()
   await page.getByTitle('Explorer', { exact: true }).first().click()
-  await page.getByText('Project Root').hover({ position: { x: 4, y: 6 } })
-  await page.locator('button[title="Add file"]').first().click()
-  await page.waitForTimeout(300)
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('costs.html')
-  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'New file…' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'New file' })
+  await dialog.locator('[data-kind="text"]').click()
+  await dialog.getByLabel('Name').fill('costs')
+  await dialog.getByRole('button', { name: 'Create' }).click()
   // The new file is beside the first one, not in its place.
   await expect(documentTabs(page)).toHaveCount(2)
   await expect(documentTabs(page).nth(0)).toContainText('New Document')

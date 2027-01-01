@@ -9,7 +9,8 @@
   import ContextMenuWidget from '../../../../common/contextMenu/components/ContextMenuWidget.svelte'
   import type { ContextMenuItem } from '../../../../common/contextMenu/utils/utils'
   import EditorCommonUtils from '../../../../../utils/common.utils'
-  import { nodeApi } from '../../../../../utils/shims/node'
+  import { fileIcon } from '../../../../../services/document/fileIcon'
+  import { tabSuffix } from '../../../../../services/document/documentFiles'
 
   //   const nodeApi =
   //     typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
@@ -33,49 +34,14 @@
       .filter((tab): tab is NavigationTab => Boolean(tab))
   )
 
-  function splitParentSegments(filePath: string): string[] {
-    if (!nodeApi.path || !filePath) return []
-    const dir = nodeApi.path.dirname(filePath)
-    if (!dir) return []
-    const parts = dir.split(nodeApi.path.sep).filter(Boolean)
-    return parts.reverse()
-  }
-
-  function buildDisplayTabs(tabs: NavigationTab[]) {
-    const grouped = new Map<string, NavigationTab[]>()
-    tabs.forEach((tab) => {
-      const key = tab.title || 'Untitled'
-      const list = grouped.get(key) || []
-      list.push(tab)
-      grouped.set(key, list)
-    })
-
-    return tabs.map((tab) => {
-      const list = grouped.get(tab.title) || []
-      if (list.length <= 1 || !nodeApi.path) {
-        return { ...tab, displayTitle: tab.title, suffix: '' }
-      }
-
-      const stacks = list.map((entry) => splitParentSegments(entry.documentPath))
-      let depth = 1
-      let suffix = ''
-      const index = list.indexOf(tab)
-      while (depth <= 5) {
-        const candidate = stacks[index].slice(0, depth).join(nodeApi.path.sep)
-        const isUnique = stacks.every((stack, idx) => {
-          if (idx === index) return true
-          return stack.slice(0, depth).join(nodeApi.path.sep) !== candidate
-        })
-        if (candidate) suffix = candidate
-        if (isUnique) break
-        depth += 1
-      }
-      return { ...tab, displayTitle: tab.title, suffix }
-    })
-  }
-
   // 1. Derive the display tabs from the explorer tabs
-  const displayTabs = $derived(buildDisplayTabs(__openEditorsExplorer))
+  const displayTabs = $derived(
+    __openEditorsExplorer.map((tab, _index, tabs) => ({
+      ...tab,
+      displayTitle: tab.title,
+      suffix: tabSuffix(tab, tabs)
+    }))
+  )
 
   // 2. Derive the filtered list based on the search query
   const filteredTabs = $derived.by(() => {
@@ -180,12 +146,6 @@
     ]
     menuShow = true
   }
-
-  function getFileIcon(fileName: string): string {
-    const extension = fileName.includes('.') ? fileName.split('.').pop() || '' : ''
-    const iconClass = `ph-light ph-file-${extension}`
-    return `<i class="${iconClass}"></i>`
-  }
 </script>
 
 <div class="">
@@ -212,6 +172,7 @@
     <!-- <vscode-scrollable>
       <vscode-tree> -->
     {#each filteredTabs as element (element.id)}
+      {@const badge = fileIcon(element.documentExtension, element.documentContentType)}
       <div
         class="group flex items-center h-7 px-2 transition-colors cursor-pointer
                 {dragOverId === element.id
@@ -228,11 +189,14 @@
       >
         <span
           class="opacity-0 transition duration-150 group-hover:opacity-100 mr-2"
-          onclick={() => handleClose(element)}
+          onclick={(event) => {
+            event.stopPropagation() // the row would select the tab that goes away
+            void handleClose(element)
+          }}
         >
           <i class="ph-light ph-x"></i>
         </span>
-        {@html getFileIcon(element.title)}
+        <i class="{badge.icon} text-[14px]" style:color={badge.color} aria-hidden="true"></i>
         <span class="ml-2 text-[11px] truncate">
           {element.displayTitle}
         </span>
