@@ -33,9 +33,9 @@
     padding: 14px 16px;
     border-radius: 12px;
     border: 1px solid var(--line);
-    background: linear-gradient(135deg, rgba(30, 30, 30, 0.9), rgba(16, 16, 16, 0.9));
-    color: rgba(255, 255, 255, 0.7);
-    box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.6);
+    margin: 16px;
+    background: var(--color-base-100);
+    color: var(--color-base-content);
   }
   .missing-file-icon {
     width: 38px;
@@ -46,7 +46,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #ff7b7b;
+    color: #d13b30;
   }
   .missing-file-title {
     font-size: 13px;

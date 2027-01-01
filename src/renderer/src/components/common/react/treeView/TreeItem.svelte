@@ -88,12 +88,8 @@
   // Derived state
   let isExpanded = $derived(expandedPaths.has(item.path))
   let isSelected = $derived(selectedPaths?.has(item.path) || selectedPath === item.path)
-  let isSecured = $derived(
-    item.name.endsWith(Utils.DYNADOC_EXTENSIONS.secured) ||
-      item.name.endsWith(Utils.DYNADOC_EXTENSIONS.default)
-  )
+  let isSecured = $derived(item.name.endsWith(Utils.DYNADOC_EXTENSIONS.secured))
   let isAssetFile = $derived(Boolean(item.isAssetFile))
-  let isDocumentContent = $derived(Boolean(item.isDocumentContent))
   let isLocked = $derived(Boolean(item.isLocked))
   let displayName = $derived(item.displayName ?? item.name)
   let fileExtension = $derived.by(() => {
@@ -105,6 +101,7 @@
   let fileIconClass = $derived.by(() => {
     if (item.isFolder) return 'ph-folder'
     if (isSecured) return 'ph-shield-checkered text-primary'
+    if (item.name.endsWith(Utils.DYNADOC_EXTENSIONS.default)) return 'ph-file-text text-primary'
     if (isAssetFile) return 'ph-file-code text-amber-300'
 
     const ext = fileExtension
@@ -498,8 +495,6 @@
       {/if}
       {#if isAssetFile}
         <span class="text-[8px] font-black text-amber-300/80 ml-2">{$_('ASSET')}</span>
-      {:else if isDocumentContent}
-        <span class="text-[8px] font-black text-primary/80 ml-2">{$_('DOC')}</span>
       {/if}
       {#if isLocked}
         <span class="text-[8px] font-black text-rose-300 ml-2">{$_('LOCKED')}</span>

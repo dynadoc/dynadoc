@@ -290,6 +290,8 @@ export function replaceTextFromFile(filePath: string): void {
   replacedByFile.add(filePath)
 }
 
+export const isTextFromFile = (filePath: string): boolean => replacedByFile.has(filePath)
+
 export function takeReplaceTextFromFile(filePath: string): boolean {
   return replacedByFile.delete(filePath)
 }

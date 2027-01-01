@@ -18,45 +18,29 @@
 -->
 <!-- DocumentExplorer.svelte -->
 <script lang="ts">
-  import { _, isLoading } from 'svelte-i18n'
-
+  import { _ } from 'svelte-i18n'
+  import { rootOf } from '../../../../../services/document/documentFileMenu'
   import { _$_documentEditorsList } from '../../../../../stores/editor.store'
+  import DocumentFiles from '../../../../app/documentFiles/DocumentFiles.svelte'
 
-  import TreeView from '../../../../common/react/treeView/TreeView.svelte'
-  // export let __rootPath: string
-  // export let __rootParentPath: string
-
-    const { __rootPath, __rootParentPath } = $props<{
-    __rootPath: string
-    __rootParentPath: string
-  }>()
-
-  // console.log('__rootPath', __rootPath)
-  //   const activeEditor = _$_documentEditorsList.getActive()
-
-  // console.log('__rootPath _$_documentEditorsList = ', $activeEditor?.document)
-
-  // setInterval(() => {
-  //   console.log('__rootPath Doc ExplorerWidget activeEditor', $activeEditor?.document)
-  // }, 2000)
+  const activeEntry = _$_documentEditorsList.getActive()
+  const _root = $derived.by(() => {
+    void $_$_documentEditorsList // its name changes when it is saved
+    return rootOf($activeEntry)
+  })
 </script>
 
-<div class="">
-  <div
-    heading={$_('Document Explorer')}
-    description={__rootPath}
-    class="collapsible complex-example"
-    open
-  >
-    <i name="new-file" action-icon id="pin-icon"></i>
-    <i name="refresh" action-icon id="refresh-icon"></i>
-    <i name="save-all" action-icon id="filter-icon"></i>
-    <i name="close-all" action-icon id="filter-icon"></i>
-    <vscode-scrollable>
-      <TreeView {__rootPath} {__rootParentPath} />
-    </vscode-scrollable>
-  </div>
-</div>
+{#if _root}
+  <h3>{$_('Files of this document')}</h3>
+  <DocumentFiles root={_root.root} name={_root.name} />
+{/if}
 
 <style>
+  h3 {
+    margin: 0;
+    padding: 6px 12px;
+    color: var(--color-base-content);
+    font-size: 12px;
+    font-weight: 600;
+  }
 </style>

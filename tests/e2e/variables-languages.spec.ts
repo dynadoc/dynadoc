@@ -35,7 +35,7 @@ async function addTranslation(page: Page, code: string, name: string): Promise<L
   await page.getByPlaceholder('Select Language...').first().fill(code)
   await page.getByRole('button', { name: new RegExp(`\\b${code} ${name}$`) }).click()
   await page.getByRole('button', { name: 'Confirm & Create' }).click()
-  await page.getByRole('button', { name: new RegExp(`\\.${code}\\.json$`) }).click()
+  await page.getByRole('button', { name: new RegExp(`\\b${code}\\s+${name}$`) }).click()
   // The side-by-side view has an editor of its own, empty until a row is picked.
   const editor = page
     .locator('.tiptap.ProseMirror[contenteditable="true"]:visible')

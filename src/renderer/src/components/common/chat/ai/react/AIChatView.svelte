@@ -2,6 +2,7 @@
   import { nodeApi } from '../../../../../utils/shims/node'
   import { onMount } from 'svelte'
   import { _ } from 'svelte-i18n'
+  import { shownName } from '../../../../../services/document/documentFiles'
   import Utils from '../../../../../utils/Utils'
   import { createRoot } from 'react-dom/client'
   import React from 'react'
@@ -1546,7 +1547,7 @@
         >
           {#each uploadProgress as item}
             <div class="flex items-center justify-between">
-              <span class="truncate">{item.file.split('/').pop()}</span>
+              <span class="truncate">{shownName(item.file)}</span>
               <span class="text-base-content/60">{item.status}</span>
             </div>
             <div

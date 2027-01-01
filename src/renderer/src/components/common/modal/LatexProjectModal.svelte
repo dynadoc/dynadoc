@@ -369,7 +369,6 @@
         <section class="relative">
           <div class="absolute inset-0 flex flex-col">
             <TabList
-              __mode="lite"
               __elements={openTabs.map((tab) => ({
                 ...tab,
                 isActive: tab.id === selectedFile

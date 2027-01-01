@@ -1,5 +1,6 @@
 <script lang="ts">
   import { _ } from 'svelte-i18n'
+  import { shownName } from '../../../../../services/document/documentFiles'
   import { tick } from 'svelte'
   import { _$_documentEditorsList } from '../../../../../stores/editor.store'
   import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
@@ -590,7 +591,7 @@
     scopeType = newScopeType
     sourcePath = req.sourcePath
     scopeLabel = newScopePath
-      ? `${newScopeType.toUpperCase()}: ${nodeApi.path.basename(newScopePath)}`
+      ? `${newScopeType.toUpperCase()}: ${shownName(newScopePath)}`
       : 'Current document workspace'
 
     if (req.autoFocus) tick().then(() => inputEl?.focus())
@@ -802,9 +803,7 @@
         parts.pop() ?? (fullPath ? nodeApi.path.basename(nodeApi.path.dirname(fullPath)) : rawName)
       return { name: folderName, dir: parts.join('/') }
     }
-    const dotIdx = rawName.lastIndexOf('.')
-    const name = dotIdx > 0 ? rawName.slice(0, dotIdx) : rawName
-    return { name, dir: parts.join('/') }
+    return { name: shownName(rawName), dir: parts.join('/') }
   }
 
   function getFileIcon(relativePath: string): { icon: string; color: string } {

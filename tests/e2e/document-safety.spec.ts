@@ -268,7 +268,8 @@ test('a file has a history, and an earlier text of it can be restored', async ({
   }
 
   await record()
-  await panel.getByRole('button', { name: /index\.html/ }).click()
+  // The main page is listed by the name of its document.
+  await panel.getByRole('button', { name: /history .*content/ }).click()
   const versions = panel.getByRole('button', { name: 'Merge snapshot' })
   await expect(versions).toHaveCount(1)
 
