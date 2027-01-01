@@ -6,13 +6,14 @@ import type { Node as PMNode } from 'prosemirror-model'
 import type { Transaction } from 'prosemirror-state'
 import { findMatches, type Match } from '../../CustomFindReplaceExtension/findMatches'
 import { CustomVarExtensionProps } from '../utils/common.utils'
+import { SHEET_TABLE } from './documentText'
 
 export type ChipReplacement = { text: string; name: string }
 export type ChipCounts = { replaced: number; skipped: number }
 
 /**
  * Whether the match can become a chip: not in protected or included content,
- * not in code, and with one formatting (a chip has one, the rest would be lost).
+ * not in a table that calculates (a total would lose the number), not in code, and with one formatting (a chip has one, the rest would be lost).
  */
 function isReplaceable(doc: PMNode, { from, to, locked }: Match): boolean {
   if (locked) return false
@@ -20,6 +21,9 @@ function isReplaceable(doc: PMNode, { from, to, locked }: Match): boolean {
   const { parent } = $from
   const chip = doc.type.schema.nodes[CustomVarExtensionProps.name]
   if (parent.type.spec.code) return false
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).attrs[SHEET_TABLE]) return false
+  }
   if (!parent.canReplaceWith($from.index(), doc.resolve(to).indexAfter(), chip)) return false
   const node = doc.nodeAt(from)
   return (

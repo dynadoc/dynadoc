@@ -15,6 +15,9 @@ export type TextBlock = {
 /** Stands for a chip, a line break or any other element: no value crosses it. */
 export const OBJECT_CHAR = '\uFFFC'
 
+/** On a table that calculates. Its cells are read as text: a chip there is an empty cell. */
+export const SHEET_TABLE = 'data-excel-table-sheet'
+
 const tags = (names: string): Set<string> => new Set(names.split(' '))
 
 const BLOCK_TAGS = tags(
@@ -31,8 +34,8 @@ type OpenElement = { block?: OpenBlock; style?: boolean; skipped?: boolean }
 
 /**
  * Every other element is skipped with what it holds: code, variable chips,
- * protected content, and the app's own nodes (sheets, slides, included files),
- * whose text is not text of the document.
+ * protected content, tables that calculate, and the app's own nodes (sheets,
+ * slides, included files), whose text is not text of the document.
  */
 export function extractTextBlocks(html: string): TextBlock[] {
   const blocks: TextBlock[] = []
@@ -72,7 +75,7 @@ export function extractTextBlocks(html: string): TextBlock[] {
         elements.push({ skipped: true })
         return
       }
-      if (BLOCK_TAGS.has(tag)) {
+      if (BLOCK_TAGS.has(tag) && !attributes[SHEET_TABLE]) {
         flush(open[open.length - 1])
         const block = { text: '', breaks: [], style: '' }
         open.push(block)

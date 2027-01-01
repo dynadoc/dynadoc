@@ -250,6 +250,17 @@ try {
     suggest([1, 2].map(() => '<shield>ACME SARL</shield><pre><code>ACME SARL</code></pre>')),
     []
   )
+  const row = '<tr><td><p>ACME SARL</p></td></tr>'
+  check(
+    'nor the cells of a table that calculates',
+    suggest([1, 2].map(() => `<table data-excel-table-sheet="Table1">${row}</table>`)),
+    []
+  )
+  check(
+    'the cells of any other table are',
+    brief(suggest([1, 2].map(() => `<table>${row}</table>`))).length,
+    1
+  )
   check(
     'free names, all different',
     suggestVariableNames(['Société Été', 'société été'], new Set(['societe_ete'])),

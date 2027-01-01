@@ -111,6 +111,14 @@ const Include = m.Node.create({
   parseHTML: () => [{ tag: 'include' }],
   renderHTML: () => ['include', 0]
 })
+const SheetTable = m.Node.create({
+  name: 'sheetTable',
+  group: 'block',
+  content: 'block+',
+  addAttributes: () => ({ 'data-excel-table-sheet': { default: null } }),
+  parseHTML: () => [{ tag: 'sheet-table' }],
+  renderHTML: ({ HTMLAttributes }) => ['sheet-table', HTMLAttributes, 0]
+})
 const Monaco = m.Node.create({
   name: 'monacoCodeBlock',
   group: 'block',
@@ -131,6 +139,7 @@ const open = (content) => {
       Variable,
       Review,
       Include,
+      SheetTable,
       Monaco,
       m.CustomFindReplaceExtension
     ],
@@ -348,6 +357,18 @@ check(
   [
     `<include><p>ACME SARL</p></include><p>ACME <strong>SARL</strong> <code>ACME SARL</code> ${acme}</p>`,
     [[1, 3]],
+    true
+  ]
+)
+check(
+  'the numbers of a table that calculates stay numbers',
+  chipped(
+    '<sheet-table data-excel-table-sheet="Table1"><p>1200</p></sheet-table><sheet-table><p>1200</p></sheet-table><p>End</p>',
+    [{ text: '1200', name: 'prix' }]
+  ),
+  [
+    `<sheet-table data-excel-table-sheet="Table1"><p>1200</p></sheet-table><sheet-table><p>${chipOf('prix', '1200')}</p></sheet-table><p>End</p>`,
+    [[1, 1]],
     true
   ]
 )
