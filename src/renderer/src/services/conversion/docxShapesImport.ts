@@ -130,11 +130,15 @@ const SIDES: Record<string, string> = {
 function textOf(box: Element | undefined, usual: string | undefined): JSONContent | undefined {
   // Those of a table or of a field too. What a box in this one says is with the words around it.
   const paragraphs = inside(box, 'p').filter((paragraph) => above(paragraph, 'txbxContent') === box)
-  const content = paragraphs.map((paragraph): JSONContent => {
+  // A shape has no tracked change: it gets the text with all of them accepted.
+  let joined: JSONContent[] = []
+  const content = paragraphs.flatMap((paragraph, i): JSONContent[] => {
     const align = SIDES[valueOf(child(child(paragraph, 'pPr'), 'jc'), 'val') ?? '']
     // Once: older programs have the same words in a second form.
-    const runs = inside(paragraph, 'r').filter((run) => !above(run, 'Fallback'))
-    const words = runs.flatMap((run): JSONContent[] => {
+    const runs = inside(paragraph, 'r').filter(
+      (run) => !['Fallback', 'del', 'moveFrom'].some((name) => paragraph.contains(above(run, name)))
+    )
+    const own = runs.flatMap((run): JSONContent[] => {
       const look = child(run, 'rPr')
       const isOn = (name: string): boolean => {
         const mark = child(look, name)
@@ -160,11 +164,25 @@ function textOf(box: Element | undefined, usual: string | undefined): JSONConten
         return text ? [{ type: 'text', text, ...(marks.length && { marks }) }] : []
       })
     })
-    return {
-      type: 'paragraph',
-      ...(align && { attrs: { textAlign: align } }),
-      ...(words.length && { content: words })
+    const words = [...joined, ...own]
+    joined = []
+    // Its end is deleted: what is left of it goes with the next one.
+    const end = child(child(paragraph, 'pPr'), 'rPr')
+    const next = paragraphs[i + 1]
+    if (
+      (child(end, 'del') || child(end, 'moveFrom')) &&
+      next?.parentElement === paragraph.parentElement
+    ) {
+      joined = words
+      return []
     }
+    return [
+      {
+        type: 'paragraph',
+        ...(align && { attrs: { textAlign: align } }),
+        ...(words.length && { content: words })
+      }
+    ]
   })
   return content.some((paragraph) => paragraph.content) ? { type: 'doc', content } : undefined
 }
@@ -359,11 +377,19 @@ export async function takeWordShapes(
     if (!shape) continue
     // With what older programs show instead of it.
     const whole = above(drawing, 'AlternateContent')
-    take(shape, whole && run.contains(whole) ? whole : drawing)
+    const isInRun = !!whole && run.contains(whole)
+    take(shape, isInRun ? whole : drawing)
+    const choice = isInRun ? null : child(whole, 'Choice')
+    if (choice?.contains(run)) whole!.replaceWith(...choice.childNodes)
   }
-  // Older files have only this form. Beside a drawing, it says the same thing again.
+  // Older files have only this form. In a fallback, it says again what the other one says.
   for (const pict of inside(page, 'pict')) {
-    if (pict.parentElement?.localName !== 'r' || above(pict, 'txbxContent')) continue
+    if (
+      pict.parentElement?.localName !== 'r' ||
+      above(pict, 'txbxContent') ||
+      above(pict, 'Fallback')
+    )
+      continue
     const found = readVmlShape(pict)
     if (!found) continue
     const { place, text, ...look } = found

@@ -363,28 +363,15 @@ async function withMarks(
 ): Promise<{ path: string; put: (html: string) => string } | null> {
   if (nodeApi.path.extname(filePath).toLowerCase() !== '.docx') return null
   try {
-    const [{ putWordShapes, takeWordShapes }, { putWordChanges, takeWordChanges }] =
-      await Promise.all([
-        import('../services/conversion/docxShapesImport'),
-        import('../services/conversion/docxReviewImport')
-      ])
+    const { markWordFile } = await import('../services/conversion/docxMarks')
     const source = await nodeApi.fsPromises.readFile(filePath)
-    const file = new Uint8Array(source as unknown as ArrayBuffer)
-    const review = await takeWordChanges(file)
-    const drawn = await takeWordShapes(review?.file ?? file)
-    const marked = drawn?.file ?? review?.file
+    const marked = await markWordFile(new Uint8Array(source as unknown as ArrayBuffer))
     if (!marked) return null
     const folder = nodeApi.path.join((await window.api.getTempDir?.()) || '', 'export-staging')
     const path = nodeApi.path.join(folder, `marked-${Date.now()}.docx`)
     await nodeApi.fsPromises.mkdir(folder, { recursive: true })
-    await nodeApi.fsPromises.writeFile(path, marked)
-    return {
-      path,
-      put: (html) => {
-        const text = review ? putWordChanges(html, review.changes) : html
-        return drawn ? putWordShapes(text, drawn.shapes) : text
-      }
-    }
+    await nodeApi.fsPromises.writeFile(path, marked.file)
+    return { path, put: marked.put }
   } catch (error) {
     // The text is still good without them.
     console.warn('The shapes and the changes of a Word file were not read', error)
