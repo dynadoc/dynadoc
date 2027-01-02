@@ -242,7 +242,7 @@
   onclick={(event) => {
     if (!__disabled && __layout !== Layout.LAYOUT.SELECT) __onClick?.(event)
   }}
-  class:is-active={nodeOrMarkStatus.active || __class.split(' ').includes('active')}
+  class:is-active={_isActive || nodeOrMarkStatus.active || __class.split(' ').includes('active')}
   use:editorStatus={{
     editor: $_$_edgeTextEditor ?? _wysiwygEditor?.editor,
     name: __nodeOrMarkName,

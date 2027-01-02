@@ -7,6 +7,7 @@
     forceZoomControlsVisibilitySync
   } from './zoomControlsRegistry'
   import { _$_documentEditorsList } from '../../../../../stores/editor.store'
+  import { _$_isZoomDialog } from '../../../../../stores/documentView.store'
   import type { DocumentEditorModel } from '../../../../../models/Document'
 
   // Props in Svelte 5
@@ -15,6 +16,7 @@
     __zoomKey = null,
     /** The width of the page. When there is less room, the page is made to fit. */
     __pageWidth = 0,
+    __pageHeight = 0,
     min = 10,
     max = 400,
     step = 10
@@ -111,6 +113,19 @@
     }
   }
 
+  /** The width of the page, or the whole page, fills the window. */
+  function fit(what: 'width' | 'page') {
+    const shell = containerEl?.closest('.editor-shell')
+    if (!shell || !__pageWidth) return fitToWindow()
+    const style = getComputedStyle(shell)
+    const height =
+      shell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    const width = (_room / __pageWidth) * 100
+    setZoom(
+      what === 'page' && __pageHeight ? Math.min(width, (height / __pageHeight) * 100) : width
+    )
+  }
+
   function handleWheel(event: WheelEvent) {
     if (!event.ctrlKey && !event.metaKey) return
     event.preventDefault()
@@ -146,7 +161,8 @@
       __zoomControlContainer.appendChild(controlsEl)
       registerZoomControls(
         __zoomKey || __zoomControlContainer.id || __zoomControlContainer,
-        controlsEl
+        controlsEl,
+        { get: () => zoom, set: setZoom, fit }
       )
       forceZoomControlsVisibilitySync()
     }
@@ -197,15 +213,20 @@ ucao ceremonie, geometre, video demo dynadoc
 {#if  _activeEditor?.uuid === __zoomKey} -->
   <div bind:this={controlsEl} class="flex items-center h-full px-3 gap-2 hidden">
     <button
-      ondblclick={() => setZoom(100)}
-      onclick={() => setZoom(100)}
+      onclick={() => _$_isZoomDialog.set(true)}
+      title={$_('Zoom')}
       class="w-10 text-right font-mono text-[10px] hover:text-base-content cursor-pointer"
     >
       {zoomLabel}%
     </button>
 
     <div class="flex items-center gap-2 group">
-      <button onclick={zoomOut} class="opacity-50 hover:opacity-100">
+      <button
+        onclick={zoomOut}
+        title={$_('Zoom out')}
+        aria-label={$_('Zoom out')}
+        class="opacity-50 hover:opacity-100"
+      >
         <i class="ph-bold ph-minus"></i>
       </button>
 
@@ -217,6 +238,7 @@ ucao ceremonie, geometre, video demo dynadoc
         <!-- <div class="absolute h-full bg-orange-500" style="width: {(zoomLevel / MAX_ZOOM) * 100}%"></div> -->
         <input
           type="range"
+          aria-label={$_('Zoom')}
           min={MIN_ZOOM}
           max={MAX_ZOOM}
           value={zoom}
@@ -225,7 +247,12 @@ ucao ceremonie, geometre, video demo dynadoc
         />
       </div>
 
-      <button onclick={zoomIn} class="opacity-50 hover:opacity-100">
+      <button
+        onclick={zoomIn}
+        title={$_('Zoom in')}
+        aria-label={$_('Zoom in')}
+        class="opacity-50 hover:opacity-100"
+      >
         <i class="ph-bold ph-plus"></i>
       </button>
     </div>
@@ -233,7 +260,8 @@ ucao ceremonie, geometre, video demo dynadoc
     <button
       onclick={fitToWindow}
       class="ml-2 flex items-center justify-center w-7 h-full hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] transition-colors"
-      title={$_('Fit slide to current window')}
+      title={$_('Fit to the window')}
+      aria-label={$_('Fit to the window')}
     >
       <i class="ph-bold ph-frame-corners text-[14px]"></i>
     </button>

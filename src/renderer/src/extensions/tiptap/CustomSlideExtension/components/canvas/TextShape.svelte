@@ -444,7 +444,6 @@
     // Konva group click
     _rect.on('click tap', (e) => {
       __onSelect?.(__shape.id, e.evt)
-      GenericFormatingEditorCommands.applySlideFormatPainterIfArmed?.()
       // Konva also reports a right-click as a click: it opens the menu, and
       // editing here would close it (the mousedown below counts as outside).
       if (e?.evt?.button === 2) return
@@ -469,7 +468,6 @@
 
     _group.on('click tap', (e) => {
       __onSelect?.(__shape.id, e.evt)
-      GenericFormatingEditorCommands.applySlideFormatPainterIfArmed?.()
     })
 
     _group.on('contextmenu', (e) => {
@@ -480,6 +478,10 @@
       showNodeviewContextMenu(
         [
           { label: 'Edit Text', run: () => enterEditMode() },
+          { separator: true },
+          { label: $_('Cut'), run: () => GenericFormatingEditorCommands.cut() },
+          { label: $_('Copy'), run: () => GenericFormatingEditorCommands.copy() },
+          { label: $_('Paste'), run: () => GenericFormatingEditorCommands.paste() },
           { separator: true },
           { label: 'Bring Forward', run: () => slideCommands?.bringForward() },
           { label: 'Send Backward', run: () => slideCommands?.sendBackward() },

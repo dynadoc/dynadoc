@@ -1,225 +1,107 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte'
+  /** Where a comment or a reply is written. */
+  import { onMount } from 'svelte'
+  import { _ } from 'svelte-i18n'
   import { Editor } from '@tiptap/core'
   import { StarterKit } from '@tiptap/starter-kit'
-  import { TextStyleKit } from '@tiptap/extension-text-style'
-  import { Highlight } from '@tiptap/extension-highlight'
-  import { CustomTextStyleExtension } from '../../CustomTextStyleExtension/CustomTextStyleExtension'
-  import { CustomLinkExtension } from '../../CustomLinkExtension/CustomLinkExtension'
-  import { CustomImageExtension } from '../../CustomImageExtension/CustomImageExtension'
-  import { CustomFileIncludeExtension } from '../../CustomFileIncludeExtension/CustomFileIncludeExtension.svelte'
+  import { sanitizeCommentHtml } from '../../../../utils/commentHtml'
 
-  type SavePayload = {
-    html: string
-    text: string
+  interface Props {
+    value?: string
+    label: string
+    saveLabel: string
+    onSave: (comment: { html: string; text: string }) => void
+    onCancel?: () => void
+  }
+  let { value = '', label, saveLabel, onSave, onCancel }: Props = $props()
+
+  let _element: HTMLElement
+  let _editor: Editor | null = null
+  let _isEmpty = $state(true)
+  let _on = $state<Record<string, boolean>>({})
+
+  const LOOKS = [
+    { id: 'bold', label: 'Bold', icon: 'ph-text-b' },
+    { id: 'italic', label: 'Italic', icon: 'ph-text-italic' },
+    { id: 'underline', label: 'Underline', icon: 'ph-text-underline' },
+    { id: 'bulletList', label: 'Bullet List', icon: 'ph-list-bullets' }
+  ] as const
+
+  const toggle = (id: (typeof LOOKS)[number]['id']): void => {
+    const chain = _editor?.chain().focus()
+    if (id === 'bold') chain?.toggleBold().run()
+    else if (id === 'italic') chain?.toggleItalic().run()
+    else if (id === 'underline') chain?.toggleUnderline().run()
+    else chain?.toggleBulletList().run()
   }
 
-  const {
-    value = '',
-    placeholder = 'Write a comment…',
-    autofocus = false,
-    onSave,
-    onCancel
-  } = $props<{
-    value?: string
-    placeholder?: string
-    autofocus?: boolean
-    onSave?: (payload: SavePayload) => void
-    onCancel?: () => void
-  }>()
+  function save(): void {
+    const text = _editor?.getText({ blockSeparator: '\n' }).trim()
+    if (_editor && text) onSave({ html: _editor.getHTML(), text })
+  }
 
-  // const { onSave, onCancel } = $props<{
-  //   onSave?: (payload: SavePayload) => void
-  //   onCancel?: () => void
-  // }>()
-
-  let editor: Editor | null = null
-  let editorEl: HTMLDivElement | null = null
-
-  const editorExtensions = [
-    StarterKit.configure({
-      history: true,
-      codeBlock: false,
-      bold: false,
-      italic: false,
-      strike: false
-    }),
-    TextStyleKit.configure({ textStyle: false }),
-    CustomTextStyleExtension,
-    CustomLinkExtension,
-    Highlight.configure({ multicolor: true }),
-    CustomImageExtension,
-    CustomFileIncludeExtension
-  ]
-
-  $effect(() => {
-    if (!editorEl || editor) return
-    editor = new Editor({
-      element: editorEl,
-      extensions: editorExtensions,
-      content: value || '',
+  onMount(() => {
+    const read = (): void => {
+      _isEmpty = !_editor?.getText().trim()
+      _on = Object.fromEntries(LOOKS.map(({ id }) => [id, _editor?.isActive(id) ?? false]))
+    }
+    _editor = new Editor({
+      element: _element,
+      extensions: [StarterKit.configure({ heading: false, codeBlock: false })],
+      content: sanitizeCommentHtml(value),
       editorProps: {
-        attributes: {
-          class:
-            'comment-editor-content prose max-w-none focus:outline-none text-[12px] text-base-content/80 min-h-[100px]'
+        attributes: { 'aria-label': label, role: 'textbox', 'aria-multiline': 'true' },
+        handleKeyDown: (_view, event) => {
+          if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return false
+          save()
+          return true
         }
+      },
+      // Leaving the field is a transaction too, sometimes while it is taken away.
+      onTransaction: ({ transaction }) => {
+        if (transaction.getMeta('blur') === undefined) read()
       }
     })
+    // The window that holds it is placed first: focusing at once would scroll the page.
+    requestAnimationFrame(() => _editor?.commands.focus('end', { scrollIntoView: false }))
+    read()
+    return () => _editor?.destroy()
   })
-
-  let isEmpty = $state(true)
-
-  $effect(() => {
-    if (!editor) return
-    if (!autofocus) return
-    editor.commands.focus('end')
-  })
-
-  $effect(() => {
-    if (!editor) return
-    const update = () => {
-      isEmpty = !editor?.getText().trim().length
-    }
-    update()
-    editor.on('update', update)
-    editor.on('transaction', update)
-    return () => {
-      editor?.off('update', update)
-      editor?.off('transaction', update)
-    }
-  })
-
-  onDestroy(() => {
-    editor?.destroy()
-    editor = null
-  })
-
-  function promptLink() {
-    if (!editor) return
-    const previous = editor.getAttributes('link')?.href || ''
-    const href = window.prompt('Link URL', previous)
-    if (href === null) return
-    if (!href) {
-      editor.chain().focus().unsetLink().run()
-      return
-    }
-    editor.chain().focus().setLink({ href }).run()
-  }
-
-  function promptImage() {
-    if (!editor) return
-    const src = window.prompt('Image URL or file path')
-    if (!src) return
-    editor.commands.insertImage({ src })
-  }
-
-  function promptFileInclude() {
-    if (!editor) return
-    const sourcePath = window.prompt('File path to include')
-    if (!sourcePath) return
-    editor.commands.insertFileInclude(sourcePath)
-  }
-
-  function isUnderlineActive() {
-    const attrs = editor?.getAttributes('textStyle') || {}
-    const decoration = String(attrs.textDecoration || '')
-    return decoration.includes('underline')
-  }
-
-  function handleSave() {
-    const html = editor?.getHTML() ?? ''
-    const text = editor?.getText() ?? ''
-    onSave?.({ html, text })
-  }
-
-  function handleCancel() {
-    onCancel?.()
-  }
 </script>
 
-<div class="comment-editor">
-  <div class="comment-editor-toolbar">
-    <button
-      type="button"
-      class:active={editor?.isActive('textStyle', { fontWeight: 'bold' })}
-      onclick={() => editor?.chain().focus().toggleBold().run()}
-      title="Bold"
-    >
-      <i class="ph-bold ph-text-b"></i>
-    </button>
-    <button
-      type="button"
-      class:active={editor?.isActive('textStyle', { fontStyle: 'italic' })}
-      onclick={() => editor?.chain().focus().toggleItalic().run()}
-      title="Italic"
-    >
-      <i class="ph-bold ph-text-italic"></i>
-    </button>
-    <button
-      type="button"
-      class:active={isUnderlineActive()}
-      onclick={() => editor?.chain().focus().toggleUnderline().run()}
-      title="Underline"
-    >
-      <i class="ph-bold ph-text-underline"></i>
-    </button>
-    <button type="button" onclick={promptLink} title="Link">
-      <i class="ph-bold ph-link"></i>
-    </button>
-    <button type="button" onclick={promptImage} title="Image">
-      <i class="ph-bold ph-image-square"></i>
-    </button>
-    <button type="button" onclick={promptFileInclude} title="File include">
-      <i class="ph-bold ph-paperclip"></i>
-    </button>
+<!-- Its keys are for the comment, not for the document behind. -->
+<div
+  class="comment-editor"
+  role="presentation"
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && onCancel) onCancel()
+    event.stopPropagation()
+  }}
+>
+  <div class="comment-field">
+    <div bind:this={_element}></div>
+    {#if _isEmpty}<span class="comment-hint" aria-hidden="true">{label}</span>{/if}
   </div>
-
-  <div class="comment-editor-body">
-    <div bind:this={editorEl} class="comment-editor-surface"></div>
-    {#if isEmpty}
-      <div class="comment-editor-placeholder">{placeholder}</div>
+  <div class="comment-tools">
+    {#each LOOKS as look (look.id)}
+      <button
+        type="button"
+        class="pane-icon"
+        title={$_(look.label)}
+        aria-label={$_(look.label)}
+        aria-pressed={_on[look.id] ?? false}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => toggle(look.id)}
+      >
+        <i class="ph-light {look.icon}"></i>
+      </button>
+    {/each}
+    <span></span>
+    {#if onCancel}
+      <button type="button" class="pane-button" onclick={onCancel}>{$_('Cancel')}</button>
     {/if}
-  </div>
-
-  <div class="comment-editor-actions">
-    <button class="comment-btn primary" onclick={handleSave}>Save</button>
-    <button class="comment-btn ghost" onclick={handleCancel}>Cancel</button>
+    <button type="button" class="pane-button is-main" disabled={_isEmpty} onclick={save}>
+      {saveLabel}
+    </button>
   </div>
 </div>
-
-<style lang="postcss">
-  .comment-editor {
-    @apply flex flex-col gap-2 bg-black/30 border border-[var(--line)] rd-6px p-2;
-  }
-  .comment-editor-toolbar {
-    @apply flex items-center gap-1 text-[12px];
-  }
-  .comment-editor-toolbar button {
-    @apply size-7 rd-4px flex items-center justify-center text-[color-mix(in_srgb,var(--color-base-content)_60%,transparent)]
-           hover:(bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] text-[var(--color-base-content)]) transition-all;
-  }
-  .comment-editor-toolbar button.active {
-    @apply bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] text-[var(--accent-text)];
-  }
-  .comment-editor-body {
-    @apply relative min-h-[110px] bg-black/20 rd-4px p-2;
-  }
-  .comment-editor-surface {
-    @apply min-h-[100px];
-  }
-  .comment-editor-placeholder {
-    @apply pointer-events-none absolute left-2 top-2 text-[11px] text-[var(--muted)];
-  }
-  .comment-editor-actions {
-    @apply flex justify-end gap-2;
-  }
-  .comment-btn {
-    @apply h-6 px-3 text-[10px] font-800 tracking-widest rd-4px transition-all;
-  }
-  .comment-btn.primary {
-    @apply bg-[var(--accent)] text-[var(--accent-on)] hover:bg-[color-mix(in_srgb,var(--accent)_80%,transparent)];
-  }
-  .comment-btn.ghost {
-    @apply bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] hover:text-[var(--color-base-content)];
-  }
-</style>

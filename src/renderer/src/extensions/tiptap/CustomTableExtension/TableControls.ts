@@ -264,6 +264,8 @@ class Controls {
       cell = under?.closest(`.${TABLE_CLASS}`) === view.dom ? under : null
     }
     if (!cell) return null
+    // The line under the table is a text to click in, and not a part of the table.
+    if (y > box.bottom + NEAR || x > box.right + NEAR) return null
     const cellPos = this.view.posAtDOM(cell, 0) - 1
     const map = TableMap.get(table)
     const offset = cellPos - pos - 1

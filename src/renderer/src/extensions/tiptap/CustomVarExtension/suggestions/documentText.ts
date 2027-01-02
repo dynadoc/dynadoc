@@ -82,15 +82,8 @@ export function extractTextBlocks(html: string): TextBlock[] {
         elements.push({ block })
         return
       }
-      if (tag === 'review' && attributes.mode !== 'delete') {
-        // A suggested insertion: a run of its own inside the paragraph.
-        append(OBJECT_CHAR)
-        const block = { text: '', breaks: [], style: '' }
-        open.push(block)
-        elements.push({ block })
-        return
-      }
-      if (FORMAT_TAGS.has(tag) && !('data-variable' in attributes)) {
+      const isDeleted = tag === 'del' && 'data-change' in attributes
+      if (FORMAT_TAGS.has(tag) && !('data-variable' in attributes) && !isDeleted) {
         // A span without attributes is no formatting for the editor.
         const plain = tag === 'span' && Object.keys(attributes).length === 0
         if (!plain) styles.push(`<${tag} ${JSON.stringify(attributes)}>`)

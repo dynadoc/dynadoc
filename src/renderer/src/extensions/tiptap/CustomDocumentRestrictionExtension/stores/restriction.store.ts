@@ -1,8 +1,15 @@
 import { writable, derived } from 'svelte/store'
 import EditorHelpers from '../../../../utils/EditorHelpers'
-import { type DocumentStats, type ComputeDocumentStatsOptions } from '../../../../utils/EditorHelpers'
-import { EditorView } from "@tiptap/pm/view";
-import { loadDocumentRestrictionRules, saveDocumentRestrictionRules, type DocumentRestrictionRules } from '../utils/common.utils';
+import {
+  type DocumentStats,
+  type ComputeDocumentStatsOptions
+} from '../../../../utils/EditorHelpers'
+import { EditorView } from '@tiptap/pm/view'
+import {
+  loadDocumentRestrictionRules,
+  saveDocumentRestrictionRules,
+  type DocumentRestrictionRules
+} from '../utils/common.utils'
 // import { nodeApi } from '../../../../utils/shims/node'
 
 // const nodeApi =
@@ -60,8 +67,8 @@ export const basicNodeCounts = {
   characters: 0,
   words: 0,
   sentences: 0,
-  paragraphs: 0,
-};
+  paragraphs: 0
+}
 
 export const structuralNodeCounts = {
   headings: 0,
@@ -69,23 +76,24 @@ export const structuralNodeCounts = {
   codeBlocks: 0,
   tables: 0,
   images: 0,
-  videos: 0,
-};
+  videos: 0
+}
 
 export const layoutNodeCounts = {
+  pages: 0,
   totalHeight: 0,
   pageHeight: 0,
   pageCount: 0,
   averageWordsPerPage: 0,
   averageCharsPerPage: 0,
-  isReconciling: false,
-};
+  isReconciling: false
+}
 
 export const defaultStats = {
   ...basicNodeCounts,
   ...structuralNodeCounts,
-  ...layoutNodeCounts,
-};
+  ...layoutNodeCounts
+}
 /* export const nodeCounts = writable({
   ...basicNodeCounts,
   ...structuralNodeCounts,
@@ -93,43 +101,44 @@ export const defaultStats = {
 }); */
 function createMultiEditorStore() {
   // Store is a Record (Object) where keys are editorIds
-  const { subscribe, set, update } = writable<Record<string, typeof defaultStats>>({});
+  const { subscribe, set, update } = writable<Record<string, typeof defaultStats>>({})
 
   return {
     subscribe,
     /** Initialize or update an editor's stats */
-    updateEditor: (id: string, statsOrFn: Partial<typeof defaultStats> | ((prev: typeof defaultStats) => Partial<typeof defaultStats>)) => {
-      update(prev => {
-        const currentStats = prev[id] || defaultStats;
-        const newStats = typeof statsOrFn === 'function'
-          ? statsOrFn(currentStats)
-          : statsOrFn;
+    updateEditor: (
+      id: string,
+      statsOrFn:
+        Partial<typeof defaultStats> | ((prev: typeof defaultStats) => Partial<typeof defaultStats>)
+    ) => {
+      update((prev) => {
+        const currentStats = prev[id] || defaultStats
+        const newStats = typeof statsOrFn === 'function' ? statsOrFn(currentStats) : statsOrFn
 
         return {
           ...prev,
           [id]: { ...currentStats, ...newStats }
-        };
-      });
+        }
+      })
     },
 
     /** Remove stats when editor is destroyed to prevent memory leaks */
     removeEditor: (id: string) => {
-      update(prev => {
-        const { [id]: _, ...rest } = prev;
-        return rest;
-      });
+      update((prev) => {
+        const { [id]: _, ...rest } = prev
+        return rest
+      })
     }
-  };
+  }
 }
 
-export const nodeCounts = createMultiEditorStore();
+export const nodeCounts = createMultiEditorStore()
 
 /* export const nodeCounts = writable({
   ...basicNodeCounts,
   ...structuralNodeCounts,
   ...layoutNodeCounts,
 }); */
-
 
 /* export const nodeCounts = writable({
   characters: 0,
@@ -165,7 +174,7 @@ export const nodeCounts1 = writable<DocumentStats>({
   pageHeight: 0,
   pageCount: 0,
   averageWordsPerPage: 0,
-  averageCharsPerPage: 0,
+  averageCharsPerPage: 0
 })
 
 // export const documentRestrictionRules = writable<DocumentRestrictionRules>(loadDocumentRestrictionRules())
@@ -177,9 +186,7 @@ export const nodeCounts1 = writable<DocumentStats>({
 // documentRestrictionRules.subscribe((v) => saveDocumentRestrictionRules(v))
 
 // --- Utility functions to compute counts ---
-export function computeTextCounts(view: EditorView,
-  options: ComputeDocumentStatsOptions = {}
-) {
+export function computeTextCounts(view: EditorView, options: ComputeDocumentStatsOptions = {}) {
   // export function computeTextCounts(doc) {
   const stats = EditorHelpers.computeDocumentStats(view)
   console.log('computeDocumentStats stats:', stats)
@@ -204,7 +211,6 @@ export function computeTextCounts(view: EditorView,
 
   nodeCounts.set(stats)
   console.log('computeDocumentStats nodeCounts:', stats, nodeCounts)
-
 }
 
 // --- Derived stores ---

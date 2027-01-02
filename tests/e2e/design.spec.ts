@@ -161,6 +161,32 @@ test('without WebGL the canvas draws, and the rectangle tool creates a layer', a
   await expect(page.getByText(/WebGL is not available|surface could not be created/)).toHaveCount(0)
 })
 
+test('a shape is copied, cut and pasted with the keys and the ribbon', async ({
+  page,
+  context
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const canvas = await openDesign(page)
+  const rows = page.locator('.adobe-layer-row').filter({ visible: true })
+  await drawRectangle(page, canvas)
+  await expect(rows).toHaveCount(1)
+  await rows.first().click()
+  await page.keyboard.press('ControlOrMeta+c')
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(rows).toHaveCount(2)
+  await page.getByText('Home', { exact: true }).first().click()
+  await page
+    .getByTitle(/^Cut — /)
+    .first()
+    .click()
+  await expect(rows).toHaveCount(1)
+  await page
+    .getByTitle(/^Paste — /)
+    .first()
+    .click()
+  await expect(rows).toHaveCount(2)
+})
+
 test('the Layers panel lists the design on screen, whichever loads last', async ({ page }) => {
   // The editor is mounted twice, and both load the design: create its file,
   // then look for a share next to it. The first look is held, so the design
@@ -220,7 +246,14 @@ test('right-click asks for the in-app menu, without DataCloneError', async ({ pa
   await page.mouse.click(box.x + 250, box.y + 220, { button: 'right' })
   const labels = await requested
   // A right-click on the shape selects it, so the object entries come first.
-  expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Bring forward', 'Send backward', 'Delete'])
+  expect(labels.slice(0, 6)).toEqual([
+    'Duplicate',
+    'Cut',
+    'Copy',
+    'Bring forward',
+    'Send backward',
+    'Delete'
+  ])
   expect(labels).toContain('Reset position')
   // Uncaught errors (DataCloneError among them) fail the test in the guard.
 })
@@ -305,7 +338,9 @@ for (const [gesture, target] of [
   ['right-click', 'text'],
   ['Mac Ctrl+click', 'text']
 ] as const) {
-  test(`with a menu open, a ${gesture} on another object (${target}) picks it`, async ({ page }) => {
+  test(`with a menu open, a ${gesture} on another object (${target}) picks it`, async ({
+    page
+  }) => {
     const canvas = await openDesign(page)
     await drawRectangle(page, canvas)
     const rows = page.locator('.adobe-layer-row')

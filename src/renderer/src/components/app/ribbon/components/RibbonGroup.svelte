@@ -17,6 +17,7 @@
     stacked = false,
     small = false,
     lines = false,
+    accent = false,
     children
   }: {
     label?: string
@@ -29,6 +30,8 @@
     small?: boolean
     /** Each item is a line of icons, one above the other. */
     lines?: boolean
+    /** What only dynadoc has: tinted. */
+    accent?: boolean
     /** Fields and galleries, before the tools. */
     children?: Snippet
   } = $props()
@@ -44,7 +47,7 @@
 </script>
 
 {#if _tools.length || children}
-  <div class="rb-group" role="group" aria-label={$_(label || 'Tools')}>
+  <div class="rb-group" class:is-accent={accent} role="group" aria-label={$_(label || 'Tools')}>
     <div class="rb-tools" class:rb-lines={lines}>
       {@render children?.()}
       {#if stacked}

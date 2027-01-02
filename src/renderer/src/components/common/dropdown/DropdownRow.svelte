@@ -25,6 +25,10 @@
     void tick
     return typeof item.__disabled === 'function' ? item.__disabled() : (item.__disabled ?? false)
   })
+  const _isActive = $derived.by(() => {
+    void tick
+    return typeof item.__active === 'function' ? item.__active() : Boolean(item.__active)
+  })
   const hover = hoverDelay((isOpen) => (_isOpen = isOpen && !_isDisabled))
   const text = (value?: string): string => (!value ? '' : value.includes('<') ? value : $_(value))
   const _hint = $derived(
@@ -47,7 +51,7 @@
       type="button"
       class="menu-row"
       class:is-open={_isOpen}
-      class:is-active={item.__active}
+      class:is-active={_isActive}
       disabled={_isDisabled}
       title={_hint}
       onclick={() => {

@@ -221,7 +221,7 @@ test.describe('in a spreadsheet document', () => {
     await expect(alert).toBeHidden()
 
     // An explicit save is refused, and says so in its own words.
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(alert).toBeVisible()
     await expect(alert).toContainText('is missing from this document')
     await alert.getByRole('button', { name: 'OK' }).click()

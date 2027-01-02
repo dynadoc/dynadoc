@@ -218,3 +218,22 @@ test('a PDF has the headers of the screen, of different heights', async ({ page 
   await finishPrinting(page)
   await expect(page.locator('.print-sheets, .print-page-start')).toHaveCount(0)
 })
+
+test('a PDF has the final text, without tracked changes and comments', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  const by = 'data-id="a" data-author="Ana" data-at="1796119200000"'
+  await editor.evaluate(
+    (dom, html) =>
+      (
+        dom as HTMLElement & { editor: { commands: { setContent: (html: string) => void } } }
+      ).editor.commands.setContent(html),
+    `<p>The <del ${by} data-change="delete">sleeping</del><ins ${by} data-change="insert">resting</ins> <span data-word-comment-id="c" data-word-comment-author="Ana" data-word-comment-thread='[{"id":"1","author":"Ana","text":"Which one?","createdAt":1}]'>cat</span>.</p>`
+  )
+  await expect(page.locator('.comment-card')).toHaveCount(1)
+  const { pages } = await exportPdf(page)
+  const text = pages.join(' ').replace(/\s+/g, ' ')
+  expect(text).toMatch(/The ?resting ?cat/)
+  expect(text).not.toContain('sleeping')
+  expect(text).not.toContain('Which one?')
+  await finishPrinting(page)
+})

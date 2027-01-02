@@ -140,6 +140,10 @@
 
     makeLayout('Special', _('Special'), Layout.LAYOUT.ROW, [
       makeItem('TableSelect'),
+      // As in Word and WPS, what one inserts most is at hand.
+      makeItem('PictureSelect'),
+      makeItem('ShapesSelect'),
+      makeItem('TextBoxSelect'),
       makeItem('WorksheetSelect'),
       makeItem('SlideSelect'),
       makeItem('DesignSelect'),
@@ -173,10 +177,7 @@
     ]),
     makeLayout('illustrations', _('Illustrations'), Layout.LAYOUT.ROW, [
       // makeItem('TableSelect'),
-      makeItem('PictureSelect'),
       makeItem('ScreenshotSelect'),
-      makeItem('ShapesSelect'),
-      makeItem('TextBoxSelect'),
       makeItem('WordArtSelect'),
       // makeItem('SmartArtSelect'),
       // makeItem('ChartSelect')

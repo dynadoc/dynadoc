@@ -69,12 +69,12 @@
     },
     {
       id: 'limitationManager',
-      label: t('Editing Limitation Manager'),
+      label: t('Document limits'),
       icon: fluentUIcons.fluentUIconEditLock
     },
     {
       id: 'variablesManager',
-      label: t('Variables Manager'),
+      label: t('Variables'),
       icon: fluentUIcons.fluentUIconVariable
     },
     {
@@ -82,7 +82,7 @@
       label: t('Files Manager. files addeed in the document'),
       icon: fluentUIcons.fluentUIconDocumentDataLink
     },
-    { id: 'protectionPane', label: t('Protection Pane'), icon: fluentUIcons.fluentUIconShield },
+    { id: 'protectionPane', label: t('Protection'), icon: fluentUIcons.fluentUIconShield },
     { id: 'translate', label: t('Translate Pane'), icon: fluentUIcons.fluentUIconTranslate },
     { id: 'layers', label: t('Layers'), icon: fluentUIcons.fluentUIconLayerDiagonal },
     { id: 'form', label: t('Form'), icon: fluentUIcons.fluentUIconForm }

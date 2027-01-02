@@ -21,6 +21,17 @@ function add(total: ContentCounts, more: ContentCounts): void {
   for (const key in more) total[key] = (total[key] ?? 0) + more[key]
 }
 
+/** The text of a paragraph, without what is deleted with tracking. */
+function textOf(block: ProseMirrorNode, object: string): string {
+  let text = ''
+  block.descendants((node) => {
+    if (node.marks.some((mark) => mark.type.name === 'deletion')) return false
+    text += node.isText ? node.text : node.isLeaf ? object : ''
+    return true
+  })
+  return text
+}
+
 /** Counts what is inside a node, without the node itself. */
 export function countContent(node: ProseMirrorNode): ContentCounts {
   const cached = known.get(node)
@@ -29,8 +40,8 @@ export function countContent(node: ProseMirrorNode): ContentCounts {
   const counts: ContentCounts = {}
   if (node.isTextblock) {
     // The whole paragraph at once: formatting may cut a word in two.
-    const text = node.textBetween(0, node.content.size, ' ', ' ')
-    counts.characters = node.textContent.length
+    const text = textOf(node, ' ')
+    counts.characters = textOf(node, '').length
     counts.words = countWords(text)
     counts.sentences = matches(text, SENTENCE)
     node.descendants((child) => {

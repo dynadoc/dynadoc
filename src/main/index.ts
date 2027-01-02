@@ -1378,8 +1378,8 @@ console.log(store.get('unicorn')) */
       nodeIntegration: false,
       backgroundThrottling: false,
       additionalArguments: [`--disable-features=SecurityByDefaultWithCSP`],
-      // Disable the core engine
-      spellcheck: false,
+      // The Spelling tool turns the checker on: until then it is off.
+      spellcheck: true,
       // On a `file://` page this flag was inert: such a page is exempt from
       // CORS, from canvas tainting and -- measured -- from any restriction on
       // reading other local files. The renderer is served from ddoc://bundle
@@ -1901,8 +1901,8 @@ function getWindowOptions(
       // reading other local files. The renderer is served from ddoc://bundle
       // now, which has a real origin, so this means what it says.
       webSecurity: true,
-      // Disable the core engine
-      spellcheck: false,
+      // The Spelling tool turns the checker on: until then it is off.
+      spellcheck: true,
       additionalArguments: ['--disable-features=SecurityByDefaultWithCSP']
     }
   }
@@ -2259,6 +2259,11 @@ app.whenReady().then(async () => {
     return cacheDir
   })
 
+  // The checker starts on by itself and may fetch a dictionary: only when asked.
+  session.defaultSession.setSpellCheckerEnabled(false)
+  ipcMain.handle('set-spell-checker', (event, isOn: unknown) => {
+    event.sender.session.setSpellCheckerEnabled(isOn === true)
+  })
   ipcMain.handle('get-temp-dir', () => {
     // const cacheDir = path.join(app.getPath('temp'), app.getName())
     const cacheDir = getTempDirPath()

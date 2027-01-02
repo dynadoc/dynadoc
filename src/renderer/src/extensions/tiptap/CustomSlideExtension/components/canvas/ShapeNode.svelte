@@ -11,6 +11,8 @@
   import { _$_canvasCommands } from '../../../../../stores/canvas.store'
   import type { CanvasCommands } from '../../../../../commands/canvasCommands.types'
   import { CustomFileExtensionProps } from '../../../CustomFileFolderExtension/utils/common.utils'
+  import { paintShape } from '../../../CustomShapeExtension/paintShape'
+  import type { ShapeLook } from '../../../CustomShapeExtension/shape.types'
   import { toAssetUrl } from '../../../../../utils/assetUrl'
 
   interface Props {
@@ -67,6 +69,50 @@
   const resolveStrokeWidth = () =>
     typeof __shape?.strokeWidth === 'number' ? __shape.strokeWidth : __shape?.stroke ? 1 : 0
 
+  const lookOf = (): ShapeLook => __shape as unknown as ShapeLook
+
+  function paintPreset(konva: Konva.Context): void {
+    const context = konva._context
+    const { w = 0, h = 0, flipH, flipV, opacity, effect, stroke } = __shape
+    context.save()
+    context.globalAlpha *= typeof opacity === 'number' ? opacity : 1
+    context.translate(flipH ? w : 0, flipV ? h : 0)
+    context.scale(flipH ? -1 : 1, flipV ? -1 : 1)
+    if (effect) {
+      const ratio = Math.abs(context.getTransform().a) || 1
+      context.shadowColor = effect === 'glow' ? stroke || '#3b82f6' : 'rgba(0,0,0,0.4)'
+      context.shadowBlur = (effect === 'glow' ? 12 : 8) * ratio
+      context.shadowOffsetX = context.shadowOffsetY = effect === 'glow' ? 0 : 4 * ratio
+    }
+    for (const part of paintShape(lookOf(), w, h)) {
+      const path = new Path2D(part.d)
+      if (part.fill) {
+        context.fillStyle = part.fill
+        context.fill(path, 'evenodd')
+      }
+      if (part.stroke) {
+        context.strokeStyle = part.stroke
+        context.lineWidth = part.strokeWidth ?? 1
+        context.lineJoin = 'round'
+        context.setLineDash(part.dash ?? [])
+        context.stroke(path)
+      }
+      // The effect is that of the shape, not of each of its lines.
+      context.shadowColor = 'transparent'
+    }
+    context.restore()
+  }
+
+  /** Where it can be pressed: its box, a little larger for a thin line. */
+  function paintPresetArea(context: Konva.Context, node: Konva.Shape): void {
+    const { w = 0, h = 0 } = __shape
+    const [x, y] = [Math.max(0, (16 - w) / 2), Math.max(0, (16 - h) / 2)]
+    context.beginPath()
+    context.rect(-x, -y, w + x * 2, h + y * 2)
+    context.closePath()
+    context.fillStrokeShape(node)
+  }
+
   function buildNode() {
     if (!__shape) return null
     const type = __shape.type
@@ -85,6 +131,11 @@
         _imageEl.src = src
       }
       return image
+    }
+
+    if (type === ShapeType.Preset) {
+      const sides = { width: __shape.w, height: __shape.h }
+      return new Konva.Shape({ ...sides, sceneFunc: paintPreset, hitFunc: paintPresetArea })
     }
 
     if (type === ShapeType.Line) {
@@ -165,6 +216,8 @@
         }
         _imageEl.src = src
       }
+    } else if (__shape.type === ShapeType.Preset) {
+      _node.size({ width: __shape.w, height: __shape.h })
     } else if (_node instanceof Konva.Rect) {
       _node.size({ width: __shape.w, height: __shape.h })
       _node.fill(resolveFill())

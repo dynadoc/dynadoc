@@ -168,6 +168,17 @@
 .rb-group + .rb-group {
   background: linear-gradient(var(--rb-line), var(--rb-line)) left / 1px 42px no-repeat;
 }
+/* The tools that only dynadoc has. */
+.rb-group.is-accent {
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+.rb-group.is-accent i.ph-light {
+  color: var(--color-primary);
+}
+.rb-group.is-accent + .rb-group.is-accent {
+  margin-left: 4px;
+}
 .rb-tools {
   display: flex;
   gap: 1px;
