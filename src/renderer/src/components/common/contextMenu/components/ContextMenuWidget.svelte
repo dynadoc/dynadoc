@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isOnChange, isOnComment, replyHere, settleHere } from '../../../../services/review'
+  import { askCondition, hideSelection, openProtection } from '../../../../services/contentTools'
   import { computePosition, flip, shift, offset } from '@floating-ui/dom'
   import { get } from 'svelte/store'
   import type { Editor } from '@tiptap/core'
@@ -38,7 +40,22 @@
     canContinue,
     currentItem
   } from '../../../../extensions/tiptap/CustomListStyleExtension/listStructure'
+  import { isOpenShape } from '../../../../extensions/tiptap/CustomShapeExtension/paintShape'
+  import {
+    changeSelected,
+    duplicateSelected,
+    flipSelected,
+    groupSelected,
+    orderSelected,
+    removeSelected,
+    rotateSelected,
+    selectedShapes
+  } from '../../../../extensions/tiptap/CustomShapeExtension/shapeActions'
+  import { WRAPS } from '../../../../extensions/tiptap/CustomShapeExtension/shapeChoices'
+  import { shapeViewOf } from '../../../../extensions/tiptap/CustomShapeExtension/ShapeView'
+  import { _$_shapeDialog, _$_shapeSelection } from '../../../../stores/shape.store'
   import { _$_listDialog } from '../../../../stores/listDialog.store'
+  import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
   import { _$_wysiwygEditorsList } from '../../../../stores/editor.store'
   import { openTextInputModal } from '../../../../stores/textInputModal.store'
   import { onDestroy, onMount } from 'svelte'
@@ -126,6 +143,66 @@
 
   type Run = (action: () => unknown) => void
   /** The actions of a table, in the order of the right-click menu of WPS and Word. */
+  /** What is done with the selected shapes, in the order of WPS. */
+  function shapeItems(run: Run): ContextMenuItem[] {
+    const found = selectedShapes()
+    if (!found.length) return []
+    const shape = found[found.length - 1].shape
+    const isMany = found.length > 1
+    const isGrouped = found.some(({ shape: { group } }) => group)
+    const icon = (name: string): string => `ph-light ph-${name}`
+    const item = (
+      label: string,
+      name: string,
+      action: () => unknown,
+      group = 1.01
+    ): ContextMenuItem => ({ label, icon: icon(name), group, action: () => run(action) })
+    const editor = get(_$_shapeSelection)?.editor
+    return [
+      ...(isMany || isOpenShape(shape)
+        ? []
+        : [
+            item('Edit text', 'text-t', () => editor && shapeViewOf(editor.view, shape.id)?.write())
+          ]),
+      item('Duplicate', 'copy-simple', duplicateSelected),
+      {
+        label: 'Order',
+        icon: icon('stack'),
+        group: 1.01,
+        children: [
+          item('Bring to Front', 'selection-foreground', () => orderSelected('front')),
+          item('Send to Back', 'selection-background', () => orderSelected('back')),
+          item('Bring Forward', 'arrow-up', () => orderSelected('forward')),
+          item('Send Backward', 'arrow-down', () => orderSelected('backward'))
+        ]
+      },
+      {
+        label: 'Wrap Text',
+        icon: icon('text-align-justify'),
+        group: 1.01,
+        children: WRAPS.map(({ id, name }) => ({
+          ...item(name, 'text-align-left', () => changeSelected({ wrap: id })),
+          active: shape.wrap === id
+        }))
+      },
+      {
+        label: 'Rotate',
+        icon: icon('arrow-clockwise'),
+        group: 1.01,
+        children: [
+          item('Rotate Right 90°', 'arrow-clockwise', () => rotateSelected(90)),
+          item('Rotate Left 90°', 'arrow-counter-clockwise', () => rotateSelected(-90)),
+          item('Flip Horizontal', 'flip-horizontal', () => flipSelected('flipH')),
+          item('Flip Vertical', 'flip-vertical', () => flipSelected('flipV'))
+        ]
+      },
+      ...(isMany && !isGrouped ? [item('Group', 'selection-all', () => groupSelected(true))] : []),
+      ...(isGrouped ? [item('Ungroup', 'selection-slash', () => groupSelected(false))] : []),
+      item('Shape Options', 'sliders-horizontal', () => _$_shapeDialog.set(true)),
+      item('Delete', 'trash', removeSelected)
+    ]
+  }
+
   function tableItems(run: Run): ContextMenuItem[] {
     const status = tableStatus()
     const isMany = !!status?.canMerge
@@ -245,7 +322,14 @@
 
   $effect(() => {
     if (!usingExternalMenu) {
-      computedFallbackMenu = buildEditorContextMenu(editorContext)
+      const items = buildEditorContextMenu(editorContext)
+      // A shape has no words, lists or titles: cut, copy, paste and what is done with it.
+      computedFallbackMenu = selectedShapes().length
+        ? items.filter(
+            ({ inline, group = 9, label }) =>
+              !inline && group <= 1.01 && label !== 'Delete Selection'
+          )
+        : items
     }
   })
 
@@ -373,10 +457,6 @@
     }
   }
 
-  function pasteFromClipboardAsText() {
-    run(() => GenericFormatingEditorCommands.pasteAsText())
-  }
-
   function pruneHiddenMenuItems(items: InternalContextMenuItem[]): ContextMenuItem[] {
     const result: ContextMenuItem[] = []
 
@@ -419,7 +499,6 @@
   function buildEditorContextMenu(ctx: EditorContext): InternalContextMenuItem[] {
     const insertLinkAction = resolveComponentAction('HyperlinkSelect')
     const aiAction = resolveComponentAction('GenerateWithAI')
-    const secureAction = resolveComponentAction('SecuredContent')
     const variableAction = resolveComponentAction('VariableSelect')
     const commentAction = resolveComponentAction('CommentSelect')
     const insertSpreadsheetAction = resolveComponentAction('WorksheetSelect')
@@ -580,6 +659,7 @@
       },
 
       // GROUP 0.5: LISTS, in the order of WPS
+      ...shapeItems(run),
       ...(ctx.inTable ? tableItems(run) : []),
       {
         icon: 'ph-bold ph-arrow-counter-clockwise',
@@ -706,6 +786,14 @@
 
       // GROUP 1: CLIPBOARD / BASIC EDIT
       {
+        icon: 'ph-bold ph-scissors',
+        label: 'Cut',
+        shortcut: '⌘X',
+        group: 1,
+        action: () => run(() => GenericFormatingEditorCommands.cut()),
+        disabled: !ctx.hasSelection
+      },
+      {
         icon: 'ph-bold ph-copy',
         label: 'Copy',
         shortcut: '⌘C',
@@ -715,46 +803,49 @@
       },
       {
         icon: 'ph-bold ph-copy',
-        label: t('Copy as Text'),
+        label: 'Copy as Text',
         shortcut: '⇧⌘C',
         group: 1,
         action: () => run(() => GenericFormatingEditorCommands.copyAsText()),
         disabled: !ctx.hasSelection
       },
       {
-        icon: 'ph-bold ph-scissors',
-        label: 'Cut',
-        shortcut: '⌘X',
-        group: 1,
-        action: () => run(() => GenericFormatingEditorCommands.cut()),
-        disabled: !ctx.hasSelection || ctx.inCodeBlock
-      },
-      {
         icon: 'ph-bold ph-clipboard-text',
         label: 'Paste',
         shortcut: '⌘V',
         group: 1,
+        action: () => run(() => GenericFormatingEditorCommands.paste())
+      },
+      {
+        icon: 'ph-bold ph-clipboard',
+        label: 'Paste Options',
+        group: 1,
         children: [
           {
-            icon: 'ph-bold ph-clipboard-text',
+            icon: 'ph-bold ph-paint-brush',
             label: 'Keep Source Formatting',
-            shortcut: '⌘V',
-            group: 1,
-            action: () => run(() => GenericFormatingEditorCommands.paste())
+            action: () => run(() => GenericFormatingEditorCommands.paste('source'))
+          },
+          {
+            icon: 'ph-bold ph-text-t',
+            label: 'Matching Current Format',
+            action: () => run(() => GenericFormatingEditorCommands.paste('match'))
           },
           {
             icon: 'ph-bold ph-text-aa',
-            label: 'Paste as Plain Text',
+            label: 'Unformatted Text',
             shortcut: '⇧⌘V',
-            group: 1,
-            action: () => run(() => pasteFromClipboardAsText())
+            action: () => run(() => GenericFormatingEditorCommands.paste('text'))
           },
           {
             icon: 'ph-bold ph-link-simple',
             label: 'Paste as Reference',
-            shortcut: 'Ctrl+Alt+R',
-            group: 1,
             action: () => run(() => GenericFormatingEditorCommands.pasteAsReference())
+          },
+          {
+            icon: 'ph-bold ph-sliders-horizontal',
+            label: 'Paste Special...',
+            action: () => run(() => _$_isPasteSpecial.set(true))
           }
         ]
       },
@@ -1047,8 +1138,28 @@
         label: 'New Comment',
         shortcut: '⌘⌥M',
         group: 4,
-        action: () => run(() => commentAction?.()),
-        disabled: !ctx.hasSelection
+        action: () => run(() => commentAction?.())
+      },
+      {
+        icon: 'ph-bold ph-arrow-bend-up-left',
+        label: 'Reply',
+        group: 4,
+        action: () => run(replyHere),
+        hidden: !isOnComment()
+      },
+      {
+        icon: 'ph-bold ph-check',
+        label: 'Accept this change',
+        group: 4,
+        action: () => run(() => settleHere(true, false)),
+        hidden: !isOnChange()
+      },
+      {
+        icon: 'ph-bold ph-x',
+        label: 'Reject this change',
+        group: 4,
+        action: () => run(() => settleHere(false, false)),
+        hidden: !isOnChange()
       },
       {
         icon: 'ph-light ph-sparkle text-primary',
@@ -1067,9 +1178,23 @@
       },
       {
         icon: 'ph-bold ph-lock-key',
-        label: 'Lock Selection (SDDoc)',
+        label: 'Protect…',
         group: 4,
-        action: () => run(() => secureAction?.()),
+        action: () => run(() => openProtection('text')),
+        disabled: !ctx.hasSelection
+      },
+      {
+        icon: 'ph-bold ph-eye-slash',
+        label: 'Hide the selection',
+        group: 4,
+        action: () => run(hideSelection),
+        disabled: !ctx.hasSelection
+      },
+      {
+        icon: 'ph-bold ph-git-branch',
+        label: 'Show it only when…',
+        group: 4,
+        action: () => run(askCondition),
         disabled: !ctx.hasSelection
       },
       {

@@ -4,6 +4,7 @@
  */
 import type { JSONContent } from '@tiptap/core'
 import { shapeOf } from '../../extensions/tiptap/CustomPaginationExtension/edgeShapes'
+import { shapeLookXml } from '../../extensions/tiptap/CustomShapeExtension/shapeXml'
 import type {
   EdgeLine,
   EdgeObject,
@@ -26,7 +27,7 @@ export const EDGE_NAMESPACES = [
 export type AddPicture = (bytes: Uint8Array, extension: 'png' | 'jpeg' | 'gif') => string
 
 const EMU_PER_PIXEL = 9525
-const emu = (pixels: number): number => Math.round(pixels * EMU_PER_PIXEL)
+export const emu = (pixels: number): number => Math.round(pixels * EMU_PER_PIXEL)
 
 export const escapeXml = (text: string): string =>
   text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)
@@ -62,7 +63,8 @@ function pixels(size: unknown): number | null {
   return Number(value) * scale
 }
 
-function textStyle(marks: JSONContent['marks'], level?: number): string {
+/** What Word writes for these looks of a text. */
+export function textStyle(marks: JSONContent['marks'], level?: number): string {
   const markOf = (name: string): Record<string, unknown> | undefined => {
     const mark = marks?.find(({ type }) => type === name)
     return mark && (mark.attrs ?? {})
@@ -128,7 +130,7 @@ const SIDES: Record<string, string> = {
   justify: 'both'
 }
 
-function paragraph(block: JSONContent, border: string, before: string): string {
+export function paragraph(block: JSONContent, border: string, before: string): string {
   const level = block.type === 'heading' ? Number(block.attrs?.level) || 1 : undefined
   const side = SIDES[block.attrs?.textAlign]
   const properties = [
@@ -192,12 +194,17 @@ function geometry(object: EdgeObject, isPicture: boolean): string {
   const fill = shape.isOpen ? null : wordColor(object.fill)
   const line = strokeWidth ? wordColor(stroke) : null
   const turn = angle ? ` rot="${Math.round(((angle % 360) + 360) % 360) * 60000}"` : ''
+  if (shape.isPreset && !isPicture) {
+    const { fill: inside, start, end } = object
+    const look = { preset: shape.id, fill: inside, stroke, strokeWidth, opacity, start, end }
+    return `<a:xfrm${turn}><a:off x="0" y="0"/><a:ext cx="${emu(width)}" cy="${emu(height)}"/></a:xfrm>${shapeLookXml(look, width, height)}`
+  }
   return [
     `<a:xfrm${turn}><a:off x="0" y="0"/><a:ext cx="${emu(width)}" cy="${shape.isOpen ? 0 : emu(height)}"/></a:xfrm>`,
     `<a:prstGeom prst="${shape.word}">${adjustments(object)}</a:prstGeom>`,
     isPicture ? '' : fill ? paint(fill) : '<a:noFill/>',
     line
-      ? `<a:ln w="${emu(strokeWidth)}">${paint(line)}${object.shape === 'arrow' ? '<a:tailEnd type="arrow"/>' : ''}</a:ln>`
+      ? `<a:ln w="${emu(strokeWidth)}">${paint(line)}${object.shape === 'double-arrow' ? '<a:headEnd type="arrow"/>' : ''}${/arrow$/.test(object.shape) && shape.isOpen ? '<a:tailEnd type="arrow"/>' : ''}</a:ln>`
       : '<a:ln><a:noFill/></a:ln>'
   ].join('')
 }

@@ -1,0 +1,197 @@
+/* Tracked changes and comments in the text. `review-markup-*` is on the page:
+   all (the default), simple (final text and a line), none, original. */
+.review-insert,
+.review-delete,
+.review-format {
+  --ink: color-mix(in oklab, var(--review-color, #b3261e) 88%, currentcolor);
+  text-decoration-color: var(--ink);
+}
+.review-insert {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+.review-delete {
+  color: var(--ink);
+  text-decoration: line-through;
+}
+.review-insert .review-delete,
+.review-delete .review-insert {
+  text-decoration: underline line-through;
+}
+.review-format {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+/* The mark of a paragraph that is added or taken out, before its text. */
+.review-break-insert::before,
+.review-break-delete::before {
+  content: '¶';
+  margin-inline-end: 2px;
+  color: color-mix(in oklab, var(--review-color) 88%, currentcolor);
+  font-weight: 400;
+  opacity: 0.75;
+}
+.review-break-delete::before {
+  text-decoration: line-through;
+}
+.review-block-insert {
+  outline: 2px solid var(--review-color);
+  outline-offset: 2px;
+}
+.review-block-delete {
+  outline: 2px dashed var(--review-color);
+  outline-offset: 2px;
+  opacity: 0.55;
+}
+/* The line in the margin, drawn outside without taking room. */
+.has-change {
+  border-image: linear-gradient(var(--review-color) 0 0) 0 0 0 1 / 0 0 0 2px / 0 0 0 14px;
+}
+
+/* A change that the filter leaves out looks like the final text. */
+.is-unmarked-insert .review-insert,
+.is-unmarked-format .review-format,
+.review-insert:has(> .is-unmarked-insert),
+.review-format:has(> .is-unmarked-format),
+:is(.review-markup-simple, .review-markup-none, .reader-preview)
+  :is(.review-insert, .review-format),
+.review-markup-original :is(.review-delete, .review-format) {
+  color: inherit;
+  text-decoration: none;
+}
+.is-unmarked-delete,
+:is(.review-markup-simple, .review-markup-none, .reader-preview)
+  :is(.review-delete, .review-block-delete, .is-only-delete),
+.review-markup-original :is(.review-insert, .review-block-insert, .is-only-insert) {
+  display: none !important;
+}
+:is(.review-markup-simple, .review-markup-none, .review-markup-original, .reader-preview)
+  :is(.review-break-insert, .review-break-delete)::before {
+  content: none;
+}
+:is(.review-markup-simple, .review-markup-none, .review-markup-original, .reader-preview)
+  :is(.review-block-insert, .review-block-delete) {
+  outline: none;
+  opacity: 1;
+}
+:is(.review-markup-none, .review-markup-original, .reader-preview) .has-change {
+  border-image: none;
+}
+
+.word-comment-highlight {
+  background: rgb(250 204 21 / 0.24);
+  box-shadow: inset 0 -1.5px rgb(202 138 4 / 0.55);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  cursor: pointer;
+}
+.word-comment-highlight:hover,
+.comment-active .word-comment-highlight,
+.word-comment-highlight:has(> .comment-active) {
+  background: rgb(250 204 21 / 0.45);
+}
+.word-comment-resolved {
+  background: none;
+  box-shadow: inset 0 -1.5px rgb(148 163 184 / 0.5);
+}
+.comment-draft {
+  background: rgb(250 204 21 / 0.45);
+}
+:is(.review-comments-hidden, .reader-preview) .word-comment-highlight {
+  background: none;
+  box-shadow: none;
+  cursor: inherit;
+}
+:is(.review-comments-hidden, .reader-preview) #word-comment-gutter-widget {
+  display: none;
+}
+/* The comments have their place beside the page. Without that place (a phone, a
+   page as wide as the window), they are in the side panel. */
+html[data-touch] #word-comment-gutter-widget,
+.is-reflowed #word-comment-gutter-widget {
+  display: none;
+}
+html:not([data-touch])
+  .editor-shell:not(.review-comments-hidden, .is-reflowed)
+  .editor-stage:has(.comment-card) {
+  justify-content: safe center;
+  padding-right: 280px;
+}
+
+.comment-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.comment-field {
+  position: relative;
+  border: 1px solid var(--fieldline);
+  border-radius: 7px;
+  background: var(--field);
+}
+.comment-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.comment-field .tiptap {
+  min-height: 58px;
+  max-height: 190px;
+  padding: 6px 8px;
+  overflow: auto;
+  outline: none;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.comment-field .tiptap :is(p, ul, ol) {
+  margin: 0;
+}
+.comment-field .tiptap ul {
+  padding-inline-start: 18px;
+  list-style: disc;
+}
+.comment-hint {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  color: var(--inert);
+  pointer-events: none;
+}
+.comment-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.comment-tools > span {
+  flex: 1;
+}
+.comment-tools .pane-button {
+  margin-inline-start: 4px;
+}
+
+/* Paper and PDF get the final text. */
+@media print {
+  .review-insert,
+  .review-format {
+    color: inherit;
+    text-decoration: none;
+  }
+  .review-delete,
+  .review-block-delete,
+  .is-only-delete,
+  #word-comment-gutter-widget {
+    display: none !important;
+  }
+  .has-change {
+    border-image: none;
+  }
+  :is(.review-break-insert, .review-break-delete)::before {
+    content: none;
+  }
+  .word-comment-highlight {
+    background: none;
+    box-shadow: none;
+  }
+}

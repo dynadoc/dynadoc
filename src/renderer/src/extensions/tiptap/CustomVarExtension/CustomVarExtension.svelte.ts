@@ -52,12 +52,6 @@ import { _$_documentEditorsList } from '../../../stores/editor.store'
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     CustomVarExtension: {
-      /**
-       * Enable or disable review mode.
-       * @param enabled - true or false
-       * @param author - optional override for the author name
-       */
-      setReviewMode: (enabled: boolean, author?: string) => ReturnType
       convertSelectionToVariable: (name?: string) => ReturnType
       addVariableAt: (name?: string, value?: string, range?: number) => ReturnType
       // addOrReplaceVariableAt: (name?: string, value?: string, nodePos?: number, cursorPos?: number, insertOnlyInCurrentNode?: boolean, insertMode?: VariableInsertMode) => ReturnType
@@ -481,12 +475,9 @@ export const CustomVarExtension = Node.create({
 
   addKeyboardShortcuts() {
     return {
-      'Mod-Shift-v': () => {
-        // 'Mod-v': () => {
-        console.log('addKeyboardShortcuts variable')
-        //   'Mod-Shift-v': () => {
+      // Mod-Shift-v pastes the text alone, as everywhere else.
+      'Mod-Alt-v': () => {
         this.editor.chain().focus().convertSelectionToVariable().run()
-        // this.editor.commands.convertSelectionToVariable().focus()
         return true
       }
     }

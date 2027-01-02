@@ -631,6 +631,7 @@
   >  -->
   <div
     bind:this={_container}
+    data-canvas-id={__slideId}
     class="items-center h-full m-auto
    "
   ></div>

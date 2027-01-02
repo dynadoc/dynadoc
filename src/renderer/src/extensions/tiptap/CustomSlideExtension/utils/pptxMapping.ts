@@ -1,4 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
+import { presetNamed } from '../../CustomShapeExtension/geometry/presetGeometry'
+import { shapeLookXml } from '../../CustomShapeExtension/shapeXml'
+import type { ShapeLook } from '../../CustomShapeExtension/shape.types'
 import { ShapeType } from '../../../../utils/canvas.types'
 import type { DynadocElement, DynadocPresentation, DynadocSlide } from './presentationImport'
 import { SLIDE_HEIGHT, SLIDE_THEMES, SLIDE_WIDTH, getSlideTheme } from './slideDesign'
@@ -225,6 +228,11 @@ function shapeXml(el: SlideElement, id: number, themeId: string, media?: Media):
     const flip = `${(Number(el.w) || 0) < 0 ? ' flipH="1"' : ''}${(Number(el.h) || 0) < 0 ? ' flipV="1"' : ''}`
     const line = `<a:ln w="${emu(Number(el.strokeWidth) || 2)}">${solidFill(el.stroke || '#111827')}</a:ln>`
     return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>${xfrm(el, flip)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>${line}</p:spPr></p:cxnSp>`
+  }
+  if (el.type === ShapeType.Preset) {
+    const look = el as unknown as ShapeLook
+    const flip = `${look.flipH ? ' flipH="1"' : ''}${look.flipV ? ' flipV="1"' : ''}`
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(el, flip)}${shapeLookXml(look, Number(el.w) || 0, Number(el.h) || 0)}</p:spPr><p:txBody><a:bodyPr rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody></p:sp>`
   }
   const fill = solidFill(el.fill) || '<a:noFill/>'
   const line = el.stroke
@@ -666,7 +674,7 @@ export function pptxToPresentation(parsed: Json, raw: Record<string, Json>): Dyn
           ...box,
           type: 'shape',
           name: comp.content || 'Shape',
-          shape: isLine ? 'line' : (SHAPE_KINDS[kind] ?? 'rect'),
+          shape: isLine ? 'line' : (SHAPE_KINDS[kind] ?? presetNamed(kind) ?? 'rect'),
           fill: isLine ? null : (normalizeImportedColor(comp.style?.fillColor) ?? null),
           stroke:
             normalizeImportedColor(comp.style?.borderColor ?? comp.style?.color) ??

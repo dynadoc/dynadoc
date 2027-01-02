@@ -1,4 +1,6 @@
 /** The shapes of a header or footer: their outline, and what Word calls them. */
+import { presetName } from '../CustomShapeExtension/geometry/catalogue'
+import { hasPreset, outlineOf } from '../CustomShapeExtension/geometry/presetGeometry'
 
 export interface EdgeShape {
   id: string
@@ -9,6 +11,8 @@ export interface EdgeShape {
   path: (width: number, height: number) => string
   /** A line has no inside. */
   isOpen?: boolean
+  /** One of the gallery: it is painted and written as in the text. */
+  isPreset?: boolean
 }
 
 /** Corners given in parts of the box. */
@@ -34,6 +38,10 @@ const ellipse = (width: number, height: number): string => {
   const [a, b] = [width / 2, height / 2]
   return `M0 ${b}A${a} ${b} 0 1 1 ${width} ${b}A${a} ${b} 0 1 1 0 ${b}Z`
 }
+const doubleArrow = (width: number, height: number): string => {
+  const [middle, head] = [height / 2, Math.min(12, width / 2)]
+  return `${arrow(width, height)}M${head} ${middle - head / 2}L0 ${middle}L${head} ${middle + head / 2}`
+}
 const arrow = (width: number, height: number): string => {
   const [middle, head] = [height / 2, Math.min(12, width / 2)]
   return `M0 ${middle}H${width}M${width - head} ${middle - head / 2}L${width} ${middle}L${width - head} ${middle + head / 2}`
@@ -48,6 +56,13 @@ export const EDGE_SHAPES: EdgeShape[] = [
     isOpen: true
   },
   { id: 'arrow', name: 'Arrow', word: 'straightConnector1', path: arrow, isOpen: true },
+  {
+    id: 'double-arrow',
+    name: 'Double arrow',
+    word: 'straightConnector1',
+    path: doubleArrow,
+    isOpen: true
+  },
   { id: 'rectangle', name: 'Rectangle', word: 'rect', path: (w, h) => `M0 0H${w}V${h}H0Z` },
   { id: 'rounded', name: 'Rounded rectangle', word: 'roundRect', path: rounded },
   { id: 'ellipse', name: 'Ellipse', word: 'ellipse', path: ellipse },
@@ -87,4 +102,13 @@ export const EDGE_SHAPES: EdgeShape[] = [
 
 export const shapeOf = (id: string): EdgeShape =>
   EDGE_SHAPES.find((shape) => shape.id === id) ??
+  (hasPreset(id)
+    ? {
+        id,
+        name: presetName(id),
+        word: id,
+        path: (width, height) => outlineOf(id, width, height),
+        isPreset: true
+      }
+    : undefined) ??
   EDGE_SHAPES.find((shape) => shape.id === 'rectangle')!

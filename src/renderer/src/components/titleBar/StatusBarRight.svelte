@@ -16,88 +16,118 @@
  You should have received a copy of the GNU General Public License
  along with DDoc Office.  If not, see <https://www.gnu.org/licenses/>.
 -->
-
 <script lang="ts">
+  /** How the document is shown. Only what its kind has is there. */
   import { _ } from 'svelte-i18n'
-  import { onMount } from 'svelte'
+  import Notices from '../statusBar/Notices.svelte'
+  import {
+    _$_activePrimarySidebarItem,
+    _$_activeSecondarySidebarItem,
+    _$_primarySidebarVisible,
+    _$_secondarySidebarVisible
+  } from '../../stores/common.store'
+  import { _$_activeDocKind } from '../../stores/docKind.store'
+  import {
+    _$_isEyeProtection,
+    _$_isSlideSorter,
+    _$_readingView,
+    _$_reviewTab,
+    _$_slideNotes
+  } from '../../stores/documentView.store'
+  import { _$_wysiwygEditorsList } from '../../stores/editor.store'
+  import {
+    openReading,
+    setPaginated,
+    setSlideView,
+    toggleComments,
+    toggleNotes,
+    togglePane,
+    togglePaper
+  } from '../../services/view/documentView'
+  import { GenericFormatingEditorCommands } from '../common/actions/formatting/commands/GenericFormatingEditorCommands.svelte'
 
-  // State for toggles
-  let isPrintLayout = $state(true)
-  let isEyeProtection = $state(false)
-  let isOutlineView = $state(false)
-  let zoomLevel = $state(100)
-
-  // Helper for tooltips or "status" descriptions
-  let statusMessage = $state('')
-
-  const setStatus = (msg: string) => (statusMessage = msg)
-  const clearStatus = () => (statusMessage = '')
+  const _entryStore = _$_wysiwygEditorsList.getActive()
+  const _isPaginated = $derived(!!$_entryStore?.paginationOptions?.enabled)
+  const _isSlides = $derived($_$_activeDocKind === 'slides')
+  const _isText = $derived(['writer', 'form', 'meeting'].includes($_$_activeDocKind ?? ''))
+  const _isOutline = $derived(
+    $_$_primarySidebarVisible && $_$_activePrimarySidebarItem === 'outline'
+  )
+  const _isComments = $derived(
+    _isSlides
+      ? $_$_slideNotes === 'comments'
+      : $_$_secondarySidebarVisible &&
+          $_$_activeSecondarySidebarItem === 'review' &&
+          $_$_reviewTab === 'comments'
+  )
 </script>
 
-<div
-  class="flex items-center h-full text-[11px] font-sans select-none border-l border-base-300 text-base-content/70 bg-base-100"
->
-  <div class="flex items-center h-full px-1 border-r border-[var(--line)]">
-    <button
-      class="flex items-center justify-center w-7 h-full hover:bg-base-200 transition-colors group"
-      class:bg-base-200={isPrintLayout}
-      class:text-primary={isPrintLayout}
-      onclick={() => (isPrintLayout = !isPrintLayout)}
-      onmouseenter={() =>
-        setStatus('Print Layout: Show the document as it will appear on the printed page.')}
-      onmouseleave={clearStatus}
-      title={$_('Print Layout')}
-    >
-      <i class="ph-bold ph-layout text-[14px]"></i>
-    </button>
-
-    <button
-      class="flex items-center justify-center w-7 h-full hover:bg-base-200 transition-colors group"
-      class:bg-base-200={isOutlineView}
-      class:text-primary={isOutlineView}
-      onclick={() => (isOutlineView = !isOutlineView)}
-      onmouseenter={() =>
-        setStatus('Outline: View the document as an outline with nested headings.')}
-      onmouseleave={clearStatus}
-      title={$_('Outline View')}
-    >
-      <i class="ph-bold ph-list-dashes text-[14px]"></i>
-    </button>
-  </div>
-
-  <div
-    class="flex items-center h-full px-2 border-r border-[var(--line)] group hover:bg-base-200 cursor-pointer"
-    onclick={() => (isEyeProtection = !isEyeProtection)}
-    title={$_('Eye Protection')}
-  >
-    <i
-      class="ph-bold {isEyeProtection ? 'ph-eye' : 'ph-eye-closed'} mr-1.5 {isEyeProtection
-        ? 'text-orange-300'
-        : 'opacity-50'}"
-    ></i>
-    <!-- <span class="tracking-tight">Eye Protection: <b>{isEyeProtection ? 'ON' : 'OFF'}</b></span> -->
-  </div>
-
-  <div
-    class="hidden xl:flex items-center h-full px-3 border-r border-[var(--line)] opacity-60 hover:opacity-100 transition-opacity"
-  >
-    <i class="ph-bold ph-check-circle mr-1.5 text-green-500"></i>
-    <!-- <span>Accessibility: Good</span> -->
-  </div>
-
+{#snippet button(icon: string, label: string, onclick: () => unknown, isOn?: boolean)}
   <button
-    class="flex items-center justify-center w-9 h-full hover:bg-red-900/20 text-base-content/40 hover:text-base-content"
-    title={$_('Notifications')}
+    type="button"
+    class="status-button"
+    title={$_(label)}
+    aria-label={$_(label)}
+    aria-pressed={isOn}
+    {onclick}
   >
-    <i class="ph-bold ph-bell-simple"></i>
+    <i class="ph-bold {icon}"></i>
   </button>
-</div>
+{/snippet}
 
-<style>
-  /* Input range thumb cleanup for Photoshop feel */
-  input[type='range']::-webkit-slider-thumb {
-    appearance: none;
-    height: 12px;
-    width: 12px;
-  }
-</style>
+<!-- A click leaves the cursor in the text. -->
+<div
+  class="status-group"
+  role="toolbar"
+  tabindex="-1"
+  aria-label={$_('View')}
+  onmousedown={(event) => event.preventDefault()}
+>
+  {#if _isText}
+    {@render button('ph-layout', 'Print Layout', () => setPaginated(true), _isPaginated)}
+  {/if}
+  {#if _isText || _isSlides}
+    {@render button('ph-list-dashes', 'Outline View', () => togglePane('outline'), _isOutline)}
+  {/if}
+  {#if $_$_activeDocKind && !['file', 'pdf', 'design'].includes($_$_activeDocKind)}
+    {@render button(
+      $_$_isEyeProtection ? 'ph-eye' : 'ph-eye-closed',
+      'Eye Protection',
+      () => togglePaper('green'),
+      $_$_isEyeProtection
+    )}
+  {/if}
+  {#if _isText}
+    {@render button('ph-person-arms-spread', 'Check Accessibility', () =>
+      GenericFormatingEditorCommands.accessibilityCheck()
+    )}
+  {/if}
+  <Notices />
+
+  {#if _isText || _isSlides}
+    <span class="status-line"></span>
+    {#if _isSlides}
+      {@render button('ph-note-blank', 'Notes', toggleNotes, $_$_slideNotes === 'notes')}
+    {/if}
+    {@render button('ph-chat-centered-text', 'Comments', toggleComments, _isComments)}
+    <span class="status-line"></span>
+    {#if _isSlides}
+      {@render button(
+        'ph-monitor',
+        'Normal View',
+        () => setSlideView('normal'),
+        !$_$_isSlideSorter
+      )}
+      {@render button(
+        'ph-squares-four',
+        'Slide Sorter',
+        () => setSlideView('sorter'),
+        $_$_isSlideSorter
+      )}
+    {/if}
+    {@render button('ph-book-open-text', 'Reading View', () => openReading(1), !!$_$_readingView)}
+    {@render button('ph-monitor-play', 'Start Slideshow', () =>
+      GenericFormatingEditorCommands.startPresentation('current')
+    )}
+  {/if}
+</div>

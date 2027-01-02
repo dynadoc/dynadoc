@@ -131,7 +131,6 @@
   import MobileTopBar from './components/app/mobile/MobileTopBar.svelte'
   import MobileRibbon from './components/app/ribbon/MobileRibbon.svelte'
   import StatusBarRight from './components/titleBar/StatusBarRight.svelte'
-  import StatusBarRightP from './components/titleBar/StatusBarRightP.svelte'
   import RibbonHost from './components/app/ribbon/RibbonHost.svelte'
   import { _$_documentFileDialog, _$_documentFilesDialog } from './stores/documentFiles.store'
   import WpsGuestBanner from './components/common/auth/WpsGuestBanner.svelte'
@@ -146,8 +145,12 @@
   import StepUpModal from './components/common/modal/StepUpModal.svelte'
   import SealOptionsModal from './components/common/modal/SealOptionsModal.svelte'
   import { _$_listDialog } from './stores/listDialog.store'
+  import { _$_isPasteSpecial } from './stores/pasteSpecial.store'
+  import { _$_isWordCount, _$_isZoomDialog, _$_readingView } from './stores/documentView.store'
+  import { followView } from './services/view/documentView'
   import { _$_edgeDialog } from './stores/headersFooters.store'
   import { _$_pageNumberDialog } from './stores/pageNumbers.store'
+  import { _$_shapeDialog, _$_shapeSelection } from './stores/shape.store'
   import { _$_tableDialog } from './stores/tableDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
@@ -309,7 +312,7 @@
   // The Organization variable scope shows and sends only the signed-in
   // user's copy, for the session's organization.
   onMount(() => followSession(authStore))
-
+  onMount(followView)
   onMount(() => {
     themeCleanup = initializeThemeStore()
     overlayCleanup = setupOverlaySource()
@@ -410,7 +413,7 @@
             ;(await loadEditorCommands()).openTranslatePane()
             return
           case 'tools:spelling':
-            ;(await loadEditorCommands()).runGrammarCheck()
+            ;(await loadEditorCommands()).toggleSpelling()
             return
           case 'help:docs':
             openFileBackstage('help')
@@ -785,7 +788,7 @@
           <WpsGuestBanner />
         {/if}
 
-        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-hidden">
+        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-clip">
           <div class="flex -mx-2 max-md:mx-0 h-full min-h-0 overflow-hidden">
             <!-- {#if _ischildReadyForRender.activityBar}  -->
             {#if $_$_leftSidebarVisible}
@@ -1101,7 +1104,6 @@
             >
               <!-- <div id="status-bar-right" class="flex items-center justify-end flex-1 min-w-0 h-full overflow-auto"> -->
               <StatusBarRight />
-              <StatusBarRightP />
               <!-- <div class="px-3 h-full flex items-center hover:bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)] cursor-pointer transition-colors">
         UTF-8
       </div>
@@ -1236,9 +1238,39 @@
     <TableDialog />
   {/await}
 {/if}
+{#if $_$_shapeSelection}
+  {#await import('./extensions/tiptap/CustomShapeExtension/components/ShapeTools.svelte') then { default: ShapeTools }}
+    <ShapeTools />
+  {/await}
+{/if}
+{#if $_$_shapeDialog}
+  {#await import('./extensions/tiptap/CustomShapeExtension/components/ShapeOptions.svelte') then { default: ShapeOptions }}
+    <ShapeOptions />
+  {/await}
+{/if}
 {#if $_$_listDialog}
   {#await import('./components/common/actions/formatting/list/ListDialog.svelte') then { default: ListDialog }}
     <ListDialog view={$_$_listDialog} />
+  {/await}
+{/if}
+{#if $_$_isWordCount}
+  {#await import('./components/statusBar/WordCountDialog.svelte') then { default: WordCountDialog }}
+    <WordCountDialog />
+  {/await}
+{/if}
+{#if $_$_isZoomDialog}
+  {#await import('./components/statusBar/ZoomDialog.svelte') then { default: ZoomDialog }}
+    <ZoomDialog />
+  {/await}
+{/if}
+{#if $_$_readingView}
+  {#await import('./components/statusBar/ReadingView.svelte') then { default: ReadingView }}
+    <ReadingView />
+  {/await}
+{/if}
+{#if $_$_isPasteSpecial}
+  {#await import('./components/common/actions/formatting/clipboard/PasteSpecial.svelte') then { default: PasteSpecial }}
+    <PasteSpecial />
   {/await}
 {/if}
 <ConfirmModal />

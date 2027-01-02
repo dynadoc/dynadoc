@@ -1,125 +1,85 @@
 <script lang="ts">
-  const _ = (key: string) => key
-
-  import RibbonGroup from '../RibbonGroup.svelte'
-  import RibbonScroller from '../RibbonScroller.svelte'
+  /** To read a text again with others: spelling, comments, tracked changes, versions. */
+  import { onDestroy } from 'svelte'
+  import type { Editor } from '@tiptap/core'
   import GenericRibbon from '../GenericRibbon.svelte'
-  import type { Group } from '../utils/utils'
+  import type { Group, Item } from '../utils/utils'
   import { GenericFormattingComponentMap } from '../../../../common/actions/formatting'
-  import ReviewRibbonPanel from './ReviewRibbonPanel.svelte'
+  import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import { _$_ribbonContext } from '../../../../../stores/ribbon.store'
+  import { _$_isSpelling } from '../../../../../stores/spelling.store'
+  import { reviewedEditor } from '../../../../../services/review'
   import { createExcelItemSafe } from '../excel/utils/excelRibbonUtils'
 
-  let { compact = false } = $props()
+  const _ = (key: string): string => key
 
-  type RibbonItem = {
-    id: string
-    component: any
-    props: Record<string, any>
-  }
+  const _shown = _$_wysiwygEditorsList.getActive()
+  let _isTracking = $state(false)
 
-  type ToolGroup = {
-    id: string
-    label: string
-    items: RibbonItem[]
-  }
+  // It is turned on from the mode bar and the side panel too.
+  let _editor: Editor | null = null
+  const read = (): void => void (_isTracking = Boolean(_editor?.storage.review?.enabled))
+  $effect(() => {
+    void $_shown
+    _editor?.off('transaction', read)
+    _editor = reviewedEditor()
+    _editor?.on('transaction', read)
+    read()
+  })
+  onDestroy(() => _editor?.off('transaction', read))
 
-  const makeItem = (
-    key: keyof typeof GenericFormattingComponentMap,
-    overrides: Record<string, any> = {}
-  ) => {
-    const entry = GenericFormattingComponentMap[key]
-    if (!entry) return null
-    const baseProps = typeof entry.props === 'function' ? entry.props({}) : entry.props
+  const tool = (key: keyof typeof GenericFormattingComponentMap, isOn = false): Item => {
+    const { component, props } = GenericFormattingComponentMap[key]
     return {
-      id: key.toString(),
-      component: entry.component,
-      props: { ...baseProps, ...overrides }
+      id: String(key),
+      body: { component, props: { ...props, ...(isOn && { __class: 'active' }) } }
     }
   }
 
-  const makeCustomItem = (id: string, component: any, props: Record<string, any> = {}) => ({
-    id,
-    component,
-    props
-  })
-
-  const baseGroups: ToolGroup[] = [
+  const _groups: Group[] = $derived([
     {
       id: 'proofing',
-      label: _('Proofing'),
+      title: _('Proofing'),
       items: [
-        makeItem('AISpellCheckSelect', { __class: 'editor-select' }),
-        makeItem('ThesaurusSelect'),
-        makeItem('DocumentOnePageSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'compare',
-      label: _('Compare'),
-      items: [makeItem('ReviewCompareSelect', { __class: 'editor-select' })].filter(Boolean)
+        tool('SpellingSelect', $_$_isSpelling),
+        tool('WordCountSelect'),
+        tool('AccessibilitySelect'),
+        tool('ReadAloudSelect')
+      ]
     },
     {
       id: 'comments',
-      label: _('Comments'),
+      title: _('Comments'),
       items: [
-        makeItem('CommentSelect', { __label: _('New Comment') }),
-        makeItem('CommentDismissSelect', { __label: _('Delete') }),
-        makeItem('CommentPreviousSelect'),
-        makeItem('CommentNextSelect')
-      ].filter(Boolean)
+        tool('CommentSelect'),
+        tool('CommentDismissSelect'),
+        tool('CommentPreviousSelect'),
+        tool('CommentNextSelect')
+      ]
     },
     {
       id: 'tracking',
-      label: _('Tracking'),
+      title: _('Tracking'),
       items: [
-        makeItem('TrackChangesSelect', { __class: 'editor-select' }),
-        makeItem('ReviewShowMarkupSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
+        tool('TrackChangesSelect', _isTracking),
+        tool('ReviewShowMarkupSelect'),
+        tool('ReviewPaneSelect')
+      ]
     },
     {
       id: 'changes',
-      label: _('Changes'),
+      title: _('Changes'),
       items: [
-        makeItem('AcceptRevisionSelect', { __class: 'editor-select', __label: _('Accept') }),
-        makeItem('RejectRevisionSelect', { __class: 'editor-select', __label: _('Reject') })
-      ].filter(Boolean)
+        tool('AcceptRevisionSelect'),
+        tool('RejectRevisionSelect'),
+        tool('PreviousRevisionSelect'),
+        tool('NextRevisionSelect')
+      ]
     },
-    {
-      id: 'review-panel',
-      label: '',
-      items: [makeCustomItem('review-panel', ReviewRibbonPanel)].filter(Boolean)
-    },
-    {
-      id: 'draw',
-      label: _('Draw'),
-      items: [makeItem('ReviewDrawSelect')].filter(Boolean)
-    },
-    {
-      id: 'language',
-      label: _('Language'),
-      items: [
-        makeItem('ReviewTraditionalSelect'),
-        makeItem('ReviewSimplifiedSelect'),
-        makeItem('ReviewConversionSelect', { __class: 'editor-select' })
-      ].filter(Boolean)
-    },
-    {
-      id: 'protect',
-      label: _('Protect'),
-      items: [makeItem('ReviewRestrictEditingSelect')].filter(Boolean)
-    },
-    {
-      id: 'translate',
-      label: _('Translate'),
-      items: [makeItem('ParallelTranslateSelect')].filter(Boolean)
-    },
-    {
-      id: 'settings',
-      label: _('Settings'),
-      items: [makeItem('ReviewSettingsSelect', { __class: 'editor-select' })].filter(Boolean)
-    }
-  ]
+    { id: 'compare', title: _('Compare'), items: [tool('ReviewCompareSelect')] },
+    { id: 'protect', title: _('Protect'), items: [tool('RestrictEditing')] },
+    { id: 'language', title: _('Language'), items: [tool('TranslateSelect')] }
+  ])
 
   const sheetGroups: Group[] = [
     {
@@ -142,12 +102,4 @@
   ].filter((group) => group.items.length)
 </script>
 
-{#if $_$_ribbonContext.inSheet}
-  <GenericRibbon __groups={sheetGroups} />
-{:else}
-  <RibbonScroller>
-    {#each baseGroups as group (group.id)}
-      <RibbonGroup label={group.label} items={group.items} {compact} />
-    {/each}
-  </RibbonScroller>
-{/if}
+<GenericRibbon __groups={$_$_ribbonContext.inSheet ? sheetGroups : _groups} />

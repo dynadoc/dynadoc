@@ -88,7 +88,7 @@ export async function newTextDocument(page: Page): Promise<Locator> {
  * "All my files" scope, must be its own.
  */
 export function uniqueToken(): string {
-  return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  return `t${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`
 }
 
 /**

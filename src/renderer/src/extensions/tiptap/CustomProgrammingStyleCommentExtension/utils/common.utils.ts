@@ -1,5 +1,5 @@
 export const CustomProgrammingStyleCommentExtensionProps = {
-    name: "shield",
-    tagName: "shield",
-    // tagAttributeName: "name"
+  name: 'visibility',
+  tagName: 'visibility'
+  // tagAttributeName: "name"
 }

@@ -307,7 +307,12 @@ export const CustomDeleteWarningExtension = Extension.create<DeleteWarningOption
   addKeyboardShortcuts() {
     const protectedSet = new Set(this.options.protectedTypes)
 
+    // A tracked deletion can be rejected later: the files have to stay.
+    const isTracked = (): boolean =>
+      Boolean((this.editor.storage as { review?: { enabled: boolean } }).review?.enabled)
+
     const needsWarning = (direction: 'backspace' | 'delete') => {
+      if (isTracked()) return false
       const { state } = this.editor
       if (state.selection.empty) {
         return hasProtectedAdjacent(state, protectedSet, direction)
@@ -344,7 +349,7 @@ export const CustomDeleteWarningExtension = Extension.create<DeleteWarningOption
       },
       'Mod-x': () => {
         const { state } = this.editor
-        if (state.selection.empty) return false
+        if (state.selection.empty || isTracked()) return false
         if (!hasProtectedInRange(state, protectedSet)) return false
         void confirmDelete(this.editor, protectedSet, undefined, { skipDelete: true }).then(
           (ok) => {

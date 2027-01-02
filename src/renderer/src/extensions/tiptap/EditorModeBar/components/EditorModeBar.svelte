@@ -19,6 +19,9 @@
   import { GenericFormatingEditorCommands } from '../../../../components/common/actions/formatting'
   import ContextMenuWidget from '../../../../components/common/contextMenu/components/ContextMenuWidget.svelte'
   import { aiGenerationStore } from '../../CustomAIExtension/stores/aiGeneration.store'
+  import { EDITING_MODES, editingRule } from '../../CustomEditRestrictionExtension/editRestriction'
+  import { openProtection, toggleReaderPreview } from '../../../../services/contentTools'
+  import { _$_isReaderPreview } from '../../../../stores/documentView.store'
   import { abortAIGeneration, buildAIMenuItems } from '../aiMenuItems'
   import {
     COMPACT_MEDIA_QUERY,
@@ -76,6 +79,12 @@
     GenericFormatingEditorCommands.setMarkupMode(markupMode)
     currentMode = mode
   }
+
+  /** What people may do, when editing is restricted. */
+  const restriction = $derived.by(() => {
+    const { mode } = editingRule(activeDoc?.document)
+    return mode === 'free' ? null : EDITING_MODES.find(({ id }) => id === mode)
+  })
 
   const modeMeta = $derived(reviewModeMeta(currentMode))
   const modeLabel = $derived($_(modeMeta.labelKey))
@@ -430,7 +439,32 @@
 
 {#if !compact}
   <div class="emb" role="toolbar" aria-label={$_('modeBar.toolbar')} bind:this={barEl}>
-    {#if review}
+    {#if review && $_$_isReaderPreview}
+      <button
+        type="button"
+        class="emb-btn emb-mode is-review"
+        data-reader-preview
+        title={$_('See it as a reader, on or off')}
+        onclick={toggleReaderPreview}
+      >
+        <i class="ph-bold ph-eye emb-icon" aria-hidden="true"></i>
+        <span class="emb-label">{$_('As a reader')}</span>
+        <i class="ph-bold ph-x emb-caret" aria-hidden="true"></i>
+      </button>
+      <span class="emb-sep" aria-hidden="true"></span>
+    {/if}
+    {#if review && restriction}
+      <button
+        type="button"
+        class="emb-btn emb-mode is-review"
+        data-restriction={restriction.id}
+        title={$_('Editing is restricted in this document.')}
+        onclick={() => openProtection('document')}
+      >
+        <i class="ph-bold ph-lock-simple emb-icon" aria-hidden="true"></i>
+        <span class="emb-label" bind:this={modeLabelEl}>{$_(restriction.label)}</span>
+      </button>
+    {:else if review}
       <div class="emb-anchor">
         <button
           type="button"
@@ -568,10 +602,18 @@
       onclick={openSheet}
     >
       <span class="emb-ai-icon" aria-hidden="true">
-        <i class="{review ? modeMeta.icon : 'ph-bold ph-sparkle'} emb-icon"></i>
+        <i
+          class="{restriction
+            ? 'ph-bold ph-lock-simple'
+            : review
+              ? modeMeta.icon
+              : 'ph-bold ph-sparkle'} emb-icon"
+        ></i>
         {#if generating}<span class="emb-pulse"></span>{/if}
       </span>
-      <span>{review ? modeLabel : $_('modeBar.ai.label')}</span>
+      <span>
+        {restriction ? $_(restriction.label) : review ? modeLabel : $_('modeBar.ai.label')}
+      </span>
     </button>
   </div>
 {/if}
@@ -612,7 +654,18 @@
         </button>
       </div>
 
-      {#if review}
+      {#if review && restriction}
+        <button
+          type="button"
+          class="emb-sheet-row"
+          data-restriction={restriction.id}
+          title={$_('Editing is restricted in this document.')}
+          onclick={() => runFromSheet(() => openProtection('document'))}
+        >
+          <i class="ph-bold ph-lock-simple" aria-hidden="true"></i>
+          <span>{$_(restriction.label)}</span>
+        </button>
+      {:else if review}
         <div class="emb-sheet-section">{$_('modeBar.sheet.mode')}</div>
         <div class="emb-segmented" role="group" aria-label={$_('modeBar.mode.menu')}>
           {#each REVIEW_MODES as mode (mode)}

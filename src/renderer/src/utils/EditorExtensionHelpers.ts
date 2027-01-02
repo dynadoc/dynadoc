@@ -36,7 +36,10 @@ import { Extension } from '@tiptap/core'
 import MarkdownIt from 'markdown-it'
 
 import { CustomSnapshotExtension } from '../extensions/tiptap/CustomSnapshotExtension'
-import { CustomWordCommentExtension } from '../extensions/tiptap/CustomWordCommentExtension/CustomWordCommentExtension'
+import {
+  commentKey,
+  CustomWordCommentExtension
+} from '../extensions/tiptap/CustomWordCommentExtension/CustomWordCommentExtension'
 import { CustomSpotlightExtension } from '../extensions/tiptap/CustomSpotlightExtension'
 // import {
 // CustomProgrammingStyleCommentExtension,
@@ -57,6 +60,8 @@ import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTable
 import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
 import { documentLimits } from '../extensions/tiptap/CustomDocumentRestrictionExtension/documentLimits'
+import { editRestriction } from '../extensions/tiptap/CustomEditRestrictionExtension/editRestriction'
+import { conditionText } from '../extensions/tiptap/CustomConditionExtension/conditionText'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
 import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
 // import { CustomPageExtension } from '../extensions/tiptap/CustomPageExtension/CustomPageExtension.svelte'
@@ -99,7 +104,10 @@ import { CustomChartExtensionProps } from '../extensions/tiptap/CustomChartExten
 import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExtension/utils/common.utils'
 import { CustomInlineCanvasExtensionProps } from '../extensions/tiptap/CustomInlineCanvasExtension/utils/common.utils'
 // import { CharacterCount } from '../extensions/tiptap/CustomDocumentRestrictionExtension/tiptap-offiicial-character-countcter-count'
-import { Dropcursor, Gapcursor, Placeholder, Selection } from '@tiptap/extensions'
+import { Dropcursor, Gapcursor, Placeholder } from '@tiptap/extensions'
+import { FreshSelection } from '../extensions/tiptap/freshSelection'
+import { KeptSelection } from '../extensions/tiptap/keptSelection'
+import { Spelling } from '../extensions/tiptap/spelling'
 import CodeBlock from '@tiptap/extension-code-block'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight, common as lowlightCommon } from 'lowlight'
@@ -149,6 +157,9 @@ import EditorHelpers from './EditorHelpers'
 import { CustomWebviewExtension } from '../extensions/tiptap/CustomWebviewExtension/CustomWebviewExtension'
 import { CustomImageExtension } from '../extensions/tiptap/CustomImageExtension/CustomImageExtension'
 import { CustomDesignExtension } from '../extensions/tiptap/CustomDesignExtension/CustomDesignExtension'
+import { NodeSelection } from '@tiptap/pm/state'
+import { SHAPE_NODE } from '../extensions/tiptap/CustomShapeExtension/shape.types'
+import { CustomShapeExtension } from '../extensions/tiptap/CustomShapeExtension/CustomShapeExtension'
 import { CustomInlineCanvasExtension } from '../extensions/tiptap/CustomInlineCanvasExtension/CustomInlineCanvasExtension'
 import type { PaginationPlusOptions } from '../extensions/tiptap/utils/common.utils'
 import { CustomDynamicReferenceNodeExtension } from '../extensions/tiptap/CustomDynamicReferenceNodeExtension/CustomDynamicReferenceNodeExtension.svelte'
@@ -161,6 +172,7 @@ import { TableCell, TableKit } from '@tiptap/extension-table'
 import { tableNodes } from '../extensions/tiptap/CustomTableExtension/tableNodes'
 import { TableControls } from '../extensions/tiptap/CustomTableExtension/TableControls'
 import { _$_tableDialog } from '../stores/tableDialog.store'
+import { PasteModeExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/PasteModeExtension'
 import { CustomPasteOptionsExtension } from '../extensions/tiptap/CustomPasteOptionsExtension/CustomPasteOptionsExtension'
 import { CustomDeleteWarningExtension } from '../extensions/tiptap/CustomDeleteWarningExtension/CustomDeleteWarningExtension'
 import { CustomHtmlCommentExtension } from '../extensions/tiptap/CustomHtmlCommentExtension/CustomHtmlCommentExtension'
@@ -389,6 +401,7 @@ export default class EditorExtensionHelpers {
       CustomTextStyleExtension,
       CustomLinkExtension,
       CustomInlineCanvasExtension,
+      CustomShapeExtension,
       // Color.configure({
       //   types: ['textStyle'],
       // }),
@@ -614,6 +627,7 @@ export default class EditorExtensionHelpers {
         } */
       }),
       CustomDummyContentExtension,
+      PasteModeExtension,
       CustomPasteOptionsExtension.configure({ editorId }),
       CustomLineParagraphSpacingExtension,
       CustomFormFieldExtension,
@@ -656,7 +670,8 @@ export default class EditorExtensionHelpers {
       }),
 
       // Not in the text boxes of slides and designs, which have no ID.
-      ...(editorId ? [documentLimits(editorId)] : []),
+      ...(editorId ? [documentLimits(editorId), editRestriction(editorId)] : []),
+      conditionText(editorId ?? ''),
       // CustomPDFTagExtension,
       ...EditorHelpers.allowedCustomTags.map((tag) => CustomTagExtension(tag)), // add custom tags support like <var/>...
 
@@ -666,7 +681,11 @@ export default class EditorExtensionHelpers {
       ...(_editorContainerRoot
         ? [CustomAIExtension.configure({ toolbarHTMLContainerRoot: _editorContainerRoot })]
         : [CustomAIExtension]),
-      CustomWordCommentExtension,
+      CustomWordCommentExtension.configure({
+        onOpen: (editor) =>
+          void import('../services/review').then(({ showInPane }) => showInPane(editor))
+      }),
+      Spelling,
 
       CustomNodeManipulationCommand,
 
@@ -690,6 +709,11 @@ export default class EditorExtensionHelpers {
           if (selection.empty) {
             return false
           }
+          // A shape has tools of its own.
+          if (selection instanceof NodeSelection && selection.node.type.name === SHAPE_NODE)
+            return false
+          // A comment is being written about this text.
+          if (commentKey.getState(state)?.draft) return false
           // A phone or tablet puts its own menu (Cut, Copy…) in this place.
           if (document.documentElement.hasAttribute('data-touch')) return false
           // const { from, to } = state.selection
@@ -838,9 +862,8 @@ export default class EditorExtensionHelpers {
       InvisibleCharacters.configure({
         visible: false
       }),
-      Selection.configure({
-        className: 'selection'
-      }),
+      FreshSelection,
+      KeptSelection,
 
       //
       ImageResizeWithCaption,
@@ -867,9 +890,7 @@ export default class EditorExtensionHelpers {
 
       // CustomSecuredContentExtensionCommentNode,
       // CustomSecuredContentExtensionCommentMark,
-      CustomSecuredContentExtension.configure({
-        protectionPaneHTMLContainerRoot: document.getElementById('document-protection-pane')
-      }),
+      CustomSecuredContentExtension,
 
       CustomCitationExtension,
       CustomBibliographyExtension,
@@ -929,8 +950,7 @@ export default class EditorExtensionHelpers {
   public static getMainWysiwygEditorProps() {
     return {
       attributes: {
-        // Standard attributes to kill native checking
-        spellcheck: 'false',
+        // The `Spelling` extension says whether words are checked.
         autocorrect: 'off',
         autocapitalize: 'off',
         // Specifically for Safari/Chrome's newer grammar engines

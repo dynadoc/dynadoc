@@ -3,7 +3,6 @@ import { isTerminalAvailable } from '../../../../../stores/terminal.store'
 import { get } from 'svelte/store'
 import { _ as base_, locale as svelteLocale } from 'svelte-i18n'
 import type { Editor } from '@tiptap/core'
-import { DOMSerializer } from 'prosemirror-model'
 import { CustomVarExtensionProps } from '../../../../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 import { getVariable } from '../../../../../extensions/tiptap/CustomVarExtension/stores/variableManipulator'
 import { NodeSelection, TextSelection } from 'prosemirror-state'
@@ -27,6 +26,10 @@ import EditorHelpers from '../../../../../utils/EditorHelpers'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../../../utils/common.utils'
 import { DocumentModel } from '../../../../../models/Document'
 import { ShapeType } from '../../../../../utils/canvas.utils'
+import * as shapeActions from '../../../../../extensions/tiptap/CustomShapeExtension/shapeActions'
+import { startDrawing } from '../../../../../extensions/tiptap/CustomShapeExtension/drawTool'
+import type { Merge } from '../../../../../extensions/tiptap/CustomShapeExtension/mergeShapes'
+import { _$_shapeDialog } from '../../../../../stores/shape.store'
 import { openPrimarySearchPane } from '../../../../../stores/search.store'
 import { _$_isTextDocument } from '../../../../../stores/docKind.store'
 import { openReplaceBar } from '../../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
@@ -34,6 +37,34 @@ import { openTextInputModal } from '../../../../../stores/textInputModal.store'
 import { openTranslationPickerModal } from '../../../../../stores/translationPickerModal.store'
 import { openAlertModal } from '../../../../../stores/alertModal.store'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
+import { _$_pasteMode } from '../../../../../stores/pasteMode.store'
+import {
+  _$_isWordCount,
+  _$_isZoomDialog,
+  _$_protectionTab
+} from '../../../../../stores/documentView.store'
+import {
+  openPane,
+  openReading,
+  setPaginated,
+  togglePane,
+  togglePaper,
+  zoomTo
+} from '../../../../../services/view/documentView'
+import type { CanvasCommands } from '../../../../../commands/canvasCommands.types'
+import { canvasInFront } from '../../../../../commands/canvasClipboard'
+import type { PasteMode } from '../../../../../services/clipboard/clipboardData'
+import { ClipboardRefused, readClipboard } from '../../../../../services/clipboard/systemClipboard'
+import { copyFrom, cutFrom, pasteInto } from '../../../../../services/clipboard/editorClipboard'
+import { copyCells, pasteCells } from '../../../../../services/clipboard/sheetClipboard'
+import {
+  giveLook,
+  isPainting,
+  keepPainting,
+  startPainting,
+  stopPainting,
+  takeLook
+} from '../../../../../services/clipboard/formatPainter.svelte'
 import { openIncludeFromDocumentModal } from '../../../../../stores/includeFromDocumentModal.store'
 
 import { nodeApi } from '../../../../../utils/shims/node'
@@ -55,6 +86,20 @@ import {
   _$_secondarySidebarVisible
 } from '../../../../../stores/common.store'
 import { authStore } from '../../../../../stores/auth.store'
+import { setSpelling } from '../../../../../stores/spelling.store'
+import { compareWithFile } from '../../../../../services/compare'
+import {
+  markupMode,
+  nextChange,
+  nextComment,
+  readAloud,
+  setMarkup,
+  setTracking,
+  settleAll,
+  settleHere,
+  showComments,
+  startComment
+} from '../../../../../services/review'
 import {
   promptAndExportActiveSheet,
   promptAndImportSpreadsheetToActiveSheet,
@@ -823,15 +868,6 @@ function updateActiveDocumentConfig(updateFn: (doc: any) => void) {
   _$_documentEditorsList.updateDocumentConfig(active.id, updateFn)
 }
 
-function getActiveReviewFilters(): { authors?: string[] | null; modes?: string[] | null } {
-  const doc = getActiveDocumentEditor()?.document
-  const settings = doc?.config?.reviewSettings || {}
-  return {
-    authors: settings.filterAuthors ?? null,
-    modes: settings.filterModes ?? null
-  }
-}
-
 const md = new MarkdownIt({
   html: true,
   linkify: true,
@@ -930,6 +966,28 @@ function updateSelectedShapes(props: Record<string, any>): boolean {
   if (!ids.length) return false
   ids.forEach((id) => canvas.updateShape?.(id, props))
   return true
+}
+
+function onCanvas(change: (canvas: CanvasCommands) => void): boolean {
+  const canvas = getActiveCanvasCommands()
+  if (!canvas?.getSelectedIds().length) return false
+  change(canvas)
+  return true
+}
+
+/** The first and the last one stay, and the others are at equal distances. */
+function distributeOnCanvas(canvas: CanvasCommands, way: 'horizontally' | 'vertically'): void {
+  const [start, size] = way === 'horizontally' ? (['x', 'w'] as const) : (['y', 'h'] as const)
+  const list = canvas.getSelectedShapes().sort((a, b) => (a[start] ?? 0) - (b[start] ?? 0))
+  if (list.length < 3) return
+  const last = list[list.length - 1]
+  const room = (last[start] ?? 0) + (last[size] ?? 0) - (list[0][start] ?? 0)
+  const gap = (room - list.reduce((sum, shape) => sum + (shape[size] ?? 0), 0)) / (list.length - 1)
+  let at = list[0][start] ?? 0
+  for (const shape of list) {
+    canvas.updateShape(shape.id, { [start]: Math.round(at) })
+    at += (shape[size] ?? 0) + gap
+  }
 }
 
 function updateSelectedShapeAnimation(
@@ -1746,56 +1804,6 @@ function getEditorContainerRoot(editor?: Editor | null): HTMLElement | null {
     null) as HTMLElement | null
 }
 
-function applyReviewFilters(
-  editor: Editor,
-  filters: { authors?: string[] | null; modes?: string[] | null }
-) {
-  const root = getEditorContainerRoot(editor)
-  if (!root) return false
-  const authorSet =
-    filters.authors && filters.authors.length
-      ? new Set(filters.authors.map((value) => value.trim()).filter(Boolean))
-      : null
-  const modeSet =
-    filters.modes && filters.modes.length
-      ? new Set(filters.modes.map((value) => value.trim()).filter(Boolean))
-      : null
-
-  const nodes = root.querySelectorAll<HTMLElement>(
-    '.review-insert, .review-delete, .review-suggestion-badge'
-  )
-  nodes.forEach((node) => {
-    const author =
-      node.getAttribute('data-author') ||
-      node.getAttribute('data-review-author') ||
-      node.getAttribute('author') ||
-      ''
-    const mode =
-      node.getAttribute('data-mode') ||
-      node.getAttribute('data-review-mode') ||
-      node.getAttribute('mode') ||
-      ''
-    let visible = true
-    if (authorSet) visible = authorSet.has(author)
-    if (modeSet) visible = visible && modeSet.has(mode)
-    node.style.display = visible ? '' : 'none'
-  })
-
-  if (authorSet && authorSet.size) {
-    root.dataset.reviewFilterAuthors = Array.from(authorSet).join(', ')
-  } else {
-    delete root.dataset.reviewFilterAuthors
-  }
-
-  if (modeSet && modeSet.size) {
-    root.dataset.reviewFilterModes = Array.from(modeSet).join(', ')
-  } else {
-    delete root.dataset.reviewFilterModes
-  }
-
-  return true
-}
-
 function toggleRootClass(editor: Editor | undefined, className: string, enabled?: boolean) {
   const root = getEditorContainerRoot(editor)
   if (!root) return false
@@ -1805,123 +1813,6 @@ function toggleRootClass(editor: Editor | undefined, className: string, enabled?
   }
   root.classList.toggle(className, enabled)
   return enabled
-}
-
-type ReviewNodeEntry = { pos: number; node: any }
-type WordCommentEntry = {
-  id: string
-  from: number
-  to: number
-  attrs: any
-  text: string
-}
-
-function getReviewNodes(editor: Editor): ReviewNodeEntry[] {
-  const nodes: ReviewNodeEntry[] = []
-  editor.state.doc.descendants((node, pos) => {
-    if (node.type?.name === 'review') nodes.push({ pos, node })
-  })
-  return nodes
-}
-
-function getWordCommentEntries(editor: Editor): WordCommentEntry[] {
-  const entries = new Map<string, WordCommentEntry>()
-  editor.state.doc.descendants((node, pos) => {
-    if (!node.marks?.length) return
-    node.marks.forEach((mark) => {
-      if (mark.type?.name !== 'wordComment') return
-      const id = mark.attrs?.id || `${pos}`
-      const existing = entries.get(id)
-      const from = pos
-      const to = pos + node.nodeSize
-      if (!existing) {
-        entries.set(id, {
-          id,
-          from,
-          to,
-          attrs: mark.attrs,
-          text: node.textContent || ''
-        })
-      } else {
-        existing.from = Math.min(existing.from, from)
-        existing.to = Math.max(existing.to, to)
-      }
-    })
-  })
-  return Array.from(entries.values()).sort((a, b) => a.from - b.from)
-}
-
-function getWordCommentAtSelection(editor: Editor): WordCommentEntry | null {
-  const { from } = editor.state.selection
-  const node = editor.state.doc.nodeAt(from)
-  if (!node?.marks?.length) return null
-  const mark = node.marks.find((m) => m.type?.name === 'wordComment')
-  if (!mark) return null
-  const id = mark.attrs?.id || `${from}`
-  const entries = getWordCommentEntries(editor)
-  return entries.find((entry) => entry.id === id) || null
-}
-
-function getReviewNodesInRange(editor: Editor, from: number, to: number): ReviewNodeEntry[] {
-  const nodes: ReviewNodeEntry[] = []
-  const end = Math.max(from, to)
-  const start = Math.min(from, to)
-  editor.state.doc.nodesBetween(start, end, (node, pos) => {
-    if (node.type?.name === 'review') nodes.push({ pos, node })
-  })
-  return nodes
-}
-
-function applyReviewDecision(editor: Editor, nodes: ReviewNodeEntry[], mode: 'accept' | 'reject') {
-  if (!nodes.length) return false
-  const { state } = editor
-  const tr = state.tr
-  const sorted = [...nodes].sort((a, b) => b.pos - a.pos)
-
-  sorted.forEach(({ node, pos }) => {
-    const from = pos
-    const to = pos + node.nodeSize
-    const reviewMode = node.attrs?.mode
-
-    if (mode === 'accept') {
-      if (reviewMode === 'insert') {
-        tr.replaceWith(from, to, node.content)
-      } else if (reviewMode === 'delete') {
-        tr.delete(from, to)
-      }
-    } else {
-      if (reviewMode === 'insert') {
-        tr.delete(from, to)
-      } else if (reviewMode === 'delete') {
-        tr.replaceWith(from, to, node.content)
-      }
-    }
-  })
-
-  if (tr.steps.length) {
-    editor.view.dispatch(tr)
-    return true
-  }
-  return false
-}
-
-function selectNode(editor: Editor, entry?: ReviewNodeEntry | null) {
-  if (!entry) return false
-  const { pos, node } = entry
-  const from = pos
-  const to = pos + node.nodeSize
-  editor.commands.setTextSelection({ from, to })
-  editor.commands.scrollIntoView()
-  return true
-}
-
-function findNextEntry(entries: ReviewNodeEntry[], fromPos: number) {
-  return entries.find((entry) => entry.pos > fromPos) ?? entries[0]
-}
-
-function findPreviousEntry(entries: ReviewNodeEntry[], fromPos: number) {
-  const prev = [...entries].reverse().find((entry) => entry.pos < fromPos)
-  return prev ?? entries[entries.length - 1]
 }
 
 /**
@@ -1947,42 +1838,6 @@ function getActiveSlideNodeviewId(): string | null {
   const activeNodeview = _$_wysiwygEditorsList.getActiveNodeview(activeWysiwyg.id)
   if (activeNodeview?.type !== CustomSlideExtensionProps.name) return null
   return activeNodeview.id
-}
-
-function captureEditorStyle(editor: Editor) {
-  const textStyle = editor.getAttributes('textStyle') || {}
-  const isBoldValue = (value?: string | null) => {
-    if (!value) return false
-    if (value === 'bold' || value === 'bolder') return true
-    const numeric = Number.parseInt(value, 10)
-    return Number.isFinite(numeric) && numeric >= 600
-  }
-  const isItalicValue = (value?: string | null) => {
-    if (!value) return false
-    return value === 'italic' || value === 'oblique'
-  }
-  const hasDecoration = (value: string | null | undefined, token: string) => {
-    if (!value) return false
-    return value.split(/\s+/).some((entry) => entry === token)
-  }
-  const marks = {
-    bold: isBoldValue(textStyle.fontWeight),
-    italic: isItalicValue(textStyle.fontStyle),
-    underline: hasDecoration(textStyle.textDecoration, 'underline'),
-    strike: hasDecoration(textStyle.textDecoration, 'line-through')
-  }
-  const highlight = editor.getAttributes('highlight') || {}
-  const paragraph = editor.getAttributes('paragraph') || {}
-  const heading = editor.getAttributes('heading') || {}
-  const attrs = {
-    color: textStyle.color ?? null,
-    highlight: highlight.color ?? null,
-    fontFamily: textStyle.fontFamily ?? null,
-    fontSize: textStyle.fontSize ?? null,
-    letterSpacing: textStyle.letterSpacing ?? null,
-    textAlign: paragraph.textAlign ?? heading.textAlign ?? null
-  }
-  return { marks, attrs }
 }
 
 function applyMarkState(editor: Editor, mark: string, desired: boolean) {
@@ -2019,66 +1874,6 @@ function applyMarkState(editor: Editor, mark: string, desired: boolean) {
   if (typeof (chain as any)[commandName] === 'function') {
     ;(chain as any)[commandName]().run()
   }
-}
-
-function applyStyleToEditor(
-  editor: Editor,
-  style: typeof slideFormatPainterCache,
-  applyAll: boolean = false
-) {
-  if (!style) return
-  const chain = editor.chain().focus()
-  if (applyAll && !editor.isFocused) {
-    chain.selectAll()
-  }
-
-  applyMarkState(editor, 'bold', style.marks.bold)
-  applyMarkState(editor, 'italic', style.marks.italic)
-  applyMarkState(editor, 'underline', style.marks.underline)
-  applyMarkState(editor, 'strike', style.marks.strike)
-
-  if (style.attrs.color && typeof (chain as any).setColor === 'function') {
-    ;(chain as any).setColor(style.attrs.color).run()
-  }
-  if (style.attrs.highlight && typeof (chain as any).setHighlight === 'function') {
-    ;(chain as any).setHighlight({ color: style.attrs.highlight }).run()
-  }
-  if (style.attrs.fontFamily && typeof (chain as any).setFontFamily === 'function') {
-    ;(chain as any).setFontFamily(style.attrs.fontFamily).run()
-  }
-  if (style.attrs.fontSize && typeof (chain as any).setFontSize === 'function') {
-    ;(chain as any).setFontSize(style.attrs.fontSize).run()
-  }
-  if (style.attrs.letterSpacing && typeof (chain as any).setLetterSpacing === 'function') {
-    ;(chain as any).setLetterSpacing(style.attrs.letterSpacing).run()
-  }
-  if (style.attrs.textAlign && typeof (chain as any).setTextAlign === 'function') {
-    ;(chain as any).setTextAlign(style.attrs.textAlign).run()
-  }
-}
-
-function applyStyleToSelectedSlideShapes(style: typeof slideFormatPainterCache) {
-  const nodeviewId = getActiveSlideNodeviewId()
-  if (!nodeviewId || !style) return false
-  const canvas = _$_canvasCommands.get(nodeviewId)
-  const selectedIds = canvas?.getSelectedIds?.() ?? []
-  if (selectedIds.length === 0) return false
-
-  selectedIds.forEach((id) => {
-    const editor = _$_wysiwygEditorsList.getItem(id)
-    if (!editor) return
-    applyStyleToEditor(editor, style, true)
-  })
-  return true
-}
-
-function applySlideFormatPainterIfArmed(): boolean {
-  if (!slideFormatPainterCache) return false
-  const applied = applyStyleToSelectedSlideShapes(slideFormatPainterCache)
-  if (applied) {
-    slideFormatPainterCache = null
-  }
-  return applied
 }
 
 function applyPresetToSelectedShapes(preset: 'title' | 'subtitle' | 'body') {
@@ -2166,24 +1961,6 @@ function getSheetRangeIndices(methods: ReturnType<typeof getActiveSheetMethods>)
     range
   }
 }
-
-let sheetFormatPainterCache: Partial<Record<string, any>> | null = null
-let slideFormatPainterCache: {
-  marks: {
-    bold: boolean
-    italic: boolean
-    underline: boolean
-    strike: boolean
-  }
-  attrs: {
-    color?: string | null
-    highlight?: string | null
-    fontFamily?: string | null
-    fontSize?: string | number | null
-    letterSpacing?: string | number | null
-    textAlign?: string | null
-  }
-} | null = null
 
 function columnIndexToLabel(index: number): string {
   let result = ''
@@ -2978,15 +2755,9 @@ function updateListMarkerStyle(attrs: {
   return editor.chain().focus().updateAttributes('listItem', attrs).run()
 }
 
-function runClipboardCommand(command: 'copy' | 'cut' | 'paste'): boolean {
-  try {
-    return Boolean(document.execCommand(command))
-  } catch {
-    return false
-  }
-}
-
 async function readClipboardFilePath(): Promise<string | null> {
+  // Only the desktop app has files to find, and a browser would ask for the clipboard.
+  if (!window.api?.clipboard) return null
   let text = ''
   try {
     const payload = await EditorCommonUtils.readFromClipboard()
@@ -3209,19 +2980,6 @@ function getActiveEditorContext() {
   return { editor, activeWysiwyg, activeNodeview }
 }
 
-function serializeSelection(editor: Editor) {
-  const { selection } = editor.state
-  if (selection.empty) return null
-  const slice = editor.state.doc.slice(selection.from, selection.to)
-  const serializer = DOMSerializer.fromSchema(editor.schema)
-  const fragment = serializer.serializeFragment(slice.content)
-  const wrapper = document.createElement('div')
-  wrapper.appendChild(fragment)
-  const html = wrapper.innerHTML
-  const text = slice.content.textBetween(0, slice.content.size, '\n\n')
-  return { html, text }
-}
-
 function resolveVariableText(node: any, documentEditor: any) {
   const name =
     node?.attrs?.[CustomVarExtensionProps.tagAttributeName] ||
@@ -3267,112 +3025,127 @@ function serializeSelectionAsText(editor: Editor, documentEditor: any) {
   return { text }
 }
 
-async function copyToClipboard(): Promise<boolean> {
+type ClipboardTarget =
+  { kind: 'text'; editor: Editor } | { kind: 'sheet' } | { kind: 'canvas'; canvas: CanvasCommands }
+
+/** What the clipboard is for: what has the focus, or the last thing that was clicked. */
+function getClipboardTarget(): ClipboardTarget | null {
+  const focused = document.activeElement
+  const inFront = canvasInFront(focused)
+  if (inFront) return { kind: 'canvas', canvas: inFront }
+  const writing = focused?.closest<HTMLElement & { editor?: Editor }>('.ProseMirror')
   const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'copy')
-    return true
+  const nodeview = context?.activeNodeview
+  const isCanvas =
+    nodeview?.type === CustomSlideExtensionProps.name ||
+    nodeview?.type === CustomDesignExtensionProps.name
+  // The text around a slide keeps the focus: it is not what is being written in.
+  const isAround =
+    writing?.editor === context?.editor &&
+    (focused !== writing || !context?.editor.state.selection.$from.parent.isTextblock)
+  if (isCanvas && (!writing?.editor || isAround)) {
+    const canvas = _$_canvasCommands.get(nodeview.id)
+    if (canvas) return { kind: 'canvas', canvas }
   }
-
-  context.editor.commands.focus()
-  const serialized = serializeSelection(context.editor)
-  if (!serialized) return runClipboardCommand('copy')
-
-  try {
-    await EditorCommonUtils.copyToClipboard({
-      text: serialized.text || '',
-      html: serialized.html || undefined
-    })
-    return true
-  } catch {
-    // fall through
+  if (getActiveSheetMethods()) return { kind: 'sheet' }
+  if (writing?.editor && !writing.editor.isDestroyed) {
+    return { kind: 'text', editor: writing.editor }
   }
+  return context ? { kind: 'text', editor: context.editor } : null
+}
 
-  return runClipboardCommand('copy')
+async function copyToClipboard(isCut = false): Promise<boolean> {
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') return copyCells(isCut)
+  if (target.kind === 'text') return isCut ? cutFrom(target.editor) : copyFrom(target.editor)
+  const content = isCut ? target.canvas.cutObjects() : target.canvas.copyObjects()
+  if (!content) return false
+  await EditorCommonUtils.copyToClipboard(content)
+  return true
 }
 
 async function copySelectionAsText(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'copy')
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') {
+    const methods = getActiveSheetMethods()
+    const rows = methods && readSheetSelectionMatrix(methods)?.rows
+    if (!rows?.length) return false
+    // As it is shown: a date is a date, and not its number.
+    const shown = (cell: any): string =>
+      cell?.ct?.s?.map?.(({ v }) => v).join('') ??
+      String(cell?.m ?? sheetCellPlainValue(cell) ?? '')
+    const text = rows.map((row) => row.map(shown).join('\t')).join('\n')
+    await EditorCommonUtils.copyToClipboard(text)
     return true
   }
-
-  context.editor.commands.focus()
-  const serialized = serializeSelectionAsText(
-    context.editor,
-    context.activeDoc?.document || context.activeDoc
-  )
-  if (!serialized) return runClipboardCommand('copy')
-
-  try {
-    await EditorCommonUtils.copyToClipboard(serialized.text || '')
-    return true
-  } catch {
-    // fall through
-  }
-
-  return runClipboardCommand('copy')
+  const text =
+    target.kind === 'canvas'
+      ? target.canvas.copyObjects()?.text
+      : serializeSelectionAsText(target.editor, getActiveEditorContext()?.activeWysiwyg)?.text
+  if (!text) return false
+  await EditorCommonUtils.copyToClipboard(text)
+  return true
 }
 
-async function cutToClipboard(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'cut')
-    return true
-  }
-
-  const copied = await copyToClipboard()
-  if (!copied) return false
-  return context.editor.chain().focus().deleteSelection().run()
-}
-
-async function pasteFromClipboard(): Promise<boolean> {
-  const context = getActiveEditorContext()
-  if (!context) return false
-  if (context.activeNodeview) {
-    _$_canvasCommands.executeCommand(context.activeNodeview.id, 'paste')
-    return true
-  }
-
-  const editor = context.editor
-  editor.commands.focus()
+async function pasteFromClipboard(mode: PasteMode | null = null): Promise<boolean> {
+  // Asking for the clipboard may take the focus away.
+  const target = getClipboardTarget()
+  if (!target) return false
   try {
-    const payload = await EditorCommonUtils.readFromClipboard({ mode: 'rich' })
-    if (payload.imageDataUrl) {
-      const inserted =
-        typeof (editor.commands as any).insertImage === 'function'
-          ? (editor.commands as any).insertImage({ src: payload.imageDataUrl })
-          : editor.chain().focus().insertContent(`<img src="${payload.imageDataUrl}" />`).run()
-      if (inserted) return true
-    }
-    if (payload.html) {
-      editor.chain().focus().insertContent(payload.html).run()
-      return true
-    }
-    if (payload.text) {
-      return editor.chain().focus().insertContent(payload.text).run()
-    }
-  } catch {
-    // fall through
-  }
-
-  return runClipboardCommand('paste')
-}
-
-async function pasteFromClipboardAsText(): Promise<boolean> {
-  try {
-    const { text } = await EditorCommonUtils.readFromClipboard()
-    if (!text) return false
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return editor.chain().focus().insertContent(text).run()
-  } catch {
+    const content = await readClipboard()
+    if (target.kind === 'sheet') return pasteCells(content, mode ?? 'source')
+    if (target.kind === 'canvas') return target.canvas.pasteObjects(content, mode ?? 'source')
+    return pasteInto(target.editor, content, mode)
+  } catch (error) {
+    if (!(error instanceof ClipboardRefused)) throw error
+    await openAlertModal({
+      title: t('Paste'),
+      message: t(
+        'The browser does not let dynadoc read the clipboard. Press Ctrl+V (⌘V on a Mac), or allow the clipboard for this site.'
+      )
+    })
     return false
   }
+}
+
+/** The look of the cells, and the objects of a slide: each has its own way. */
+function startFormatPainter(): boolean {
+  const target = getClipboardTarget()
+  if (!target) return false
+  if (target.kind === 'sheet') {
+    const methods = getActiveSheetMethods()
+    const cell = methods && getPrimarySheetCell(methods)
+    if (!methods || !cell) return false
+    const names = ['bl', 'it', 'un', 'cl', 'ff', 'fs', 'fc', 'bg', 'ht', 'vt', 'tb', 'rt', 'ct']
+    // What the cell does not have is taken away from the others.
+    const look = Object.fromEntries(names.map((name) => [name, cell[name] ?? null]))
+    startPainting((element) => {
+      const sheet = element.closest('.fortune-sheet-overlay') && getActiveSheetMethods()
+      return sheet ? applySheetStyleToRange(sheet, look) : false
+    })
+    return true
+  }
+  const objects = (): Editor[] =>
+    target.kind === 'canvas'
+      ? target.canvas
+          .getSelectedIds()
+          .map((id) => _$_wysiwygEditorsList.getItem(id))
+          .filter((editor): editor is Editor => !!editor)
+      : []
+  const from = target.kind === 'text' ? target.editor : objects()[0]
+  if (!from) return false
+  const look = takeLook(from)
+  startPainting((element) => {
+    const text = element.closest<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor
+    const isObject = target.kind === 'canvas' && !!element.closest('.konvajs-content')
+    if (!isObject) return text ? giveLook(text, look) : false
+    return objects()
+      .map((editor) => giveLook(editor, look, true))
+      .some(Boolean)
+  })
+  return true
 }
 
 export const EditorTableCommands = {
@@ -3580,6 +3353,7 @@ export const EditorTableCommands = {
     return true
   },
   groupSelection: async () => {
+    if (shapeActions.groupSelected(true)) return true
     await openAlertModal({
       title: t('Group'),
       message: t('Grouping will be available soon.')
@@ -3587,6 +3361,7 @@ export const EditorTableCommands = {
     return true
   },
   ungroupSelection: async () => {
+    if (shapeActions.groupSelected(false)) return true
     await openAlertModal({
       title: t('Ungroup'),
       message: t('Ungrouping will be available soon.')
@@ -3594,6 +3369,7 @@ export const EditorTableCommands = {
     return true
   },
   bringForward: async () => {
+    if (shapeActions.orderSelected('forward')) return true
     await openAlertModal({
       title: t('Bring Forward'),
       message: t('Layer ordering will be available soon.')
@@ -3601,6 +3377,7 @@ export const EditorTableCommands = {
     return true
   },
   sendBackward: async () => {
+    if (shapeActions.orderSelected('backward')) return true
     await openAlertModal({
       title: t('Send Backward'),
       message: t('Layer ordering will be available soon.')
@@ -3608,6 +3385,7 @@ export const EditorTableCommands = {
     return true
   },
   bringToFront: async () => {
+    if (shapeActions.orderSelected('front')) return true
     await openAlertModal({
       title: t('Bring to Front'),
       message: t('Layer ordering will be available soon.')
@@ -3615,6 +3393,7 @@ export const EditorTableCommands = {
     return true
   },
   sendToBack: async () => {
+    if (shapeActions.orderSelected('back')) return true
     await openAlertModal({
       title: t('Send to Back'),
       message: t('Layer ordering will be available soon.')
@@ -3672,61 +3451,74 @@ export const EditorTableCommands = {
     updateSelectedShapeAnimation({ text }) || executeEditorCommand('updateAnimation', { text }),
   setAnimationEffectOptions: (type: string) =>
     updateSelectedShapeAnimation({ type }) || executeEditorCommand('updateAnimation', { type }),
-  setShapeFill: (color: string) => updateSelectedShapes({ fill: color }) || false,
+  // The shapes of the text come first, then those of the slide or the design.
+  setShapeFill: (color: string) =>
+    shapeActions.changeSelected({ fill: color }) || updateSelectedShapes({ fill: color }),
   setShapeOutline: (color: string) =>
-    updateSelectedShapes({ stroke: color, strokeWidth: 1 }) || false,
+    shapeActions.changeSelected(({ strokeWidth }) => ({
+      stroke: color,
+      strokeWidth: strokeWidth || 1
+    })) || updateSelectedShapes({ stroke: color, strokeWidth: 1 }),
   setShapeEffects: (effect: string) =>
+    shapeActions.changeSelected({
+      effect: effect === 'shadow' || effect === 'glow' ? effect : undefined
+    }) ||
     updateSelectedShapes({
       shadowColor: effect === 'shadow' ? 'rgba(0,0,0,0.35)' : null,
       shadowBlur: effect === 'shadow' ? 12 : 0
-    }) || false,
+    }),
   setShapeSize: (w?: number, h?: number) => {
-    const props: Record<string, any> = {}
-    if (typeof w === 'number') props.w = w
-    if (typeof h === 'number') props.h = h
-    if (!Object.keys(props).length) return false
-    return updateSelectedShapes(props)
+    const isKnown = (size?: number): size is number => typeof size === 'number'
+    if (!isKnown(w) && !isKnown(h)) return false
+    return (
+      shapeActions.changeSelected({
+        ...(isKnown(w) && { width: w }),
+        ...(isKnown(h) && { height: h })
+      }) || updateSelectedShapes({ ...(isKnown(w) && { w }), ...(isKnown(h) && { h }) })
+    )
   },
-  rotateSelectedShape: (delta: number) => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.rotateSelected?.(delta)
-    return true
-  },
-  alignSelectedShape: (mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.alignSelected?.(mode)
-    return true
-  },
-  bringForwardSelected: () => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.bringForward?.()
-    return true
-  },
-  sendBackwardSelected: () => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.sendBackward?.()
-    return true
-  },
-  editShape: async () => {
+  rotateSelectedShape: (delta: number) =>
+    shapeActions.rotateSelected(delta) || onCanvas((canvas) => canvas.rotateSelected(delta)),
+  flipSelectedShape: (side: 'flipH' | 'flipV') =>
+    shapeActions.flipSelected(side) ||
+    onCanvas((canvas) => {
+      for (const shape of canvas.getSelectedShapes()) {
+        canvas.updateShape(shape.id, { [side]: !shape[side] })
+      }
+    }),
+  alignSelectedShape: (mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') =>
+    shapeActions.alignSelected(mode) || onCanvas((canvas) => canvas.alignSelected(mode)),
+  distributeShapes: (way: 'horizontally' | 'vertically') =>
+    shapeActions.alignSelected(way) || onCanvas((canvas) => distributeOnCanvas(canvas, way)),
+  bringForwardSelected: () =>
+    shapeActions.orderSelected('forward') || onCanvas((canvas) => canvas.bringForward()),
+  sendBackwardSelected: () =>
+    shapeActions.orderSelected('backward') || onCanvas((canvas) => canvas.sendBackward()),
+  bringSelectedToFront: () =>
+    shapeActions.orderSelected('front') ||
+    onCanvas((canvas) => canvas.getSelectedIds().forEach((id) => canvas.bringToFront(id))),
+  sendSelectedToBack: () =>
+    shapeActions.orderSelected('back') ||
+    onCanvas((canvas) => canvas.getSelectedIds().forEach((id) => canvas.sendToBack(id))),
+  mergeShapes: async (how: Merge) => {
+    if (shapeActions.canGroup()) {
+      const { mergeSelected } =
+        await import('../../../../../extensions/tiptap/CustomShapeExtension/mergeShapes')
+      return mergeSelected(how)
+    }
     await openAlertModal({
-      title: t('Edit Shape'),
-      message: t('Edit shape options are coming soon.')
+      title: t('Merge Shapes'),
+      message: t('Select two shapes or more in the text. Hold Shift to select several.')
     })
-    return true
-  },
-  mergeShapes: async () => {
-    await openAlertModal({ title: t('Merge Shapes'), message: t('Merge shapes is coming soon.') })
     return true
   },
   openShapeSettings: async () => {
-    await openAlertModal({
-      title: t('Settings'),
-      message: t('Shape settings panel is coming soon.')
-    })
+    if (shapeActions.selectedShapes().length) {
+      _$_shapeDialog.set(true)
+      return true
+    }
+    _$_secondarySidebarVisible.set(true)
+    _$_activeSecondarySidebarItem.set('layers')
     return true
   }
 }
@@ -3741,15 +3533,19 @@ const EditorClipboardCommands = {
     return true
   },
   cut: () => {
-    void cutToClipboard()
+    void copyToClipboard(true)
     return true
   },
-  paste: () => {
-    void pasteFromClipboard()
+  paste: (mode: PasteMode | null = null) => {
+    void pasteFromClipboard(mode)
     return true
   },
   pasteAsText: () => {
-    void pasteFromClipboardAsText()
+    void pasteFromClipboard('text')
+    return true
+  },
+  setDefaultPaste: (mode: PasteMode) => {
+    _$_pasteMode.set(mode)
     return true
   }
 }
@@ -3882,12 +3678,8 @@ const EditorFormattingCommands = {
     return true
   },
   setViewMode: (mode: 'print' | 'outline' | 'web') => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.classList.remove('view-print', 'view-outline', 'view-web')
-    root.classList.add(`view-${mode}`)
+    if (mode === 'outline') togglePane('outline')
+    else setPaginated(mode === 'print')
     return true
   },
   /** Back to the text, as it was selected. */
@@ -3908,11 +3700,6 @@ const EditorFormattingCommands = {
     const editor = getActiveEditorInstance()
     if (!editor) return false
     return toggleRootClass(editor, 'view-ruler', enabled) !== false
-  },
-  toggleMarkup: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return toggleRootClass(editor, 'view-markup', enabled) !== false
   },
   toggleGridlines: (enabled?: boolean) => {
     const editor = getActiveEditorInstance()
@@ -3939,68 +3726,23 @@ const EditorFormattingCommands = {
       return false
     }
   },
-  openNavigationPane: async () => {
-    await openAlertModal({
-      title: t('Navigation Pane'),
-      message: t('Navigation pane will be available soon.')
-    })
+  openNavigationPane: () => {
+    togglePane('navigation')
     return true
   },
-  openZoomDialog: async () => {
-    await openAlertModal({
-      title: t('Zoom'),
-      message: t('Zoom settings will be available soon.')
-    })
+  openZoomDialog: () => {
+    _$_isZoomDialog.set(true)
     return true
   },
-  setZoomPercent: (percent: number) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.style.zoom = `${percent}%`
-    root.dataset.zoomMode = 'percent'
-    return true
-  },
-  setZoomPageWidth: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'page-width'
-    await openAlertModal({
-      title: t('Page Width'),
-      message: t('Page width zoom will be available soon.')
-    })
-    return true
-  },
-  setZoomOnePage: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'one-page'
-    await openAlertModal({
-      title: t('One Page'),
-      message: t('One page zoom will be available soon.')
-    })
-    return true
-  },
-  setZoomMultiplePages: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.dataset.zoomMode = 'multiple-pages'
-    await openAlertModal({
-      title: t('Multiple Pages'),
-      message: t('Multiple pages zoom will be available soon.')
-    })
+  setZoomPercent: (percent: number) => zoomTo(percent),
+  setZoomPageWidth: () => zoomTo('width'),
+  setZoomOnePage: () => zoomTo('page'),
+  setZoomMultiplePages: () => {
+    openReading(2)
     return true
   },
   toggleEyeProtection: () => {
-    if (typeof document === 'undefined') return false
-    document.body.classList.toggle('eye-protection-mode')
+    togglePaper('green')
     return true
   },
   rearrangePanes: async () => {
@@ -4179,8 +3921,10 @@ const EditorFormattingCommands = {
     return editor.chain().focus().insertContent(coverHtml).run()
   },
   insertScreenshot: async () => insertImageFromDeviceInternal(),
-  insertTextBox: () =>
-    executeEditorCommand('insertTable', { rows: 1, cols: 1, withHeaderRow: false }),
+  insertTextBox: () => {
+    startDrawing('textBox')
+    return true
+  },
   insertWordArt: async () => {
     const editor = getActiveEditorInstance()
     if (!editor) return false
@@ -5010,9 +4754,6 @@ const EditorFormattingCommands = {
   insertDesign: () => executeEditorCommand('insertDesign'),
   drawDesignItemShape: (shape: ShapeType) =>
     executeEditorCommand('drawShape', shape) || executeEditorCommand('insertInlineShape', shape),
-  drawDesignItemRectangle: () =>
-    executeEditorCommand('drawShape', ShapeType.Rect) ||
-    executeEditorCommand('insertInlineShape', ShapeType.Rect),
   insertDesignItemText: () => executeEditorCommand('addText'),
   insertDesignItemImage: async (options: InsertImageOptions = { src: '' }) => {
     const result = await window.api.openDialogFile()
@@ -5319,46 +5060,12 @@ const EditorFormattingCommands = {
   },
   openDataValidation: () => false,
   openSplitColumn: () => false,
-  formatPainter: () => {
-    const slideNodeviewId = getActiveSlideNodeviewId()
-    if (slideNodeviewId) {
-      if (slideFormatPainterCache) {
-        const applied = applyStyleToSelectedSlideShapes(slideFormatPainterCache)
-        slideFormatPainterCache = null
-        return applied
-      }
-      const editor = getActiveEditorInstance()
-      if (editor) {
-        slideFormatPainterCache = captureEditorStyle(editor)
-        return true
-      }
-    }
-
-    return (
-      withSheetMethods((methods) => {
-        const cell = getPrimarySheetCell(methods)
-        if (!cell) return null
-        sheetFormatPainterCache = {
-          bl: cell.bl,
-          it: cell.it,
-          un: cell.un,
-          cl: cell.cl,
-          ff: cell.ff,
-          fs: cell.fs,
-          fc: cell.fc,
-          bg: cell.bg,
-          ht: cell.ht,
-          vt: cell.vt,
-          tb: cell.tb,
-          rt: cell.rt,
-          ct: cell.ct
-        }
-        if (sheetFormatPainterCache) {
-          return applySheetStyleToRange(methods, sheetFormatPainterCache)
-        }
-        return null
-      }) || (void copyToClipboard(), true)
-    )
+  /** A click paints once. The second click of a double click keeps it on. */
+  formatPainter: (isDouble = false) => {
+    if (!isPainting()) return startFormatPainter()
+    if (isDouble) keepPainting()
+    else stopPainting()
+    return true
   },
   setNumberFormat: () => applySheetNumberFormat('number') || false,
   setCurrencyFormat: () => applySheetNumberFormat('currency') || false,
@@ -5439,561 +5146,41 @@ const EditorFormattingCommands = {
     getActiveSheetMethods() ? false : executeEditorCommand('insertImage', { ...options }),
   insertImageFromDevice: async (options: InsertImageOptions = { src: '' }) =>
     insertImageFromDeviceInternal(options),
-  applySlideFormatPainterIfArmed,
   slidePresetTitle: () => applyPresetToSelectedShapes('title'),
   slidePresetSubtitle: () => applyPresetToSelectedShapes('subtitle'),
   slidePresetBody: () => applyPresetToSelectedShapes('body')
 }
 
 const EditorReviewCommands = {
-  toggleTrackChanges: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.enabled
-    const next = enabled ?? !current
-    const author = editor.storage?.review?.author
-    const result = executeEditorCommand('setReviewMode', next, author)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        trackChangesEnabled: next,
-        reviewerName: author || doc.config.reviewSettings?.reviewerName || 'Editor'
-      }
-    })
-    return result
-  },
-  setReviewAuthor: async (author?: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    let next = author
-    if (!next) {
-      next = await openTextInputModal({
-        title: t('Reviewer Name'),
-        message: t('Set the display name used in tracked changes.'),
-        placeholder: t('Reviewer name'),
-        defaultValue: editor.storage?.review?.author ?? ''
-      })
-    }
-    if (!next) return false
-    editor.storage.review = editor.storage.review || { enabled: false, author: next }
-    editor.storage.review.author = next
-    const result = executeEditorCommand('setReviewMode', editor.storage.review.enabled, next)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        reviewerName: next
-      }
-    })
-    return result
-  },
-  insertSuggestion: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const value = await openTextInputModal({
-      title: t('Insert Suggestion'),
-      message: t('Insert a suggested text snippet.'),
-      placeholder: t('Suggested text')
-    })
-    if (!value) return false
-    return executeEditorCommand('insertSuggestion', value)
-  },
-  deleteSuggestion: () => executeEditorCommand('deleteSuggestion'),
-  acceptSelection: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const { from, to } = editor.state.selection
-    const nodes = getReviewNodesInRange(editor, from, to + 1)
-    return applyReviewDecision(editor, nodes, 'accept')
-  },
-  rejectSelection: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const { from, to } = editor.state.selection
-    const nodes = getReviewNodesInRange(editor, from, to + 1)
-    return applyReviewDecision(editor, nodes, 'reject')
-  },
-  acceptAll: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return applyReviewDecision(editor, getReviewNodes(editor), 'accept')
-  },
-  rejectAll: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return applyReviewDecision(editor, getReviewNodes(editor), 'reject')
-  },
-  acceptAndNext: () => {
-    if (!EditorReviewCommands.acceptSelection()) return false
-    return EditorReviewCommands.nextChange()
-  },
-  rejectAndNext: () => {
-    if (!EditorReviewCommands.rejectSelection()) return false
-    return EditorReviewCommands.nextChange()
-  },
-  nextChange: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const entries = getReviewNodes(editor)
-    if (!entries.length) return false
-    return selectNode(editor, findNextEntry(entries, editor.state.selection.from))
-  },
-  previousChange: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const entries = getReviewNodes(editor)
-    if (!entries.length) return false
-    return selectNode(editor, findPreviousEntry(entries, editor.state.selection.from))
-  },
-  setMarkupMode: (mode: 'all' | 'simple' | 'none' | 'original') => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.classList.remove(
-      'review-markup-all',
-      'review-markup-simple',
-      'review-markup-none',
-      'review-markup-original'
-    )
-    root.classList.add(`review-markup-${mode}`)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        markupMode: mode
-      }
-    })
-    return true
-  },
-  toggleMarkup: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    if (root.classList.contains('review-markup-none')) {
-      root.classList.remove('review-markup-none')
-      root.classList.add('review-markup-all')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'all'
-        }
-      })
-      return true
-    }
-    if (root.classList.contains('review-markup-simple')) {
-      root.classList.remove('review-markup-simple')
-      root.classList.add('review-markup-none')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'none'
-        }
-      })
-      return true
-    }
-    if (root.classList.contains('review-markup-original')) {
-      root.classList.remove('review-markup-original')
-      root.classList.add('review-markup-all')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'all'
-        }
-      })
-      return true
-    }
-    root.classList.remove('review-markup-all')
-    root.classList.add('review-markup-simple')
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        markupMode: 'simple'
-      }
-    })
-    return true
-  },
-  setReviewFilterAuthors: (authors?: string[]) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterAuthors: authors?.length ? authors : null
-      }
-    })
-    return applyReviewFilters(editor, { authors, modes: getActiveReviewFilters().modes })
-  },
-  setReviewFilterModes: (modes?: string[]) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterModes: modes?.length ? modes : null
-      }
-    })
-    return applyReviewFilters(editor, { modes, authors: getActiveReviewFilters().authors })
-  },
-  clearReviewFilters: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterAuthors: null,
-        filterModes: null
-      }
-    })
-    return applyReviewFilters(editor, { authors: null, modes: null })
-  },
-  applyReviewFiltersFromConfig: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const filters = getActiveReviewFilters()
-    return applyReviewFilters(editor, filters)
-  },
-  listReviewAuthors: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return []
-    const authors = new Set<string>()
-    editor.state.doc.descendants((node) => {
-      if (node.type.name !== 'review') return
-      if (node.attrs?.author) authors.add(String(node.attrs.author))
-    })
-    return Array.from(authors).filter(Boolean)
-  },
-  promptReviewAuthorFilter: async () => {
-    const authors = GenericFormatingEditorCommands.listReviewAuthors()
-    const value = await openTextInputModal({
-      title: t('Filter by Reviewer'),
-      message: t('Enter reviewer names separated by commas.'),
-      placeholder: authors.length ? authors.join(', ') : t('Reviewer')
-    })
-    if (value === null) return false
-    const list = value
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean)
-    return GenericFormatingEditorCommands.setReviewFilterAuthors(list)
-  },
-  setReviewFilterToMe: () => {
-    const reviewerName =
-      getActiveEditorInstance()?.storage?.review?.author ||
-      getActiveDocumentEditor()?.document?.config?.reviewSettings?.reviewerName ||
-      'Editor'
-    return GenericFormatingEditorCommands.setReviewFilterAuthors([reviewerName])
-  },
-  setReviewFilterInsertions: () => GenericFormatingEditorCommands.setReviewFilterModes(['insert']),
-  setReviewFilterDeletions: () => GenericFormatingEditorCommands.setReviewFilterModes(['delete']),
-  clearReviewFilterAuthors: () => GenericFormatingEditorCommands.setReviewFilterAuthors([]),
-  clearReviewFilterModes: () => GenericFormatingEditorCommands.setReviewFilterModes([]),
-  compareDocument: async () => {
-    const path = await window.api.openDialogFile()
-    if (!path) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        comparePath: path
-      }
-    })
-    await openAlertModal({
-      title: t('Compare Documents'),
-      message: t('Comparison target has been set. Open the Review pane to inspect changes.')
-    })
-    return true
-  },
-  combineDocument: async () => {
-    const path = await window.api.openDialogFile()
-    if (!path) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        combinePath: path
-      }
-    })
-    await openAlertModal({
-      title: t('Combine Documents'),
-      message: t('Combine target has been set. Open the Review pane to merge changes.')
-    })
-    return true
-  },
-  clearCompareTargets: () => {
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        comparePath: null,
-        combinePath: null
-      }
-    })
-    return true
-  },
+  toggleTrackChanges: (enabled?: boolean) => setTracking(enabled),
+  setMarkupMode: setMarkup,
+  toggleMarkup: (isShown = markupMode() !== 'all') => setMarkup(isShown ? 'all' : 'none'),
+  acceptSelection: () => settleHere(true),
+  rejectSelection: () => settleHere(false),
+  acceptAll: () => settleAll(true),
+  rejectAll: () => settleAll(false),
+  nextChange: () => nextChange(1),
+  previousChange: () => nextChange(-1),
+  compareDocument: compareWithFile,
+  addComment: startComment,
+  nextComment: () => nextComment(1),
+  previousComment: () => nextComment(-1),
+  toggleCommentsVisibility: (isShown?: boolean) => showComments(isShown),
+  readAloud,
   setDocumentTheme: (themeId: string) => setDocumentTheme(themeId),
   previewDocumentTheme: (themeId?: string) => previewDocumentTheme(themeId),
   setDocumentEffect: (effectId: string) => setDocumentEffect(effectId),
   applySheetStylePreset: (preset: string) => applySheetStylePreset(preset),
   applyConditionalFormatting: (type: string, options?: { threshold?: number; color?: string }) =>
     applyConditionalFormattingRule(type, options),
-  addComment: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) {
-      openAlertModal({
-        title: t('Comments'),
-        message: t('Word comment extension is not available in this editor.')
-      })
-      return false
-    }
-    const value = await openTextInputModal({
-      title: t('New Comment'),
-      message: t('Add a comment for the current selection.'),
-      placeholder: t('Type your comment')
-    })
-    if (!value) return false
-    const authUser = get(authStore)?.user
-    const authName = authUser
-      ? authUser.displayName ||
-        authUser.name ||
-        `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() ||
-        authUser.username ||
-        authUser.email
-      : ''
-    const author = authName || editor.storage?.review?.author || 'Editor'
-    return editor.commands.addWordComment(value, author)
-  },
-  deleteComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entry = getWordCommentAtSelection(editor)
-    if (!entry) return false
-    return editor.commands.deleteWordComment(entry.id)
-  },
-  nextComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entries = getWordCommentEntries(editor)
-    if (!entries.length) return false
-    const next = entries.find((entry) => entry.from > editor.state.selection.from) || entries[0]
-    return (
-      editor.commands.setTextSelection({ from: next.from, to: next.to }) &&
-      editor.commands.scrollIntoView()
-    )
-  },
-  previousComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entries = getWordCommentEntries(editor)
-    if (!entries.length) return false
-    const prev =
-      [...entries].reverse().find((entry) => entry.from < editor.state.selection.from) ||
-      entries[entries.length - 1]
-    return (
-      editor.commands.setTextSelection({ from: prev.from, to: prev.to }) &&
-      editor.commands.scrollIntoView()
-    )
-  },
-  replyWordComment: async (id?: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    let targetId = id
-    if (!targetId) {
-      const entry = getWordCommentAtSelection(editor)
-      targetId = entry?.id
-    }
-    if (!targetId) return false
-    const value = await openTextInputModal({
-      title: t('Reply to Comment'),
-      message: t('Add a reply to the selected comment thread.'),
-      placeholder: t('Reply text')
-    })
-    if (!value) return false
-    const author = editor.storage?.review?.author ?? 'Editor'
-    return editor.commands.replyWordComment(targetId, value, author)
-  },
-  resolveWordComment: (id?: string, resolved = true) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    let targetId = id
-    if (!targetId) {
-      const entry = getWordCommentAtSelection(editor)
-      targetId = entry?.id
-    }
-    if (!targetId) return false
-    return editor.commands.resolveWordComment(targetId, resolved)
-  },
-  deleteWordComment: (id: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    return editor.commands.deleteWordComment(id)
-  },
-  toggleCommentsVisibility: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const hidden = toggleRootClass(editor, 'review-comments-hidden', enabled) !== false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        commentsVisible: !hidden
-      }
-    })
-    return hidden
-  },
-  toggleHideResolvedComments: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.hideResolvedComments
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.hideResolvedComments = next
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        hideResolvedComments: next
-      }
-    })
-    return next
-  },
-  toggleCommentsMarginOnly: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.commentsMarginOnly
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.commentsMarginOnly = next
-    const root = getEditorContainerRoot(editor)
-    if (root) {
-      if (next) {
-        root.classList.add('review-comments-margin-only')
-      } else {
-        root.classList.remove('review-comments-margin-only')
-      }
-    }
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        commentsMarginOnly: next
-      }
-    })
-    return next
-  },
-  toggleOnlyMine: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.onlyShowMine
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.onlyShowMine = next
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        onlyShowMine: next
-      }
-    })
-    return next
-  },
   reviewWordCount: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const text = editor.getText({ blockSeparator: ' ' })
-    const words = text.trim().split(/\s+/).filter(Boolean)
-    const chars = text.length
-    openAlertModal({
-      title: t('Document Statistics'),
-      message: `${t('Words')}: ${words.length}\n${t('Characters')}: ${chars}`
-    })
+    _$_isWordCount.set(true)
     return true
   },
-  runGrammarCheck: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    editor.view.dispatch(editor.state.tr.setMeta('ltUpdate', true))
-    return true
-  },
-  toggleGrammarSuggestions: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const hidden = toggleRootClass(editor, 'grammar-suggestions-hidden', enabled) !== false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        grammarVisible: !hidden
-      }
-    })
-    return hidden
-  },
-  readAloud: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const text =
-      editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') ||
-      editor.getText({ blockSeparator: ' ' })
-    if (!text.trim()) return false
-    const utterance = new SpeechSynthesisUtterance(text)
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utterance)
-    return true
-  },
-  openThesaurus: async () => {
-    await openAlertModal({
-      title: t('Thesaurus'),
-      message: t('Thesaurus will be available soon.')
-    })
-    return true
-  },
-  openTextSpeech: () => GenericFormatingEditorCommands.readAloud(),
-  openReviewDraw: async () => {
-    await openAlertModal({
-      title: t('Draw'),
-      message: t('Drawing tools from Review will be available soon.')
-    })
-    return true
-  },
-  setTraditionalChinese: async () => {
-    await openAlertModal({
-      title: t('Traditional'),
-      message: t('Traditional conversion will be available soon.')
-    })
-    return true
-  },
-  setSimplifiedChinese: async () => {
-    await openAlertModal({
-      title: t('Simplified'),
-      message: t('Simplified conversion will be available soon.')
-    })
-    return true
-  },
-  openConversionTools: async () => {
-    await openAlertModal({
-      title: t('Conversion'),
-      message: t('Conversion tools will be available soon.')
-    })
-    return true
-  },
-  openRestrictEditing: async () => {
-    await openAlertModal({
-      title: t('Restrict Editing'),
-      message: t('Restrict editing options will be available soon.')
-    })
-    return true
-  },
-  startParallelTranslate: async () => {
-    await openAlertModal({
-      title: t('Parallel Translate'),
-      message: t('Parallel translation will be available soon.')
-    })
-    return true
-  },
-  openReviewSettings: async () => {
-    await openAlertModal({
-      title: t('Settings'),
-      message: t('Review settings panel will be available soon.')
-    })
-    return true
+  toggleSpelling: () => setSpelling(),
+  openRestrictEditing: () => {
+    _$_protectionTab.set('document')
+    openPane('protectionPane')
   },
   accessibilityCheck: () => {
     const editor = getActiveEditorInstance()
@@ -6012,7 +5199,7 @@ const EditorReviewCommands = {
       const value = color.trim().toLowerCase()
       if (value.startsWith('rgba')) {
         const parts = value
-          .replace(/rgba\\(|\\)/g, '')
+          .replace(/rgba\(|\)/g, '')
           .split(',')
           .map((v) => v.trim())
         const [r, g, b, a] = parts.map((v) => parseFloat(v))
@@ -6022,7 +5209,7 @@ const EditorReviewCommands = {
       }
       if (value.startsWith('rgb')) {
         const parts = value
-          .replace(/rgb\\(|\\)/g, '')
+          .replace(/rgb\(|\)/g, '')
           .split(',')
           .map((v) => v.trim())
         const [r, g, b] = parts.map((v) => parseFloat(v))

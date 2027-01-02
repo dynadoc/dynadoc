@@ -1,3 +1,4 @@
+import type { Editor, JSONContent } from '@tiptap/core'
 import { generateHTML } from '@tiptap/html'
 import { openExportOptionsModal } from '../../stores/exportOptionsModal.store'
 import type { ExportPreset, ExportTarget } from '../../stores/exportOptionsModal.store'
@@ -20,6 +21,10 @@ import Platform from '../../libs/platform'
 import { htmlToMarkdown, tableToCsv, tableToMarkdown } from './markdown'
 import { showExportToast } from './export.common.utils'
 import { askWhereToExport, writeExport } from './exportFile'
+import { _$_isReaderPreview } from '../../stores/documentView.store'
+import { finalText } from '../../extensions/tiptap/CustomReviewExtension/changes'
+import { readerContent } from '../../extensions/tiptap/coveredText/readerContent'
+import { valueOfVariable } from '../../extensions/tiptap/CustomConditionExtension/conditionText'
 
 // const nodeApi =
 //   typeof window !== 'undefined' ? (window as any)?.api?.node || (window as any)?.node : null
@@ -100,22 +105,40 @@ function buildExtensions(context: ActiveEditorContext) {
   return editorExtensions
 }
 
+/**
+ * What is taken from the screen is taken as readers see it, with the pages that
+ * this makes. Returns the way back.
+ */
+async function showToReaders(editor: Editor): Promise<() => void> {
+  const isSame = !editor.view.dom.querySelector(
+    '.covered-note, .is-condition-off, .secured.is-open, [data-change], [data-block-change], .word-comment-highlight'
+  )
+  if (isSame || get(_$_isReaderPreview)) return () => {}
+  _$_isReaderPreview.set(true)
+  // The pages are made again a moment after the text has changed its size.
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  return () => _$_isReaderPreview.set(false)
+}
+
+/** The document, or a part of it, without what its readers do not get. */
+const forReaders = (content: JSONContent): JSONContent =>
+  readerContent(content, (name) => valueOfVariable(name)) ?? {
+    type: 'doc',
+    content: [{ type: 'paragraph' }]
+  }
+
 function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = false) {
   const editorExtensions = buildExtensions(context)
   const editor = context.activeEntry.editor
   if (selectionOnly) {
     const { from, to, empty } = editor.state.selection
     if (!empty) {
-      const slice = editor.state.doc.slice(from, to)
-      const selectionDoc = {
-        type: 'doc',
-        content: slice.content.toJSON()
-      }
-      return generateHTML(selectionDoc as any, editorExtensions)
+      const { doc } = editor.state
+      const part = doc.type.create(null, doc.slice(from, to).content)
+      return generateHTML(forReaders(finalText(part).toJSON()), editorExtensions)
     }
   }
-  const json = editor.getJSON()
-  return generateHTML(json, editorExtensions)
+  return generateHTML(forReaders(finalText(editor.state.doc).toJSON()), editorExtensions)
 }
 
 function resolveCaptureRoot(context: ActiveEditorContext): HTMLElement | null {
@@ -134,6 +157,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
     return null
   }
 
+  const restore = await showToReaders(context.activeEntry.editor)
   try {
     EditorCommonUtils.toggleDocumentBodyLoading()
     const html = buildActiveEditorHtml(context, options.selectionOnly)
@@ -192,6 +216,7 @@ export async function exportActiveEditorToPdf(options: ExportPdfOptions = {}) {
     }
     return outputPath
   } finally {
+    restore()
     EditorCommonUtils.toggleDocumentBodyLoading()
   }
 }
@@ -223,6 +248,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
   const scale = preset === 'web' ? 1 : preset === 'high' ? 3 : 2
 
   const { default: html2canvas } = await import('html2canvas')
+  const restore = await showToReaders(context.activeEntry.editor)
   const canvas = await html2canvas(domRoot, {
     backgroundColor,
     scale,
@@ -234,7 +260,7 @@ export async function exportActiveEditorToPicture(options: ExportImageOptions = 
       }
       return false
     }
-  })
+  }).finally(restore)
 
   if (options.watermarkText) {
     applyCanvasWatermark(canvas, options.watermarkText, options.watermarkOpacity)
@@ -442,7 +468,8 @@ export async function exportSelectionToFile(options: {
   const extension = options.format === 'markdown' ? 'md' : options.format
   if (options.format === 'txt') {
     const { from, to } = isSelection ? state.selection : { from: 0, to: state.doc.content.size }
-    content = state.doc.textBetween(from, to, '\n', (node) =>
+    const doc = state.schema.nodeFromJSON(forReaders(state.doc.cut(from, to).toJSON()))
+    content = doc.textBetween(0, doc.content.size, '\n', (node) =>
       node.type.name === 'hardBreak' ? '\n' : (node.type.spec.toText?.({ node }) ?? ' ')
     )
   } else {

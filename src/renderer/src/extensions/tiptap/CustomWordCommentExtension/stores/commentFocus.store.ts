@@ -3,7 +3,7 @@ import { writable } from 'svelte/store'
 export type WordCommentFocusPayload = {
   id: string | null
   scroll?: boolean
-  source?: 'gutter' | 'review' | 'external'
+  source?: 'gutter' | 'review' | 'reply' | 'external'
 }
 
 export const _$_wordCommentFocus = writable<WordCommentFocusPayload>({
@@ -15,7 +15,7 @@ export const _$_wordCommentFocus = writable<WordCommentFocusPayload>({
 export function focusWordComment(
   id: string | null,
   options: Omit<WordCommentFocusPayload, 'id'> = {}
-) {
+): void {
   _$_wordCommentFocus.set({
     id,
     scroll: options.scroll ?? true,

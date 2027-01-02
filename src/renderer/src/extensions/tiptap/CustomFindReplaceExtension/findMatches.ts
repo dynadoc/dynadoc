@@ -39,6 +39,15 @@ function createMatcher(
   return createTextMatcher(query, options)
 }
 
+/** Text deleted with tracking belongs to the review until it is settled. */
+function hasDeleted(block: PMNode, from: number, to: number): boolean {
+  let isFound = false
+  block.nodesBetween(from, to, (node) => {
+    if (node.marks.some((mark) => mark.type.name === 'deletion')) isFound = true
+  })
+  return isFound
+}
+
 /** The text of an inline container, one character per document position. */
 function inlineText(node: PMNode): string {
   let text = ''
@@ -51,14 +60,11 @@ function inlineText(node: PMNode): string {
 }
 
 /**
- * Whether the text inside a node is not the document's to change: an atom, an
- * included file (shown read-only, and read again from its source), or text
- * suggested for deletion, which belongs to the review until it is resolved.
+ * Whether the text inside a node is not the document's to change: an atom, or an
+ * included file (shown read-only, and read again from its source).
  */
 const locksContent = (node: PMNode): boolean =>
-  node.isAtom ||
-  node.type.name === CustomFileIncludeExtensionProps.name ||
-  (node.type.name === 'review' && node.attrs.mode === 'delete')
+  node.isAtom || node.type.name === CustomFileIncludeExtensionProps.name
 
 /**
  * Every match in document order. A match may span several text nodes of the
@@ -72,7 +78,11 @@ export function findMatches(doc: PMNode, query: string, options: FindOptions = {
   const visit = (node: PMNode, start: number, locked: boolean): void => {
     if (node.inlineContent) {
       for (const found of matcher(inlineText(node))) {
-        results.push({ from: start + found.start, to: start + found.end, locked })
+        results.push({
+          from: start + found.start,
+          to: start + found.end,
+          locked: locked || hasDeleted(node, found.start, found.end)
+        })
       }
     }
     node.forEach((child, offset) => {

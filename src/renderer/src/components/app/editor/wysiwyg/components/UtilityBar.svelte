@@ -3,17 +3,23 @@
   import { onDestroy, onMount } from 'svelte'
   import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
   import { _$_activeDocKind } from '../../../../../stores/docKind.store'
-  import { PAGE_SIZES, type PageSize } from 'tiptap-pagination-plus'
+  import { _$_isDarkPage, _$_isFocusMode } from '../../../../../stores/documentView.store'
+  import {
+    openReading,
+    setFocusMode,
+    setPaginated,
+    togglePaper
+  } from '../../../../../services/view/documentView'
+  import { GenericFormatingEditorCommands } from '../../../../common/actions/formatting/commands/GenericFormatingEditorCommands.svelte'
+  import StatusPopover from '../../../../statusBar/StatusPopover.svelte'
+  import { PAGE_SIZES } from 'tiptap-pagination-plus'
 
   const _activeEntryStore = _$_wysiwygEditorsList.getActive()
   let _activeEntry = $derived(_activeEntryStore ? $_activeEntryStore : null)
   let _editor = $derived(_activeEntry?.editor ?? null)
-  let __wysiwygEditorId = $derived(_activeEntry?.id ?? '')
   let _editorPaginationOptions = $derived(_activeEntry?.paginationOptions ?? null)
 
   let _paginationEnabled = $derived(_editorPaginationOptions?.enabled || false)
-  let viewMode = $state('print') // 'print' | 'web' | 'draft'
-  let zoomLevel = $state(100)
   let _now = $state(Date.now())
 
   // The editor's `storage` is a plain object that the collaboration extension
@@ -67,24 +73,28 @@
     onDestroy(() => window.clearInterval(timer))
   })
 
-  function setPaginated(enabled: boolean): void {
-    if (!_editor || enabled === _paginationEnabled) return
-    // The editor follows its entry in the list (WysiwygEditor.svelte).
-    _$_wysiwygEditorsList.setPaginationOptions(__wysiwygEditorId, {
-      ..._editorPaginationOptions,
-      enabled
-    })
-    _$_documentEditorsList.updateDocumentConfig(__wysiwygEditorId, (doc) => {
-      doc.config.pagination = { ...doc.config.pagination, ..._editorPaginationOptions, enabled }
-    })
-  }
+  const _isText = $derived(['writer', 'form', 'meeting'].includes($_$_activeDocKind ?? ''))
 
-  function setPageSize(size: PageSize) {
-    // function setPageSize(size: 'A4' | 'Letter' | 'Legal') {
-    // Innovative: Direct command to change CSS @page bounds
-    if (!_editor) return
-    _editor.commands.updatePageSize(size)
-  }
+  const PAGES = {
+    A4: 'A4 (ISO)',
+    A3: 'A3',
+    A5: 'A5',
+    LETTER: 'Letter (US)',
+    LEGAL: 'Legal'
+  } as const
+  type PageName = keyof typeof PAGES
+  /** The size of the pages, whichever way up they are. */
+  const _pageName = $derived.by((): PageName | null => {
+    const { pageWidth = 0, pageHeight = 0 } = _editorPaginationOptions ?? {}
+    const sides = [Number(pageWidth), Number(pageHeight)].sort((a, b) => a - b)
+    const names = Object.keys(PAGES) as PageName[]
+    return (
+      names.find((name) => {
+        const size = PAGE_SIZES[name]
+        return Math.abs(size.pageWidth - sides[0]) < 3 && Math.abs(size.pageHeight - sides[1]) < 3
+      }) ?? null
+    )
+  })
 </script>
 
 <div
@@ -128,21 +138,32 @@
       <div class="h-4 w-px bg-base-300 mx-1"></div>
     {/if}
 
-    <div class="dropdown dropdown-bottom">
-      <button tabindex="0" class="theme-util-btn" title={$_('Page size')}>
-        <i class="ph-light ph-file-text mr-1.5"></i>
-        <span class="utility-page-label">{$_('A4')}</span>
-        <i class="ph-light ph-caret-down ml-1 text-[10px]"></i>
-      </button>
-      <ul
-        tabindex="0"
-        class="dropdown-content z-[1] menu p-1 shadow-2xl bg-base-300 border border-base-100 rounded-sm w-32 mt-1 text-[11px]"
-      >
-        <li><button onclick={() => setPageSize(PAGE_SIZES.A4)}>{$_('A4 (ISO)')}</button></li>
-        <li><button onclick={() => setPageSize(PAGE_SIZES.LETTER)}>{$_('Letter (US)')}</button></li>
-        <li><button onclick={() => setPageSize(PAGE_SIZES.LEGAL)}>{$_('Legal')}</button></li>
-      </ul>
-    </div>
+    {#if _isText}
+      <StatusPopover label={$_('Page size')} class="theme-util-btn">
+        {#snippet button()}
+          <i class="ph-light ph-file-text mr-1.5"></i>
+          <span class="utility-page-label">
+            {_pageName ? $_(PAGES[_pageName]).replace(/ \(.*/, '') : $_('Custom')}
+          </span>
+          <i class="ph-light ph-caret-down ml-1 text-[10px]"></i>
+        {/snippet}
+        {#snippet children(close)}
+          {#each Object.entries(PAGES) as [id, name] (id)}
+            <button
+              type="button"
+              class="page-size"
+              aria-pressed={_pageName === id}
+              onclick={() => {
+                GenericFormatingEditorCommands.setPageSize(id)
+                close()
+              }}
+            >
+              {$_(name)}
+            </button>
+          {/each}
+        {/snippet}
+      </StatusPopover>
+    {/if}
   </div>
 
   <div class="flex items-center gap-2">
@@ -183,14 +204,36 @@
       </div>
     </div>
 
-    <button class="theme-util-btn-icon" title={$_('Two-Page Spread')}>
-      <i class="ph-light ph-book-open"></i>
-    </button>
-    <button class="theme-util-btn-icon" title={$_('Dark Mode Canvas')}>
-      <i class="ph-light ph-moon"></i>
-    </button>
-    <button class="theme-util-btn-icon" title={$_('Focus Mode (Hide UI)')}>
-      <i class="ph-light ph-arrows-out"></i>
+    {#if _isText}
+      <button
+        type="button"
+        class="theme-util-btn-icon"
+        title={$_('Two-Page Spread')}
+        aria-label={$_('Two-Page Spread')}
+        onclick={() => openReading(2)}
+      >
+        <i class="ph-light ph-book-open"></i>
+      </button>
+      <button
+        type="button"
+        class="theme-util-btn-icon"
+        title={$_('Dark Mode Canvas')}
+        aria-label={$_('Dark Mode Canvas')}
+        aria-pressed={$_$_isDarkPage}
+        onclick={() => togglePaper('dark')}
+      >
+        <i class="ph-light ph-moon"></i>
+      </button>
+    {/if}
+    <button
+      type="button"
+      class="theme-util-btn-icon"
+      title={$_('Focus Mode (Hide UI)')}
+      aria-label={$_('Focus Mode (Hide UI)')}
+      aria-pressed={$_$_isFocusMode}
+      onclick={() => setFocusMode(!$_$_isFocusMode)}
+    >
+      <i class="ph-light {$_$_isFocusMode ? 'ph-arrows-in' : 'ph-arrows-out'}"></i>
     </button>
 
     <div class="h-4 w-px bg-base-300 mx-1"></div>
@@ -221,11 +264,32 @@
 </div>
 
 <style>
-  .theme-util-btn {
+  :global(.theme-util-btn) {
     @apply flex items-center px-2 py-1 rounded-[4px] hover:bg-[var(--color-base-300)] text-[11px] font-medium transition-all;
   }
   .theme-util-btn-icon {
     @apply p-1.5 rounded-[4px] hover:bg-[var(--color-base-300)] text-[16px] transition-all opacity-60 hover:opacity-100;
+  }
+
+  .theme-util-btn-icon[aria-pressed='true'] {
+    opacity: 1;
+    color: var(--accent-text);
+    background: var(--accent-soft);
+  }
+
+  .page-size {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 4px;
+    text-align: left;
+  }
+  .page-size:hover {
+    background: var(--hover);
+  }
+  .page-size[aria-pressed='true'] {
+    color: var(--accent-text);
+    font-weight: 600;
   }
 
   .utility-mode-icon {

@@ -54,7 +54,6 @@
       configTrackChanges: settings?.trackChangesEnabled,
       markupMode: settings?.markupMode
     })
-    if (mode === 'suggest') return 'Replace is off in Suggesting mode.'
     if (mode === 'view') return 'Replace is off in Viewing mode.'
     return null
   })
