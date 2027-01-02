@@ -376,7 +376,14 @@ test('a design gets a shape of the gallery where it is drawn', async ({ page }) 
   await page.screenshot({ path: test.info().outputPath('design.png') })
 })
 
-test('a shape that went to Word comes back as it was', async ({ page }) => {
+interface WordLine {
+  attrs?: { textAlign?: string }
+  content: { text: string }[]
+}
+type WordShape = Look & { id: string; text: { content: WordLine[] } }
+
+/** A page with what reads and writes the shapes of Word files, as `word`. */
+async function openWordTools(page: Page): Promise<void> {
   const services = 'src/renderer/src/services'
   const { outputFiles } = await build({
     stdin: {
@@ -398,6 +405,10 @@ test('a shape that went to Word comes back as it was', async ({ page }) => {
   )
   await page.goto('/word-test')
   await page.addScriptTag({ content: outputFiles[0].text })
+}
+
+test('a shape that went to Word comes back as it was', async ({ page }) => {
+  await openWordTools(page)
   const look = { stroke: '#1f6f68', strokeWidth: 2, fill: '#d5f2ee' }
   const text = (words: string): object => ({
     type: 'doc',
@@ -494,4 +505,157 @@ test('a shape that went to Word comes back as it was', async ({ page }) => {
   expect(back.map(({ id, ...shape }: { id: string }) => (expect(id).toBeTruthy(), shape))).toEqual(
     shown
   )
+})
+
+test('the text boxes of older Word files are read', async ({ page }) => {
+  await openWordTools(page)
+  const words = 'Boîte texte avec accents : éèàç'
+  const pict = (inside: string): string => `<w:p><w:r><w:pict>${inside}</w:pict></w:r></w:p>`
+  const boxOf = (style: string, more = '', before = ''): string =>
+    `<w:p><w:r><w:t>Avant la boîte</w:t></w:r><w:r><w:pict><v:shapetype id="_x0000_t202" o:spt="202"/><v:shape type="#_x0000_t202" style="${style}" fillcolor="#d5f2ee [3204]" strokecolor="red" strokeweight="1.5pt"><v:textbox><w:txbxContent>${before}<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>${words}</w:t></w:r></w:p></w:txbxContent></v:textbox>${more}</v:shape></w:pict></w:r></w:p><w:p><w:r><w:t>Après la boîte</w:t></w:r></w:p>`
+  const read = (
+    body: string
+  ): Promise<{ body: string; html: string; shapes: WordShape[] } | null> =>
+    page.evaluate(async (body) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { JSZip, takeWordShapes, putWordShapes } = (window as any).word
+      const spaces = [
+        'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',
+        'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"',
+        'xmlns:v="urn:schemas-microsoft-com:vml"',
+        'xmlns:o="urn:schemas-microsoft-com:office:office"',
+        'xmlns:w10="urn:schemas-microsoft-com:office:word"'
+      ].join(' ')
+      const zip = new JSZip()
+      zip.file('word/document.xml', `<w:document ${spaces}><w:body>${body}</w:body></w:document>`)
+      const taken = await takeWordShapes(await zip.generateAsync({ type: 'uint8array' }))
+      if (!taken) return null
+      const next = await JSZip.loadAsync(taken.file)
+      const left = await next.file('word/document.xml').async('string')
+      return { body: left, html: putWordShapes(left, taken.shapes), shapes: taken.shapes }
+    }, body)
+
+  const floating = await read(
+    boxOf(
+      'position:absolute;margin-left:36pt;margin-top:12pt;width:150pt;height:75pt;z-index:251659264',
+      '<w10:wrap type="square"/>'
+    )
+  )
+  expect(floating!.body).not.toMatch(/<w:pict|éèàç/)
+  expect(floating!.body).toMatch(/Avant la boîte.*DDOCSHAPE0X.*Après la boîte/)
+  expect(floating!.html.split('data-doc-shape').length).toBe(2)
+  expect(floating!.html.split(words).length).toBe(2)
+  const [{ id, text, ...shape }] = floating!.shapes
+  expect(id).toBeTruthy()
+  expect(shape).toEqual({
+    preset: 'rect',
+    x: 48,
+    y: 16,
+    width: 200,
+    height: 100,
+    wrap: 'square',
+    order: 0,
+    fill: '#d5f2ee',
+    stroke: '#ff0000',
+    strokeWidth: 2,
+    isTextBox: true
+  })
+  expect(text.content[0].attrs?.textAlign).toBe('center')
+  expect(text.content[0].content[0].text).toBe(words)
+
+  // It goes to the side it names, on an A4 page with margins of one inch.
+  const right = await read(
+    boxOf(
+      'position:absolute;margin-left:1pt;width:150pt;height:75pt;mso-position-horizontal:right;mso-position-horizontal-relative:margin',
+      '<w10:wrap type="tight"/>'
+    )
+  )
+  expect(right!.shapes[0]).toMatchObject({ x: 402, wrap: 'square' })
+
+  // The words of a table in the box are kept, and those of a box in this one are there once.
+  const cell = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+  const form = (tag: string): string =>
+    `<mc:${tag}><w:pict><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></mc:${tag}>`
+  const inner = `<w:p><w:r><mc:AlternateContent>${form('Choice')}${form('Fallback')}</mc:AlternateContent></w:r></w:p>`
+  const full = await read(boxOf('width:150pt;height:75pt', '', cell + inner))
+  expect(full!.shapes).toHaveLength(1)
+  expect(full!.shapes[0].wrap).toBe('inline')
+  expect(
+    full!.shapes[0].text.content.map(({ content }) => content.map((part) => part.text))
+  ).toEqual([['cell'], ['inner'], [words]])
+
+  // A shape without text is read. Pictures, watermarks, rules and groups stay as they are.
+  const style = 'style="position:absolute;width:75pt;height:75pt;rotation:90;flip:x;z-index:-5"'
+  const plain = await read(
+    pict(`<v:roundrect ${style} arcsize=".25" filled="f" strokecolor="#00f"/>`)
+  )
+  expect(plain!.shapes).toEqual([
+    {
+      id: expect.any(String),
+      preset: 'roundRect',
+      adjust: { adj: 25000 },
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      angle: 90,
+      flipH: true,
+      wrap: 'behind',
+      order: 0,
+      stroke: '#0000ff',
+      strokeWidth: 1
+    }
+  ])
+  const others = [
+    `<v:shape ${style} type="#_x0000_t75"><v:imagedata/></v:shape>`,
+    `<v:shape ${style} type="#_x0000_t136"><v:textpath string="DRAFT"/></v:shape>`,
+    `<v:rect ${style} o:hr="t"/>`,
+    `<v:group ${style}><v:rect ${style}/></v:group>`
+  ]
+  expect(await read(others.map(pict).join(''))).toBeNull()
+})
+
+test('the second form of an exported shape says what the first one says', async ({ page }) => {
+  await openWordTools(page)
+  const given = {
+    id: 'a',
+    preset: 'rect',
+    x: 96,
+    y: 10,
+    width: 200,
+    height: 100,
+    wrap: 'square',
+    order: 0,
+    fill: '#ff0000',
+    stroke: '#000000',
+    strokeWidth: 2,
+    isTextBox: true,
+    text: {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A & B' }] }]
+    }
+  }
+  const [first, second] = await page.evaluate(async (shape) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { JSZip, addShapesToDocx, takeWordShapes } = (window as any).word
+    const zip = new JSZip()
+    zip.file(
+      'word/document.xml',
+      '<w:document><w:body><w:p><w:r><w:t>DDOCSHAPE0X</w:t></w:r></w:p></w:body></w:document>'
+    )
+    const file = await addShapesToDocx(await zip.generateAsync({ type: 'uint8array' }), [shape])
+    const older = await JSZip.loadAsync(file)
+    const body = await older.file('word/document.xml').async('string')
+    // What a program that does not know the first form sees.
+    older.file(
+      'word/document.xml',
+      body
+        .replace(/<mc:AlternateContent>.*?<mc:Fallback>/g, '')
+        .replace(/<\/mc:Fallback><\/mc:AlternateContent>/g, '')
+    )
+    const both = [file, await older.generateAsync({ type: 'uint8array' })]
+    return Promise.all(both.map(async (each) => (await takeWordShapes(each)).shapes[0]))
+  }, given)
+  expect({ ...second, id: '' }).toEqual({ ...first, id: '' })
+  expect(second).toMatchObject({ x: 96, y: 10, width: 200, height: 100, fill: '#ff0000' })
 })
