@@ -660,67 +660,20 @@
     {
       id: 'dynamic_content',
       title: _('Dynamic Content'),
+      accent: true,
       layout: Layout.LAYOUT.ROW,
       items: [
-        {
-          id: 'variable',
-          body: {
-            component: GenericFormattingComponentMap.VariableSelect.component,
-            // props: {
-            //   direction: Layout.DIRECTION.HORIZONTAL
-            // }
-            props: {
-              ...GenericFormattingComponentMap.VariableSelect.props,
-              __icon: `<div class="text-base-content-600 w-[25px] max-w-[max-content]">${fluentUIcons.fluentUIconVariable}</div>`
-            }
-          }
-        },
+        { id: 'variable', body: GenericFormattingComponentMap.VariableSelect },
+        { id: 'protect', body: GenericFormattingComponentMap.SecuredContent },
+        { id: 'visibility', body: GenericFormattingComponentMap.ProgrammingStyleComment },
         {
           id: 'generate-with-ai',
           body: {
             component: GenericFormattingComponentMap.GenerateWithAI.component,
-            // props: {
-            //   direction: Layout.DIRECTION.HORIZONTAL
-            // }
             props: {
               ...GenericFormattingComponentMap.GenerateWithAI.props,
-              __icon: `<div class="text-base-content-600 w-[25px] max-w-[max-content]">${fluentUIcons.fluentUIconAI}</div>`
-            }
-          }
-        },
-        {
-          id: 'shield-visibility',
-          body: {
-            component: GenericGroup,
-            props: {
-              // __layout: Layout.LAYOUT.ICON,
-              direction: Layout.DIRECTION.VERTICAL,
-              items: [
-                {
-                  component: GenericFormattingComponentMap.SecuredContent.component,
-
-                  props: {
-                    ...GenericFormattingComponentMap.SecuredContent.props
-                    // __layout: Layout.LAYOUT.COLUMN,
-                    // __label:"sss"
-                  }
-                },
-                {
-                  component: GenericFormattingComponentMap.ProgrammingStyleComment.component,
-                  // component: Copy,
-                  props: {
-                    ...GenericFormattingComponentMap.ProgrammingStyleComment.props
-                    // __layout: Layout.LAYOUT.ICON
-                  }
-                }
-                /* {
-                  component: GenericFormattingComponentMap.GenerateWithAI.component,
-                  props: {
-                    ...GenericFormattingComponentMap.GenerateWithAI.props
-                    // __layout: Layout.LAYOUT.ICON
-                  }
-                } */
-              ]
+              __label: _('AI'),
+              __icon: '<i class="ph-light ph-sparkle" style="font-size: 20px"></i>'
             }
           }
         }

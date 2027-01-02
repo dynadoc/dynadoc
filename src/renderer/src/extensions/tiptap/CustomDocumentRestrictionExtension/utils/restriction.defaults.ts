@@ -19,9 +19,13 @@ export type DocumentRestrictionRules = {
   video: RestrictionLimit
   [CustomAIExtensionProps.name]: RestrictionLimit
   copyPaste: { copy: boolean; paste: boolean }
+  /** Shows that a limit is passed, without stopping the typing. */
+  onlyWarn?: boolean
 }
 
-export const documentRestrictionRulesIcons: Partial<Record<keyof DocumentRestrictionRules, string>> = {
+export const documentRestrictionRulesIcons: Partial<
+  Record<keyof DocumentRestrictionRules, string>
+> = {
   characters: '<i class="ph-light ph-text-aa"></i>',
   words: '<i class="ph-light ph-text-t"></i>',
   paragraph: '<i class="ph-light ph-text-columns"></i>',
@@ -38,7 +42,9 @@ export const documentRestrictionRulesIcons: Partial<Record<keyof DocumentRestric
   nodeCount: '<i class="ph-light ph-graph"></i>'
 }
 
-export const documentRestrictionRulesLabels: Partial<Record<keyof DocumentRestrictionRules, string>> = {
+export const documentRestrictionRulesLabels: Partial<
+  Record<keyof DocumentRestrictionRules, string>
+> = {
   characters: 'Characters',
   words: 'Words',
   paragraph: 'Paragraphs',

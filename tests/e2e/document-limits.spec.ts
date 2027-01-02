@@ -18,19 +18,15 @@ async function openLimits(page: Page): Promise<Locator> {
   // The sidebar starts closed, and is remembered.
   const show = page.getByRole('button', { name: 'Show right sidebar' })
   if (await show.isVisible()) await show.click()
-  await page.getByRole('button', { name: 'Editing Limitation Manager' }).first().click()
+  await page.getByRole('button', { name: 'Document limits' }).first().click()
   const pane = page.locator('#limitation-manager-pane')
   await expect(pane.getByText('Document limits')).toBeVisible()
   return pane
 }
 
-/** The "Max Threshold" box of one kind. */
+/** The "Most" box of one kind. */
 const maximum = (pane: Locator, kind: string): Locator =>
-  pane
-    .locator('.group')
-    .filter({ has: pane.page().getByText(kind, { exact: true }) })
-    .getByRole('spinbutton')
-    .nth(1)
+  pane.getByRole('group', { name: kind, exact: true }).getByLabel('Most')
 
 test('a word limit stops the typing, is kept after a reload, and can be removed', async ({
   page
@@ -40,7 +36,7 @@ test('a word limit stops the typing, is kept after a reload, and can be removed'
   await typeKeys(page, `${word} two`)
 
   let pane = await openLimits(page)
-  await expect(pane.locator('.grid').first()).toContainText('2')
+  await expect(pane.getByRole('group', { name: 'Words', exact: true })).toContainText('2')
   await maximum(pane, 'Words').fill('4')
   await editor.click()
   await page.keyboard.press('ControlOrMeta+End')

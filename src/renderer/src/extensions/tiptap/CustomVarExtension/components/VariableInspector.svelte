@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { _, isLoading } from 'svelte-i18n'
+  import { _ } from 'svelte-i18n'
 
-  import { onMount } from 'svelte'
   import { debounce } from 'lodash'
   import { NodeSelection, TextSelection } from 'prosemirror-state'
   import {
@@ -15,9 +14,7 @@
     onVariableChange,
     loadAndDefineVariables,
     loadStacks,
-    getVariable,
     validateFormulaInput,
-    listSpreadsheetPointers,
     type Variable,
     VariableManipulatorUtils,
     isVariableSyncInProgress,
@@ -26,26 +23,22 @@
   } from '../stores/variableManipulator'
   import { get } from 'svelte/store'
   import TiptapModalEditor from './TiptapModalEditor.svelte'
-  import { nanoid } from 'nanoid'
-  import { _$_documentEditorsList } from '../../../../stores/editor.store'
+  import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../stores/editor.store'
   import type { DocumentEditorModel } from '../../../../models/Document'
-  // import { _$_activeDocumentVars } from '../stores/vars.store'
-  import { V } from '../../../../utils/svelte'
   import EditorCommonUtils from '../../../../utils/common.utils'
   import { runAI } from '../../CustomAIExtension/utils/utils'
   import { getVariableDisplayValue } from '../utils/variableDisplay.utils'
   import { isTranslatableType } from '../utils/variableLanguage.utils'
   import LanguageSelect from './LanguageSelect.svelte'
   import VariableTranslationsEditor from './VariableTranslationsEditor.svelte'
-  import DetachedPanel from '../../components/common/DetachedPanel.svelte'
   import { openConfirmModal } from '../../../../stores/confirmModal.store'
   import { openAlertModal } from '../../../../stores/alertModal.store'
   import toast from 'svelte-hot-french-toast'
   import VariableFormatPicker from './VariableFormatPicker.svelte'
   import VariableCodexInput from './VariableCodexInput.svelte'
-  import UpgradeNotice from '../../../../components/common/upgrade/UpgradeNotice.svelte'
+  import PaneHead from '../../../../components/sideBar/secondarySideBar/components/PaneHead.svelte'
+  import type { Editor } from '@tiptap/core'
   import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
-  import { nodeApi } from '../../../../utils/shims/node'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { CustomVarExtensionProps } from '../utils/common.utils'
   import Platform from '../../../../libs/platform'
@@ -66,17 +59,11 @@
   let _newAliases = $state('')
   let _newDescription = $state('')
   let _newVisibility = $state('package')
-  let _newAccess = $state('')
-  let _newRead = $state('')
-  let _newWrite = $state('')
   let _expandedAdvancedVarId = $state<string | null>(null)
-  let _spreadsheetPointers = $state<{ id: string; name?: string; path: string }[]>([])
-  let _sheetRefId = $state('')
-  let _sheetRefName = $state('')
-  let _sheetCellRef = $state('A1')
-  let _sheetUseName = $state(true)
   let _usageCounts = $state(new Map<string, number>())
-  let _sourceFilter = $state<'all' | 'user' | 'ai'>('all')
+  let _sourceFilter = $state<'all' | 'user' | 'ai' | 'unused'>('all')
+  /** The values alone, as a form to fill in. */
+  let _isFilling = $state(false)
   const watchCallerId = 'var-inspector'
   // const hasYjsVarStore = () => Boolean((window as any)?._varStore)
 
@@ -117,12 +104,6 @@
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean)
-  const parsePermissionInput = (value: string) => {
-    const trimmed = value.trim()
-    if (!trimmed) return null
-    return parseListInput(trimmed)
-  }
-
   const getVarKey = (v: Variable) => v?.name || v?.id || v?.rawValue?.name || v?.rawValue?.id || ''
 
   const getUsageKey = (v: Variable) => v?.rawValue?.name || v?.name || ''
@@ -139,9 +120,26 @@
   let _draftValues = $state(new Map<string, string>())
   let _draftNames = $state(new Map<string, string>())
 
+  const _entryStore = _$_wysiwygEditorsList.getActive()
+  const _translationStore = _$_documentEditorsList.getActiveTranslation()
+  /** The text on display, a translation included. */
+  const _editor = $derived.by((): Editor | null => {
+    void [$_entryStore, $activeDocumentEditorStore, $_translationStore]
+    return (_$_wysiwygEditorsList.getDisplayedEntry()?.editor as Editor) ?? null
+  })
+
+  // Uses are counted again a moment after the text changed.
+  $effect(() => {
+    const editor = _editor
+    if (!editor || editor.isDestroyed) return undefined
+    const count = debounce(updateUsageCounts, 300)
+    count()
+    editor.on('update', count)
+    return () => editor.off('update', count)
+  })
+
   const updateUsageCounts = () => {
-    const editor = (_activeDocumentEditor as any)?.editor
-    const viewDom = editor?.view?.dom
+    const viewDom = _editor?.isDestroyed ? null : _editor?.view?.dom
     if (!viewDom) {
       _usageCounts = new Map()
       return
@@ -159,22 +157,6 @@
     const key = getUsageKey(v)
     if (!key) return 0
     return _usageCounts.get(key) || 0
-  }
-
-  const getWorkbookLabel = (path?: string) => {
-    if (!path) return ''
-    try {
-      const ext = nodeApi?.path?.extname?.(path) || ''
-      return nodeApi?.path?.basename?.(path, ext) || path
-    } catch {
-      return path
-    }
-  }
-
-  const getSpreadsheetPointerLabel = (pointer: any) => {
-    const sheetLabel = pointer?.name || pointer?.id
-    const workbookLabel = getWorkbookLabel(pointer?.path)
-    return workbookLabel ? `${sheetLabel} • ${workbookLabel}` : sheetLabel
   }
 
   const getDraftValue = (v: Variable) => {
@@ -237,8 +219,8 @@
 
     if (!nextName) {
       await openAlertModal({
-        title: 'Variable',
-        message: '⚠️ Please enter a variable name.'
+        title: $_('Variable'),
+        message: $_('Please enter a variable name.')
       })
       setDraftName(v, currentName)
       inputEl && (inputEl.value = currentName)
@@ -248,8 +230,8 @@
 
     if (nextName !== currentName && isDuplicateName(nextName, v.name)) {
       await openAlertModal({
-        title: 'Variable',
-        message: `${$_('⚠️ Variable name already exists:')} "${nextName}"`
+        title: $_('Variable'),
+        message: `${$_('There is already a variable with this name.')} "${nextName}"`
       })
       setDraftName(v, currentName)
       inputEl && (inputEl.value = currentName)
@@ -280,7 +262,9 @@
         const type = v?.rawValue?.type ?? getType(v?.value)
         if (type === VariableManipulatorUtils.VAR_TYPE.spreadsheet) return false
         const source = getVarSource(v)
-        if (_sourceFilter !== 'all' && source !== _sourceFilter) return false
+        if (_sourceFilter === 'unused') {
+          if (getUsageCount(v)) return false
+        } else if (_sourceFilter !== 'all' && source !== _sourceFilter) return false
         if (!_search) return true
         const search = _search.toLowerCase()
         return (
@@ -370,7 +354,6 @@
       // 3. Formula Intent Detection (Innovation)
       if (currentVal.startsWith('=')) {
         // Keep as text, but perhaps trigger a 'Formula Mode' UI hint
-        console.log('Formula detected')
       }
     }
 
@@ -416,12 +399,7 @@
     if (!_activeDocumentEditor) return
     // We only update _vars; filteredVars updates automatically via $derived
     _vars = listVariables(changedVarsName, _activeDocumentEditor)
-    _spreadsheetPointers = listSpreadsheetPointers(_activeDocumentEditor)
     updateUsageCounts()
-    if (_spreadsheetPointers.length && !_sheetRefId) {
-      _sheetRefId = _spreadsheetPointers[0].id
-      _sheetRefName = _spreadsheetPointers[0].name || 'Sheet1'
-    }
   }
 
   // Debounce to avoid refresh storms (typing/editing can emit many change signals).
@@ -495,70 +473,8 @@
     return typeof val
   }
 
-  async function watchVarFileChange2(): Promise<void> {
-    console.log('watchVarFileChange initInspector', { _activeDocumentEditor })
-
-    // if (hasYjsVarStore()) return
-    if (!window.api?.watchFile || !window.api?.onFileChange) return
-    window.api.onFileChange((_content: string, callerId: string) => {
-      console.log('watchVarFileChange onFileChange', {
-        _activeDocumentEditor,
-        watchCallerId,
-        _content,
-        callerId
-      })
-
-      if (callerId === watchCallerId) {
-        // loadAndDefineVariables(_activeDocumentEditor,true)
-
-        refresh()
-      }
-    })
-    const activeEditor = get(_$_documentEditorsList.getActive())
-    const varStorePath = activeEditor?.document.getVarsFilePath()
-    if (!varStorePath) return
-    await window.api.watchFile(varStorePath, watchCallerId)
-  }
-
-  function initInspector2() {
-    console.log('loadAndDefineVariables initInspector', _activeDocumentEditor)
-
-    loadAndDefineVariables(_activeDocumentEditor)
-    loadStacks()
-    refresh()
-    watchVarFileChange()
-    onVariableChange(() => refresh())
-  }
-
-  onMount(() => {
-    // _activeDocumentEditor = get(activeDocumentEditorStore)
-    // initInspector()
-  })
-
   function getNewVariableInput(): string {
     return String(uiBinding.current ?? '').trim()
-  }
-
-  function buildSpreadsheetReference(): string {
-    if (!_sheetRefId || !_sheetCellRef) return ''
-    const cleanCell = _sheetCellRef.trim().toUpperCase()
-    if (_sheetUseName && _sheetRefName) {
-      return `${_sheetRefId}!${_sheetRefName}!${cleanCell}`
-    }
-    return `${_sheetRefId}!${cleanCell}`
-  }
-
-  function applySpreadsheetReference() {
-    const ref = buildSpreadsheetReference()
-    if (!ref) return
-    const editor = (_activeDocumentEditor as any)?.editor
-    if (editor?.chain) {
-      editor.chain().focus().insertContent(`{${ref}}`).run()
-      toast.success($_('Spreadsheet reference inserted.'))
-      return
-    }
-    uiBinding.current = ref
-    toast.success($_('Spreadsheet reference ready.'))
   }
 
   function buildVariablePayload(
@@ -570,8 +486,6 @@
   ) {
     const base = { ...(existingRawValue || {}) }
     const source = base.source || 'user'
-
-    console.log('buildVariablePayload', { base, type, input, existingRawValue, format, autoUpdate })
 
     if (type === VariableManipulatorUtils.VAR_TYPE.ai) {
       return { ...base, type, prompt: input, value: input, source }
@@ -615,22 +529,18 @@
     let refreshOption = [name]
 
     if (!name) {
-      await openAlertModal({ title: 'Variable', message: '⚠️ Enter a variable name.' })
+      await openAlertModal({ title: $_('Variable'), message: $_('Enter a variable name.') })
       return
     }
     const existingVar = _vars.find((v) => getDisplayName(v).toLowerCase() === name.toLowerCase())
     if (existingVar) {
-      _nameError = `Variable "${name}" already exists. Choose another name.`
+      _nameError = $_('There is already a variable with this name.')
       _search = name
-      toast.error(_nameError, {
-        position: 'bottom-end',
-        style: 'background: #333; color: #fff; font-size: 12px; border: 1px solid #f44336;'
-      })
       return
     }
 
     if (requiresValue(_newType) && !input) {
-      await openAlertModal({ title: 'Variable', message: '⚠️ Enter a variable value.' })
+      await openAlertModal({ title: $_('Variable'), message: $_('Enter a variable value.') })
       return
     }
 
@@ -664,12 +574,7 @@
       name,
       aliases: parseListInput(_newAliases),
       description: _newDescription?.trim() || undefined,
-      visibility: _newVisibility || undefined,
-      permissions: {
-        access: parsePermissionInput(_newAccess),
-        read: parsePermissionInput(_newRead),
-        write: parsePermissionInput(_newWrite)
-      }
+      visibility: _newVisibility || undefined
     }
 
     defineVariable(name, { ...payload, ...advancedPayload }, true, _activeDocumentEditor)
@@ -704,9 +609,6 @@
     _newAliases = ''
     _newDescription = ''
     _newVisibility = 'package'
-    _newAccess = ''
-    _newRead = ''
-    _newWrite = ''
     _showAdvancedNew = false
     const message = `${$_('Variable added successfully:')} ${name}`
     toast.success(message, {
@@ -771,7 +673,7 @@
   }
 
   function handleSelectAllUsages(v: Variable) {
-    const editor = (_activeDocumentEditor as any)?.editor
+    const editor = _editor
     if (!editor?.view?.dom) {
       toast.error($_('No active editor.'))
       return
@@ -790,7 +692,7 @@
       const pos = editor.view.posAtDOM(first, 0)
       const node = editor.state.doc.nodeAt(pos)
       if (node) {
-        const selection = node.isSelectable
+        const selection = NodeSelection.isSelectable(node)
           ? NodeSelection.create(editor.state.doc, pos)
           : TextSelection.create(editor.state.doc, pos, pos + node.nodeSize)
         editor.view.dispatch(editor.state.tr.setSelection(selection).scrollIntoView())
@@ -803,7 +705,7 @@
     window.setTimeout(() => {
       nodes.forEach((el) => el.classList.remove('variable-usage-highlight'))
     }, 1800)
-    toast.success($_(`Highlighted ${nodes.length} usage${nodes.length === 1 ? '' : 's'}.`))
+    first.scrollIntoView({ block: 'center' })
   }
 
   function handleUndo() {
@@ -822,10 +724,6 @@
 
     // const result = await window.api.openDialogDirectory({ properties: ['openFile'] })
     if (result) {
-      console.log('dialog:openFile filePaths result', v.name, {
-        type: VariableManipulatorUtils.VAR_TYPE.file,
-        value: result
-      })
       const payload = buildVariablePayload(
         VariableManipulatorUtils.VAR_TYPE.file,
         result,
@@ -877,7 +775,6 @@
   }
 
   function handleSaveRichText(newHtml: string) {
-    console.log('newHtml', newHtml)
     if (_editingVar) {
       const payload = buildVariablePayload(
         VariableManipulatorUtils.VAR_TYPE.richtext,
@@ -949,1564 +846,453 @@
       }
     )
   }
+
+  const typeOf = (v: Variable): string => v.rawValue?.type ?? getType(v.value)
+  const TYPES = VariableManipulatorUtils.VAR_TYPE
+  const hasFormat = (type: string): boolean => type === TYPES.text || type === TYPES.datetime
+  const typeLabel = (type: string): string => {
+    const key = Object.entries(TYPES).find(([, value]) => value === type)?.[0]
+    return key ? VariableManipulatorUtils.VAR_LABELS[key] : type
+  }
+  /** What a formula gives: shown only when it is not what was typed. */
+  const resultOf = (v: Variable): string => {
+    const shown = String(getVariableDisplayValue(v) ?? '')
+    return shown === String(getDraftValue(v) ?? '') ? '' : shown
+  }
+  const _fields = $derived(
+    filteredVars.filter((v) => hasFormat(typeOf(v)) && !isAiVar(v) && !isTableCellVariable(v))
+  )
+  const _unusedCount = $derived(_vars.filter((v) => !getUsageCount(v)).length)
+
+  /** Puts the variable at the cursor of the document. */
+  function insertHere(v: Variable): void {
+    const entry = _$_wysiwygEditorsList.getDisplayedEntry()
+    const editor = entry?.editor
+    if (!editor?.isEditable) {
+      toast.error($_('No active editor.'))
+      return
+    }
+    const value = String(getVariableDisplayValue(v) ?? '')
+    editor.chain().focus().addVariableAt(getUsageKey(v), value).run()
+  }
+
+  function commitValue(v: Variable, value: unknown): void {
+    const text = String(value ?? '').trim()
+    // Leaving a field without a change is not an edit.
+    if (text !== String(v.rawValue?.value ?? v.value ?? '')) {
+      void handleUpdate(v, text, v.rawValue?.format)
+    }
+    clearDraftValue(v)
+  }
 </script>
 
-<div heading={$_('Variable Inspector')} class="collapsible" open>
-  <DetachedPanel title={$_('Variable Inspector')}>
-    <!-- <div heading={$_('Variable Inspector')} class="collapsible" open> -->
+<div class="pane" data-pane="variables">
+  <PaneHead title={$_('Variables')}>
+    <button
+      type="button"
+      class="pane-icon"
+      aria-pressed={_isFilling}
+      title={$_('Fill in the values')}
+      aria-label={$_('Fill in the values')}
+      onclick={() => (_isFilling = !_isFilling)}
+    >
+      <i class="ph-light ph-textbox"></i>
+    </button>
+    <button
+      type="button"
+      class="pane-icon"
+      title={$_('Suggest variables from this folder')}
+      aria-label={$_('Suggest variables from this folder')}
+      onclick={suggestFromFolder}
+    >
+      <i class="ph-light ph-magic-wand"></i>
+    </button>
+    <button
+      type="button"
+      class="pane-icon"
+      title={$_('Undo the last deletion')}
+      aria-label={$_('Undo the last deletion')}
+      onclick={handleUndo}
+    >
+      <i class="ph-light ph-arrow-u-up-left"></i>
+    </button>
+    <InfoPopover title={$_('What are variables?')} maxWidth={320}>
+      <p>
+        {$_(
+          'A variable keeps a name, a number or a date in one place. Change it here, and every place that uses it changes.'
+        )}
+      </p>
+      <p>
+        {$_(
+          'Type @ in the text to insert one, or select a text and choose Variable in the ribbon.'
+        )}
+      </p>
+      <p>
+        {$_('A value that starts with = is a formula: {formula}', {
+          values: { formula: '={price}*1.2' }
+        })}
+      </p>
+    </InfoPopover>
+  </PaneHead>
 
-    <div class="flex items-center justify-between px-2 pt-2">
-      <div class="text-[10px] font-800 tracking-[0.14em] uppercase text-base-content/55">
-        {$_('Variables')}
+  <div class="pane-body">
+    <div class="pane-section">
+      <div class="pane-row">
+        <input
+          type="search"
+          class="pane-field"
+          placeholder={$_('Filter variables...')}
+          aria-label={$_('Filter variables...')}
+          bind:value={_search}
+        />
+        <select class="pane-field which" aria-label={$_('Which ones')} bind:value={_sourceFilter}>
+          <option value="all">{$_('All')}</option>
+          <option value="user">{$_('Written')}</option>
+          <option value="ai">{$_('By AI')}</option>
+          <option value="unused">{$_('Not used')} ({_unusedCount})</option>
+        </select>
       </div>
-      <InfoPopover title={$_('What are variables?')}>
-        <div>
-          <div class="font-700 text-base-content/85">
-            {$_('Variables are reusable values you can insert into your document.')}
-          </div>
-          <ul>
-            <li>
-              {$_(
-                'Use them to keep names, numbers, dates, and computed values consistent across the whole document.'
-              )}
-            </li>
-            <li>
-              {$_(
-                'When a variable changes, every place it’s used updates automatically — like a mini database for your doc.'
-              )}
-            </li>
-          </ul>
-          <div class="mt-2 font-700 text-base-content/85">{$_('Examples')}</div>
-          <ul>
-            <li><code>{'{client_name}'}</code> → “Acme Corp”</li>
-            <li><code>{'{invoice_total}'}</code> → “$12,480.00” (could be computed)</li>
-            <li><code>{'{due_date}'}</code> → “2026‑05‑15”</li>
-          </ul>
-          <div class="mt-2 font-700 text-base-content/85">{$_('Real use cases')}</div>
-          <ul>
-            <li>{$_('Proposals & contracts: keep client/company details synced everywhere.')}</li>
-            <li>{$_('Reports: reuse KPI values across pages, charts, and summaries.')}</li>
-            <li>{$_('Templates: build once, reuse for many customers/projects.')}</li>
-          </ul>
-        </div>
-      </InfoPopover>
+      <div class="language">
+        <span>{$_('Document language')}</span>
+        <LanguageSelect
+          value={_documentLanguage}
+          offered={_documentLanguages}
+          label={$_('Document language')}
+          emptyLabel={$_('Not set (default values)')}
+          onSelect={(tag) => setDocumentLanguage(_activeDocumentEditor, tag)}
+        />
+      </div>
     </div>
 
-    <UpgradeNotice
-      title={$_('Variable Protection')}
-      message={$_(
-        'In the free plan, anyone with access can edit variables. Upgrade to lock variables, enforce approvals, and protect document logic from tampering.'
-      )}
-      highlight="pro"
-      compact={true}
-    />
-
-    <!-- {#if _spreadsheetPointers.length}
-      <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
-            {$_('Spreadsheet Reference')}
-          </div>
-          <label class="flex items-center gap-2 text-[10px] text-base-content/50">
-            <input type="checkbox" class="toggle toggle-xs" bind:checked={_sheetUseName} />
-            {$_('Use sheet name')}
+    {#if _isFilling}
+      <section class="pane-section" aria-label={$_('Fill in the values')}>
+        <h3>{$_('Fill in the values')}</h3>
+        {#each _fields as v (v.name)}
+          <label class="pane-label" for="fill-{v.name}">
+            {v.rawValue?.description || getDisplayName(v)}
           </label>
-        </div>
-        <div class="grid grid-cols-[1fr_140px] gap-2">
-          <select
-            class="adobe-select"
-            bind:value={_sheetRefId}
-            onchange={() => {
-              const match = _spreadsheetPointers.find((s) => s.id === _sheetRefId)
-              _sheetRefName = match?.name || 'Sheet1'
-            }}
-          >
-            {#each _spreadsheetPointers as sheet}
-              <option value={sheet.id}>{getSpreadsheetPointerLabel(sheet)}</option>
-            {/each}
-          </select>
+          <input
+            id="fill-{v.name}"
+            class="pane-field"
+            value={getDraftValue(v)}
+            oninput={(event) => setDraftValue(v, event.currentTarget.value)}
+            onchange={(event) => commitValue(v, event.currentTarget.value)}
+          />
+        {:else}
+          <p class="pane-note">{$_('There is nothing to fill in yet.')}</p>
+        {/each}
+      </section>
+    {:else}
+      <section class="pane-section" aria-label={$_('New variable')}>
+        <h3>{$_('New variable')}</h3>
+        <div class="stack">
           <input
             type="text"
-            class="adobe-input"
-            placeholder="Sheet1 or leave blank"
-            bind:value={_sheetRefName}
-            disabled={!_sheetUseName}
-          />
-        </div>
-        <div class="grid grid-cols-[1fr_110px] gap-2">
-          <input
-            type="text"
-            class="adobe-input"
-            placeholder="A1 or A1:B2"
-            bind:value={_sheetCellRef}
-          />
-          <button class="adobe-btn-action" onclick={applySpreadsheetReference}>
-            <i class="ph ph-plus-circle"></i>
-            {$_('Use')}
-          </button>
-        </div>
-        <div class="text-[10px] text-base-content/40">
-          {$_('Example:')} <span class="text-base-content/70">{buildSpreadsheetReference()}</span>
-        </div>
-      </div>
-    {/if} -->
-
-    <!-- <div class="flex items-center justify-center min-h-screen bg-[var(--hover)] p-6">
-      <div
-        class="max-w-sm w-full bg-[color-mix(in_srgb,var(--color-base-white)_100%,transparent)] rounded-2xl shadow-sm border border-[var(--line)] overflow-hidden hover:shadow-md transition-shadow duration-300"
-      >
-        <div
-          class="h-32 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center"
-        >
-          <div class="bg-[color-mix(in_srgb,var(--color-base-white)_20%,transparent)] p-4 rounded-full backdrop-blur-md">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="32"
-              height="32"
-              fill="#ffffff"
-              viewBox="0 0 256 256"
-              ><path
-                d="M208,40H48A16,16,0,0,0,32,56V200a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,160H48V56H208V200Z"
-              ></path></svg
-            >
-          </div>
-        </div>
-
-        {#if _newType === VariableManipulatorUtils.VAR_TYPE.text && _spreadsheetPointers.length}
-          <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
-            <div class="flex items-center justify-between">
-              <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
-                {$_('Spreadsheet Reference')}
-              </div>
-              <label class="flex items-center gap-2 text-[10px] text-base-content/50">
-                <input type="checkbox" class="toggle toggle-xs" bind:checked={_sheetUseName} />
-                {$_('Use sheet name')}
-              </label>
-            </div>
-            <div class="grid grid-cols-[1fr_140px] gap-2">
-              <select
-                class="adobe-select"
-                bind:value={_sheetRefId}
-                on:change={() => {
-                  const match = _spreadsheetPointers.find((s) => s.id === _sheetRefId)
-                  _sheetRefName = match?.name || 'Sheet1'
-                }}
-              >
-                {#each _spreadsheetPointers as sheet}
-                  <option value={sheet.id}>
-                    {sheet.name || sheet.id}
-                  </option>
-                {/each}
-              </select>
-              <input
-                type="text"
-                class="adobe-input"
-                placeholder={$_('Sheet1 or leave blank')}
-                bind:value={_sheetRefName}
-                disabled={!_sheetUseName}
-              />
-            </div>
-            <div class="grid grid-cols-[1fr_110px] gap-2">
-              <input
-                type="text"
-                class="adobe-input"
-                placeholder={$_('A1 or A1:B2')}
-                bind:value={_sheetCellRef}
-              />
-              <button class="adobe-btn-action" onclick={applySpreadsheetReference}>
-                <i class="ph ph-plus-circle"></i>
-                {$_('Use')}
-              </button>
-            </div>
-            <div class="text-[10px] text-base-content/40">
-              {$_('Example:')} <span class="text-base-content/70">{buildSpreadsheetReference()}</span>
-            </div>
-          </div>
-        {/if}
-
-        <div class="p-6">
-          <div class="flex items-center justify-between mb-2">
-            <span
-              class="px-2.5 py-0.5 text-xs font-medium bg-primary text-indigo-700 rounded-full"
-            >
-              {$_('AI Agent')}
-            </span>
-            <span class="text-xs text-[var(--muted)]">{$_('ID: #8821')}</span>
-          </div>
-
-          <h3 class="text-xl font-bold text-[var(--text)] mb-2">{$_('Dify Workflow Engine')}</h3>
-          <p class="text-sm text-[var(--muted)] leading-relaxed mb-6">
-            {$_('Connected to your custom Go server. Managing auth via Casdoor and orchestrating chat history.')}
-          </p>
-
-          <div class="flex items-center gap-4 py-4 border-t border-[var(--line)]">
-            <div class="flex items-center gap-1.5 text-[var(--muted)]">
-              <span class="text-xs font-semibold">{$_('Uptime:')}</span>
-              <span class="text-xs">99.9%</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-[var(--muted)]">
-              <span class="text-xs font-semibold">{$_('Latency:')}</span>
-              <span class="text-xs">42ms</span>
-            </div>
-          </div>
-
-          <button
-            class="w-full bg-base-200 hover:bg-[var(--hover)] text-base-content font-semibold py-2.5 px-4 rounded-xl transition-colors duration-200"
-          >
-            {$_('Launch Dashboard')}
-          </button>
-        </div>
-      </div>
-    </div> -->
-
-    <!-- {#if _newType === VariableManipulatorUtils.VAR_TYPE.text && _spreadsheetPointers.length}
-      <div class="mt-2 rounded-md border border-[var(--line)] bg-black/20 p-2 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <div class="text-[10px] uppercase tracking-[0.2em] text-base-content/50">
-            {$_('Spreadsheet Reference')}
-          </div>
-          <label class="flex items-center gap-2 text-[10px] text-base-content/50">
-            <input type="checkbox" class="toggle toggle-xs" bind:checked={_sheetUseName} />
-            {$_('Use sheet name')}
-          </label>
-        </div>
-        <div class="grid grid-cols-[1fr_140px] gap-2">
-          <select
-            class="adobe-select"
-            bind:value={_sheetRefId}
-            onchange={() => {
-              const match = _spreadsheetPointers.find((s) => s.id === _sheetRefId)
-              _sheetRefName = match?.name || 'Sheet1'
-            }}
-          >
-            {#each _spreadsheetPointers as sheet}
-              <option value={sheet.id}>
-                {sheet.name || sheet.id}
-              </option>
-            {/each}
-          </select>
-          <input
-            type="text"
-            class="adobe-input"
-            placeholder="Sheet1 or leave blank"
-            bind:value={_sheetRefName}
-            disabled={!_sheetUseName}
-          />
-        </div>
-        <div class="grid grid-cols-[1fr_110px] gap-2">
-          <input
-            type="text"
-            class="adobe-input"
-            placeholder="A1 or A1:B2"
-            bind:value={_sheetCellRef}
-          />
-          <button class="adobe-btn-action" onclick={applySpreadsheetReference}>
-            <i class="ph ph-plus-circle"></i>
-            {$_('Use')}
-          </button>
-        </div>
-        <div class="text-[10px] text-base-content/40">
-          {$_('Example:')} <span class="text-base-content/70">{buildSpreadsheetReference()}</span>
-        </div>
-      </div>
-    {/if} -->
-
-    <div
-      class="bg-base-200 text-base-content/80 border border-base-content/10 flex flex-col h-full font-sans select-none overflow-hidden shadow-xl"
-    >
-      <div
-        class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
-      >
-        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">
-          {$_('Variable Inspector')}
-        </span>
-        <div class="flex gap-1">
-          <button
-            class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
-            onclick={suggestFromFolder}
-            title={$_('Suggest variables from this folder')}
-            aria-label={$_('Suggest variables from this folder')}
-          >
-            <i class="ph-light ph-magic-wand text-base"></i>
-          </button>
-          <button
-            class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
-            onclick={handleUndo}
-            title={$_('Undo (Ctrl+Z)')}
-          >
-            <i class="ph-light ph-arrow-u-up-left text-base"></i>
-          </button>
-          <button
-            class="p-1 hover:bg-base-content/10 rounded-sm text-base-content/45 transition-colors active:text-base-content"
-            onclick={handleRedo}
-            title={$_('Redo (Ctrl+Y)')}
-          >
-            <i class="ph-light ph-arrow-u-up-right text-base"></i>
-          </button>
-        </div>
-      </div>
-
-      <div class="p-2 bg-base-200 border-b border-base-content/10">
-        <div class="relative group">
-          <div
-            class="absolute left-2 top-1/2 -translate-y-1/2 i-adobe-workflow:search w-3 h-3 text-[var(--muted)] group-focus-within:text-primary"
-          ></div>
-          <input
-            type="search"
-            class="w-full bg-base-100 border border-base-content/15 rounded-sm pl-7 pr-2 py-1 text-xs outline-none focus:border-primary placeholder-base-content/30"
-            placeholder={$_('Filter variables...')}
-            bind:value={_search}
-            oninput={() => {
-              refresh()
-            }}
-          />
-        </div>
-        <div class="mt-2 flex items-center gap-2 text-[10px]">
-          <span class="uppercase tracking-widest text-[var(--muted)] font-bold">
-            {$_('Source')}
-          </span>
-          <div class="flex items-center gap-1">
-            <button
-              class="px-2 py-0.5 rounded-sm border text-[9px] uppercase tracking-[0.2em] transition-colors"
-              class:bg-primary-10={_sourceFilter === 'all'}
-              class:border-primary={_sourceFilter === 'all'}
-              class:text-base-content={_sourceFilter === 'all'}
-              onclick={() => (_sourceFilter = 'all')}
-            >
-              {$_('All')}
-            </button>
-            <button
-              class="px-2 py-0.5 rounded-sm border text-[9px] uppercase tracking-[0.2em] transition-colors"
-              class:bg-primary-10={_sourceFilter === 'user'}
-              class:border-primary={_sourceFilter === 'user'}
-              class:text-base-content={_sourceFilter === 'user'}
-              onclick={() => (_sourceFilter = 'user')}
-            >
-              {$_('User')}
-            </button>
-            <button
-              class="px-2 py-0.5 rounded-sm border text-[9px] uppercase tracking-[0.2em] transition-colors"
-              class:bg-primary-10={_sourceFilter === 'ai'}
-              class:border-primary={_sourceFilter === 'ai'}
-              class:text-base-content={_sourceFilter === 'ai'}
-              onclick={() => (_sourceFilter = 'ai')}
-            >
-              {$_('AI')}
-            </button>
-          </div>
-        </div>
-        <div class="mt-2 flex items-center gap-2 text-[10px]">
-          <span class="shrink-0 uppercase tracking-widest text-base-content/35 font-bold">
-            {$_('Document language')}
-          </span>
-          <LanguageSelect
-            value={_documentLanguage}
-            offered={_documentLanguages}
-            label={$_('Document language')}
-            emptyLabel={$_('Not set (default values)')}
-            onSelect={(tag) => setDocumentLanguage(_activeDocumentEditor, tag)}
-          />
-        </div>
-      </div>
-
-      <div class="p-3 bg-base-300/55 border-b border-base-content/10 flex flex-col gap-2">
-        <!-- <div class="grid grid-cols-[1fr_120px] gap-2"> -->
-        <div
-          class="grid {_newType === VariableManipulatorUtils.VAR_TYPE.text ||
-          _newType === VariableManipulatorUtils.VAR_TYPE.datetime
-            ? 'grid-cols-[35%_30%_30%]'
-            : 'grid-cols-[65%_30%]'} gap-2"
-        >
-          <input
-            type="text"
-            class="adobe-input"
+            class="pane-field"
             placeholder={$_('Variable Name (e.g. user_name)')}
+            aria-invalid={Boolean(_nameError)}
             bind:value={_newVariable.name}
-            oninput={() => {
-              if (_nameError) _nameError = ''
-            }}
+            oninput={() => (_nameError = '')}
           />
-          <select class="adobe-select" bind:value={_newType}>
-            {#each Object.entries(VariableManipulatorUtils.VAR_TYPE) as [key, value]}
-              <option {value}>{VariableManipulatorUtils.VAR_LABELS[key]}</option>
-            {/each}
-          </select>
-
-          {#if _newType === VariableManipulatorUtils.VAR_TYPE.text || _newType === VariableManipulatorUtils.VAR_TYPE.datetime}
-            <VariableFormatPicker bind:value={_newVariableFormat} />
-          {/if}
-        </div>
-        {#if _nameError}
-          <div class="text-[10px] text-red-400 px-1">
-            {_nameError}
+          {#if _nameError}<p class="pane-error" role="alert">{_nameError}</p>{/if}
+          <div class="format-row">
+            <select class="pane-field" aria-label={$_('Type')} bind:value={_newType}>
+              {#each Object.entries(TYPES) as [key, value] (key)}
+                <option {value}>{$_(VariableManipulatorUtils.VAR_LABELS[key])}</option>
+              {/each}
+            </select>
+            {#if hasFormat(_newType)}<VariableFormatPicker bind:value={_newVariableFormat} />{/if}
           </div>
-        {/if}
-
-        <!-- <div class="grid {(_newType === 'number' || _newType === 'datetime') ? 'grid-cols-[1fr_120px_120px]' : 'grid-cols-[1fr_120px]'} gap-2">
-  <input type="text" class="adobe-input" placeholder="Variable Name" bind:value={_newVariable.name} />
-  <select class="adobe-select" bind:value={_newType}>
-    {#each Object.entries(VariableManipulatorUtils.VAR_TYPE) as [key, value]}
-      <option {value}>{VariableManipulatorUtils.VAR_LABELS[key]}</option>
-    {/each}
-  </select>
-  
-  {#if _newType === 'number' || _newType === 'datetime'}
-    <select class="adobe-select animate-scale-in" bind:value={_newVariable.format}>
-      {#each Object.entries(VariableManipulatorUtils.FORMAT_LABELS) as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-  {/if}
-</div> -->
-
-        <div class="flex gap-2 items-center">
-          {#if _newType === VariableManipulatorUtils.VAR_TYPE.datetime}
+          {#if _newType === TYPES.datetime}
             <input
               type="datetime-local"
-              class="adobe-input flex-grow bg-base-100 accent-primary"
+              class="pane-field"
+              aria-label={$_('Value')}
               bind:value={uiBinding.current}
             />
-            <label class="flex items-center gap-2 cursor-pointer group">
-              <div class="relative flex items-center justify-center">
-                <input
-                  type="checkbox"
-                  class="peer appearance-none w-4 h-4 rounded border border-[var(--line)] bg-transparent checked:bg-primary checked:border-primary transition-all cursor-pointer"
-                  bind:checked={_newVariableAutoUpdate}
-                />
-                <i
-                  class="ph-bold ph-check absolute text-[10px] text-[#141414] opacity-0 peer-checked:opacity-100 pointer-events-none"
-                ></i>
-              </div>
-              <span
-                class="text-[11px] text-base-content/50 group-hover:text-base-content/80 transition-colors selection:bg-transparent"
-              >
-                {$_('Auto-update')}
-              </span>
+            <label class="pane-check">
+              <input type="checkbox" bind:checked={_newVariableAutoUpdate} />
+              <span>{$_('Always the current date')}</span>
             </label>
-
-            <!-- {:else if _newType === VariableManipulatorUtils.VAR_TYPE.number}
-            <input
-              type="number"
-              step="any"
-              class="adobe-input flex-grow bg-base-100"
-              placeholder="0.00"
-              bind:value={uiBinding.current}
-            /> -->
-          {:else if _newType === VariableManipulatorUtils.VAR_TYPE.file || _newType === VariableManipulatorUtils.VAR_TYPE.folder}
-            <div class="flex flex-grow gap-1">
+          {:else if _newType === TYPES.file || _newType === TYPES.folder}
+            <div class="pane-row">
               <input
                 type="text"
-                class="adobe-input flex-grow text-[10px]"
+                class="pane-field"
+                aria-label={$_('Value')}
+                placeholder={_newType === TYPES.file ? $_('Path or address') : $_('Folder')}
                 bind:value={uiBinding.current}
-                placeholder={_newType === 'file' ? 'Path/URL...' : 'Folder Path...'}
               />
               <button
-                class="adobe-btn-action"
+                type="button"
+                class="pane-icon"
+                title={$_('Choose…')}
+                aria-label={$_('Choose…')}
                 onclick={() =>
-                  _newType === 'file'
+                  _newType === TYPES.file
                     ? handlePickFile(_newVariable)
                     : handlePickFolder(_newVariable)}
               >
-                <i class="ph-light ph-plus"></i>
+                <i class="ph-light ph-folder-open"></i>
               </button>
             </div>
-          {:else if _newType === VariableManipulatorUtils.VAR_TYPE.richtext}
+          {:else if _newType === TYPES.richtext}
             <button
-              class="adobe-btn-action flex-grow"
+              type="button"
+              class="pane-button is-wide"
               onclick={() => handleEditRichText(_newVariable)}
             >
-              <div class="i-adobe-workflow:text-edit w-3 h-3 mr-2"></div>
-              {$_('Compose Rich Text...')}
+              <i class="ph-light ph-text-aa"></i>{$_('Compose Rich Text...')}
             </button>
           {:else}
             <VariableCodexInput
-              className="adobe-input flex-grow {_newType === 'ai' ? 'border-primary/50' : ''}"
-              placeholder={_newType === 'ai'
-                ? 'Describe what the AI should do...'
-                : 'Enter value or =Formula...'}
+              className="pane-field"
+              placeholder={_newType === TYPES.ai
+                ? $_('What the AI should write')
+                : $_('Value, or =formula')}
               value={uiBinding.current}
               documentEditor={_activeDocumentEditor}
-              onChange={(nextValue) => {
-                uiBinding.current = nextValue
-              }}
+              onChange={(nextValue) => (uiBinding.current = nextValue)}
               onEnter={() => handleAdd()}
             />
           {/if}
-
-          <button
-            class="bg-primary hover:brightness-110 text-[var(--accent-on)] px-4 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95 shadow-lg"
-            onclick={handleAdd}
-          >
-            {$_('Add')}
-          </button>
-        </div>
-
-        <button
-          onclick={() => (_showAdvancedNew = !_showAdvancedNew)}
-          class="text-[9px] text-primary hover:underline self-start mt-1 flex items-center gap-1"
-        >
-          {_showAdvancedNew ? 'Hide' : 'Show'} Advanced Settings
-        </button>
-
-        {#if _showAdvancedNew}
-          <div class="flex flex-col gap-2 mt-1 animate-in fade-in duration-200">
-            <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                {$_('Aliases')}
-              </span>
-              <input
-                type="text"
-                class="theme-sub-input"
-                placeholder={$_('Comma separated (e.g. total, subtotal)')}
-                bind:value={_newAliases}
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                {$_('Description')}
-              </span>
-              <input
-                type="text"
-                class="theme-sub-input"
-                placeholder={$_('Optional description')}
-                bind:value={_newDescription}
-              />
-            </div>
-            <div class="flex flex-col gap-1">
-              <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                {$_('Visibility')}
-              </span>
-              <select class="adobe-select !h-7 !text-[9px]" bind:value={_newVisibility}>
-                <option value="document">{$_('Document')}</option>
-                <option value="package">{$_('Package')}</option>
-                <option value="desktop">{$_('Desktop')}</option>
-                <option value="cloud">{$_('Cloud')}</option>
-              </select>
-            </div>
-            <div class="grid grid-cols-1 gap-2">
-              <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                  {$_('Access')}
-                </span>
-                <input
-                  type="text"
-                  class="theme-sub-input"
-                  placeholder={$_('Emails (empty = everyone)')}
-                  bind:value={_newAccess}
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">{$_('Read')}</span>
-                <input
-                  type="text"
-                  class="theme-sub-input"
-                  placeholder={$_('Emails (empty = everyone)')}
-                  bind:value={_newRead}
-                />
-              </div>
-              <div class="flex flex-col gap-1">
-                <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                  {$_('Write')}
-                </span>
-                <input
-                  type="text"
-                  class="theme-sub-input"
-                  placeholder={$_('Emails (empty = everyone)')}
-                  bind:value={_newWrite}
-                />
-              </div>
-            </div>
-          </div>
-        {/if}
-
-        {#if _newType === 'ai' && uiBinding.current}
-          <div
-            class="text-[9px] text-indigo-300 italic px-1 animate-fade-in flex items-center gap-1"
-          >
-            <span class="i-adobe-workflow:sparkle w-2 h-2"></span>
-            {$_('Will generate content based on your prompt')}
-          </div>
-        {/if}
-      </div>
-
-      <div class="p-3 bg-base-200 border-b bg-base-400 flex flex-col gap-2 !hidden">
-        <div class="grid grid-cols-[1fr_120px] gap-2">
-          <input
-            type="text"
-            class="adobe-input"
-            placeholder={$_('Variable Name')}
-            bind:value={_newVariable.name}
-          />
-          <!-- <select class="adobe-select" bind:value={_newType}>
-          <option value={VariableManipulatorUtils.VAR_TYPE.text}>{$_('Text')}</option>
-          <option value={VariableManipulatorUtils.VAR_TYPE.ai}>{$_('AI Prompt')}</option>
-          <option value={VariableManipulatorUtils.VAR_TYPE.file}>{$_('File')}</option>
-          <option value={VariableManipulatorUtils.VAR_TYPE.folder}>{$_('Folder')}</option>
-          <option value={VariableManipulatorUtils.VAR_TYPE.richtext}>{$_('Rich Text')}</option>
-        </select> -->
-
-          <select class="adobe-select" bind:value={_newType}>
-            {#each Object.entries(VariableManipulatorUtils.VAR_TYPE) as [key, value]}
-              <option {value}>{VariableManipulatorUtils.VAR_LABELS[key]}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="flex gap-2 items-center">
-          {#if _newType === VariableManipulatorUtils.VAR_TYPE.file}
-            <button class="adobe-btn-action flex-grow" onclick={() => handlePickFile(_newVariable)}>
-              <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
-              {$_('Choose File')}
-            </button>
-          {:else if _newType === VariableManipulatorUtils.VAR_TYPE.folder}
-            <button
-              class="adobe-btn-action flex-grow"
-              onclick={() => handlePickFolder(_newVariable)}
-            >
-              <div class="i-adobe-workflow:folder-add w-3 h-3 mr-2"></div>
-              {$_('Choose Folder')}
-            </button>
-          {:else if _newType === VariableManipulatorUtils.VAR_TYPE.richtext}
-            <button
-              class="adobe-btn-action flex-grow"
-              onclick={() => handleEditRichText(_newVariable)}
-            >
-              <div class="i-adobe-workflow:text-edit w-3 h-3 mr-2"></div>
-              {$_('Write Rich Text')}
-            </button>
-          {:else}
+          {#if _showAdvancedNew}
             <input
               type="text"
-              class="adobe-input flex-grow bg-base-100"
-              placeholder={_newType === 'ai' ? $_('Enter AI prompt...') : $_('Initial Value')}
-              bind:value={_newVariable.value}
-              onkeydown={(e) => e.key === 'Enter' && handleAdd()}
+              class="pane-field"
+              placeholder={$_('Description (optional)')}
+              aria-label={$_('Description')}
+              bind:value={_newDescription}
             />
+            <input
+              type="text"
+              class="pane-field"
+              placeholder={$_('Other names, with commas')}
+              aria-label={$_('Aliases')}
+              bind:value={_newAliases}
+            />
+            <select class="pane-field" aria-label={$_('Used in')} bind:value={_newVisibility}>
+              <option value="document">{$_('This document')}</option>
+              <option value="package">{$_('This document and its files')}</option>
+              <option value="desktop">{$_('All documents on this device')}</option>
+              <option value="cloud">{$_('All my documents')}</option>
+            </select>
           {/if}
-          <button
-            class="bg-primary hover:bg-primary text-[var(--accent-on)] px-3 py-1 rounded-full text-[11px] font-bold transition-all active:scale-95"
-            onclick={handleAdd}
-          >
-            {$_('Add')}
-          </button>
-        </div>
-      </div>
-
-      <div class=" !hidden flex-grow overflow-auto custom-scrollbar bg-base-100">
-        <!-- Header Row -->
-        <div
-          class="sticky top-0 z-10 bg-base-200 shadow-sm border-b border-[var(--line)]
-              grid grid-cols-[1fr_80px_1fr_1fr_48px_56px]
-              text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]"
-        >
-          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Name')}</div>
-          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Type')}</div>
-          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Input/Value')}</div>
-          <div class="px-3 py-2 border-r border-[var(--line)]">{$_('Result')}</div>
-          <div class="px-2 py-2 text-center border-r border-[var(--line)]">{$_('Uses')}</div>
-          <div class="px-2 py-2"></div>
-        </div>
-
-        <!-- Body -->
-        <div class="divide-y divide-[var(--line)]">
-          {#each filteredVars as v}
-            <!-- Main Row -->
-            <div
-              class="group grid grid-cols-[1fr_80px_1fr_1fr_48px_56px]
-                  items-center hover:bg-[var(--hover)] transition-colors text-[11px]"
+          <div class="pane-row">
+            <button type="button" class="pane-button is-main" onclick={handleAdd}>
+              {$_('Add')}
+            </button>
+            <button
+              type="button"
+              class="pane-link"
+              onclick={() => (_showAdvancedNew = !_showAdvancedNew)}
             >
-              <!-- Name -->
-              <div class="px-2 py-1 border-r border-[var(--line)]">
+              {_showAdvancedNew ? $_('Fewer options') : $_('More options')}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="pane-section" aria-label={$_('In this document')}>
+        <h3>{$_('In this document')} <span class="pane-count">{filteredVars.length}</span></h3>
+        {#each filteredVars as v (v.name)}
+          {@const type = typeOf(v)}
+          {@const name = getDisplayName(v)}
+          {@const result = resultOf(v)}
+          <div class="variable" data-variable-item={name}>
+            <div class="variable-head">
+              <span class="variable-name" title={v.rawValue?.description || name}>
+                {name}
+                {#if isAiVar(v) || type === TYPES.ai}<small>{$_('AI')}</small>{/if}
+              </span>
+              <button
+                type="button"
+                class="variable-uses"
+                disabled={!getUsageCount(v)}
+                title={$_('Show where it is used')}
+                aria-label={$_('Show where it is used')}
+                onclick={() => handleSelectAllUsages(v)}
+              >
+                ×{getUsageCount(v)}
+              </button>
+              <button
+                type="button"
+                class="pane-icon"
+                title={$_('Insert at the cursor')}
+                aria-label={$_('Insert at the cursor')}
+                onmousedown={(event) => event.preventDefault()}
+                onclick={() => insertHere(v)}
+              >
+                <i class="ph-light ph-plus-circle"></i>
+              </button>
+              <button
+                type="button"
+                class="pane-icon"
+                aria-expanded={_expandedAdvancedVarId === v.name}
+                title={$_('Advanced settings')}
+                aria-label={$_('Advanced settings')}
+                onclick={() =>
+                  (_expandedAdvancedVarId = _expandedAdvancedVarId === v.name ? null : v.name)}
+              >
+                <i class="ph-light ph-sliders-horizontal"></i>
+              </button>
+            </div>
+
+            {#if type === TYPES.file || type === TYPES.folder}
+              <button
+                type="button"
+                class="pane-button is-wide"
+                onclick={() =>
+                  type === TYPES.file ? handlePickFile(v, true) : handlePickFolder(v, true)}
+              >
+                <i class="ph-light ph-folder-open"></i>
+                <span class="cut">{v.rawValue?.url || $_('Choose…')}</span>
+              </button>
+            {:else if type === TYPES.richtext}
+              <button
+                type="button"
+                class="pane-button is-wide"
+                onclick={() => handleEditRichText(v, true)}
+              >
+                <i class="ph-light ph-text-aa"></i>{$_('Edit Text')}
+              </button>
+            {:else if type === TYPES.ai}
+              <textarea
+                class="pane-field"
+                rows="2"
+                aria-label={$_('What the AI should write')}
+                value={v.rawValue?.prompt}
+                onchange={(event) => handleAIUpdate(v, event.currentTarget.value)}></textarea>
+              <button
+                type="button"
+                class="pane-button"
+                style="margin-top: 6px"
+                onclick={() => handleAIInput(v, true)}
+              >
+                <i class="ph-light ph-sparkle"></i>{$_('Write it again')}
+              </button>
+            {:else}
+              <VariableCodexInput
+                className="pane-field"
+                value={getDraftValue(v)}
+                documentEditor={_activeDocumentEditor}
+                contextNodeId={v.rawValue?.nodeId}
+                onChange={(nextValue) => setDraftValue(v, nextValue)}
+                onBlur={(nextValue) => commitValue(v, nextValue)}
+                onEnter={() => commitValue(v, getDraftValue(v))}
+              />
+            {/if}
+            {#if result && type !== TYPES.file && type !== TYPES.folder}
+              <p class="variable-result" title={result}>{result}</p>
+            {/if}
+
+            {#if _expandedAdvancedVarId === v.name}
+              <div class="settings">
+                {#if isTranslatableType(v.rawValue?.type)}
+                  <VariableTranslationsEditor
+                    translations={v.rawValue?.translations}
+                    defaultValue={String(v.rawValue?.value ?? '')}
+                    isRichText={type === TYPES.richtext}
+                    offered={_documentLanguages}
+                    onChange={(translations) => handleUpdateMeta(v, { translations })}
+                  />
+                {/if}
+                <label class="pane-label" for="name-{v.name}">{$_('Name')}</label>
                 <input
-                  type="text"
-                  class="bg-transparent border border-transparent hover:border-[var(--line)]
-                   focus:bg-base-100 focus:border-primary w-full px-1 py-0.5
-                   rounded-sm outline-none text-[var(--text)]"
-                  class:opacity-60={isTableCellVariable(v)}
+                  id="name-{v.name}"
+                  class="pane-field"
                   value={getDraftName(v)}
                   readonly={isTableCellVariable(v)}
                   title={isTableCellVariable(v)
                     ? $_('Table cell variable name is managed automatically.')
                     : ''}
-                  oninput={(e) => {
-                    if (isTableCellVariable(v)) return
-                    setDraftName(v, (e.target as HTMLInputElement).value)
-                  }}
-                  onblur={async (e) => {
-                    const el = e.target as HTMLInputElement
-                    await commitRename(v, el.value, el)
-                  }}
-                  onkeydown={(e) => {
-                    if (e.key !== 'Enter') return
-                    void commitRename(
-                      v,
-                      (e.target as HTMLInputElement).value,
-                      e.target as HTMLInputElement
-                    )
-                  }}
+                  oninput={(event) => setDraftName(v, event.currentTarget.value)}
+                  onchange={(event) =>
+                    commitRename(v, event.currentTarget.value, event.currentTarget)}
                 />
-              </div>
-
-              <!-- Type -->
-              <div
-                class="px-3 py-1 border-r border-[var(--line)] flex items-center gap-1 flex-wrap"
-              >
-                {#if isAiVar(v)}
-                  <span
-                    class="px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase tracking-[0.2em]
-                         bg-purple-500/20 text-purple-300 border border-purple-500/30"
+                {#if hasFormat(type)}
+                  <label class="pane-label" for="format-{v.name}">
+                    {$_('Format')} · {$_(typeLabel(type))}
+                  </label>
+                  <select
+                    id="format-{v.name}"
+                    class="pane-field"
+                    value={v.rawValue?.format ?? VariableManipulatorUtils.EXCEL_FORMATS.GENERAL}
+                    onchange={(event) => handleUpdateMeta(v, { format: event.currentTarget.value })}
                   >
-                    {$_('AI')}
-                  </span>
+                    {#each Object.entries(VariableManipulatorUtils.FORMAT_LABELS) as [key, label] (key)}
+                      <option value={VariableManipulatorUtils.EXCEL_FORMATS[key]}>{label}</option>
+                    {/each}
+                  </select>
                 {/if}
-                <span
-                  class="bg-[var(--hover)] px-1.5 py-0.5 rounded-sm text-[9px] font-bold
-                       text-[var(--muted)] border border-[var(--line)]"
-                >
-                  {(v.rawValue.type && v.rawValue.type == VariableManipulatorUtils.VAR_TYPE.text
-                    ? getType(v.value)
-                    : v.rawValue.type) ?? getType(v.value)}
-                </span>
-              </div>
-
-              <!-- Input/Value -->
-              <div class="px-3 py-1 border-r border-[var(--line)]">
-                {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.file}
-                  <div class="flex flex-col gap-1">
-                    <button class="adobe-btn-action w-full" onclick={() => handlePickFile(v, true)}>
-                      <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
-                      {$_('Choose File')}
-                    </button>
-                    <small class="text-[9px] text-[var(--muted)] truncate">{v.rawValue.url}</small>
-                  </div>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.folder}
-                  <div class="flex flex-col gap-1">
-                    <button
-                      class="adobe-btn-action w-full"
-                      onclick={() => handlePickFolder(v, true)}
-                    >
-                      <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
-                      {$_('Choose Folder')}
-                    </button>
-                    <small class="text-[9px] text-[var(--muted)] truncate">{v.rawValue.url}</small>
-                  </div>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.richtext}
-                  <div class="flex flex-col gap-1">
-                    <button
-                      class="adobe-btn-action w-full"
-                      onclick={() => handleEditRichText(v, true)}
-                    >
-                      <div class="i-adobe-workflow:text-edit w-3 h-3 mr-2"></div>
-                      {$_('Edit Rich Text')}
-                    </button>
-                    <small class="text-[9px] text-[var(--muted)] truncate">
-                      {v.rawValue.value}
-                    </small>
-                  </div>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.ai}
-                  <input
-                    type="text"
-                    class="adobe-table-input italic text-blue-400"
-                    placeholder={$_('Edit Your Prompt Here')}
-                    value={v.rawValue.prompt}
-                    onkeydown={(e) => {
-                      if (e.key !== 'Enter') return
-                      const value = (e.target as HTMLInputElement).value.trim()
-                      if (value) handleAIUpdate(v, value)
-                    }}
-                    onblur={(e) => {
-                      const value = (e.target as HTMLInputElement).value.trim()
-                      if (value) handleAIUpdate(v, value)
-                    }}
-                  />
-                {:else}
-                  <div class="flex flex-col gap-1">
-                    <VariableCodexInput
-                      className="adobe-table-input"
-                      value={getDraftValue(v)}
-                      documentEditor={_activeDocumentEditor}
-                      contextNodeId={v.rawValue?.nodeId}
-                      onChange={(nextValue) => setDraftValue(v, nextValue)}
-                      onBlur={(nextValue) => {
-                        handleUpdate(v, String(nextValue ?? '').trim(), v.rawValue.format)
-                        clearDraftValue(v)
-                      }}
-                      onEnter={() => {
-                        handleUpdate(v, String(getDraftValue(v) ?? '').trim(), v.rawValue.format)
-                        clearDraftValue(v)
-                      }}
+                {#if type === TYPES.datetime}
+                  <label class="pane-check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(v.rawValue?.autoUpdate)}
+                      onchange={(event) =>
+                        handleUpdateMeta(v, { autoUpdate: event.currentTarget.checked })}
                     />
-
-                    {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.datetime || (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.text}
-                      <div class="flex items-center gap-2">
-                        <select
-                          class="adobe-select !h-6 !text-[9px]"
-                          value={v.rawValue?.format ??
-                            VariableManipulatorUtils.EXCEL_FORMATS.GENERAL}
-                          onchange={(e) =>
-                            handleUpdateMeta(v, { format: (e.target as HTMLSelectElement).value })}
-                        >
-                          {#each Object.entries(VariableManipulatorUtils.FORMAT_LABELS) as [key, label]}
-                            <option value={VariableManipulatorUtils.EXCEL_FORMATS[key]}>
-                              {label}
-                            </option>
-                          {/each}
-                        </select>
-
-                        <VariableFormatPicker bind:value={_newVariableFormat} />
-
-                        {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.datetime}
-                          <label
-                            class="flex items-center gap-1 text-[9px] text-base-content/50 cursor-pointer"
-                          >
-                            <input
-                              type="checkbox"
-                              class="accent-primary"
-                              checked={Boolean(v.rawValue?.autoUpdate)}
-                              onchange={(e) =>
-                                handleUpdateMeta(v, {
-                                  autoUpdate: (e.target as HTMLInputElement).checked
-                                })}
-                            />
-                            Auto
-                          </label>
-                        {/if}
-                      </div>
-                    {/if}
-                  </div>
+                    <span>{$_('Always the current date')}</span>
+                  </label>
                 {/if}
-              </div>
-
-              <!-- Result -->
-              <div class="px-3 py-1 border-r border-[var(--line)] text-[var(--muted)] truncate">
-                {getVariableDisplayValue(v)}
-              </div>
-
-              <!-- Uses -->
-              <div class="px-2 py-1 border-r border-[var(--line)] flex items-center justify-center">
-                <span
-                  class="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5
-                       rounded-full text-[9px] font-bold border border-[var(--line)]
-                       {getUsageCount(v)
-                    ? 'text-[var(--accent-text)] bg-emerald-500/10'
-                    : 'text-[var(--muted)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
+                <label class="pane-label" for="about-{v.name}">{$_('Description')}</label>
+                <input
+                  id="about-{v.name}"
+                  class="pane-field"
+                  value={v.rawValue?.description || ''}
+                  onchange={(event) =>
+                    handleUpdateMeta(v, { description: event.currentTarget.value })}
+                />
+                <label class="pane-label" for="alias-{v.name}">
+                  {$_('Other names, with commas')}
+                </label>
+                <input
+                  id="alias-{v.name}"
+                  class="pane-field"
+                  value={listToInput(v.rawValue?.aliases)}
+                  onchange={(event) =>
+                    handleUpdateMeta(v, { aliases: parseListInput(event.currentTarget.value) })}
+                />
+                <label class="pane-label" for="scope-{v.name}">{$_('Used in')}</label>
+                <select
+                  id="scope-{v.name}"
+                  class="pane-field"
+                  value={v.rawValue?.visibility || 'package'}
+                  onchange={(event) =>
+                    handleUpdateMeta(v, { visibility: event.currentTarget.value })}
                 >
-                  {getUsageCount(v)}
-                </span>
-              </div>
-
-              <!-- Actions -->
-              <div class="px-2 py-1 flex items-center justify-center gap-1">
-                <button
-                  class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[var(--hover)] hover:text-base-content"
-                  onclick={() => handleCopyVariableName(v)}
-                  title={$_('Copy variable name')}
-                >
-                  <i class="ph-light ph-clipboard-text w-3 h-3"></i>
-                </button>
-                <button
-                  class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[var(--hover)] hover:text-base-content"
-                  onclick={() => handleSelectAllUsages(v)}
-                  title={$_('Select all usages')}
-                >
-                  <i class="ph-light ph-crosshair w-3 h-3"></i>
-                </button>
-                <button
-                  class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[var(--hover)] hover:text-base-content"
-                  onclick={() =>
-                    (_expandedAdvancedVarId = _expandedAdvancedVarId === v.name ? null : v.name)}
-                  title={$_('Advanced settings')}
-                >
-                  <i class="ph-light ph-sliders w-3 h-3"></i>
-                </button>
-                <button
-                  class="opacity-0 group-hover:opacity-100 p-1 rounded-sm transition-all
-                   hover:bg-[#f33d3d] hover:text-base-content"
-                  onclick={() => handleDelete(v.name)}
-                >
-                  <div class="i-adobe-workflow:delete w-3 h-3">🗑️</div>
-                </button>
-              </div>
-            </div>
-
-            <!-- Expanded Advanced Settings Row -->
-            {#if _expandedAdvancedVarId === v.name}
-              <div class="bg-[var(--hover)] border-t border-[var(--line)]">
-                <!-- Indent to align with columns 1–5, skip actions column -->
-                <div class="col-span-5 px-3 py-3">
-                  <div class="grid grid-cols-2 gap-3 text-[10px]">
-                    <!-- Aliases -->
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                        {$_('Aliases')}
-                      </span>
-                      <input
-                        type="text"
-                        class="theme-sub-input"
-                        value={listToInput(v.rawValue?.aliases)}
-                        placeholder={$_('Comma separated')}
-                        onchange={(e) =>
-                          handleUpdateMeta(v, {
-                            aliases: parseListInput((e.target as HTMLInputElement).value)
-                          })}
-                      />
-                    </div>
-
-                    <!-- Description -->
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                        {$_('Description')}
-                      </span>
-                      <input
-                        type="text"
-                        class="theme-sub-input"
-                        value={v.rawValue?.description || ''}
-                        placeholder={$_('Optional description')}
-                        onchange={(e) =>
-                          handleUpdateMeta(v, {
-                            description: (e.target as HTMLInputElement).value
-                          })}
-                      />
-                    </div>
-
-                    <!-- Visibility -->
-                    <div class="flex flex-col gap-1">
-                      <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                        {$_('Visibility')}
-                      </span>
-                      <select
-                        class="adobe-select !h-7 !text-[9px]"
-                        value={v.rawValue?.visibility || 'package'}
-                        onchange={(e) =>
-                          handleUpdateMeta(v, {
-                            visibility: (e.target as HTMLSelectElement).value
-                          })}
-                      >
-                        <option value="document">{$_('Document')}</option>
-                        <option value="package">{$_('Package')}</option>
-                        <option value="desktop">{$_('Desktop')}</option>
-                        <option value="cloud">{$_('Cloud')}</option>
-                      </select>
-                    </div>
-
-                    <!-- Permissions -->
-                    <div class="grid grid-cols-1 gap-2">
-                      {#each [{ key: 'access', label: $_('Access') }, { key: 'read', label: $_('Read') }, { key: 'write', label: $_('Write') }] as perm}
-                        <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                            {perm.label}
-                          </span>
-                          <input
-                            type="text"
-                            class="theme-sub-input"
-                            value={listToInput(v.rawValue?.permissions?.[perm.key])}
-                            placeholder={$_('Emails (empty = everyone)')}
-                            onchange={(e) =>
-                              handleUpdateMeta(v, {
-                                permissions: {
-                                  ...(v.rawValue?.permissions || {}),
-                                  [perm.key]: parsePermissionInput(
-                                    (e.target as HTMLInputElement).value
-                                  )
-                                }
-                              })}
-                          />
-                        </div>
-                      {/each}
-                    </div>
-                  </div>
+                  <option value="document">{$_('This document')}</option>
+                  <option value="package">{$_('This document and its files')}</option>
+                  <option value="desktop">{$_('All documents on this device')}</option>
+                  <option value="cloud">{$_('All my documents')}</option>
+                </select>
+                <div class="pane-row" style="margin-top: 10px">
+                  <button
+                    type="button"
+                    class="pane-button"
+                    onclick={() => handleCopyVariableName(v)}
+                    title={$_('Copy variable name')}
+                  >
+                    <i class="ph-light ph-copy"></i>{$_('Copy the name')}
+                  </button>
+                  <button type="button" class="pane-button" onclick={() => handleDelete(v.name)}>
+                    <i class="ph-light ph-trash"></i>{$_('Delete')}
+                  </button>
                 </div>
               </div>
             {/if}
-          {/each}
-        </div>
-      </div>
-
-      <div class="flex-grow overflow-auto custom-scrollbar bg-base-100">
-        <table class="w-full text-[11px] border-collapse">
-          <thead
-            class="sticky top-0 bg-base-200 shadow-sm z-10 text-[var(--muted)] uppercase tracking-wider font-bold"
-          >
-            <tr>
-              <th class="px-3 py-2 text-left border-r bg-base-400">{$_('Name')}</th>
-              <th class="px-3 py-2 text-left border-r bg-base-400 w-16">{$_('Type')}</th>
-              <th class="px-3 py-2 text-left border-r bg-base-400">{$_('Input/Value')}</th>
-              <th class="px-3 py-2 text-left border-r bg-base-400">{$_('Result')}</th>
-              <th class="px-2 py-2 text-center border-r bg-base-400 w-12">
-                {$_('Uses')}
-              </th>
-              <th class="px-2 py-2 text-center w-14"></th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[var(--line)]">
-            {#each filteredVars as v}
-              <tr class="hover:bg-[var(--hover)] group transition-colors">
-                <td class="px-2 py-1">
-                  <div class="flex items-center gap-1">
-                    <input
-                      type="text"
-                      class="bg-transparent border border-transparent hover:border-[var(--line)] focus:bg-base-100 focus:border-primary w-full px-1 py-0.5 rounded-sm outline-none text-[var(--text)]"
-                      value={getDraftName(v)}
-                      readonly={isTableCellVariable(v)}
-                      class:opacity-60={isTableCellVariable(v)}
-                      title={isTableCellVariable(v)
-                        ? $_('Table cell variable name is managed automatically.')
-                        : ''}
-                      oninput={(e) => {
-                        if (isTableCellVariable(v)) return
-                        const name = (e.target as HTMLInputElement).value
-                        setDraftName(v, name)
-                      }}
-                      onblur={async (e) => {
-                        const el = e.target as HTMLInputElement
-                        await commitRename(v, el.value, el)
-                      }}
-                      onkeydown={(e) => {
-                        if (e.key !== 'Enter') return
-                        const el = e.target as HTMLInputElement
-                        void commitRename(v, el.value, el)
-                      }}
-                    />
-                  </div>
-                </td>
-                <td class="px-3 py-1">
-                  {#if isAiVar(v)}
-                    <span
-                      class="ml-1 px-1.5 py-0.5 rounded-sm text-[8px] font-bold uppercase tracking-[0.2em] bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                    >
-                      {$_('AI')}
-                    </span>
-                  {/if}
-                  <span
-                    class="bg-[var(--hover)] px-1.5 py-0.5 rounded-sm text-[9px] font-bold text-[var(--muted)] border border-[var(--line)]"
-                  >
-                    <!-- {v.rawValue.type ?? 'VAR'} -->
-                    {(v.rawValue.type && v.rawValue.type == VariableManipulatorUtils.VAR_TYPE.text
-                      ? getType(v.value)
-                      : v.rawValue.type) ?? getType(v.value)}
-                  </span>
-                </td>
-                <td class="px-3 py-1">
-                  <!-- {#if v.rawValue.type === 'ai'}
-                  <input
-                    type="text"
-                    class="adobe-table-input italic text-blue-400"
-                    value={v.rawValue.prompt}
-                  />
-                {:else}
-                  <input type="text" class="adobe-table-input" value={v.value} />
-                {/if} -->
-
-                  {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.file}
-                    <!-- <button class="btn btn-xs btn-outline" onclick={() => handlePickFile(v, true)}
-                    >📁 Choose File</button
-                  > -->
-                    <div class="flex gap-2 items-center">
-                      <button
-                        class="adobe-btn-action flex-grow"
-                        onclick={() => handlePickFile(v, true)}
-                      >
-                        <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
-                        {$_('Choose File')}
-                      </button>
-                    </div>
-                    <small class="block text-xs mt-1">{v.rawValue.url}</small>
-                  {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.folder}
-                    <!-- <button class="btn btn-xs btn-outline" onclick={() => handlePickFolder(v, true)}
-                    >📂 Choose Folder</button
-                  > -->
-                    <div class="flex gap-2 items-center">
-                      <button
-                        class="adobe-btn-action flex-grow"
-                        onclick={() => handlePickFolder(v, true)}
-                      >
-                        <div class="i-adobe-workflow:file-add w-3 h-3 mr-2"></div>
-                        {$_('Choose Folder')}
-                      </button>
-                    </div>
-                    <small class="block text-xs mt-1">{v.rawValue.url}</small>
-                  {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.richtext}
-                    <!-- <button
-                    class="btn btn-xs btn-outline"
-                    onclick={() => handleEditRichText(v, true)}>🧾 Edit Rich Text</button
-                  > -->
-                    <div class="flex gap-2 items-center">
-                      <button
-                        class="adobe-btn-action flex-grow"
-                        onclick={() => handleEditRichText(v, true)}
-                      >
-                        <div class="i-adobe-workflow:text-edit w-3 h-3 mr-2"></div>
-                        {$_('Edit Rich Text')}
-                      </button>
-                    </div>
-                    <small class="block text-xs mt-1">{v.rawValue.value}</small>
-                  {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.ai}
-                    <input
-                      type="text"
-                      class="adobe-table-input italic text-blue-400"
-                      placeholder={$_('Edit Your Prompt Here')}
-                      value={v.rawValue.prompt}
-                      onkeydown={(e) => {
-                        if (e.key === 'Enter') {
-                          const el = e.target as HTMLInputElement
-                          const value = el.value.trim()
-                          if (value) {
-                            // handleUpdate
-                            handleAIUpdate(v, value)
-                          }
-                        }
-                      }}
-                      onblur={(e) => {
-                        const el = e.target as HTMLInputElement
-                        const value = el.value.trim()
-
-                        if (value) {
-                          handleAIUpdate(v, value)
-                        }
-                      }}
-                    />
-                    <!-- <input
-                  type="text"
-                  class="input input-bordered flex-1"
-                  placeholder={$_('Edit Your Prompt Here')}
-                  bind:value={v.rawValue.prompt}
-                  onkeydown={(e) => e.key === 'Enter' && handleAIInput(v, true)}
-                /> -->
-                    <!-- <small class="block text-xs mt-1">{v.rawValue.value}</small> -->
-
-                    <!-- <small class="block text-xs mt-1">{v.rawValue.value}</small> -->
-                  {:else}
-                    <!-- <input
-                      type="text"
-                      class="adobe-table-input"
-                      value={v.rawValue ?? v.value}
-                      onchange={(e) => handleUpdate(v, (e.target as HTMLInputElement).value)}
-                    /> -->
-                    <div class="flex flex-col gap-1 relative">
-                      <VariableCodexInput
-                        className="adobe-table-input"
-                        value={getDraftValue(v)}
-                        documentEditor={_activeDocumentEditor}
-                        contextNodeId={v.rawValue?.nodeId}
-                        onChange={(nextValue) => {
-                          setDraftValue(v, nextValue)
-                        }}
-                        onBlur={(nextValue) => {
-                          const value = String(nextValue ?? '').trim()
-                          handleUpdate(v, value, v.rawValue.format)
-                          clearDraftValue(v)
-                        }}
-                        onEnter={() => {
-                          const value = String(getDraftValue(v) ?? '').trim()
-                          handleUpdate(v, value, v.rawValue.format)
-                          clearDraftValue(v)
-                        }}
-                      />
-                      {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.datetime || (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.text}
-                        <div class="flex items-center gap-2">
-                          <select
-                            class="adobe-select !h-6 !text-[9px]"
-                            value={v.rawValue?.format ||
-                              VariableManipulatorUtils.EXCEL_FORMATS.GENERAL}
-                            onchange={(e) => {
-                              const format = (e.target as HTMLSelectElement).value
-                              handleUpdateMeta(v, { format })
-                            }}
-                          >
-                            {#each Object.entries(VariableManipulatorUtils.FORMAT_LABELS) as [value, label]}
-                              <option value={VariableManipulatorUtils.EXCEL_FORMATS[value]}>
-                                {label}
-                              </option>
-                            {/each}
-                          </select>
-
-                          <VariableFormatPicker bind:value={_newVariableFormat} />
-                          {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.datetime}
-                            <label class="flex items-center gap-1 text-[9px] text-base-content/50">
-                              <input
-                                type="checkbox"
-                                class="accent-primary"
-                                checked={Boolean(v.rawValue?.autoUpdate)}
-                                onchange={(e) => {
-                                  const autoUpdate = (e.target as HTMLInputElement).checked
-                                  handleUpdateMeta(v, { autoUpdate })
-                                }}
-                              />
-                              Auto
-                            </label>
-                          {/if}
-                        </div>
-                      {/if}
-                    </div>
-                    <!-- <input
-                      type="text"
-                      class="adobe-table-input"
-                      value={v.rawValue.value ?? v.value}
-                      onchange={(e) => {
-                        const el = e.target as HTMLInputElement
-                        const value = el.value.trim()
-                        handleUpdate(v, value, v.rawValue.format)
-                      }}
-                    /> -->
-                  {/if}
-                </td>
-                <td class="px-3 py-1 text-[var(--muted)] truncate max-w-[150px]">
-                  {getVariableDisplayValue(v)}
-                </td>
-                <td class="px-2 py-1 text-center">
-                  <span
-                    class="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 rounded-full text-[9px] font-bold border border-[var(--line)] {getUsageCount(
-                      v
-                    )
-                      ? 'text-[var(--accent-text)] bg-emerald-500/10'
-                      : 'text-[var(--muted)] bg-[color-mix(in_srgb,var(--color-base-white)_5%,transparent)]'}"
-                  >
-                    {getUsageCount(v)}
-                  </span>
-                </td>
-                <td class="px-2 py-1 text-center">
-                  <div class="flex items-center justify-center gap-1">
-                    <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
-                      onclick={() => handleCopyVariableName(v)}
-                      title={$_('Copy variable name')}
-                    >
-                      <i class="ph-light ph-clipboard-text w-3 h-3"></i>
-                    </button>
-                    <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
-                      onclick={() => handleSelectAllUsages(v)}
-                      title={$_('Select all usages')}
-                    >
-                      <i class="ph-light ph-crosshair w-3 h-3"></i>
-                    </button>
-                    <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[var(--hover)] hover:text-base-content rounded-sm transition-all"
-                      onclick={() =>
-                        (_expandedAdvancedVarId =
-                          _expandedAdvancedVarId === v.name ? null : v.name)}
-                      title={$_('Advanced settings')}
-                    >
-                      <i class="ph-light ph-sliders w-3 h-3"></i>
-                    </button>
-                    <button
-                      class="opacity-0 group-hover:opacity-100 p-1 hover:bg-[#f33d3d] hover:text-base-content rounded-sm transition-all"
-                      onclick={() => handleDelete(v.name)}
-                    >
-                      <div class="i-adobe-workflow:delete w-3 h-3">🗑️</div>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-              {#if _expandedAdvancedVarId === v.name}
-                <tr class="bg-[var(--hover)]">
-                  <td colspan="6" class="px-3 py-3 border-t border-[var(--line)]">
-                    {#if isTranslatableType(v.rawValue?.type)}
-                      <!-- Kept in view: the table is wider than the panel. -->
-                      <div class="sticky left-2 mb-3 w-60">
-                        <VariableTranslationsEditor
-                          translations={v.rawValue?.translations}
-                          defaultValue={String(v.rawValue?.value ?? '')}
-                          isRichText={v.rawValue?.type ===
-                            VariableManipulatorUtils.VAR_TYPE.richtext}
-                          offered={_documentLanguages}
-                          onChange={(translations) => handleUpdateMeta(v, { translations })}
-                        />
-                      </div>
-                    {/if}
-                    <div class="grid grid-cols-2 gap-3 text-[10px]">
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                          {$_('Aliases')}
-                        </span>
-                        <input
-                          type="text"
-                          class="theme-sub-input"
-                          value={listToInput(v.rawValue?.aliases)}
-                          placeholder={$_('Comma separated')}
-                          onchange={(e) => {
-                            const aliases = parseListInput((e.target as HTMLInputElement).value)
-                            handleUpdateMeta(v, { aliases })
-                          }}
-                        />
-                      </div>
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                          {$_('Description')}
-                        </span>
-                        <input
-                          type="text"
-                          class="theme-sub-input"
-                          value={v.rawValue?.description || ''}
-                          placeholder={$_('Optional description')}
-                          onchange={(e) =>
-                            handleUpdateMeta(v, {
-                              description: (e.target as HTMLInputElement).value
-                            })}
-                        />
-                      </div>
-                      <div class="flex flex-col gap-1">
-                        <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                          {$_('Visibility')}
-                        </span>
-                        <select
-                          class="adobe-select !h-7 !text-[9px]"
-                          value={v.rawValue?.visibility || 'package'}
-                          onchange={(e) =>
-                            handleUpdateMeta(v, {
-                              visibility: (e.target as HTMLSelectElement).value
-                            })}
-                        >
-                          <option value="document">{$_('Document')}</option>
-                          <option value="package">{$_('Package')}</option>
-                          <option value="desktop">{$_('Desktop')}</option>
-                          <option value="cloud">{$_('Cloud')}</option>
-                        </select>
-                      </div>
-                      <div class="grid grid-cols-1 gap-2">
-                        <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                            {$_('Access')}
-                          </span>
-                          <input
-                            type="text"
-                            class="theme-sub-input"
-                            value={listToInput(v.rawValue?.permissions?.access)}
-                            placeholder={$_('Emails (empty = everyone)')}
-                            onchange={(e) =>
-                              handleUpdateMeta(v, {
-                                permissions: {
-                                  ...(v.rawValue?.permissions || {}),
-                                  access: parsePermissionInput((e.target as HTMLInputElement).value)
-                                }
-                              })}
-                          />
-                        </div>
-                        <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                            {$_('Read')}
-                          </span>
-                          <input
-                            type="text"
-                            class="theme-sub-input"
-                            value={listToInput(v.rawValue?.permissions?.read)}
-                            placeholder={$_('Emails (empty = everyone)')}
-                            onchange={(e) =>
-                              handleUpdateMeta(v, {
-                                permissions: {
-                                  ...(v.rawValue?.permissions || {}),
-                                  read: parsePermissionInput((e.target as HTMLInputElement).value)
-                                }
-                              })}
-                          />
-                        </div>
-                        <div class="flex flex-col gap-1">
-                          <span class="text-[9px] uppercase font-bold text-[var(--muted)]">
-                            {$_('Write')}
-                          </span>
-                          <input
-                            type="text"
-                            class="theme-sub-input"
-                            value={listToInput(v.rawValue?.permissions?.write)}
-                            placeholder={$_('Emails (empty = everyone)')}
-                            onchange={(e) =>
-                              handleUpdateMeta(v, {
-                                permissions: {
-                                  ...(v.rawValue?.permissions || {}),
-                                  write: parsePermissionInput((e.target as HTMLInputElement).value)
-                                }
-                              })}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              {/if}
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- 🌈 UI with DaisyUI components -->
-    <!-- <div class="p-4 card bg-base-100 shadow-md">
-    <div class="flex items-center justify-between mb-4">
-
-    <div class="flex gap-2">
-        <button class="btn btn-sm btn-outline" onclick={handleUndo}>↩️ {$_('Undo')}</button>
-        <button class="btn btn-sm btn-outline" onclick={handleRedo}>↪️ {$_('Redo')}</button>
-      </div>
-    </div>
-
-    <input
-      type="search"
-      class="input input-bordered w-full mb-3"
-      placeholder="Search variable..."
-      bind:value={_search}
-    />
-
-    <div class="flex gap-2 mb-4 flex-wrap">
-      <input
-        type="text"
-        class="input input-bordered flex-1"
-        placeholder="Name (e.g. price)"
-        bind:value={_newVariable.name}
-      />
-
-      <select class="w-36" bind:value={_newType}>
-        <option value={VariableManipulatorUtils.VAR_TYPE.text}>📝 {$_('Text')}</option>
-        <option value={VariableManipulatorUtils.VAR_TYPE.ai}>{$_('AI')}</option>
-        <option value={VariableManipulatorUtils.VAR_TYPE.file}>📁 File</option>
-        <option value={VariableManipulatorUtils.VAR_TYPE.folder}>📂 Folder</option>
-        <option value={VariableManipulatorUtils.VAR_TYPE.richtext}>🧾 {$_('Rich text')}</option>
-      </select>
-
-      {#if _newType === VariableManipulatorUtils.VAR_TYPE.file}
-        <button class="btn btn-xs btn-outline" onclick={() => handlePickFile(_newVariable)}
-          >📁 Choose File</button
-        >
-        <small class="block text-xs mt-1">{_newVariable.rawValue.url}</small>
-      {:else if _newType === VariableManipulatorUtils.VAR_TYPE.folder}
-        <button class="btn btn-xs btn-outline" onclick={() => handlePickFolder(_newVariable)}
-          >📂 Choose Folder</button
-        >
-        <small class="block text-xs mt-1">{_newVariable.rawValue.url}</small>
-      {:else if _newType === VariableManipulatorUtils.VAR_TYPE.richtext}
-        <button class="btn btn-xs btn-outline" onclick={() => handleEditRichText(_newVariable)}
-          >🧾 {$_('Write Rich Text')}</button
-        >
-        <small class="block text-xs mt-1">{_newVariable.rawValue.value}</small>
-      {:else if _newType === VariableManipulatorUtils.VAR_TYPE.ai}
-        <input
-          type="text"
-          class="input input-bordered flex-1"
-          placeholder="Your Prompt Here"
-          bind:value={_newVariable.value}
-          onkeydown={(e) => e.key === 'Enter' && handleAdd()}
-        />
-        
-        
-      {:else}
-        <input
-          type="text"
-          class="input input-bordered flex-1"
-          placeholder="Value"
-          bind:value={_newVariable.value}
-          onkeydown={(e) => e.key === 'Enter' && handleAdd()}
-        />
-      {/if}
-      <button class="btn btn-success" onclick={handleAdd}>＋ Add</button>
-    </div>
-
-    <div class="overflow-x-auto">
-      <table class="table table-zebra w-full">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Value</th>
-            <th>Evaluated</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each filteredVars as v}
-            <tr>
-              <td>
-
-                <input
-                  type="text"
-                  class="input input-sm input-bordered w-full"
-                  value={getDisplayName(v)}
-                  readonly={isTableCellVariable(v)}
-                  class:opacity-60={isTableCellVariable(v)}
-                  title={isTableCellVariable(v) ? 'Table cell variable name is managed automatically.' : ''}
-                  oninput={(e) => {
-                    if (isTableCellVariable(v)) return
-                    const name = e.target.value.trim()
-                    // Let user type freely (even empty string)
-                    // Only rename if it's non-empty and actually changed
-                    if (name && name !== getDisplayName(v)) handleRename(v.name, name)
-                  }}
-                  onblur={async (e) => {
-                    if (isTableCellVariable(v)) return
-                    const el = e.target as HTMLInputElement
-                    const name = el.value.trim()
-
-                    if (name === '') {
-                      await openAlertModal({
-                        title: 'Variable',
-                        message: '⚠️ Please enter a variable name.'
-                      })
-                      // Restore previous value
-                      el.value = getDisplayName(v) === '' ? `var_${nanoid(6)}` : getDisplayName(v)
-                      el.dispatchEvent(new Event('input')) // triggers Svelte's oninput listener
-                      // Immediately refocus the input *before* showing the alert
-                      el.focus()
-                    }
-                  }}
-                />
-              </td>
-              <td class="uppercase text-xs text-[var(--muted)]">{v.rawValue.type ?? getType(v.value)}</td>
-              <td>
-                {#if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.file}
-                  <button class="btn btn-xs btn-outline" onclick={() => handlePickFile(v, true)}
-                    >📁 Choose File</button
-                  >
-                  <small class="block text-xs mt-1">{v.rawValue.url}</small>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.folder}
-                  <button class="btn btn-xs btn-outline" onclick={() => handlePickFolder(v, true)}
-                    >📂 Choose Folder</button
-                  >
-                  <small class="block text-xs mt-1">{v.rawValue.url}</small>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.richtext}
-                  <button
-                    class="btn btn-xs btn-outline"
-                    onclick={() => handleEditRichText(v, true)}>🧾 Edit Rich Text</button
-                  >
-                  <small class="block text-xs mt-1">{v.rawValue.value}</small>
-                {:else if (v.rawValue.type ?? getType(v.value)) === VariableManipulatorUtils.VAR_TYPE.ai}
-                  <input
-                    type="text"
-                    class="input input-bordered flex-1"
-                    placeholder={$_('Edit Your Prompt Here')}
-                    value={v.rawValue.prompt}
-                    onkeydown={(e) => {
-                      if (e.key === 'Enter') {
-                        // handleUpdate
-                        handleAIUpdate(v, e.target.value)
-                      }
-                    }}
-                  />
-                  
-                {:else}
-                  <input
-                    type="text"
-                    class="input input-sm input-bordered w-full"
-                    value={v.rawValue ?? v.value}
-                    oninput={(e) => handleUpdate(v, (e.target as HTMLInputElement).value)}
-                  />
-                {/if}
-              </td>
-              <td class="text-sm text-[var(--text)]">
-                {getVariableDisplayValue(v)}
-              </td>
-              <td>
-                <button class="btn btn-xs btn-error" onclick={() => handleDelete(v.name)}
-                  >🗑️</button
-                >
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  </div> -->
-  </DetachedPanel>
+          </div>
+        {:else}
+          <p class="pane-note">
+            {_search || _sourceFilter !== 'all'
+              ? $_('No variable matches.')
+              : $_('There are no variables yet. Add one above, or let dynadoc suggest some.')}
+          </p>
+        {/each}
+      </section>
+    {/if}
+  </div>
 </div>
 {#if _showRichEditor}
   <TiptapModalEditor
@@ -2517,15 +1303,6 @@
   />
 {/if}
 
-<!-- {#if showRichEditor}
-  <TiptapModalEditor
-    content={editingVar?.value}
-    open={showRichEditor}
-    onSave={showRichEditor}
-    on:save={(e) => handleSaveRichText(e.detail)}
-    on:cancel={() => (showRichEditor = false)}
-  />
-{/if} -->
 <style>
   :global(.variable-usage-highlight) {
     outline: 1px solid color-mix(in srgb, var(--accent) 90%, transparent);
@@ -2533,31 +1310,119 @@
     border-radius: 2px;
   }
 
-  .adobe-input {
-    @apply bg-[var(--color-base-100)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm px-2 py-1 text-xs outline-none focus:border-[var(--accent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
-
-  .adobe-select {
-    @apply bg-[var(--color-base-300)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm px-1 py-1 text-[11px] outline-none hover:bg-[color-mix(in_srgb,var(--color-base-100)_12%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)];
+  /* The type and its format, one above the other: both have names to read. */
+  .format-row {
+    display: grid;
+    gap: 6px;
   }
-
-  .adobe-btn-action {
-    @apply flex items-center justify-center bg-[var(--color-base-300)] border border-[color-mix(in_srgb,var(--color-base-content)_15%,transparent)] rounded-sm py-1 text-[11px] font-medium hover:bg-[color-mix(in_srgb,var(--color-base-100)_12%,transparent)] text-[color-mix(in_srgb,var(--color-base-content)_80%,transparent)] transition-colors;
+  .format-row :global(.format-trigger) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 7px;
   }
-
-  .adobe-table-input {
-    @apply bg-transparent w-full outline-none focus:bg-[color-mix(in_srgb,var(--color-base-100)_8%,transparent)] px-1 rounded-sm border border-transparent focus:border-[var(--accent)];
+  .format-row :global(.format-trigger > div:first-child) {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
   }
-
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+  .format-row :global(.format-trigger .eyebrow) {
+    color: var(--inert);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
   }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(var(--theme-text-rgb), 0.24);
-    border-radius: 2px;
+  .format-row :global(.format-trigger .current-value) {
+    font-size: 12.5px;
+    font-weight: 500;
   }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
+  .pane :global(.codex-input) {
+    border-color: var(--fieldline);
+    border-radius: 7px;
+    font-size: 12.5px;
+  }
+  .language :global(select) {
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 7px;
+    font-size: 12.5px;
+  }
+  .which {
+    flex: 0 1 92px !important;
+  }
+  .language {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 10px;
+    color: var(--inert);
+    font-size: 12px;
+  }
+  .variable {
+    padding: 6px 0 10px;
+    border-top: 1px solid var(--line);
+  }
+  .variable:first-of-type {
+    border-top: 0;
+  }
+  .variable-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .variable-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .variable-name small {
+    color: var(--accent-text);
+    font-weight: 400;
+  }
+  .variable-uses {
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--accent-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .variable-uses:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .variable-uses:disabled {
+    color: var(--inert);
+    cursor: default;
+  }
+  .variable-result {
+    margin: 4px 2px 0;
+    overflow: hidden;
+    color: var(--inert);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings {
+    margin-top: 8px;
+    padding: 8px 10px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--hover) 55%, transparent);
+  }
+  .cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

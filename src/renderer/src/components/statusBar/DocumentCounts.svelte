@@ -14,10 +14,26 @@
   } from '../../extensions/tiptap/CustomPaginationExtension/pageLayout'
   import { documentText, isTextSelected } from '../../services/view/documentText'
   import { countText } from '../../services/view/wordCount'
+  import { openPane } from '../../services/view/documentView'
+  import { nodeCounts } from '../../extensions/tiptap/CustomDocumentRestrictionExtension/stores/restriction.store'
+  import { worstLimit } from '../../extensions/tiptap/CustomDocumentRestrictionExtension/utils/limitStates'
+  import { documentRestrictionRulesLabels } from '../../extensions/tiptap/CustomDocumentRestrictionExtension/utils/restriction.defaults'
 
   const _entryStore = _$_wysiwygEditorsList.getActive()
   const _documentStore = _$_documentEditorsList.getActive()
   const _translationStore = _$_documentEditorsList.getActiveTranslation()
+
+  /** The limit to watch, when the document has one. */
+  const _limit = $derived.by(() => {
+    const ids = [
+      $_translationStore?.path,
+      $_documentStore?.id,
+      $_documentStore?.document?.getMainFilePath?.()
+    ]
+    const id = ids.find((one) => one && $nodeCounts[one])
+    const counts = id ? ($nodeCounts[id] as unknown as Record<string, number>) : null
+    return counts && worstLimit($_documentStore?.document?.config?.restrictionRules, counts)
+  })
 
   const _editor = $derived.by((): Editor | null => {
     void [$_entryStore, $_documentStore, $_translationStore]
@@ -148,4 +164,30 @@
       {$_('Words')}: {_selected === null ? '' : `${number(_selected)}/`}{number(_words)}
     </button>
   {/if}
+  {#if _limit}
+    <button
+      type="button"
+      class="status-button is-text limit-chip"
+      data-count="limit"
+      data-state={_limit.state}
+      title={$_('Document limits')}
+      onclick={() => openPane('limitationManager')}
+    >
+      <i class="ph-light {_limit.state === 'ok' ? 'ph-gauge' : 'ph-warning'}"></i>
+      {$_(documentRestrictionRulesLabels[_limit.key] ?? _limit.key)}:
+      {number(_limit.count)}{_limit.state === 'under' || _limit.max === null
+        ? ` (${$_('least')} ${number(_limit.min)})`
+        : `/${number(_limit.max)}`}
+    </button>
+  {/if}
 {/if}
+
+<style>
+  .limit-chip[data-state='over'] {
+    color: light-dark(#b42318, #ff9b90);
+    font-weight: 600;
+  }
+  .limit-chip:is([data-state='near'], [data-state='under']) {
+    color: light-dark(#8a5a00, #f2c14e);
+  }
+</style>

@@ -1,978 +1,377 @@
 <script lang="ts">
+  /** The protected texts of the document, and what people may do with it. */
   import { _ } from 'svelte-i18n'
-  import DetachedPanel from '../../components/common/DetachedPanel.svelte'
+  import type { Editor } from '@tiptap/core'
+  import { NodeSelection } from '@tiptap/pm/state'
+  import toast from 'svelte-hot-french-toast'
+  import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../../../stores/editor.store'
+  import { _$_protectionTab } from '../../../../stores/documentView.store'
+  import { openConfirmModal } from '../../../../stores/confirmModal.store'
+  import { currentAuthor } from '../../../../services/currentAuthor'
+  import PaneHead from '../../../../components/sideBar/secondarySideBar/components/PaneHead.svelte'
   import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
-  import { _$_documentEditorsList } from '../../../../stores/editor.store'
-  import { authStore } from '../../../../stores/auth.store'
-  import { get } from 'svelte/store'
+  import {
+    listProtected,
+    lockAgain,
+    needsPassword,
+    onOpened,
+    openedText,
+    protectText,
+    reveal,
+    unlock,
+    unprotect,
+    type SecuredScope,
+    type ShieldMethod
+  } from '../securedContent'
+  import { LOOKS } from '../looks'
+  import EditingRules from './EditingRules.svelte'
+  import ExpiryRules from './ExpiryRules.svelte'
 
-  let {
-    __wrapperId = '',
-    __node = null,
-    __editor = null,
-    __getPos = null,
-    __onApplied = null
-  } = $props<{
-    __wrapperId?: string
-    __node?: any
-    __editor?: any
-    __getPos?: (() => number) | null
-    __onApplied?: ((payload: any) => void) | null
-  }>()
-
-  type Scope = 'selection' | 'word' | 'sentence' | 'paragraph' | 'section' | 'document'
-  type ShieldMethod = 'hidden' | 'lock' | 'blur'
-  type AuthMethod = 'none' | 'password' | '2fa' | 'biometric'
-  type DocumentTab = 'content' | 'document'
-  type EphemeralMode = 'absolute' | 'afterCreated' | 'afterFirstRead' | 'afterFirstWrite'
-  type DurationUnit = 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
-
-  const SCOPES: Array<{ id: Scope; label: string; hint: string }> = [
-    { id: 'selection', label: 'Selection', hint: 'Protect current selection as a single unit' },
-    { id: 'word', label: 'Word', hint: 'Protect each word in selected/active paragraph' },
-    { id: 'sentence', label: 'Sentence', hint: 'Protect sentence chunks in selected scope' },
-    { id: 'paragraph', label: 'Paragraph', hint: 'Protect complete intersecting paragraphs' },
-    {
-      id: 'section',
-      label: 'Section',
-      hint: 'Protect all paragraphs between selection boundaries'
-    },
-    { id: 'document', label: 'Document', hint: 'Protect all text blocks in current document' }
+  const SCOPES: { id: SecuredScope; label: string }[] = [
+    { id: 'selection', label: 'Selection' },
+    { id: 'word', label: 'Word at the cursor' },
+    { id: 'sentence', label: 'Sentence' },
+    { id: 'paragraph', label: 'Paragraph' },
+    { id: 'section', label: 'Section, with its heading' },
+    { id: 'document', label: 'Whole document' }
   ]
 
-  // `2fa` and `biometric` were offered as peers of `password` but had no key
-  // derivation path: choosing one stored the selected text in CLEAR behind a
-  // CSS class. The command now refuses them, so they must not look selectable
-  // -- a silent refusal is worse than a disabled control.
-  const AUTH_METHODS: Array<{
-    id: AuthMethod
-    label: string
-    icon: string
-    description: string
-    unavailable?: boolean
-  }> = [
-    { id: 'none', label: 'No Auth', icon: 'ph-shield', description: 'Visual protection only' },
-    {
-      id: 'password',
-      label: 'Password',
-      icon: 'ph-key',
-      description: 'Password required to unlock'
-    },
-    {
-      id: '2fa',
-      label: '2-Factor',
-      icon: 'ph-shield-check',
-      description: 'Not implemented yet',
-      unavailable: true
-    },
-    {
-      id: 'biometric',
-      label: 'Biometric',
-      icon: 'ph-fingerprint',
-      description: 'Not implemented yet',
-      unavailable: true
-    }
-  ]
+  const _entryStore = _$_wysiwygEditorsList.getActive()
+  const _documentStore = _$_documentEditorsList.getActive()
+  const _translationStore = _$_documentEditorsList.getActiveTranslation()
+  const _editor = $derived.by((): Editor | null => {
+    void [$_entryStore, $_documentStore, $_translationStore]
+    return (_$_wysiwygEditorsList.getDisplayedEntry()?.editor as Editor) ?? null
+  })
 
-  let selectedScope = $state<Scope>('selection')
-  let protectionType = $state<ShieldMethod>('lock')
-  let authMethod = $state<AuthMethod>('none')
-  let secret = $state('')
-  let infoMessage = $state('')
-  let errorMessage = $state('')
-  let activePolicies = $state<
-    Array<{ id: string; shieldMethod: string; securityMethod: string; preview: string }>
-  >([])
-  let activeTab = $state<DocumentTab>('content')
-  let contentIncludeUsers = $state('')
-  let contentExcludeUsers = $state('')
-  let contentIncludeGroups = $state('')
-  let contentExcludeGroups = $state('')
-
-  const activeDocStore = _$_documentEditorsList.getActive()
-  let activeDoc = $derived($activeDocStore)
-
-  let docOwnerEmail = $state('')
-  let docOwnerUsers = $state('')
-  let docOwnerGroups = $state('')
-  let docAuthMethod = $state<AuthMethod>('none')
-  let docRequire2fa = $state(false)
-  let docPasswordHint = $state('')
-  let docReaders = $state('')
-  let docWriters = $state('')
-  let docExemptUsers = $state('')
-
-  let ephemeralEnabled = $state(false)
-  let ephemeralMode = $state<EphemeralMode>('afterCreated')
-  let ephemeralDeadline = $state('')
-  let ephemeralDurationValue = $state(7)
-  let ephemeralDurationUnit = $state<DurationUnit>('day')
-  let ephemeralDeleteForOwner = $state(false)
-  let ephemeralDeleteOnExpire = $state(true)
-  let ephemeralExemptUsers = $state('')
-  let ephemeralMaxReads = $state<number | ''>('')
-  let ephemeralMaxWrites = $state<number | ''>('')
-
-  const normalizeEmailList = (value: string) =>
-    (value || '')
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-
-  const normalizeListValue = (value: any) => {
-    if (Array.isArray(value)) return value.filter(Boolean).join(', ')
-    if (typeof value === 'string') return value
-    return ''
-  }
-
-  const getCurrentUserEmail = () => {
-    const state = get(authStore)
-    return (state?.user?.email || state?.user?.name || '').toString().trim().toLowerCase()
-  }
-
-  const syncDocumentSecurity = () => {
-    const doc = activeDoc?.document
-    if (!doc) return
-    const security = doc.config?.security ?? {}
-    docOwnerEmail = security.ownerEmail || getCurrentUserEmail()
-    docOwnerUsers = (security.owners || []).join(', ')
-    docOwnerGroups = (security.ownerGroups || []).join(', ')
-    docAuthMethod = security.auth?.method || 'none'
-    docRequire2fa = !!security.auth?.require2fa
-    docPasswordHint = security.auth?.passwordHint || ''
-    docReaders = (security.permissions?.readers || []).join(', ')
-    docWriters = (security.permissions?.writers || []).join(', ')
-    docExemptUsers = (security.exemptUsers || []).join(', ')
-
-    const ephemeral = security.ephemeral ?? {}
-    ephemeralEnabled = !!ephemeral.enabled
-    const rule = (ephemeral.rules || [])[0]
-    if (rule) {
-      ephemeralMode = rule.mode || 'afterCreated'
-      ephemeralDeleteForOwner = !!rule.deleteForOwner
-      ephemeralDeleteOnExpire = rule.deleteOnExpire !== false
-      ephemeralExemptUsers = (rule.exemptUsers || []).join(', ')
-      ephemeralMaxReads = typeof rule.maxReads === 'number' ? rule.maxReads : ''
-      ephemeralMaxWrites = typeof rule.maxWrites === 'number' ? rule.maxWrites : ''
-      if (rule.deadlineAt) {
-        const local = new Date(rule.deadlineAt)
-        if (!Number.isNaN(local.getTime())) {
-          const iso = new Date(local.getTime() - local.getTimezoneOffset() * 60000)
-            .toISOString()
-            .slice(0, 16)
-          ephemeralDeadline = iso
-        }
-      }
-      if (rule.duration?.value) {
-        ephemeralDurationValue = rule.duration.value
-        ephemeralDurationUnit = rule.duration.unit || 'day'
-      }
-    }
-  }
-
-  const applyDocumentSecurity = () => {
-    const editor = activeDoc
-    if (!editor?.id) return
-    _$_documentEditorsList.updateDocumentConfig(editor.id, (doc) => {
-      doc.config.security = doc.config.security || {
-        ownerEmail: '',
-        owners: [],
-        ownerGroups: [],
-        exemptUsers: [],
-        auth: { method: 'none', require2fa: false },
-        permissions: { readers: [], writers: [] },
-        ephemeral: { enabled: false, rules: [], accessLog: {}, auditLog: [] }
-      }
-      const security = doc.config.security
-      security.ownerEmail = docOwnerEmail || getCurrentUserEmail()
-      security.owners = normalizeEmailList(docOwnerUsers)
-      security.ownerGroups = normalizeEmailList(docOwnerGroups)
-      security.exemptUsers = normalizeEmailList(docExemptUsers)
-      security.auth = {
-        method: docAuthMethod,
-        passwordHint: docPasswordHint,
-        require2fa: docRequire2fa
-      }
-      security.permissions = {
-        readers: normalizeEmailList(docReaders),
-        writers: normalizeEmailList(docWriters)
-      }
-      security.ephemeral = security.ephemeral || {
-        enabled: false,
-        rules: [],
-        accessLog: {},
-        auditLog: []
-      }
-      security.ephemeral.enabled = ephemeralEnabled
-
-      const rules = security.ephemeral.rules || []
-      const primaryRule = rules[0] || {
-        id: 'default',
-        enabled: true,
-        mode: ephemeralMode
-      }
-      primaryRule.enabled = ephemeralEnabled
-      primaryRule.mode = ephemeralMode
-      primaryRule.deleteForOwner = ephemeralDeleteForOwner
-      primaryRule.deleteOnExpire = ephemeralDeleteOnExpire
-      primaryRule.exemptUsers = normalizeEmailList(ephemeralExemptUsers)
-      const parsedMaxReads = Number(ephemeralMaxReads)
-      const parsedMaxWrites = Number(ephemeralMaxWrites)
-      primaryRule.maxReads =
-        Number.isFinite(parsedMaxReads) && parsedMaxReads > 0 ? parsedMaxReads : undefined
-      primaryRule.maxWrites =
-        Number.isFinite(parsedMaxWrites) && parsedMaxWrites > 0 ? parsedMaxWrites : undefined
-
-      if (ephemeralMode === 'absolute') {
-        primaryRule.deadlineAt = ephemeralDeadline
-          ? new Date(ephemeralDeadline).toISOString()
-          : undefined
-        primaryRule.duration = undefined
-        primaryRule.durationMs = undefined
-      } else {
-        primaryRule.deadlineAt = undefined
-        primaryRule.duration = {
-          value: Number(ephemeralDurationValue || 0),
-          unit: ephemeralDurationUnit
-        }
-        primaryRule.durationMs = undefined
-      }
-
-      security.ephemeral.rules = [primaryRule, ...rules.slice(1)]
-    })
-    infoMessage = $_('Document protection policy updated.')
-    errorMessage = ''
-  }
-
-  function getNodePos() {
-    if (typeof __getPos === 'function') {
-      try {
-        return __getPos()
-      } catch {
-        return null
-      }
-    }
-    return null
-  }
-
-  function applyPolicyToSelection() {
-    if (!__editor?.commands?.applySecuredContentPolicy) {
-      errorMessage = 'Editor security command is not available.'
-      return
-    }
-
-    if (selectedScope === 'selection' && __editor?.state?.selection?.empty) {
-      errorMessage = $_('Select text to protect.')
-      return
-    }
-
-    const securityMethod = authMethod === 'none' ? null : authMethod
-    const ok = __editor.commands.applySecuredContentPolicy({
-      scope: selectedScope,
-      shieldMethod: protectionType,
-      securityMethod,
-      securitySecret: secret,
-      author: 'Security Policy',
-      includeUsers: normalizeEmailList(contentIncludeUsers),
-      excludeUsers: normalizeEmailList(contentExcludeUsers),
-      includeGroups: normalizeEmailList(contentIncludeGroups),
-      excludeGroups: normalizeEmailList(contentExcludeGroups)
-    })
-
-    if (!ok) {
-      errorMessage = 'Unable to apply policy on the current scope.'
-      return
-    }
-
-    infoMessage = `Applied ${protectionType} + ${authMethod.toUpperCase()} on ${selectedScope}.`
-    errorMessage = ''
-    __onApplied?.({
-      mode: 'selection',
-      scope: selectedScope,
-      shieldMethod: protectionType,
-      authMethod
-    })
-  }
-
-  function updateCurrentNodePolicy() {
-    if (!__node || !__editor?.commands?.updateSecuredContentPolicy) {
-      errorMessage = 'No secured node selected for policy update.'
-      return
-    }
-
-    const pos = getNodePos()
-    if (typeof pos !== 'number') {
-      errorMessage = 'Unable to resolve secured node position.'
-      return
-    }
-
-    const securityMethod = authMethod === 'none' ? null : authMethod
-    const ok = __editor.commands.updateSecuredContentPolicy(pos, {
-      shieldMethod: protectionType,
-      securityMethod,
-      securitySecret: secret,
-      author: 'Security Policy',
-      includeUsers: normalizeEmailList(contentIncludeUsers),
-      excludeUsers: normalizeEmailList(contentExcludeUsers),
-      includeGroups: normalizeEmailList(contentIncludeGroups),
-      excludeGroups: normalizeEmailList(contentExcludeGroups)
-    })
-
-    if (!ok) {
-      errorMessage = 'Failed to update current secured node policy.'
-      return
-    }
-
-    infoMessage = 'Current secured node policy has been updated.'
-    errorMessage = ''
-    __onApplied?.({ mode: 'node', shieldMethod: protectionType, authMethod })
-  }
-
-  function removeCurrentProtection() {
-    if (!__node || !__editor?.commands?.unsetSecuredContent) {
-      errorMessage = 'No secured node selected.'
-      return
-    }
-
-    const pos = getNodePos()
-    if (typeof pos !== 'number') {
-      errorMessage = 'Unable to resolve secured node position.'
-      return
-    }
-
-    const sourceValue = __node?.attrs?.decryptedValue || __node?.attrs?.value || ''
-    const ok = __editor.commands.unsetSecuredContent(sourceValue, pos, __wrapperId)
-    if (!ok) {
-      errorMessage = 'Failed to remove protection from this secured node.'
-      return
-    }
-
-    infoMessage = 'Protection removed from selected secured node.'
-    errorMessage = ''
-    __onApplied?.({ mode: 'remove' })
-  }
-
-  function refreshActivePolicies() {
-    const editor = __editor
-    if (!editor?.state?.doc) {
-      activePolicies = []
-      return
-    }
-
-    const next: Array<{
-      id: string
-      shieldMethod: string
-      securityMethod: string
-      preview: string
-    }> = []
-    editor.state.doc.descendants((node, pos) => {
-      if (node?.type?.name !== 'shield') return
-      const raw = String(node?.attrs?.value || '')
-      next.push({
-        id: `${pos}`,
-        shieldMethod: String(node?.attrs?.shieldMethod || 'lock'),
-        securityMethod: String(node?.attrs?.securityMethod || 'none'),
-        preview: raw.slice(0, 42)
-      })
-    })
-    activePolicies = next
-  }
+  let _version = $state(0)
+  let _scope = $state<SecuredScope>('selection')
+  let _look = $state<ShieldMethod>('lock')
+  let _hasPassword = $state(true)
+  let _password = $state('')
+  let _isShown = $state(false)
+  let _hint = $state('')
+  let _label = $state('')
+  let _isBusy = $state(false)
+  let _error = $state('')
+  let _openPassword = $state('')
+  let _isWrong = $state(false)
 
   $effect(() => {
-    const editor = __editor
-    if (!editor) return
-    const onChange = () => refreshActivePolicies()
-    editor.on('transaction', onChange)
-    refreshActivePolicies()
+    const editor = _editor
+    if (!editor || editor.isDestroyed) return undefined
+    const refresh = (): void => void (_version += 1)
+    editor.on('transaction', refresh)
+    const stop = onOpened(editor, refresh)
     return () => {
-      editor.off('transaction', onChange)
+      editor.off('transaction', refresh)
+      stop()
     }
   })
 
-  $effect(() => {
-    syncDocumentSecurity()
+  const _items = $derived.by(() => {
+    void _version
+    if (!_editor || _editor.isDestroyed) return []
+    return listProtected(_editor).map(({ pos, node }) => ({
+      pos,
+      id: String(node.attrs.id ?? pos),
+      look: node.attrs.shieldMethod as ShieldMethod,
+      isSecret: needsPassword(node),
+      isOpen: Boolean(openedText(_editor, node)),
+      text: openedText(_editor, node)?.value ?? '',
+      label: String(node.attrs.label ?? ''),
+      hint: String(node.attrs.hint ?? '')
+    }))
   })
-
-  $effect(() => {
-    if (!__node) return
-    contentIncludeUsers = normalizeListValue(__node?.attrs?.includeUsers)
-    contentExcludeUsers = normalizeListValue(__node?.attrs?.excludeUsers)
-    contentIncludeGroups = normalizeListValue(__node?.attrs?.includeGroups)
-    contentExcludeGroups = normalizeListValue(__node?.attrs?.excludeGroups)
+  const _locked = $derived(_items.filter((item) => item.isSecret && !item.isOpen))
+  const _canEdit = $derived.by(() => {
+    void _version
+    return Boolean(_editor?.isEditable)
   })
+  const _hasSelection = $derived.by(() => {
+    void _version
+    return Boolean(_editor && !_editor.isDestroyed && !_editor.state.selection.empty)
+  })
+  const _needsSelection = $derived(_scope === 'selection' && !_hasSelection)
 
-  let activeProtections = $state([
-    { id: 1, scope: 'Whole Document', type: 'Lock', method: '2FA', target: 'Global' },
-    { id: 2, scope: 'Paragraph', type: 'Blur', method: 'Password', target: 'Section 4.2' }
-  ])
+  async function protect(event: SubmitEvent): Promise<void> {
+    event.preventDefault()
+    if (!_editor || _isBusy || _needsSelection) return
+    _isBusy = true
+    _error = ''
+    const { done, skipped } = await protectText(_editor, {
+      scope: _scope,
+      look: _look,
+      password: _hasPassword ? _password : '',
+      hint: _hasPassword ? _hint.trim() : '',
+      label: _label.trim(),
+      author: currentAuthor()
+    })
+    _isBusy = false
+    if (!done) {
+      _error = $_('There is no text to protect here.')
+      return
+    }
+    _password = ''
+    _hint = ''
+    _label = ''
+    toast.success(
+      skipped ? $_('Protected. Pictures and code stay visible.') : $_('The text is protected.')
+    )
+  }
+
+  async function open(event: SubmitEvent): Promise<void> {
+    event.preventDefault()
+    if (!_editor || !_openPassword || _isBusy) return
+    _isBusy = true
+    const count = await unlock(_editor, _openPassword)
+    _isBusy = false
+    _isWrong = !count
+    if (count) _openPassword = ''
+  }
+
+  function goTo(pos: number): void {
+    if (!_editor) return
+    const { state, view } = _editor
+    view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)).scrollIntoView())
+    ;(view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ block: 'center' })
+  }
+
+  async function removeAll(): Promise<void> {
+    const open = _items.filter((item) => !item.isSecret || item.isOpen)
+    const isSure = await openConfirmModal({
+      title: $_('Remove protection'),
+      message: $_('Show the text of {count} protected places to everyone?', {
+        values: { count: open.length }
+      }),
+      confirmText: $_('Remove protection')
+    })
+    if (!isSure || !_editor) return
+    // From the end: the places before do not move.
+    const places = listProtected(_editor).reverse()
+    for (const { pos } of places) unprotect(_editor, pos)
+  }
 </script>
 
-<DetachedPanel title={$_('Protection Pane')}>
-  <!-- <div
-  class="h-full flex flex-col bg-base-200 text-[var(--inert)] font-sans select-none overflow-hidden border-l bg-base-400"
->
-  <header
-    class="flex items-center justify-between px-3 py-2 bg-base-200 border-b bg-base-400"
-  >
-    <div class="flex items-center gap-2">
-      <i class={'ph-bold i-icon ph-shield-star text-primary text-[14px]'}></i>
-      <span class="text-[10px] font-bold uppercase tracking-widest text-base-content"
-        >Protection Engine</span
-      >
-    </div>
-    <i class={'ph-bold i-icon ph-info text-[14px] opacity-40 hover:opacity-100 cursor-help'}></i>
-  </header>
+<div class="pane" data-pane="protection">
+  <PaneHead title={$_('Protection')}>
+    <InfoPopover title={$_('What protects what')} maxWidth={340}>
+      <p>
+        {$_(
+          'With a password, a text is encrypted in the file: nobody reads it without the password, and a lost password cannot be recovered.'
+        )}
+      </p>
+      <p>
+        {$_(
+          'Without a password, a text is only covered: anyone can show it again. The same goes for editing rules and dates: they guide people in dynadoc.'
+        )}
+      </p>
+      <p>{$_('Copies that were saved or sent before are not changed.')}</p>
+    </InfoPopover>
+  </PaneHead>
 
-  <div class="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-6">
-    <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
-        >Protection Scope</label
-      >
-      <div class="grid grid-cols-2 gap-1">
-        {#each SCOPES as scope}
-          <button
-            class="px-2 py-1.5 text-[10px] rounded-sm border transition-all text-left flex items-center justify-between
-            {true
-              ? 'bg-primary border-transparent text-[var(--accent-on)]'
-              : 'bg-base-100 border-[var(--line)] hover:border-[var(--line)]'}"
-          >
-            {scope}
-            {#if true}<i class={'ph-bold i-icon ph-check text-[10px]'}></i>{/if}
-          </button>
-        {/each}
-      </div>
-    </section>
-
-    <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
-        >Visual Treatment</label
-      >
-      <div class="flex bg-base-100 p-0.5 rounded-sm border border-[var(--line)]">
-        {#each ['Hidden', 'Lock', 'Blur'] as type}
-          <button
-            class="flex-1 py-1 text-[10px] rounded-[1px] transition-all
-            {protectionType === type
-              ? 'bg-base-200 text-base-content shadow-sm'
-              : 'text-[var(--muted)] hover:text-[var(--inert)]'}"
-          >
-            {type}
-          </button>
-        {/each}
-      </div>
-
-      {#if true}
-        <div class="flex items-center gap-3 px-1 py-2">
-          <i class={'ph-light i-icon ph-drop text-[12px]'}></i>
-          <input
-            type="range"
-            class="flex-grow accent-primary h-1 bg-base-100 appearance-none rounded-full"
-          />
-        </div>
-      {/if}
-    </section>
-
-    <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
-        >Authentication Requirement</label
-      >
-      <div class="space-y-1">
-        {#each AUTH_METHODS as method}
-          <button
-            disabled={method.unavailable}
-            title={method.unavailable ? 'Not implemented yet' : ''}
-            onclick={() => !method.unavailable && (authMethod = method.id)}
-            class="w-full flex items-center gap-3 px-3 py-2 bg-base-100 border rounded-sm transition-all
-            {method.unavailable ? 'opacity-40 cursor-not-allowed' : ''}
-            {authMethod === method.id
-              ? 'border-primary bg-[var(--hover)]'
-              : 'border-[var(--line)] hover:bg-base-100'}"
-          >
-            <i
-              class={'ph-bold i-icon ' +
-                method.icon +
-                (authMethod === method.id ? ' text-primary' : '')}
-            ></i>
-            <span class="text-[11px] {authMethod === method.id ? 'text-base-content' : 'text-[var(--inert)]'}"
-              >{method.label}</span
-            >
-          </button>
-        {/each}
-      </div>
-    </section>
-
-    <hr class="bg-base-400 mx-[-12px]" />
-
-    <section class="space-y-2">
-      <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter"
-        >Active Protection Policies</label
-      >
-      <div class="space-y-1">
-        {#each activeProtections as policy}
-          <div class="p-2 bg-base-100 border-l-2 border-primary rounded-sm group relative">
-            <div class="flex justify-between items-start">
-              <span class="text-[11px] font-bold text-[var(--text)]">{policy.scope}: {policy.target}</span>
-              <button class="opacity-0 group-hover:opacity-100 text-red-400 transition-opacity">
-                <i class={'ph-bold i-icon ph-x text-[10px]'}></i>
-              </button>
-            </div>
-            <div class="flex gap-2 mt-1 opacity-50 text-[9px] uppercase font-bold">
-              <span class="flex items-center gap-1"
-                ><i class={'ph-regular ph-eye-slash'}></i> {policy.type}</span
-              >
-              <span class="flex items-center gap-1"
-                ><i class={'ph-regular ph-shield'}></i> {policy.method}</span
-              >
-            </div>
-          </div>
-        {/each}
-      </div>
-    </section>
+  <div class="pane-tabs" role="tablist">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={$_$_protectionTab === 'text'}
+      onclick={() => _$_protectionTab.set('text')}
+    >
+      {$_('Text')}
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={$_$_protectionTab === 'document'}
+      onclick={() => _$_protectionTab.set('document')}
+    >
+      {$_('Document')}
+    </button>
   </div>
 
-  <footer class="p-3 bg-base-200 border-t bg-base-400">
-    <button
-      class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2 active:scale-95 shadow-lg"
-    >
-      <i class={'ph-bold i-icon ph-lock-key-open text-[14px]'}></i>
-      Apply Protection
-    </button>
-  </footer>
-</div> -->
-
-  <div
-    class="h-full flex flex-col bg-base-200 text-base-content/80 font-sans select-none overflow-hidden border-l border-base-content/10"
-  >
-    <header
-      class="flex items-center justify-between px-3 py-2 bg-base-300/60 border-b border-base-content/10"
-    >
-      <div class="flex items-center gap-2">
-        <i class="ph-bold i-icon ph-shield-star text-primary text-[14px]"></i>
-        <span class="text-[10px] font-bold uppercase tracking-widest text-base-content/90">
-          {$_('Protection Engine')}
-        </span>
-      </div>
-      <div class="flex items-center gap-2">
-        <div class="text-[9px] opacity-60">{$_('Enterprise Policy')}</div>
-        <InfoPopover title={$_('What is document protection?')} maxWidth={420}>
-          <div>
-            <div class="font-700 text-base-content/85">
-              {$_('Protection is how you control who can read or edit sensitive content.')}
-            </div>
-            <ul>
-              <li>
-                {$_(
-                  'Use “Content Protection” to protect specific parts (selection, paragraph, section).'
-                )}
-              </li>
-              <li>
-                {$_(
-                  'Use “Document Security” to set global rules: owners, readers, writers, and expiry policies.'
-                )}
-              </li>
-            </ul>
-            <div class="mt-2 font-700 text-base-content/85">{$_('Concrete examples')}</div>
-            <ul>
-              <li>{$_('HR: hide salary fields unless the viewer is in the HR group.')}</li>
-              <li>{$_('Legal: lock clauses so only approved editors can modify them.')}</li>
-              <li>
-                {$_('Finance: blur account numbers during screen share, then unlock when needed.')}
-              </li>
-            </ul>
-            <div class="mt-2 font-700 text-base-content/85">{$_('Tip')}</div>
-            <div>
-              {$_(
-                'Start with visual protection (blur/lock), then add authentication (password/2FA) for high‑risk sections.'
-              )}
-            </div>
-          </div>
-        </InfoPopover>
-      </div>
-    </header>
-
-    <div
-      class="flex items-center gap-1 px-3 py-2 bg-base-200 border-b border-base-content/10 text-[10px] uppercase tracking-widest"
-    >
-      <button
-        class="px-2 py-1 rounded-sm border {activeTab === 'content'
-          ? 'border-primary text-base-content bg-base-content/12'
-          : 'border-transparent text-base-content/50 hover:text-base-content'}"
-        onclick={() => (activeTab = 'content')}
-      >
-        {$_('Content Protection')}
-      </button>
-      <button
-        class="px-2 py-1 rounded-sm border {activeTab === 'document'
-          ? 'border-primary text-base-content bg-base-content/12'
-          : 'border-transparent text-base-content/50 hover:text-base-content'}"
-        onclick={() => (activeTab = 'document')}
-      >
-        {$_('Document Security')}
-      </button>
-    </div>
-
-    <div class="flex-grow overflow-y-auto custom-scrollbar p-3 space-y-5">
-      {#if activeTab === 'content'}
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Protection Scope')}
+  <div class="pane-body">
+    {#if $_$_protectionTab === 'document'}
+      <EditingRules />
+      <ExpiryRules />
+    {:else if !_editor}
+      <p class="pane-empty">{$_('Open a document first.')}</p>
+    {:else}
+      {#if _canEdit}
+        <form class="pane-section" onsubmit={protect}>
+          <label class="pane-label" for="protect-scope" style="margin-top: 0">
+            {$_('Protect')}
           </label>
-          <div class="grid grid-cols-2 gap-1">
-            {#each SCOPES as scope}
-              <button
-                onclick={() => (selectedScope = scope.id)}
-                class="px-2 py-1.5 text-[10px] rounded-sm border transition-all text-left
-              {selectedScope === scope.id
-                  ? 'bg-primary border-transparent text-[var(--accent-on)]'
-                  : 'bg-base-100 border-base-content/15 hover:border-base-content/30'}"
-                title={scope.hint}
-              >
-                {scope.label}
-              </button>
+          <select id="protect-scope" class="pane-field" bind:value={_scope}>
+            {#each SCOPES as scope (scope.id)}
+              <option value={scope.id}>{$_(scope.label)}</option>
             {/each}
-          </div>
-        </section>
+          </select>
 
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Visual Treatment')}
-          </label>
-          <div class="flex bg-base-100 p-0.5 rounded-sm border border-base-content/15">
-            {#each ['hidden', 'lock', 'blur'] as type}
+          <span class="pane-label">{$_('Look')}</span>
+          <div class="pane-choices" role="group" aria-label={$_('Look')}>
+            {#each LOOKS as look (look.id)}
               <button
-                onclick={() => (protectionType = type as ShieldMethod)}
-                class="flex-1 py-1 text-[10px] rounded-[1px] transition-all
-              {protectionType === type
-                  ? 'bg-base-content/15 text-base-content shadow-sm'
-                  : 'text-[var(--muted)] hover:text-base-content/60'}"
+                type="button"
+                aria-pressed={_look === look.id}
+                onclick={() => (_look = look.id)}
               >
-                {type}
-              </button>
-            {/each}
-          </div>
-        </section>
-
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Authentication Requirement')}
-          </label>
-          <div class="space-y-1">
-            {#each AUTH_METHODS as method}
-              <button
-                disabled={method.unavailable}
-                title={method.unavailable ? 'Not implemented yet' : ''}
-                onclick={() => !method.unavailable && (authMethod = method.id)}
-                class="w-full flex items-center justify-between px-3 py-2 bg-base-100 border rounded-sm transition-all
-              {method.unavailable ? 'opacity-40 cursor-not-allowed' : ''}
-              {authMethod === method.id
-                  ? 'border-primary bg-primary/10'
-                  : 'border-base-content/15 hover:bg-base-content/8'}"
-              >
-                <span class="flex items-center gap-2 text-[11px]">
-                  <i
-                    class={'ph-bold i-icon ' +
-                      method.icon +
-                      (authMethod === method.id ? ' text-primary' : '')}
-                  ></i>
-                  {method.label}
-                </span>
-                <span class="text-[9px] opacity-60">{method.description}</span>
+                <i class="ph-light {look.icon}"></i>{$_(look.label)}
               </button>
             {/each}
           </div>
 
-          {#if authMethod !== 'none'}
+          {#if _look === 'lock'}
+            <label class="pane-label" for="protect-label">{$_('Shown instead (optional)')}</label>
             <input
-              bind:value={secret}
-              class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-              placeholder={authMethod === 'password'
-                ? 'Password / key'
-                : 'Shared secret / policy token'}
+              id="protect-label"
+              class="pane-field"
+              maxlength="60"
+              placeholder={$_('Salary')}
+              bind:value={_label}
             />
-          {:else}
-            <p class="flex gap-2 text-[10px] leading-snug text-warning">
-              <i class="ph-bold i-icon ph-warning"></i>
-              {$_(
-                'Without a password this is a visual effect only: the text stays readable inside the file.'
-              )}
-            </p>
           {/if}
-        </section>
 
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Policy Access')}
+          <label class="pane-check" style="margin-top: 8px">
+            <input type="checkbox" bind:checked={_hasPassword} />
+            <span>{$_('Encrypt with a password')}</span>
           </label>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="space-y-1">
-              <div class="text-[10px] text-base-content/50">{$_('Include users')}</div>
+          {#if _hasPassword}
+            <div class="pane-row">
               <input
-                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-                placeholder={$_('email1, email2')}
-                bind:value={contentIncludeUsers}
+                type={_isShown ? 'text' : 'password'}
+                class="pane-field"
+                aria-label={$_('Password')}
+                placeholder={$_('Password')}
+                autocomplete="new-password"
+                bind:value={_password}
               />
+              <button
+                type="button"
+                class="pane-icon"
+                aria-pressed={_isShown}
+                title={$_('Show the password')}
+                aria-label={$_('Show the password')}
+                onclick={() => (_isShown = !_isShown)}
+              >
+                <i class="ph-light {_isShown ? 'ph-eye-slash' : 'ph-eye'}"></i>
+              </button>
             </div>
-            <div class="space-y-1">
-              <div class="text-[10px] text-base-content/50">{$_('Exclude users')}</div>
-              <input
-                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-                placeholder={$_('email1, email2')}
-                bind:value={contentExcludeUsers}
-              />
-            </div>
-            <div class="space-y-1">
-              <div class="text-[10px] text-base-content/50">{$_('Include groups')}</div>
-              <input
-                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-                placeholder={$_('groupA, groupB')}
-                bind:value={contentIncludeGroups}
-              />
-            </div>
-            <div class="space-y-1">
-              <div class="text-[10px] text-base-content/50">{$_('Exclude groups')}</div>
-              <input
-                class="w-full bg-base-100 border border-base-content/15 rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-                placeholder={$_('groupA, groupB')}
-                bind:value={contentExcludeGroups}
-              />
-            </div>
-          </div>
-          <div class="text-[9px] text-[var(--muted)]">
-            {$_('Leave empty to allow everyone. Exclusions take priority over inclusions.')}
-          </div>
-        </section>
-
-        {#if errorMessage}
-          <div
-            class="text-[10px] text-red-300 bg-red-500/12 border border-red-500/30 rounded px-2 py-1"
-          >
-            {errorMessage}
-          </div>
-        {/if}
-
-        {#if infoMessage}
-          <div
-            class="text-[10px] text-[var(--accent-text)] bg-primary/12 border border-primary/30 rounded px-2 py-1"
-          >
-            {infoMessage}
-          </div>
-        {/if}
-
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Active Protection Policies')}
-          </label>
-          {#if activePolicies.length === 0}
-            <div
-              class="text-[10px] text-base-content/45 bg-base-content/6 border border-base-content/10 rounded px-2 py-1"
-            >
-              {$_('No secured segments in current document.')}
-            </div>
+            <input
+              class="pane-field"
+              style="margin-top: 6px"
+              aria-label={$_('Hint (optional)')}
+              placeholder={$_('Hint (optional)')}
+              maxlength="120"
+              bind:value={_hint}
+            />
+            <p class="pane-note">{$_('A lost password cannot be recovered.')}</p>
           {:else}
-            <div class="space-y-1 max-h-34 overflow-y-auto custom-scrollbar">
-              {#each activePolicies as policy}
-                <div
-                  class="text-[10px] bg-base-content/6 border border-base-content/10 rounded px-2 py-1 flex items-center justify-between gap-2"
-                >
-                  <span class="truncate">{policy.preview || '[secured]'}</span>
-                  <span class="opacity-70 whitespace-nowrap">
-                    {policy.shieldMethod}/{policy.securityMethod}
-                  </span>
-                </div>
-              {/each}
-            </div>
+            <p class="pane-note">{$_('Covered only: anyone can show it again.')}</p>
           {/if}
-        </section>
-      {:else}
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-base-content/40 tracking-tighter">
-            {$_('Owner & Exemptions')}
-          </label>
-          <input
-            bind:value={docOwnerEmail}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={$_('owner@email.com')}
-          />
-          <input
-            bind:value={docOwnerUsers}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={$_('Owner users (emails or ids)')}
-          />
-          <input
-            bind:value={docOwnerGroups}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={$_('Owner groups (comma-separated)')}
-          />
-          <input
-            bind:value={docExemptUsers}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={$_('Exempt users (comma-separated emails)')}
-          />
-        </section>
 
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
-            {$_('Ephemeral Documents')}
-          </label>
-          <label class="flex items-center gap-2 text-[10px]">
-            <input type="checkbox" bind:checked={ephemeralEnabled} />
-            {$_('Enable auto-deletion rules')}
-          </label>
-          <div class="grid grid-cols-2 gap-2">
-            <select
-              bind:value={ephemeralMode}
-              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-            >
-              <option value="absolute">{$_('Absolute deadline')}</option>
-              <option value="afterCreated">{$_('After creation')}</option>
-              <option value="afterFirstRead">{$_('After first read')}</option>
-              <option value="afterFirstWrite">{$_('After first write')}</option>
-            </select>
-            {#if ephemeralMode === 'absolute'}
-              <input
-                type="datetime-local"
-                bind:value={ephemeralDeadline}
-                class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-              />
-            {:else}
-              <div class="flex gap-1">
-                <input
-                  type="number"
-                  min="1"
-                  bind:value={ephemeralDurationValue}
-                  class="w-16 bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-                />
-                <select
-                  bind:value={ephemeralDurationUnit}
-                  class="flex-1 bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-                >
-                  <option value="minute">{$_('Minutes')}</option>
-                  <option value="hour">{$_('Hours')}</option>
-                  <option value="day">{$_('Days')}</option>
-                  <option value="week">{$_('Weeks')}</option>
-                  <option value="month">{$_('Months')}</option>
-                  <option value="year">{$_('Years')}</option>
-                </select>
-              </div>
+          <button
+            type="submit"
+            class="pane-button is-main is-wide"
+            style="margin-top: 10px"
+            disabled={_isBusy || _needsSelection || (_hasPassword && !_password)}
+          >
+            {_isBusy ? $_('Encrypting…') : $_('Protect')}
+          </button>
+          {#if _needsSelection}<p class="pane-note">{$_('Select the text to protect.')}</p>{/if}
+          {#if _error}<p class="pane-error" role="alert">{_error}</p>{/if}
+        </form>
+      {/if}
+
+      <section class="pane-section">
+        <h3>{$_('In this document')} <span class="pane-count">{_items.length}</span></h3>
+        {#if _locked.length}
+          <form class="pane-row" onsubmit={open}>
+            <input
+              type="password"
+              class="pane-field"
+              aria-label={$_('Password to open')}
+              placeholder={$_('Password to open')}
+              aria-invalid={_isWrong}
+              autocomplete="off"
+              bind:value={_openPassword}
+              oninput={() => (_isWrong = false)}
+            />
+            <button type="submit" class="pane-button" disabled={!_openPassword || _isBusy}>
+              {$_('Open')}
+            </button>
+          </form>
+          {#if _isWrong}
+            <p class="pane-error" role="alert">{$_('This password does not open any of them.')}</p>
+          {/if}
+        {/if}
+        {#each _items as item (item.pos)}
+          <div class="pane-item" data-protected={item.isSecret ? 'sealed' : 'covered'}>
+            <i
+              class="ph-light {item.isOpen
+                ? 'ph-lock-open'
+                : item.isSecret
+                  ? 'ph-lock-key'
+                  : 'ph-eye-slash'}"
+            ></i>
+            <button type="button" class="pane-go" onclick={() => goTo(item.pos)}>
+              {item.text || item.label || $_('Protected text')}
+              {#if item.hint && !item.isOpen}<small>{$_('Hint')}: {item.hint}</small>{/if}
+            </button>
+            {#if item.isOpen}
+              <button
+                type="button"
+                class="pane-icon"
+                title={$_('Cover again')}
+                aria-label={$_('Cover again')}
+                onclick={() => _editor && lockAgain(_editor, item.pos)}
+              >
+                <i class="ph-light ph-lock"></i>
+              </button>
+            {:else if !item.isSecret}
+              <button
+                type="button"
+                class="pane-icon"
+                title={$_('Show the text')}
+                aria-label={$_('Show the text')}
+                onclick={() => _editor && reveal(_editor, item.pos)}
+              >
+                <i class="ph-light ph-eye"></i>
+              </button>
+            {/if}
+            {#if _canEdit && (item.isOpen || !item.isSecret)}
+              <button
+                type="button"
+                class="pane-icon"
+                title={$_('Remove protection')}
+                aria-label={$_('Remove protection')}
+                onclick={() => _editor && unprotect(_editor, item.pos)}
+              >
+                <i class="ph-light ph-shield-slash"></i>
+              </button>
             {/if}
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min="1"
-              bind:value={ephemeralMaxReads}
-              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-              placeholder={$_('Max reads')}
-            />
-            <input
-              type="number"
-              min="1"
-              bind:value={ephemeralMaxWrites}
-              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-              placeholder={$_('Max writes')}
-            />
+        {:else}
+          <p class="pane-note">{$_('Nothing is protected yet.')}</p>
+        {/each}
+        {#if _items.length > 1}
+          <div class="pane-row" style="margin-top: 8px; flex-wrap: wrap">
+            {#if _items.some((item) => item.isOpen)}
+              <button
+                type="button"
+                class="pane-button"
+                onclick={() => _editor && lockAgain(_editor)}
+              >
+                {$_('Cover all again')}
+              </button>
+            {/if}
+            {#if _canEdit && _locked.length < _items.length}
+              <button type="button" class="pane-button" onclick={removeAll}>
+                {$_('Remove all')}
+              </button>
+            {/if}
           </div>
-          <input
-            bind:value={ephemeralExemptUsers}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px] outline-none focus:border-primary"
-            placeholder={$_('Exempt users for this rule')}
-          />
-          <label class="flex items-center gap-2 text-[10px]">
-            <input type="checkbox" bind:checked={ephemeralDeleteForOwner} />
-            {$_('Delete for owner too')}
-          </label>
-          <div
-            class="text-[9px] text-[var(--muted)] bg-base-200 border border-[#2d3342] rounded px-2 py-1"
-          >
-            {$_('Expired documents can no longer be opened. The file itself is not deleted.')}
-          </div>
-        </section>
-
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
-            {$_('Access Controls')}
-          </label>
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              bind:value={docReaders}
-              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-              placeholder={$_('Readers (emails)')}
-            />
-            <input
-              bind:value={docWriters}
-              class="bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-              placeholder={$_('Writers (emails)')}
-            />
-          </div>
-        </section>
-
-        <section class="space-y-2">
-          <label class="text-[9px] font-bold uppercase text-[var(--muted)] tracking-tighter">
-            {$_('Authentication')}
-          </label>
-          <select
-            bind:value={docAuthMethod}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-          >
-            <option value="none">{$_('None')}</option>
-            <option value="password">{$_('Password')}</option>
-            <option value="2fa">{$_('2-Factor')}</option>
-            <option value="biometric">{$_('Biometric')}</option>
-          </select>
-          <input
-            bind:value={docPasswordHint}
-            class="w-full bg-base-100 border border-[var(--line)] rounded-sm px-2 py-1 text-[11px]"
-            placeholder={$_('Password hint / policy label')}
-          />
-          <label class="flex items-center gap-2 text-[10px] opacity-40 cursor-not-allowed">
-            <input type="checkbox" bind:checked={docRequire2fa} disabled />
-            {$_('Require 2FA for unlock')} ({$_('not implemented yet')})
-          </label>
-        </section>
-      {/if}
-    </div>
-
-    <footer class="p-3 bg-base-300/55 border-t border-base-content/10 space-y-2">
-      {#if activeTab === 'content'}
-        <button
-          class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
-          onclick={applyPolicyToSelection}
-        >
-          {$_('Apply To Selection Scope')}
-        </button>
-
-        {#if __node}
-          <button
-            class="w-full py-2 bg-[#3f4a5c] hover:bg-[#4b5a70] text-base-content text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
-            onclick={updateCurrentNodePolicy}
-          >
-            {$_('Update Current Secured Node')}
-          </button>
-          <button
-            class="w-full py-2 bg-[#4b2e2e] hover:bg-[#5f3939] text-base-content text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
-            onclick={removeCurrentProtection}
-          >
-            {$_('Remove Current Protection')}
-          </button>
         {/if}
-      {:else}
-        <button
-          class="w-full py-2 bg-primary hover:brightness-110 text-[var(--accent-on)] text-[10px] font-bold rounded-sm uppercase tracking-widest transition-all"
-          onclick={applyDocumentSecurity}
-        >
-          {$_('Apply Document Security')}
-        </button>
-      {/if}
-    </footer>
+      </section>
+    {/if}
   </div>
-</DetachedPanel>
-
-<style lang="postcss">
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(var(--theme-text-rgb), 0.24);
-    border-radius: 2px;
-  }
-</style>
+</div>

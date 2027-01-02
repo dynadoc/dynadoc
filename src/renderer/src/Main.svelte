@@ -783,7 +783,7 @@
           <WpsGuestBanner />
         {/if}
 
-        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-hidden">
+        <div class="main-container flex-1 min-h-0 p-x-1 max-md:p-x-0 overflow-clip">
           <div class="flex -mx-2 max-md:mx-0 h-full min-h-0 overflow-hidden">
             <!-- {#if _ischildReadyForRender.activityBar}  -->
             {#if $_$_leftSidebarVisible}

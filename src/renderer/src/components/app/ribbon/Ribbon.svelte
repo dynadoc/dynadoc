@@ -98,7 +98,7 @@
     { id: 'translate', label: $_('Translate'), body: TranslateRibbon },
     { id: 'data', label: $_('Data'), body: DataRibbon },
     { id: 'media', label: $_('Media'), body: MediaRibbon },
-    { id: 'automation', label: $_('Automation'), body: AutomationRibbon },
+    { id: 'automation', label: 'Dynadoc', body: AutomationRibbon },
     { id: 'layout', label: $_('Layout'), body: LayoutRibbon },
     { id: 'references', label: $_('References'), body: ReferencesRibbon },
     { id: 'form', label: $_('Form'), body: FormRibbon },
@@ -430,6 +430,7 @@
                  {activeTabId === tab.id
               ? 'text-primary font-medium'
               : 'text-base-content/60 hover:text-base-content'}"
+            class:is-dynadoc={tab.id === RibbonType.automation}
             onclick={() => selectTab(tab.id)}
           >
             <span class="relative z-10">{tab.label}</span>
@@ -486,6 +487,16 @@
   /* Names stay on one line: a second one would move the document. */
   .ribbon-tab-strip {
     scrollbar-width: none;
+  }
+
+  /* What only dynadoc has is easy to find. */
+  .ribbon-tab-list button.is-dynadoc {
+    color: var(--color-primary);
+  }
+  .is-dynadoc > span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
   }
 
   /* Sliding underline under the active ribbon tab */

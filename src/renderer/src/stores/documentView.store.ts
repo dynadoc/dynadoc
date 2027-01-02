@@ -10,8 +10,12 @@ export const _$_isSlideSorter = writable(false)
 export const _$_slideNotes = writable<'notes' | 'comments' | null>(null)
 export const _$_isEyeProtection = writable(false)
 export const _$_isDarkPage = writable(false)
+/** Without the notes and the texts that readers do not get. */
+export const _$_isReaderPreview = writable(false)
 export const _$_isFocusMode = writable(false)
 export const _$_isWordCount = writable(false)
 export const _$_isZoomDialog = writable(false)
 /** What the review pane opens with. */
 export const _$_reviewTab = writable<'changes' | 'comments'>('changes')
+/** What the protection pane opens with. */
+export const _$_protectionTab = writable<'text' | 'document'>('text')

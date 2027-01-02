@@ -9,7 +9,9 @@ export interface DocumentRestrictionOptions {
   /** The limits of the document now. They change while it is open. */
   getRules: () => LimitRules | null | undefined
   /** The counts, a moment after the last change. */
-  onCounts: (counts: ContentCounts) => void
+  onCounts: (counts: ContentCounts, dom: HTMLElement) => void
+  /** How many pages there are now: known once the text is on the screen. */
+  getPages: () => number
   /** An edit was refused: it would go over the maximum of `key`. */
   onRefused: (key: string, max: number) => void
   onClosed: () => void
@@ -28,7 +30,7 @@ export function maximumOf(rule: unknown): number | null {
  * edit, undo, and what the editor does by itself must always go through: this
  * copy would no longer be the same as the file or as theirs.
  */
-function isUserEdit(tr: Transaction): boolean {
+export function isUserEdit(tr: Transaction): boolean {
   return (
     tr.docChanged &&
     tr.getMeta(ySyncPluginKey) === undefined &&
@@ -47,13 +49,14 @@ export const CustomDocumentRestrictionExtension = Extension.create<DocumentRestr
     return {
       getRules: () => null,
       onCounts: () => {},
+      getPages: () => 0,
       onRefused: () => {},
       onClosed: () => {}
     }
   },
 
   addProseMirrorPlugins() {
-    const { getRules, onCounts, onRefused, onClosed } = this.options
+    const { getRules, getPages, onCounts, onRefused, onClosed } = this.options
 
     return [
       new Plugin({
@@ -73,6 +76,18 @@ export const CustomDocumentRestrictionExtension = Extension.create<DocumentRestr
           const passed = limits.find(
             ({ key, max }) => (after[key] ?? 0) > max && (after[key] ?? 0) > (before[key] ?? 0)
           )
+          // A page too many is seen after it is there: then nothing more is added.
+          const pages = limits.find(({ key }) => key === 'pages')
+          if (
+            !passed &&
+            pages &&
+            getPages() > pages.max &&
+            ((after.characters ?? 0) > (before.characters ?? 0) ||
+              (after.nodeCount ?? 0) > (before.nodeCount ?? 0))
+          ) {
+            onRefused(pages.key, pages.max)
+            return false
+          }
           if (!passed) return true
           onRefused(passed.key, passed.max)
           return false
@@ -82,7 +97,10 @@ export const CustomDocumentRestrictionExtension = Extension.create<DocumentRestr
           let timer: ReturnType<typeof setTimeout> | undefined
           const countSoon = (): void => {
             clearTimeout(timer)
-            timer = setTimeout(() => onCounts(countContent(view.state.doc)), COUNT_DELAY_MS)
+            timer = setTimeout(
+              () => onCounts(countContent(view.state.doc), view.dom),
+              COUNT_DELAY_MS
+            )
           }
           countSoon()
           return {

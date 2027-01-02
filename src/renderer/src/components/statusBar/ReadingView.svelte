@@ -16,6 +16,7 @@
     pageEdges,
     pageFinder
   } from '../../extensions/tiptap/CustomPaginationExtension/pageLayout'
+  import { asReadersSee } from '../../extensions/tiptap/coveredText/coveredText'
   import SlideStatic from '../../extensions/tiptap/CustomSlideExtension/components/deck/SlideStatic.svelte'
   import { _$_currentSlideId } from '../../extensions/tiptap/CustomSlideExtension/stores/slide.store'
   import {
@@ -92,6 +93,7 @@
     copy.querySelectorAll('.ProseMirror-gapcursor, .ProseMirror-selectednode').forEach((part) => {
       part.classList.remove('ProseMirror-gapcursor', 'ProseMirror-selectednode')
     })
+    asReadersSee(copy)
     copy.querySelectorAll('.table-controls, .doc-shape-controls').forEach((part) => part.remove())
     // A drawing is not copied with its element.
     const drawings = copy.querySelectorAll('canvas')

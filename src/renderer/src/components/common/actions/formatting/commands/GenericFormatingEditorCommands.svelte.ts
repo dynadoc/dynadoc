@@ -38,8 +38,13 @@ import { openTranslationPickerModal } from '../../../../../stores/translationPic
 import { openAlertModal } from '../../../../../stores/alertModal.store'
 import { openConfirmModal } from '../../../../../stores/confirmModal.store'
 import { _$_pasteMode } from '../../../../../stores/pasteMode.store'
-import { _$_isWordCount, _$_isZoomDialog } from '../../../../../stores/documentView.store'
 import {
+  _$_isWordCount,
+  _$_isZoomDialog,
+  _$_protectionTab
+} from '../../../../../stores/documentView.store'
+import {
+  openPane,
   openReading,
   setPaginated,
   togglePane,
@@ -5834,12 +5839,9 @@ const EditorReviewCommands = {
     })
     return true
   },
-  openRestrictEditing: async () => {
-    await openAlertModal({
-      title: t('Restrict Editing'),
-      message: t('Restrict editing options will be available soon.')
-    })
-    return true
+  openRestrictEditing: () => {
+    _$_protectionTab.set('document')
+    openPane('protectionPane')
   },
   startParallelTranslate: async () => {
     await openAlertModal({

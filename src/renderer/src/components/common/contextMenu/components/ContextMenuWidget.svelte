@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { askCondition, hideSelection, openProtection } from '../../../../services/contentTools'
   import { computePosition, flip, shift, offset } from '@floating-ui/dom'
   import { get } from 'svelte/store'
   import type { Editor } from '@tiptap/core'
@@ -497,7 +498,6 @@
   function buildEditorContextMenu(ctx: EditorContext): InternalContextMenuItem[] {
     const insertLinkAction = resolveComponentAction('HyperlinkSelect')
     const aiAction = resolveComponentAction('GenerateWithAI')
-    const secureAction = resolveComponentAction('SecuredContent')
     const variableAction = resolveComponentAction('VariableSelect')
     const commentAction = resolveComponentAction('CommentSelect')
     const insertSpreadsheetAction = resolveComponentAction('WorksheetSelect')
@@ -1157,9 +1157,23 @@
       },
       {
         icon: 'ph-bold ph-lock-key',
-        label: 'Lock Selection (SDDoc)',
+        label: 'Protect…',
         group: 4,
-        action: () => run(() => secureAction?.()),
+        action: () => run(() => openProtection('text')),
+        disabled: !ctx.hasSelection
+      },
+      {
+        icon: 'ph-bold ph-eye-slash',
+        label: 'Hide the selection',
+        group: 4,
+        action: () => run(hideSelection),
+        disabled: !ctx.hasSelection
+      },
+      {
+        icon: 'ph-bold ph-git-branch',
+        label: 'Show it only when…',
+        group: 4,
+        action: () => run(askCondition),
         disabled: !ctx.hasSelection
       },
       {
