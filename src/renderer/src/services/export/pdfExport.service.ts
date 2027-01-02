@@ -7,6 +7,7 @@ import type { Editor } from '@tiptap/core'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 
 import { setUpPrint } from './printSetup'
+import { asReadersSee } from '../../extensions/tiptap/coveredText/coveredText'
 
 import { Previewer } from 'pagedjs'
 
@@ -120,8 +121,10 @@ export async function exportWithPagedJs(
 
   // 1. Clone and clean the editor DOM
   const clone = editorEl.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
   ;[
-    '.ProseMirror-widget',
+    '.ProseMirror-widget:not(.shape-gap)',
+    '.doc-shape-controls',
     '.drag-handle-ui',
     '#bubble-menu-widget',
     '.rm-pagination-gap',
@@ -476,7 +479,7 @@ export async function exportWithPagedJs222(
     }
 
     /* Strip interactive chrome */
-    .ProseMirror-widget,
+    .ProseMirror-widget:not(.shape-gap),
     .drag-handle-ui,
     .custom-drag-handle-ui,
     #bubble-menu-widget,
@@ -608,7 +611,7 @@ export async function exportWithPagedJs11(
       print-color-adjust: exact !important;
     }
 
-    .ProseMirror-widget, [data-no-print], .collaboration-cursor__label {
+    .ProseMirror-widget:not(.shape-gap), [data-no-print], .collaboration-cursor__label {
       display: none !important;
     }
   </style>
@@ -686,6 +689,7 @@ async function renderAndPrint(iframe: HTMLIFrameElement, fullHTML: string): Prom
 
 function buildCleanHTML(editorEl: HTMLElement, pageWpx: number): string {
   const clone = editorEl.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
 
   // Retain all your existing clean-up selectors here...
   clone.removeAttribute('contenteditable')
@@ -870,6 +874,7 @@ function serializeEditorDom(
   const sourceRoot = root
   const original = sourceRoot
   const clone = original.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
 
   const cleanupSelectors = [
     '.handles',

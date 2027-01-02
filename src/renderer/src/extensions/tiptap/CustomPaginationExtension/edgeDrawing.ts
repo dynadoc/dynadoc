@@ -4,6 +4,7 @@
  */
 import type { JSONContent } from '@tiptap/core'
 import { DOMSerializer, Node as PMNode, type Schema } from '@tiptap/pm/model'
+import { shapeSvg } from '../CustomShapeExtension/paintShape'
 import { shapeOf } from './edgeShapes'
 import {
   DEFAULT_DISTANCE,
@@ -41,9 +42,16 @@ export function drawText(schema: Schema, content?: JSONContent): DocumentFragmen
   }
 }
 
-function drawOutline(object: EdgeObject): SVGSVGElement {
+function drawOutline(object: EdgeObject): Element {
   const { width, height, fill, stroke, strokeWidth = 1 } = object
   const shape = shapeOf(object.shape)
+  if (shape.isPreset) {
+    const box = document.createElement('div')
+    const { start, end } = object
+    const look = { preset: shape.id, fill, stroke, strokeWidth, start, end }
+    box.innerHTML = shapeSvg(look, width, height)
+    return box.firstElementChild!
+  }
   const svg = document.createElementNS(SVG, 'svg')
   svg.setAttribute('width', String(width))
   svg.setAttribute('height', String(height))

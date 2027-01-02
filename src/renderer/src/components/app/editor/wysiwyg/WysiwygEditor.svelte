@@ -283,6 +283,7 @@
   import { resolveLocalCollabPresence } from '../../../../utils/collabPresence'
   import { isShareCachePath } from '../../../../lib/api/web/node'
   import { nodeApi } from '../../../../utils/shims/node'
+  import { _$_isSlideSorter } from '../../../../stores/documentView.store'
   import SlideSorter from '../../../../extensions/tiptap/CustomSlideExtension/components/deck/SlideSorter.svelte'
   import SlideNotesBar from '../../../../extensions/tiptap/CustomSlideExtension/components/deck/SlideNotesBar.svelte'
   import { isSlideDeckInfo } from '../../../../extensions/tiptap/CustomSlideExtension/stores/slide.store'
@@ -1983,7 +1984,6 @@ if (yXml.length === 0) {
     ) */
 
     // editor2.storage.reviewMode.ydoc = _collaborationExtensionYDoc
-    // editor2.commands.setReviewMode(true, 'Haruna san')
 
     // Updating a variable automatically saves it
     // _$_activeDocumentVars.update(v => ({ ...v, jour: 40 }))
@@ -2381,12 +2381,8 @@ if (yXml.length === 0) {
 
     const reviewSettings = documentEditor?.document?.config?.reviewSettings
     if (reviewSettings) {
-      const reviewerName = reviewSettings.reviewerName || 'Editor'
-      _editor.commands.setReviewMode(!!reviewSettings.trackChangesEnabled, reviewerName)
-      _editor.storage.review = _editor.storage.review || { enabled: false, author: reviewerName }
-      _editor.storage.review.onlyShowMine = !!reviewSettings.onlyShowMine
+      _editor.commands.setReviewMode(!!reviewSettings.trackChangesEnabled)
       _editor.storage.review.hideResolvedComments = !!reviewSettings.hideResolvedComments
-      _editor.storage.review.commentsMarginOnly = !!reviewSettings.commentsMarginOnly
       const root = _editorContainerRoot || _editorElement
       if (root) {
         root.classList.remove(
@@ -2394,19 +2390,11 @@ if (yXml.length === 0) {
           'review-markup-simple',
           'review-markup-none',
           'review-markup-original',
-          'review-comments-hidden',
-          'review-comments-margin-only',
-          'grammar-suggestions-hidden'
+          'review-comments-hidden'
         )
         root.classList.add(`review-markup-${reviewSettings.markupMode || 'all'}`)
         if (reviewSettings.commentsVisible === false) {
           root.classList.add('review-comments-hidden')
-        }
-        if (reviewSettings.commentsMarginOnly) {
-          root.classList.add('review-comments-margin-only')
-        }
-        if (reviewSettings.grammarVisible === false) {
-          root.classList.add('grammar-suggestions-hidden')
         }
       }
     }
@@ -2425,8 +2413,6 @@ if (yXml.length === 0) {
     // _editor.commands.enableReviewMode()
     // Optional: attach the Yjs doc from the extension
     // _editor.storage.reviewMode.ydoc = _collaborationExtensionYDoc
-    // _editor.commands.setReviewMode(true, 'Haruna san')
-    // _editor.commands.setReviewMode(false)
 
     // Update sidebar on every change
     /* _editor.on('transaction', async () => {
@@ -2803,7 +2789,7 @@ if (yXml.length === 0) {
 
   {#if _isSlideDeck && _editor}
     <!-- In the root's left padding (.slide-deck-layout). -->
-    <div class="slide-deck-sorter">
+    <div class="slide-deck-sorter" class:is-whole={$_$_isSlideSorter}>
       <SlideSorter editor={_editor} editorId={__wysiwygEditorId} />
     </div>
   {/if}
@@ -2829,6 +2815,7 @@ if (yXml.length === 0) {
       __pageWidth={_isReflowed || _kind === 'sheets'
         ? 0
         : Number(_editorPaginationOptions?.pageWidth) || (_isSlideDeck ? 1280 : 0)}
+      __pageHeight={Number(_editorPaginationOptions?.pageHeight) || (_isSlideDeck ? 720 : 0)}
     >
       <div class="editor-stage">
         <div bind:this={_editorContainer} class="editor-container relative">
@@ -2966,6 +2953,16 @@ if (yXml.length === 0) {
     bottom: 0;
     left: 0;
     display: flex;
+  }
+  /* The slides alone, to put them in order. */
+  .slide-deck-sorter.is-whole {
+    right: 0;
+    z-index: 30;
+  }
+  /* Under the strip of the mode bar. */
+  :global(.editor-mode-bar-host.is-docked) ~ .slide-deck-sorter.is-whole,
+  .slide-deck-layout:has(> :global(.editor-mode-bar-host.is-docked)) .slide-deck-sorter.is-whole {
+    top: 52px;
   }
   :global(html[data-device='phone']) .editor-shell {
     padding: 12px;

@@ -37,9 +37,8 @@ test('the mode menu switches to Suggesting and typing becomes a suggestion', asy
   await editor.click()
   await page.keyboard.press('End')
   await typeKeys(page, ' Ajout suggéré')
-  const insertion = editor.locator('span[data-suggestion][data-mode="insert"]')
+  const insertion = editor.locator('ins[data-change]')
   await expect(insertion.first()).toBeVisible()
-  // One mark per keystroke today; what matters is that the typed text is marked.
   await expect
     .poll(async () => (await insertion.allTextContents()).join(''))
     .toContain('Ajout suggéré')

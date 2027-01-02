@@ -38,9 +38,8 @@ import {
   splitTableItems
 } from './table/tableMenus'
 import TableGridSelector from '../../../app/ribbon/components/insert/table/TableGridSelector.svelte'
-import { CustomVarExtension } from '../../../../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
-import { CustomProgrammingStyleCommentExtension } from '../../../../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension'
-import { CustomSecuredContentExtension } from '../../../../extensions/tiptap/CustomSecuredContentExtension/CustomSecuredContentExtension'
+import { contentToolItems } from './contentToolItems'
+import { reviewItems } from './reviewItems'
 import { CustomAIExtensionProps } from '../../../../extensions/tiptap/CustomAIExtension/utils/common.utils'
 import { CaseUIState } from '../../../../extensions/tiptap/CustomTextStyleExtension/utils/utils'
 import Utils from '../../../../utils/Utils'
@@ -50,7 +49,10 @@ import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
 import ColorPicker from '../color/ColorPicker/ColorPicker.svelte'
 import { colorStore, lastColor } from '../color/ColorPicker/stores/color.store'
 import { ImageEditingTools } from '../../../../extensions/tiptap/CustomDesignExtension/utils/utils'
-import { ShapeType } from '../../../../utils/canvas.utils'
+import ShapeGallery from '../../../../extensions/tiptap/CustomShapeExtension/components/ShapeGallery.svelte'
+import ChangeShapeGallery from '../../../../extensions/tiptap/CustomShapeExtension/components/ChangeShapeGallery.svelte'
+import { isPainting } from '../../../../services/clipboard/formatPainter.svelte'
+import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
 import ListTranslation from '../../../../extensions/tiptap/CustomTranslationExtension/components/ListTranslation.svelte'
 import { openPrimarySearchPane } from '../../../../stores/search.store'
@@ -137,8 +139,9 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __description: _(
         'Format Painter — Copy formatting (font, size, color, styles) from one selection and apply it to another, without copying the text itself.'
       ),
-      __onClick: () => {
-        GenericFormatingEditorCommands.formatPainter()
+      __isActiveFunc: isPainting,
+      __onClick: (event) => {
+        GenericFormatingEditorCommands.formatPainter((event as MouseEvent).detail > 1)
       }
       // __disabled: true
     }
@@ -203,59 +206,45 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __layout: Layout.LAYOUT.SELECT,
       // __nodeOrMarkName: 'bold',
       // __onClick: () => { GenericFormatingEditorCommands.bold() },
+      // The icon pastes, and the arrow shows the ways to paste.
+      __onClick: () => {
+        GenericFormatingEditorCommands.paste()
+      },
       __selectDataProps: {
         __items: [
           {
             __label: _('Keep Source Formatting'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardBrush}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
             __value: 'paste_keep_source_formatting',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __onClick: () => GenericFormatingEditorCommands.paste('source')
           },
           {
             __label: _('Matching Current Format'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardNote}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
             __value: 'paste_matching_current_format',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __onClick: () => GenericFormatingEditorCommands.paste('match')
           },
           {
             __label: _('Unformatted Text'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardLetter}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
+            __keybinding: '⇧⌘V',
             __value: 'paste_unformatted_text',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
+            __onClick: () => GenericFormatingEditorCommands.paste('text')
           },
           {
             __label: _('Paste as Reference'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconDocumentDataLink}</div>`,
-            __keybinding: 'Ctrl+Alt+R',
             __value: 'paste_as_reference',
             __onClick: () => GenericFormatingEditorCommands.pasteAsReference()
-          },
-          {
-            __label: _('Toogle Case'),
-            __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardNote}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_toogle_case',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
           },
           {
             __separator: true
           },
           {
-            __label: _('Paste Special'),
+            __label: _('Paste Special...'),
             __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardMore}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_paste_special',
-            __onClick: () => GenericFormatingEditorCommands.pasteAsText()
-          },
-          {
-            __label: _('Set Default Paste'),
-            __icon: `<div class="text-base-content-600 w-[25px] h-5 max-w-[max-content]">${fluentUIcons.fluentUIconClipboardSettings}</div>`,
-            __keybinding: 'Ctrl+Shift+A',
-            __value: 'paste_set_default_paste',
-            __onClick: () => GenericFormatingEditorCommands.paste()
+            __value: 'paste_special',
+            __onClick: () => _$_isPasteSpecial.set(true)
           }
         ]
         // props
@@ -3104,12 +3093,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       ),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          { __label: _('Edit Shape'), __onClick: () => GenericFormatingEditorCommands.editShape() },
-          { __label: _('Edit Points'), __onClick: () => GenericFormatingEditorCommands.editShape() }
-        ]
-      }
+      __selectData: ChangeShapeGallery
     }
   },
   MergeShapesSelect: {
@@ -3124,14 +3108,26 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectDataProps: {
         __items: [
-          { __label: _('Union'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
-          { __label: _('Combine'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
-          { __label: _('Fragment'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
+          {
+            __label: _('Union'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('union')
+          },
+          {
+            __label: _('Combine'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('combine')
+          },
+          {
+            __label: _('Fragment'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('fragment')
+          },
           {
             __label: _('Intersect'),
-            __onClick: () => GenericFormatingEditorCommands.mergeShapes()
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('intersect')
           },
-          { __label: _('Subtract'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() }
+          {
+            __label: _('Subtract'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('subtract')
+          }
         ]
       }
     }
@@ -3252,6 +3248,14 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           {
             __label: _('Align Bottom'),
             __onClick: () => GenericFormatingEditorCommands.alignSelectedShape('bottom')
+          },
+          {
+            __label: _('Distribute Horizontally'),
+            __onClick: () => GenericFormatingEditorCommands.distributeShapes('horizontally')
+          },
+          {
+            __label: _('Distribute Vertically'),
+            __onClick: () => GenericFormatingEditorCommands.distributeShapes('vertically')
           }
         ]
       }
@@ -3274,6 +3278,14 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           {
             __label: _('Rotate Left 90°'),
             __onClick: () => GenericFormatingEditorCommands.rotateSelectedShape(-90)
+          },
+          {
+            __label: _('Flip Horizontal'),
+            __onClick: () => GenericFormatingEditorCommands.flipSelectedShape('flipH')
+          },
+          {
+            __label: _('Flip Vertical'),
+            __onClick: () => GenericFormatingEditorCommands.flipSelectedShape('flipV')
           }
         ]
       }
@@ -3297,7 +3309,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           },
           {
             __label: _('Bring to Front'),
-            __onClick: () => GenericFormatingEditorCommands.bringForwardSelected()
+            __onClick: () => GenericFormatingEditorCommands.bringSelectedToFront()
           }
         ]
       }
@@ -3321,7 +3333,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           },
           {
             __label: _('Send to Back'),
-            __onClick: () => GenericFormatingEditorCommands.sendBackwardSelected()
+            __onClick: () => GenericFormatingEditorCommands.sendSelectedToBack()
           }
         ]
       }
@@ -3407,22 +3419,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       ),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Rectangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemRectangle()
-          },
-          {
-            __label: _('Circle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Circle)
-          },
-          {
-            __label: _('Triangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Triangle)
-          }
-        ]
-      }
+      __selectData: ShapeGallery
     }
   },
 
@@ -3439,7 +3436,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __selectDataProps: {
         __items: [
           {
-            __label: _('Simple Text Box'),
+            __label: _('Draw a text box'),
             __onClick: () => GenericFormatingEditorCommands.insertTextBox()
           }
         ]
@@ -3521,22 +3518,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
         'Draw Shape — Configure settings for this tool and apply them to your current selection.'
       ),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Rectangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemRectangle()
-          },
-          {
-            __label: _('Circle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Circle)
-          },
-          {
-            __label: _('Triangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Triangle)
-          }
-        ]
-      }
+      __selectData: ShapeGallery
     }
   },
 
@@ -3755,27 +3737,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     }
   },
 
-  CommentSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentAdd}</div>`,
-      __label: _('Comment'),
-      __description: _(
-        'Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      // __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment(),
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Add Comment'),
-            __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment()
-          }
-        ]
-      }
-    }
-  },
-
   CommentInsert: {
     component: GenericFormattingComponent,
     props: {
@@ -3785,7 +3746,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
         'Add comment — Add a comment for feedback, review notes, or collaboration threads.'
       ),
       __layout: Layout.LAYOUT.COLUMN,
-      __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment()
+      __onClick: () => GenericFormatingEditorCommands.addComment()
     }
   },
 
@@ -4615,273 +4576,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     }
   },
 
-  AISpellCheckSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextGrammarCheckmark}</div>`,
-      __label: _('AI Spell Check'),
-      __description: _(
-        'AI Spell Check — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Run Now'),
-            __icon: fluentUIcons.fluentUIconTextGrammarCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.runGrammarCheck()
-          },
-          {
-            __label: _('Show Suggestions'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.toggleGrammarSuggestions(true)
-          },
-          {
-            __label: _('Hide Suggestions'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.toggleGrammarSuggestions(false)
-          }
-        ]
-      }
-    }
-  },
-  ThesaurusSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconBookOpen}</div>`,
-      __label: _('Thesaurus'),
-      __description: _(
-        'Thesaurus — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.openThesaurus()
-    }
-  },
-  TextSpeechSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconAudio}</div>`,
-      __label: _('Text Speech'),
-      __description: _(
-        'Text Speech — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.openTextSpeech()
-    }
-  },
-  ReviewDrawSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconDrawShape}</div>`,
-      __label: _('Draw'),
-      __description: _(
-        'Draw — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.openReviewDraw()
-    }
-  },
-  ReviewTraditionalSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconLocalLanguage}</div>`,
-      __label: _('Traditional'),
-      __description: _(
-        'Traditional — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.setTraditionalChinese()
-    }
-  },
-  ReviewSimplifiedSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTranslateAuto}</div>`,
-      __label: _('Simplified'),
-      __description: _(
-        'Simplified — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.setSimplifiedChinese()
-    }
-  },
-  ReviewConversionSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTranslate}</div>`,
-      __label: _('Conversion'),
-      __description: _(
-        'Conversion — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Traditional'),
-            __onClick: () => GenericFormatingEditorCommands.setTraditionalChinese()
-          },
-          {
-            __label: _('Simplified'),
-            __onClick: () => GenericFormatingEditorCommands.setSimplifiedChinese()
-          }
-        ]
-      }
-    }
-  },
-  ReviewRestrictEditingSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconShield}</div>`,
-      __label: _('Restrict Editing'),
-      __description: _(
-        'Restrict Editing — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.openRestrictEditing()
-    }
-  },
-  ParallelTranslateSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTranslateAuto}</div>`,
-      __label: _('Parallel Translate'),
-      __description: _(
-        'Parallel Translate — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ICON,
-      __onClick: () => GenericFormatingEditorCommands.startParallelTranslate()
-    }
-  },
-  ReviewSettingsSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconStarSettings}</div>`,
-      __label: _('Settings'),
-      __description: _(
-        'Settings — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Review Settings'),
-            __onClick: () => GenericFormatingEditorCommands.openReviewSettings()
-          }
-        ]
-      }
-    }
-  },
-
-  TextProofingToolsSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextProofingTools}</div>`,
-      __label: _('Text Proofing'),
-      __description: _(
-        'Text Proofing — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Spelling & Grammar'),
-            __icon: fluentUIcons.fluentUIconTextGrammarCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.toggleGrammarSuggestions()
-          },
-          {
-            __label: _('Run Grammar Check'),
-            __icon: fluentUIcons.fluentUIconTextProofingTools,
-            __onClick: () => GenericFormatingEditorCommands.runGrammarCheck()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Word Count'),
-            __icon: fluentUIcons.fluentUIconDocumentOnePage,
-            __onClick: () => GenericFormatingEditorCommands.reviewWordCount()
-          },
-          {
-            __label: _('Read Aloud'),
-            __icon: fluentUIcons.fluentUIconAudio,
-            __onClick: () => GenericFormatingEditorCommands.readAloud()
-          }
-        ]
-      }
-    }
-  },
-
-  GrammarCheckSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconTextGrammarCheckmark}</div>`,
-      __label: _('Spelling'),
-      __description: _(
-        'Spelling — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Run Now'),
-            __icon: fluentUIcons.fluentUIconTextGrammarCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.runGrammarCheck()
-          },
-          {
-            __label: _('Show Suggestions'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.toggleGrammarSuggestions(true)
-          },
-          {
-            __label: _('Hide Suggestions'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.toggleGrammarSuggestions(false)
-          }
-        ]
-      }
-    }
-  },
-
-  DocumentOnePageSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconDocumentOnePage}</div>`,
-      __label: _('Word Count'),
-      __description: _(
-        'Word Count — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Document Statistics'),
-            __icon: fluentUIcons.fluentUIconDocumentOnePage,
-            __onClick: () => GenericFormatingEditorCommands.reviewWordCount()
-          }
-        ]
-      }
-    }
-  },
-
-  AccessibilitySelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconAccessibility}</div>`,
-      __label: _('Accessibility Checker'),
-      __description: _(
-        'Accessibility Checker — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Run Accessibility Scan'),
-            __icon: fluentUIcons.fluentUIconAccessibility,
-            __onClick: () => GenericFormatingEditorCommands.accessibilityCheck()
-          }
-        ]
-      }
-    }
-  },
-
   TranslateSelect: {
     component: GenericFormattingComponent,
     props: {
@@ -4903,368 +4597,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     }
   },
 
-  CommentPreviousSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentPrevious}</div>`,
-      __label: _('Previous Comment'),
-      __description: _(
-        'Previous Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Previous Comment'),
-            __icon: fluentUIcons.fluentUIconArrowPrevious,
-            __onClick: () => GenericFormatingEditorCommands.previousComment()
-          }
-        ]
-      }
-    }
-  },
-
-  CommentNextSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentNext}</div>`,
-      __label: _('Next Comment'),
-      __description: _(
-        'Next Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Next Comment'),
-            __icon: fluentUIcons.fluentUIconArrowNext,
-            __onClick: () => GenericFormatingEditorCommands.nextComment()
-          }
-        ]
-      }
-    }
-  },
-
-  CommentDismissSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentDismiss}</div>`,
-      __label: _('Delete Comment'),
-      __description: _(
-        'Delete Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Delete Comment'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.deleteComment()
-          }
-        ]
-      }
-    }
-  },
-
-  CommentSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconComment}</div>`,
-      __label: _('Comment'),
-      __description: _(
-        'Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('New Comment'),
-            __icon: fluentUIcons.fluentUIconComment,
-            __onClick: () => GenericFormatingEditorCommands.addComment()
-          },
-          {
-            __label: _('Delete Comment'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.deleteComment()
-          },
-          {
-            __label: _('Reply to Comment'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.replyWordComment()
-          },
-          {
-            __label: _('Resolve Comment'),
-            __icon: fluentUIcons.fluentUIconCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.resolveWordComment(undefined, true)
-          },
-          {
-            __label: _('Reopen Comment'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.resolveWordComment(undefined, false)
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Next Comment'),
-            __icon: fluentUIcons.fluentUIconArrowNext,
-            __onClick: () => GenericFormatingEditorCommands.nextComment()
-          },
-          {
-            __label: _('Previous Comment'),
-            __icon: fluentUIcons.fluentUIconArrowPrevious,
-            __onClick: () => GenericFormatingEditorCommands.previousComment()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Show Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(false)
-          },
-          {
-            __label: _('Hide Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(true)
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Filter by Reviewer'),
-            __icon: fluentUIcons.fluentUIconSearch,
-            __onClick: () => GenericFormatingEditorCommands.promptReviewAuthorFilter()
-          },
-          {
-            __label: _('Only My Markup'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.setReviewFilterToMe()
-          },
-          {
-            __label: _('Only Insertions'),
-            __icon: fluentUIcons.fluentUIconCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.setReviewFilterInsertions()
-          },
-          {
-            __label: _('Only Deletions'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.setReviewFilterDeletions()
-          },
-          {
-            __label: _('Clear Filters'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.clearReviewFilters()
-          }
-        ]
-      }
-    }
-  },
-  ReviewCompareSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconHistory}</div>`,
-      __label: _('Compare'),
-      __description: _(
-        'Compare — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Compare Document'),
-            __icon: fluentUIcons.fluentUIconHistory,
-            __onClick: () => GenericFormatingEditorCommands.compareDocument()
-          },
-          {
-            __label: _('Combine Document'),
-            __icon: fluentUIcons.fluentUIconTableCellsMerge,
-            __onClick: () => GenericFormatingEditorCommands.combineDocument()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Clear Compare'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.clearCompareTargets()
-          }
-        ]
-      }
-    }
-  },
-
-  CommentMultipleSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentMultiple}</div>`,
-      __label: _('Filter Comments'),
-      __description: _(
-        'Filter Comments — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Show Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(false)
-          },
-          {
-            __label: _('Hide Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(true)
-          }
-        ]
-      }
-    }
-  },
-
-  AcceptRevisionSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCheckmark}</div>`,
-      __label: _('Accept Revision'),
-      __description: _(
-        'Accept Revision — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Accept Selection'),
-            __icon: fluentUIcons.fluentUIconCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.acceptSelection()
-          },
-          {
-            __label: _('Accept and Next'),
-            __icon: fluentUIcons.fluentUIconArrowNext,
-            __onClick: () => GenericFormatingEditorCommands.acceptAndNext()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Accept All Changes'),
-            __icon: fluentUIcons.fluentUIconCheckmark,
-            __onClick: () => GenericFormatingEditorCommands.acceptAll()
-          }
-        ]
-      }
-    }
-  },
-
-  RejectRevisionSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconDismiss}</div>`,
-      __label: _('Reject Revision'),
-      __description: _(
-        'Reject Revision — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Reject Selection'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.rejectSelection()
-          },
-          {
-            __label: _('Reject and Next'),
-            __icon: fluentUIcons.fluentUIconArrowNext,
-            __onClick: () => GenericFormatingEditorCommands.rejectAndNext()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Reject All Changes'),
-            __icon: fluentUIcons.fluentUIconDismiss,
-            __onClick: () => GenericFormatingEditorCommands.rejectAll()
-          }
-        ]
-      }
-    }
-  },
-
-  PreviousRevisionSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconArrowPrevious}</div>`,
-      __label: _('Previous Revision'),
-      __description: _(
-        'Previous Revision — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Previous Change'),
-            __icon: fluentUIcons.fluentUIconArrowPrevious,
-            __onClick: () => GenericFormatingEditorCommands.previousChange()
-          }
-        ]
-      }
-    }
-  },
-
-  NextRevisionSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconArrowNext}</div>`,
-      __label: _('Next Revision'),
-      __description: _(
-        'Next Revision — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Next Change'),
-            __icon: fluentUIcons.fluentUIconArrowNext,
-            __onClick: () => GenericFormatingEditorCommands.nextChange()
-          }
-        ]
-      }
-    }
-  },
-
-  TrackChangesSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconHistory}</div>`,
-      __label: _('Track Changes'),
-      __description: _(
-        'Track Changes — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Toggle Track Changes'),
-            __icon: fluentUIcons.fluentUIconHistory,
-            __onClick: () => GenericFormatingEditorCommands.toggleTrackChanges()
-          },
-          {
-            __label: _('Reviewer Name'),
-            __icon: fluentUIcons.fluentUIconComment,
-            __onClick: () => GenericFormatingEditorCommands.setReviewAuthor()
-          },
-          { __type: 'separator' },
-          {
-            __label: _('All Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('all')
-          },
-          {
-            __label: _('Simple Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('simple')
-          },
-          {
-            __label: _('No Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('none')
-          },
-          {
-            __label: _('Original'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('original')
-          }
-        ]
-      }
-    }
-  },
-
   MarkAllHighlightsAsReadSelect: {
     component: GenericFormattingComponent,
     props: {
@@ -5280,52 +4612,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
             __label: _('Clear Highlights'),
             __icon: fluentUIcons.fluentUIconHighlightAccent,
             __onClick: () => GenericFormatingEditorCommands.markAllHighlightsAsRead()
-          }
-        ]
-      }
-    }
-  },
-  ReviewShowMarkupSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconPreviewLink}</div>`,
-      __label: _('Show Markup'),
-      __description: _(
-        'Show Markup — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('All Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('all')
-          },
-          {
-            __label: _('Simple Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('simple')
-          },
-          {
-            __label: _('No Markup'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('none')
-          },
-          {
-            __label: _('Original'),
-            __icon: fluentUIcons.fluentUIconPreviewLink,
-            __onClick: () => GenericFormatingEditorCommands.setMarkupMode('original')
-          },
-          { __type: 'separator' },
-          {
-            __label: _('Show Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(false)
-          },
-          {
-            __label: _('Hide Comments'),
-            __icon: fluentUIcons.fluentUIconCommentMultiple,
-            __onClick: () => GenericFormatingEditorCommands.toggleCommentsVisibility(true)
           }
         ]
       }
@@ -5655,117 +4941,8 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __selectData: []
     }
   },
-  VariableSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconVariable}</div>`,
-      __label: _('Variable'),
-      __description: _(
-        'Variable — Configure settings for this tool and apply them to your current selection.'
-      ),
-      // __description: _('Dynamic Element — Configure settings for this tool and apply them to your current selection.'),
-      __layout: Layout.LAYOUT.SELECT,
-      __nodeOrMarkName: CustomVarExtension.name,
-      __selectDataProps: {
-        __items: [
-          { __type: 'header', __label: _('Set as Variable') },
-          {
-            __label: _('Set Current Selection'),
-            __description: _(
-              'Create a variable for just the selected text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _(
-              'Replaces the selection with a variable chip and stores its value in vars.json.'
-            ),
-            __tooltip: _('Select text to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasSelection(),
-            __onClick: () => GenericFormatingEditorCommands.setVariableCurrent()
-          },
-          {
-            __label: _('Set All Occurrences'),
-            __description: _(
-              'Replace every matching occurrence in the document. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _(
-              'Uses the selected text as the variable value and replaces every exact match.'
-            ),
-            __tooltip: _('Select text to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasSelection(),
-            __onClick: () => GenericFormatingEditorCommands.setVariableAllOccurrences()
-          },
-          { __type: 'separator' },
-          { __type: 'header', __label: _('Unset Variable') },
-          {
-            __label: _('Unset Current Variable'),
-            __description: _(
-              'Convert the selected variable back to text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Keeps the variable definition but removes the chip here.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.unsetVariableCurrent()
-          },
-          {
-            __label: _('Unset All Occurrences'),
-            __description: _(
-              'Convert all matching variable chips back to text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Keeps the variable definition but removes every chip in the document.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.unsetVariableAllOccurrences()
-          },
-          { __type: 'separator' },
-          { __type: 'header', __label: _('Delete Variable') },
-          {
-            __label: _('Delete Variable Everywhere'),
-            __description: _(
-              'Remove from vars.json and clear all usages. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Requires confirmation before deletion.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.deleteVariableCurrent()
-          }
-        ]
-      },
-      __selectData: []
-    }
-  },
-
-  ProgrammingStyleComment: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconProgrammingStyleComment}</div>`,
-      __label: _('Visibility'),
-      __description: _(
-        'Visibility — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ROW,
-      __nodeOrMarkName: CustomProgrammingStyleCommentExtension.name,
-      __onClick: () => {
-        GenericFormatingEditorCommands.toggleProgrammingStyleComment()
-      },
-      __selectData: []
-    }
-  },
-
-  SecuredContent: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconShield}</div>`,
-      __label: _('Protect'),
-      __description: _(
-        'Protect — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ROW,
-      __nodeOrMarkName: CustomSecuredContentExtension.name,
-      __onClick: () => {
-        GenericFormatingEditorCommands.toggleSecuredContent()
-      },
-      __selectData: []
-    }
-  },
+  ...contentToolItems,
+  ...reviewItems,
   GenerateWithAI: {
     component: GenericFormattingComponent,
     props: {

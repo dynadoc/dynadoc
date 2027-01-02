@@ -313,42 +313,6 @@ canvas {
   /* position: absolute; */
 }
 
-.review-insert {
-  background-color: color-mix(
-    in srgb,
-    var(--review-color, rgba(76, 175, 80, 0.6)) 20%,
-    transparent
-  );
-  border-bottom: 2px solid var(--review-color, rgba(76, 175, 80, 0.6));
-}
-
-.review-delete {
-  text-decoration: line-through;
-  opacity: 0.9;
-  color: color-mix(in srgb, var(--review-color, rgba(231, 76, 60, 0.7)) 60%, #000);
-}
-
-span[data-suggestion='true'] {
-  position: relative;
-}
-
-span[data-suggestion='true']:hover::after {
-  content: attr(data-author) ' · ' attr(data-timestamp-label);
-  position: absolute;
-  left: 0;
-  top: -18px;
-  background: color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 60%, transparent);
-  color: color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 70%, #fff 30%);
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 .tiptap.resize-cursor {
   cursor: ew-resize;
   cursor: col-resize;
@@ -1140,4 +1104,144 @@ meeting[animate='true'] {
   .tiptap.rm-with-pagination
   > p:last-child:has(> br:only-child) {
   display: none !important;
+}
+
+/* ── The shapes of a text ── */
+:is(.tiptap, .editor-content) :is(p, h1, h2, h3, h4, h5, h6):has(.doc-shape) {
+  position: relative;
+}
+.tiptap.ProseMirror:has(.doc-shape.is-behind) {
+  isolation: isolate;
+}
+.has-shape-gap {
+  display: flow-root;
+}
+.doc-shape {
+  position: absolute;
+  display: block;
+  line-height: normal;
+  text-indent: 0;
+  user-select: none;
+}
+.doc-shape.is-inline {
+  position: relative;
+  display: inline-block;
+  vertical-align: bottom;
+}
+.doc-shape-box,
+.doc-shape-inside,
+.doc-shape-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.doc-shape.is-line .doc-shape-box,
+.doc-shape.is-line .doc-shape-inside,
+.doc-shape-controls {
+  pointer-events: none;
+}
+.doc-shape.is-line svg path {
+  pointer-events: stroke;
+}
+/* The app gives every picture the size of its box. */
+.doc-shape-inside > svg,
+.shape-preview > svg {
+  overflow: visible !important;
+  max-width: none !important;
+}
+.doc-shape-box {
+  cursor: move;
+}
+.doc-shape-text {
+  color: #000;
+}
+.doc-shape-text.is-hidden {
+  visibility: hidden;
+}
+.doc-shape-text.is-live {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  cursor: text;
+  line-height: 1.3;
+  user-select: text;
+}
+.doc-shape-text.is-live.is-box {
+  justify-content: flex-start;
+}
+.doc-shape-text.is-live .ProseMirror {
+  outline: none;
+}
+.shape-frame {
+  position: absolute;
+  inset: 0;
+  outline: 1px solid var(--color-primary);
+}
+.doc-shape.is-writing .shape-frame {
+  outline-style: dashed;
+}
+.shape-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1px solid var(--color-primary);
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+  touch-action: none;
+}
+.shape-handle.is-turn::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 3.5px;
+  height: 16px;
+  border-left: 1px solid var(--color-primary);
+  pointer-events: none;
+}
+.shape-handle.is-adjust {
+  border-color: #b45309;
+  background: #fbbf24;
+}
+.doc-shape.is-writing .shape-handle.is-turn {
+  display: none;
+}
+.shape-guide {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+}
+.shape-guide.is-x {
+  border-left: 1px dashed var(--color-primary);
+}
+.shape-guide.is-y {
+  border-top: 1px dashed var(--color-primary);
+}
+.shape-preview {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+}
+html.is-drawing-shape,
+html.is-drawing-shape * {
+  cursor: crosshair !important;
+}
+@media (pointer: coarse) {
+  .shape-handle {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+  }
+}
+@media print {
+  .doc-shape-controls {
+    display: none;
+  }
 }

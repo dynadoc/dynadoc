@@ -286,6 +286,8 @@ export type DocumentSecurityConfiguration = {
     readers?: string[]
     writers?: string[]
   }
+  /** What people may change: see CustomEditRestrictionExtension. */
+  editing?: { mode: 'free' | 'suggest' | 'comments' | 'read'; seal?: string }
   ephemeral?: {
     enabled?: boolean
     rules?: EphemeralRule[]

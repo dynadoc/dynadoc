@@ -1,6 +1,7 @@
 <script lang="ts">
   const _ = (key: string): string => key
 
+  import { markupMode } from '../../../../../services/review'
   import { _ as translate } from 'svelte-i18n'
   import GenericFormattingComponent from '../../../../common/actions/formatting/GenericFormattingComponent.svelte'
   import Layout from '../../../../common/layout/layout'
@@ -45,7 +46,7 @@
 
   const shown = GenericFormatingEditorCommands.getViewOptions()
   let showRuler = $state(shown.ruler)
-  let showMarkup = $state(true)
+  let showMarkup = $state(markupMode() === 'all')
   let showTableGridlines = $state(shown.tableGridlines)
   let showTaskWindow = $state(false)
   let showGridlines = $state(shown.gridlines)

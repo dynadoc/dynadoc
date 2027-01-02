@@ -1,3 +1,6 @@
+import type { DocShape } from '../../extensions/tiptap/CustomShapeExtension/shape.types'
+import { addShapesToDocx, markShapes } from './docxShapes'
+import { addReviewToDocx, markReview, type ReviewNotes } from './docxReview'
 import { writeTableLooks } from './tableLooks'
 import {
   drawTableLines,
@@ -14,7 +17,9 @@ import Utils from '../../utils/Utils'
 import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
 import { get } from 'svelte/store'
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
+import { readerContent } from '../../extensions/tiptap/coveredText/readerContent'
+import { valueOfVariable } from '../../extensions/tiptap/CustomConditionExtension/conditionText'
 import { withPlainNumbers } from '../../extensions/tiptap/CustomListStyleExtension/listNumbering'
 import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../stores/editor.store'
 import { openAlertModal } from '../../stores/alertModal.store'
@@ -49,6 +54,10 @@ import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/u
 const $_ = (key: string): string => get(_)(key)
 
 type ActiveEditorContext = {
+  /** Taken out of the text, for the Word file. */
+  shapes?: DocShape[]
+  /** The tracked changes and the comments, taken out too. */
+  review?: ReviewNotes
   activeEntry: ReturnType<typeof _$_wysiwygEditorsList.getActiveEntry>
   activeDocument: ReturnType<typeof _$_documentEditorsList.getActiveSync>
 }
@@ -97,6 +106,13 @@ function buildExtensions(context: ActiveEditorContext) {
   ]
 }
 
+/** The document without what its readers do not get. */
+const forReaders = (content: JSONContent): JSONContent =>
+  readerContent(content, (name) => valueOfVariable(name)) ?? {
+    type: 'doc',
+    content: [{ type: 'paragraph' }]
+  }
+
 async function buildActiveEditorHtml(
   context: ActiveEditorContext,
   selectionOnly = false
@@ -112,18 +128,25 @@ async function buildActiveEditorHtml(
         content: slice.content.toJSON()
       }
       const part = new DOMParser().parseFromString(
-        generateHTML(selectionDoc as any, editorExtensions),
+        generateHTML(forReaders(selectionDoc), editorExtensions),
         'text/html'
       )
       await drawPictures(part, editor.view, from, to)
+      context.shapes = markShapes(part)
+      context.review = markReview(part)
       return part.body.innerHTML
     }
   }
   // The converter counts lists itself: each one tells it where to start.
   const json = withPlainNumbers(editor.state.doc).toJSON()
-  const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  const doc = new DOMParser().parseFromString(
+    generateHTML(forReaders(json), editorExtensions),
+    'text/html'
+  )
   writeTableLooks(doc, editor.view.dom)
   await drawPictures(doc, editor.view)
+  context.shapes = markShapes(doc)
+  context.review = markReview(doc)
   // The number of a page is known on the screen only.
   const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
     (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
@@ -164,6 +187,10 @@ async function finishDocx(
     const file = isAddress ? await bytesAt(filePath) : await nodeApi.fsPromises.readFile(filePath)
     const given = new Uint8Array(file as ArrayBuffer)
     let next = await withoutAddressesAsDescriptions(given)
+    if (context.shapes?.length) next = await addShapesToDocx(next, context.shapes)
+    if (context.review?.changes.length || context.review?.comments.length) {
+      next = await addReviewToDocx(next, context.review)
+    }
     if (!selectionOnly) next = await withHeadersFooters(next, context)
     if (next === given) return filePath
     if (isAddress) {
@@ -172,7 +199,7 @@ async function finishDocx(
     }
     await nodeApi.fsPromises.writeFile(filePath, next)
   } catch (error) {
-    console.warn('Word export: the headers, footers and page numbers were not added', error)
+    console.warn('Word export: what the converter leaves out was not added', error)
   }
   return filePath
 }

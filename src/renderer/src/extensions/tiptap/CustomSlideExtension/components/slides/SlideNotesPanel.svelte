@@ -4,6 +4,7 @@
   import { onDestroy, onMount } from 'svelte'
   import * as Y from 'yjs'
 
+  import { _$_slideNotes } from '../../../../../stores/documentView.store'
   import { authStore } from '../../../../../stores/auth.store'
 
   interface Props {
@@ -17,7 +18,7 @@
   let _newComment = $state('')
   let _editingId: string | null = $state(null)
   let _editingText = $state('')
-  let _tab: 'notes' | 'comments' = $state('notes')
+  const _tab = $derived($_$_slideNotes ?? 'notes')
 
   const syncFromMeta = () => {
     if (!__meta) return
@@ -113,10 +114,10 @@
 
 <div class="slide-notes-panel">
   <div class="notes-tabs">
-    <button class:active={_tab === 'notes'} on:click={() => (_tab = 'notes')}>
+    <button class:active={_tab === 'notes'} on:click={() => _$_slideNotes.set('notes')}>
       {$_('Speaker Notes')}
     </button>
-    <button class:active={_tab === 'comments'} on:click={() => (_tab = 'comments')}>
+    <button class:active={_tab === 'comments'} on:click={() => _$_slideNotes.set('comments')}>
       {$_('Comments')} ({_comments.length})
     </button>
   </div>

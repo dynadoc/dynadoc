@@ -3,6 +3,8 @@
 @import './css/tables.css';
 @import './css/wps-tokens.css';
 @import './css/wps-skin.css';
+@import './css/panes.css';
+@import './css/review.css';
 @import './css/mobile.css';
 
 @font-face {
@@ -1895,122 +1897,6 @@ svg {
   /* opacity: 0.8; */
 }
 
-/* Review/Grammar display modes */
-.review-markup-none .review-insert {
-  text-decoration: none !important;
-  color: inherit !important;
-}
-
-.review-markup-none .review-delete {
-  display: none !important;
-}
-
-.review-markup-simple .review-delete {
-  display: none !important;
-}
-
-.review-markup-original .review-insert {
-  display: none !important;
-}
-
-.review-markup-original .review-delete {
-  text-decoration: none !important;
-  color: inherit !important;
-}
-
-.review-markup-none span[data-suggestion='true']::after,
-.review-markup-simple span[data-suggestion='true']::after,
-.review-markup-original span[data-suggestion='true']::after {
-  display: none !important;
-}
-
-.review-comments-hidden comment {
-  display: none !important;
-}
-
-.review-comments-hidden #word-comment-gutter-widget {
-  display: none !important;
-}
-
-.review-comments-margin-only .word-comment-highlight {
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.review-comments-margin-only .word-comment-resolved {
-  background: transparent !important;
-}
-
-/* .word-comment-highlight {
-  background: rgba(250, 204, 21, 0.35);
-  border-radius: 3px;
-  box-decoration-break: clone;
-}
-
-.word-comment-resolved {
-  background: rgba(148, 163, 184, 0.25);
-}
-
-.review-comments-hidden .word-comment-highlight {
-  background: transparent;
-  box-shadow: none;
-} */
-
-/* Base Highlight: The "Marker" Look */
-.word-comment-highlight {
-  position: relative;
-  background: rgba(250, 204, 21, 0.2);
-  /* Softer initial state */
-  border-bottom: 2px solid rgba(250, 204, 21, 0.5);
-  border-radius: 2px;
-  transition: all 0.2s ease-in-out;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-  cursor: pointer;
-}
-
-/* Hover/Active State: "Glow" Effect */
-/* Triggered when hovering the text OR when the gutter card is hovered */
-.word-comment-highlight:hover,
-.word-comment-highlight.is-active {
-  background: rgba(250, 204, 21, 0.45);
-  border-bottom-color: rgba(250, 204, 21, 1);
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.2);
-}
-
-/* Resolved State: Desaturated & Discreet */
-.word-comment-resolved {
-  background: rgba(148, 163, 184, 0.1);
-  border-bottom: 1px dashed rgba(148, 163, 184, 0.4);
-  color: inherit;
-  /* Don't wash out the text color too much */
-}
-
-.word-comment-resolved:hover {
-  background: rgba(148, 163, 184, 0.2);
-  border-bottom-style: solid;
-}
-
-/* Hidden State: Clean Document View */
-.review-comments-hidden .word-comment-highlight {
-  background: transparent;
-  border-bottom: none;
-  box-shadow: none;
-  cursor: text;
-}
-
-/* Optional: Add a small "comment icon" at the end of the highlight 
-   only on hover to mimic MS Word's modern comments */
-.word-comment-highlight:hover::after {
-  content: '💬';
-  position: absolute;
-  top: -12px;
-  right: -8px;
-  font-size: 10px;
-  filter: grayscale(1);
-  opacity: 0.8;
-}
-
 .editor-container {
   position: relative;
 }
@@ -2479,7 +2365,7 @@ body:has([data-overlay]) #action-bar-wrapper {
   .floating-menu,
   .bubble-menu,
   .paste-options-popover,
-  .ProseMirror-widget,
+  .ProseMirror-widget:not(.shape-gap),
   .ProseMirror-gapcursor,
   .ProseMirror-trailingBreak,
   .ProseMirror .handle,
@@ -2615,7 +2501,7 @@ body:has([data-overlay]) #action-bar-wrapper {
   .print-sheets {
     display: block !important;
   }
-  .print-sheets .ProseMirror-widget {
+  .print-sheets .ProseMirror-widget:not(.shape-gap) {
     display: block !important;
   }
   .print-sheets > div {
@@ -2659,9 +2545,72 @@ body:has([data-overlay]) #action-bar-wrapper {
   display: none;
 }
 
-/* Eye protection, from the View tab: the paper is a soft green, only on screen. */
+/* The paper, only on the screen: a soft green, or dark with light letters. */
 @media screen {
-  .eye-protection-mode .tiptap.ProseMirror.rm-with-pagination {
+  .eye-protection-mode .tiptap.ProseMirror.rm-with-pagination,
+  .eye-protection-mode .tiptap.ProseMirror[rm-pagination-disabled],
+  .eye-protection-mode .reading-page {
     background-color: #c7edcc !important;
   }
+  /* Turned over as a whole, so that black letters are light too; pictures are turned back. */
+  .dark-page-mode :is(.editor-stage .page-frame, .reading-page) {
+    filter: invert(0.9) hue-rotate(180deg);
+  }
+  /* The color the gap between two pages gets. */
+  .dark-page-mode :is(.editor-shell, .reading) {
+    background: #2c2c2e;
+  }
+  .dark-page-mode .tiptap.ProseMirror :is(img, video, canvas, iframe) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+/* Focus mode: the document alone, with the status bar to come back. */
+.focus-mode :is(#title-bar, .navigation-tablist-wrapper, .wps-guest-banner, .sidebar-edge-handle) {
+  display: none !important;
+}
+
+/* The buttons of the status bar. */
+.status-group {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 4px;
+  border-left: 1px solid var(--line);
+}
+.status-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 100%;
+  font-size: 14px;
+  color: var(--inert);
+  white-space: nowrap;
+}
+.status-button.is-text {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+button.status-button:hover {
+  background: var(--hover);
+  color: var(--color-base-content);
+}
+.status-button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.status-line {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--line);
+}
+
+/* The Format Painter is on: the next text that is selected gets the look. */
+.is-format-painting :is(.ProseMirror, .ProseMirror *, .fortune-sheet-overlay, .konvajs-content) {
+  cursor: copy !important;
 }

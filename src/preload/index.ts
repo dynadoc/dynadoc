@@ -145,6 +145,7 @@ const api = {
   // getCacheDir: (): string => ipcRenderer.invoke('get-cache-dir'),
   getCacheDir: (): Promise<string> => ipcRenderer.invoke('get-cache-dir'),
   getTempDir: (): Promise<string> => ipcRenderer.invoke('get-temp-dir'),
+  setSpellChecker: (isOn: boolean): Promise<void> => ipcRenderer.invoke('set-spell-checker', isOn),
   getStorageDir: (): Promise<string> => ipcRenderer.invoke('get-storage-dir'),
   getPreloadPath: (name: string): Promise<string | null> =>
     ipcRenderer.invoke('preload:get-path', name),

@@ -1,617 +1,315 @@
-import { Mark, mergeAttributes } from '@tiptap/core'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+/** Comments on the text, with their replies. */
+import { Mark, mergeAttributes, type Editor } from '@tiptap/core'
+import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
-import { v4 as uuidv4 } from 'uuid'
+import {
+  COMMENT,
+  commentAt,
+  commentMarks,
+  commentsOf,
+  plainText,
+  type CommentEntry,
+  type WordCommentAttrs
+} from './comments'
+import { focusWordComment } from './stores/commentFocus.store'
 
-export type WordCommentThreadItem = {
-  id: string
-  author: string
-  text: string
+export interface CommentText {
+  text?: string
   html?: string
-  createdAt: number
 }
 
-export interface WordCommentAttrs {
-  id: string
-  author: string
-  createdAt: number
-  resolved?: boolean
-  thread?: WordCommentThreadItem[]
+interface CommentState {
+  /** The text that a comment is being written about. */
+  draft: { from: number; to: number } | null
+  /** The comment that is open. */
+  active: string | null
 }
 
-export interface WordCommentExtensionOptions {
-  highlightClass: string
-  resolvedClass: string
-}
+export const commentKey = new PluginKey<CommentState>('wordComment')
 
-const commentPluginKey = new PluginKey('wordCommentPlugin')
+const ENTITIES: Record<string, string> = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' }
 
-const decodeHtmlEntitiesOnce = (value: string) => {
-  if (!value) return value
-  try {
-    if (typeof document !== 'undefined') {
-      const textarea = document.createElement('textarea')
-      textarea.innerHTML = value
-      return textarea.value
-    }
-  } catch {
-    // ignore
-  }
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-}
+/** Reads the signs written as entities, once, without reading the text as HTML. */
+const decodeOnce = (text: string): string =>
+  text.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (whole, hex, decimal, name) => {
+    if (name) return ENTITIES[name.toLowerCase()] ?? whole
+    const code = hex ? parseInt(hex, 16) : Number(decimal)
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole
+  })
 
-const decodeHtmlEntities = (value: string) => {
-  let current = value || ''
-  for (let i = 0; i < 3; i++) {
-    const next = decodeHtmlEntitiesOnce(current)
-    if (next === current) break
-    current = next
-  }
-  return current
-}
-
-const extractWordCommentAttrs = (el: Element): Partial<WordCommentAttrs> | null => {
-  const id = el.getAttribute('data-word-comment-id')
-  if (!id) return null
-  const author =
-    el.getAttribute('author') ||
-    el.getAttribute('data-word-comment-author') ||
-    'Editor'
-  const createdRaw = el.getAttribute('data-word-comment-created-at')
-  const parsedCreated = createdRaw ? Date.parse(createdRaw) : NaN
-  const createdAt = Number.isNaN(parsedCreated) ? null : parsedCreated
-  const rawThread = el.getAttribute('data-word-comment-thread')
-  let thread: WordCommentThreadItem[] = []
-  if (rawThread) {
+/** Comments from Word come with their signs written twice as entities. */
+function readThread(element: HTMLElement): CommentEntry[] {
+  let raw = element.getAttribute('data-word-comment-thread') ?? ''
+  for (let i = 0; raw && i < 3; i += 1) {
     try {
-      const decoded = decodeHtmlEntities(rawThread)
-      console.log("extractWordCommentAttrs", { decoded })
-      const cleaned = decoded
-        .replace(/[\u0000-\u001F]+/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      thread = JSON.parse(cleaned)
-      // console.log("extractWordCommentAttrs", { cleaned ,thread})
-
-
-    }
-
-    catch {
-      thread = []
+      const thread = JSON.parse(raw)
+      if (!Array.isArray(thread)) return []
+      // The converter gives the date in words.
+      return thread.map(({ date, ...entry }) => ({
+        ...entry,
+        createdAt: entry.createdAt || Date.parse(date ?? '') || 0
+      }))
+    } catch {
+      raw = decodeOnce(raw)
     }
   }
+  return []
+}
 
-  // console.log("extractWordCommentAttrs", {
-  //   id,
-  //   author,
-  //   ...(createdAt ? { createdAt } : {}),
-  //   thread
-  // })
+const newEntry = (author: string, { text, html }: CommentText): CommentEntry => ({
+  id: crypto.randomUUID(),
+  author,
+  text: text || (html ? plainText(html) : ''),
+  ...(html ? { html } : {}),
+  createdAt: Date.now()
+})
 
-  return {
-    id,
-    author,
-    ...(createdAt ? { createdAt } : {}),
-    thread
+/** Gives a comment new values, or takes it out with null. */
+function change(
+  { doc }: EditorState,
+  tr: Transaction,
+  id: string,
+  next: (attrs: WordCommentAttrs) => WordCommentAttrs | null
+): boolean {
+  doc.descendants((node, pos) => {
+    for (const mark of commentMarks(node)) {
+      if (mark.attrs.id !== id) continue
+      const attrs = next(mark.attrs as WordCommentAttrs)
+      if (attrs === mark.attrs) continue
+      tr.removeMark(pos, pos + node.nodeSize, mark)
+      if (attrs) tr.addMark(pos, pos + node.nodeSize, mark.type.create({ ...attrs }))
+    }
+  })
+  return tr.docChanged
+}
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    wordComment: {
+      /** Shows which text the comment being written is about, or nothing with null. */
+      setCommentDraft: (range: { from: number; to: number } | null) => ReturnType
+      setActiveComment: (id: string | null) => ReturnType
+      addWordComment: (
+        comment: CommentText,
+        author: string,
+        range?: { from: number; to: number }
+      ) => ReturnType
+      replyWordComment: (id: string, comment: CommentText, author: string) => ReturnType
+      updateWordComment: (id: string, entryId: string, comment: CommentText) => ReturnType
+      deleteWordCommentReply: (id: string, entryId: string) => ReturnType
+      resolveWordComment: (id: string, resolved?: boolean) => ReturnType
+      deleteWordComments: (ids: string[]) => ReturnType
+    }
   }
 }
 
-export const CustomWordCommentExtension = Mark.create<WordCommentExtensionOptions>({
-  name: 'wordComment',
+export interface WordCommentOptions {
+  /** A comment was clicked in the text. */
+  onOpen: (editor: Editor) => void
+}
+
+export const CustomWordCommentExtension = Mark.create<WordCommentOptions>({
+  name: COMMENT,
 
   addOptions() {
-    return {
-      highlightClass: 'word-comment-highlight',
-      resolvedClass: 'word-comment-resolved'
-    }
+    return { onOpen: () => {} }
   },
+
+  inclusive: false,
+  // Two comments can be about the same text.
+  excludes: '',
 
   addAttributes() {
     return {
       id: {
         default: null,
-        parseHTML: (el) => el.getAttribute('data-word-comment-id') || el.querySelector('[data-word-comment-id]')?.getAttribute('data-word-comment-id'),
-        // Control DOM output name
-        renderHTML: (attrs) => ({ 'data-word-comment-id': attrs.id })
+        parseHTML: (el) => el.getAttribute('data-word-comment-id'),
+        renderHTML: ({ id }) => ({ 'data-word-comment-id': id })
       },
       author: {
-        default: 'Editor',
+        default: '',
         parseHTML: (el) => el.getAttribute('data-word-comment-author') || el.getAttribute('author'),
-        renderHTML: (attrs) => ({ 'data-word-comment-author': attrs.author })
+        renderHTML: ({ author }) => ({ 'data-word-comment-author': author })
       },
       createdAt: {
-        default: () => Date.now(),
-        parseHTML: (el) => {
-          const raw = el.getAttribute('data-word-comment-created-at') || el.getAttribute('createdat')
-          return raw ? Date.parse(raw) : Date.now()
-        },
-        renderHTML: (attrs) => ({
-          'data-word-comment-created-at': attrs.createdAt ? new Date(attrs.createdAt).toISOString() : null
-        })
+        default: 0,
+        parseHTML: (el) =>
+          Date.parse(el.getAttribute('data-word-comment-created-at') || '') || Date.now(),
+        renderHTML: ({ createdAt }) =>
+          createdAt ? { 'data-word-comment-created-at': new Date(createdAt).toISOString() } : {}
       },
       resolved: {
         default: false,
-        parseHTML: (el) => el.getAttribute('data-word-comment-resolved') === 'true' || el.getAttribute('resolved') === 'true',
-        renderHTML: (attrs) => ({ 'data-word-comment-resolved': attrs.resolved })
+        parseHTML: (el) => el.getAttribute('data-word-comment-resolved') === 'true',
+        renderHTML: ({ resolved }) => ({ 'data-word-comment-resolved': String(Boolean(resolved)) })
       },
       thread: {
         default: [],
-        parseHTML: (el) => {
-          const raw = el.getAttribute('data-word-comment-thread') ||
-            el.querySelector('[data-word-comment-thread]')?.getAttribute('data-word-comment-thread');
-          if (!raw || raw === '[object Object]') return [] // Guard against broken data
-          try {
-            const decoded = decodeHtmlEntities(raw)
-            return JSON.parse(decoded)
-          } catch (e) {
-            return []
-          }
-        },
-        // This fixes the [object Object] issue
-        renderHTML: (attrs) => {
-          if (!attrs.thread || !attrs.thread.length) return {}
-          return { 'data-word-comment-thread': JSON.stringify(attrs.thread) }
-        }
+        parseHTML: readThread,
+        renderHTML: ({ thread }) =>
+          thread?.length ? { 'data-word-comment-thread': JSON.stringify(thread) } : {}
       }
     }
   },
 
-  // addAttributes() {
-  //   return {
-  //     id: {
-  //       default: null,
-  //       parseHTML: (el) => {
-
-  //         console.log("parseHTMLparseHTML id Parse :", { el, "attr thread :": el.getAttribute('data-word-comment-thread'), "attr id :": el.getAttribute('data-word-comment-id') })
-
-  //         return el.getAttribute('data-word-comment-id')
-
-
-  //       }
-  //     },
-  //     author: {
-  //       default: 'Editor',
-  //       parseHTML: (el) => el.getAttribute('author') || el.getAttribute('data-word-comment-author')
-  //     },
-  //     createdAt: {
-  //       default: () => Date.now(),
-  //       parseHTML: (el) => {
-  //         const raw = el.getAttribute('data-word-comment-created-at')
-  //         if (!raw) return null
-  //         const parsed = Date.parse(raw)
-  //         return Number.isNaN(parsed) ? null : parsed
-  //       }
-  //     },
-  //     resolved: { default: false },
-
-
-
-  //     thread: {
-  //       default: [],
-  //       // This ensures that when Tiptap maps the HTML to the Prosemirror Node,
-  //       // it knows exactly where to look for the JSON string.
-  //       parseHTML: (el) => {
-  //         // Check the element itself OR a nested marker (common in MS Word-like pastes)
-  //         const raw = el.getAttribute('data-word-comment-thread') ||
-  //           el.querySelector('[data-word-comment-thread]')?.getAttribute('data-word-comment-thread');
-
-  //         console.log("parseHTMLparseHTML Thread Parse :", { raw, el, "attr thread :": el.getAttribute('data-word-comment-thread'), "attr id :": el.getAttribute('data-word-comment-id') })
-  //         if (!raw) return []
-  //         try {
-  //           // Use your existing decoding logic here if the string is double-encoded
-  //           const decoded = decodeHtmlEntities(raw)
-  //           return JSON.parse(decoded)
-  //         } catch (e) {
-  //           console.error("Thread Parse Error:", e)
-  //           return []
-  //         }
-  //       },
-  //       // renderHTML: (attrs) => {
-  //       //   if (!attrs.thread || !attrs.thread.length) return {}
-  //       //   return { 'data-word-comment-thread': JSON.stringify(attrs.thread) }
-  //       // }
-  //     },
-
-  //     /*  thread: {
-  //        default: [],
-  //        parseHTML: (el) => {
-  //          const raw = el.getAttribute('data-word-comment-thread')
-  //          if (!raw) return []
-  //          try {
-  //            return JSON.parse(raw)
-  //          } catch {
-  //            return []
-  //          }
-  //        },
-  //        renderHTML: (attrs) =>
-  //          attrs.thread && attrs.thread.length
-  //            ? { 'data-word-comment-thread': JSON.stringify(attrs.thread) }
-  //            : {}
-  //      } */
-  //   }
-  // },
-
-
-  /* parseHTML() {
-    return [
-      {
-        // Highest priority: standard tags
-        tag: 'span[data-word-comment-id]',
-        getAttrs: (el) => extractWordCommentAttrs(el as HTMLElement),
-      },
-      {
-        // Fallback: wrapper spans that contain the marker
-        tag: 'span',
-        getAttrs: (node) => {
-          const element = node as HTMLElement
-          const marker = element.querySelector('span[data-word-comment-id]')
-          if (!marker) return false
-
-          // Return the full object from your helper function
-          return extractWordCommentAttrs(marker)
-        }
-      }
-    ]
-  }, */
-
   parseHTML() {
-    return [
-      {
-        // This tells Tiptap: "If you see this tag, look at addAttributes to parse it"
-        tag: 'span[data-word-comment-id]',
-      },
-      {
-        tag: 'span',
-        priority: 1000,
-        // Only use getAttrs to VALIDATE if this span is a comment
-        getAttrs: (node) => {
-          const element = node as HTMLElement;
-          return element.hasAttribute('data-word-comment-id') ||
-            element.querySelector('[data-word-comment-id]') ? {} : false;
-        }
-      }
-    ]
+    return [{ tag: 'span[data-word-comment-id]', priority: 1000 }]
   },
 
-  /* parseHTML() {
-    return [
-      {
-        tag: 'span[data-word-comment-id]'
-      },
-      {
-        tag: 'span',
-        priority: 1000,
-        getAttrs: (node) => {
-          const element = node as HTMLElement
-          const marker = element.querySelector('span[data-word-comment-id]')
-          if (!marker) return false
-          // const attrs = []
-          const attrs = extractWordCommentAttrs(marker)
-
-          console.log("extractWordCommentAttrs parseHTML", { attrs })
-          if (!attrs) return false
-          marker.remove()
-          return attrs
-        }
-      }
-    ]
-  }, */
-
-  /* renderHTML({ HTMLAttributes }) {
-    return [
-      'span',
-      mergeAttributes(HTMLAttributes, {
-        'data-word-comment-id': HTMLAttributes.id,
-        author: HTMLAttributes.author,
-        ...(HTMLAttributes.thread && HTMLAttributes.thread.length
-          ? { 'data-word-comment-thread': JSON.stringify(HTMLAttributes.thread) }
-          : {}),
-        ...(HTMLAttributes.createdAt
-          ? { 'data-word-comment-created-at': new Date(HTMLAttributes.createdAt).toISOString() }
-          : {}),
-        class: [
-          this.options.highlightClass,
-          HTMLAttributes.resolved ? this.options.resolvedClass : ''
-        ]
-          .filter(Boolean)
-          .join(' ')
-      }),
-      0
-    ]
-  }, */
-
-  renderHTML({ HTMLAttributes }) {
-    // Filter out the "naked" keys that Tiptap puts in HTMLAttributes by default
-    // We only want the class and the data-word attributes we defined in addAttributes
-    const { id, author, thread, createdAt, resolved, ...filteredAttributes } = HTMLAttributes
-
-    return [
-      'span',
-      mergeAttributes(filteredAttributes, {
-        class: [
-          this.options.highlightClass,
-          // Check both possible keys for resolved status
-          (HTMLAttributes.resolved === true || HTMLAttributes['data-word-comment-resolved'] === 'true')
-            ? this.options.resolvedClass : ''
-        ].filter(Boolean).join(' ')
-      }),
-      0
-    ]
+  renderHTML({ mark, HTMLAttributes }) {
+    const names = ['word-comment-highlight', mark.attrs.resolved && 'word-comment-resolved']
+    return ['span', mergeAttributes(HTMLAttributes, { class: names.filter(Boolean).join(' ') }), 0]
   },
-
-  /*  renderHTML({ HTMLAttributes }) {
-     // We clean up the attributes that Tiptap automatically prepares
-     // and merge them into the final span tag.
-     return [
-       'span',
-       mergeAttributes(HTMLAttributes, {
-         class: [
-           this.options.highlightClass,
-           HTMLAttributes['data-word-comment-resolved'] === 'true' || HTMLAttributes.resolved ? this.options.resolvedClass : ''
-         ].filter(Boolean).join(' ')
-       }),
-       0
-     ]
-   }, */
-
-  /* renderHTML({ HTMLAttributes }) {
-    const { id, author, thread, createdAt, resolved } = HTMLAttributes;
-
-    return [
-      'span',
-      mergeAttributes(this.options.HTMLAttributes, {
-        'data-word-comment-id': id,
-        'data-word-comment-author': author,
-        'data-word-comment-resolved': resolved,
-        // 'data-word-comment-thread': 'ok',
-        'data-word-comment-thread': thread ? JSON.stringify(thread) : null,
-        'data-word-comment-created-at': createdAt ? new Date(createdAt).toISOString() : null,
-        class: [
-          this.options.highlightClass,
-          resolved ? this.options.resolvedClass : ''
-        ].filter(Boolean).join(' ')
-      }),
-      0
-    ]
-  }, */
 
   addCommands() {
     return {
+      setCommentDraft:
+        (draft) =>
+        ({ tr, dispatch }) => {
+          // The window to write it takes the place of the formatting tools.
+          dispatch?.(tr.setMeta(commentKey, { draft }).setMeta('bubbleMenu', draft ? 'hide' : null))
+          return true
+        },
+      setActiveComment:
+        (active) =>
+        ({ tr, dispatch }) => {
+          dispatch?.(tr.setMeta(commentKey, { active }))
+          return true
+        },
       addWordComment:
-        (text: string, author: string) =>
-          ({ state, dispatch }) => {
-            const { from, to } = state.selection
-            if (from === to || !text) return false
-            const id = uuidv4()
-            const createdAt = Date.now()
-            const thread: WordCommentThreadItem[] = [
-              { id: uuidv4(), author, text, createdAt }
-            ]
-            const attrs: WordCommentAttrs = { id, author, createdAt, resolved: false, thread }
-            const mark = state.schema.marks.wordComment.create(attrs)
-            if (dispatch) {
-              dispatch(state.tr.addMark(from, to, mark))
-            }
-            return true
-          },
+        (comment, author, range) =>
+        ({ state, tr, dispatch }) => {
+          const { from, to } = range ?? state.selection
+          if (from === to || !(comment.text || comment.html)) return false
+          const id = crypto.randomUUID()
+          const entry = newEntry(author, comment)
+          const attrs = { id, author, createdAt: entry.createdAt, resolved: false, thread: [entry] }
+          tr.addMark(from, to, this.type.create(attrs))
+          if (!tr.docChanged) return false
+          dispatch?.(tr.setMeta(commentKey, { draft: null, active: id }))
+          return true
+        },
       replyWordComment:
-        (id: string, text: string, author: string) =>
-          ({ state, dispatch }) => {
-            if (!text) return false
-            const updates = updateCommentMarks(state, id, (attrs) => {
-              const thread = Array.isArray(attrs.thread) ? [...attrs.thread] : []
-              thread.push({ id: uuidv4(), author, text, createdAt: Date.now() })
-              return { ...attrs, thread }
-            })
-            if (updates && dispatch) dispatch(updates)
-            return !!updates
-          },
-      replyWordCommentRich:
-        (id: string, payload: { author: string; html?: string; text?: string }) =>
-          ({ state, dispatch }) => {
-            const html = payload?.html || ''
-            const text = payload?.text || stripHtml(html) || ''
-            if (!text && !html) return false
-            const updates = updateCommentMarks(state, id, (attrs) => {
-              const thread = Array.isArray(attrs.thread) ? [...attrs.thread] : []
-              thread.push({
-                id: uuidv4(),
-                author: payload.author || 'Editor',
-                text,
-                html: html || undefined,
-                createdAt: Date.now()
-              })
-              return { ...attrs, thread }
-            })
-            if (updates && dispatch) dispatch(updates)
-            return !!updates
-          },
-      updateWordCommentThreadItem:
-        (
-          id: string,
-          itemId: string,
-          payload: { html?: string; text?: string; author?: string }
-        ) =>
-          ({ state, dispatch }) => {
-            if (!id || !itemId) return false
-            const updates = updateCommentMarks(state, id, (attrs) => {
-              const thread = Array.isArray(attrs.thread) ? [...attrs.thread] : []
-              const index = thread.findIndex((entry) => entry.id === itemId)
-              if (index === -1) return attrs
-              const nextText =
-                payload?.text ?? (payload?.html ? stripHtml(payload.html) : undefined)
-              const existing = thread[index]
-              thread[index] = {
-                ...existing,
-                author: payload?.author ?? existing.author,
-                text: nextText ?? existing.text,
-                html: payload?.html ?? existing.html
-              }
-              return { ...attrs, thread }
-            })
-            if (updates && dispatch) dispatch(updates)
-            return !!updates
-          },
-      deleteWordCommentThreadItem:
-        (id: string, itemId: string) =>
-          ({ state, dispatch }) => {
-            if (!id || !itemId) return false
-            let removedRoot = false
-            const updates = updateCommentMarks(state, id, (attrs) => {
-              const thread = Array.isArray(attrs.thread) ? [...attrs.thread] : []
-              const index = thread.findIndex((entry) => entry.id === itemId)
-              if (index === -1) return attrs
-              if (index === 0) {
-                removedRoot = true
-                return attrs
-              }
-              thread.splice(index, 1)
-              return { ...attrs, thread }
-            })
-            if (removedRoot) {
-              const tr = state.tr
-              state.doc.descendants((node, pos) => {
-                if (!node.marks?.length) return
-                node.marks
-                  .filter((m) => m.type.name === 'wordComment' && m.attrs.id === id)
-                  .forEach((mark) => {
-                    tr.removeMark(pos, pos + node.nodeSize, mark)
-                  })
-              })
-              if (tr.steps.length && dispatch) {
-                dispatch(tr)
-                return true
-              }
-              return false
-            }
-            if (updates && dispatch) dispatch(updates)
-            return !!updates
-          },
+        (id, comment, author) =>
+        ({ state, tr, dispatch }) => {
+          if (!comment.text && !comment.html) return false
+          const reply = newEntry(author, comment)
+          // An answer opens the question again.
+          const isDone = change(state, tr, id, (attrs) => ({
+            ...attrs,
+            resolved: false,
+            thread: [...(attrs.thread ?? []), reply]
+          }))
+          if (isDone) dispatch?.(tr)
+          return isDone
+        },
+      updateWordComment:
+        (id, entryId, comment) =>
+        ({ state, tr, dispatch }) => {
+          const isDone = change(state, tr, id, (attrs) => ({
+            ...attrs,
+            thread: attrs.thread.map((entry) =>
+              entry.id === entryId
+                ? {
+                    ...newEntry(entry.author, comment),
+                    id: entry.id,
+                    createdAt: entry.createdAt
+                  }
+                : entry
+            )
+          }))
+          if (isDone) dispatch?.(tr)
+          return isDone
+        },
+      deleteWordCommentReply:
+        (id, entryId) =>
+        ({ state, tr, dispatch }) => {
+          const isDone = change(state, tr, id, (attrs) => ({
+            ...attrs,
+            thread: attrs.thread.filter((entry) => entry.id !== entryId)
+          }))
+          if (isDone) dispatch?.(tr)
+          return isDone
+        },
       resolveWordComment:
-        (id: string, resolved = true) =>
-          ({ state, dispatch }) => {
-            const updates = updateCommentMarks(state, id, (attrs) => ({
-              ...attrs,
-              resolved
-            }))
-            if (updates && dispatch) dispatch(updates)
-            return !!updates
-          },
-      deleteWordComment:
-        (id: string) =>
-          ({ state, dispatch }) => {
-            const tr = state.tr
-            state.doc.descendants((node, pos) => {
-              if (!node.marks?.length) return
-              node.marks
-                .filter((m) => m.type.name === 'wordComment' && m.attrs.id === id)
-                .forEach((mark) => {
-                  tr.removeMark(pos, pos + node.nodeSize, mark)
-                })
-            })
-            if (tr.steps.length && dispatch) {
-              dispatch(tr)
-              return true
-            }
-            return false
-          }
+        (id, resolved = true) =>
+        ({ state, tr, dispatch }) => {
+          const isDone = change(state, tr, id, (attrs) => ({ ...attrs, resolved }))
+          if (isDone) dispatch?.(tr)
+          return isDone
+        },
+      deleteWordComments:
+        (ids) =>
+        ({ state, tr, dispatch }) => {
+          ids.forEach((id) => change(state, tr, id, () => null))
+          if (tr.docChanged) dispatch?.(tr)
+          return tr.docChanged
+        }
     }
   },
 
   addProseMirrorPlugins() {
-    const extension = this
+    const { editor, options } = this
     return [
-      new Plugin({
-        key: commentPluginKey,
+      new Plugin<CommentState>({
+        key: commentKey,
+        state: {
+          init: () => ({ draft: null, active: null }),
+          apply(tr, value) {
+            const next = { ...value, ...(tr.getMeta(commentKey) as Partial<CommentState>) }
+            if (!next.draft || !tr.docChanged) return next
+            const from = tr.mapping.map(next.draft.from, 1)
+            const to = tr.mapping.map(next.draft.to, -1)
+            return { ...next, draft: from < to ? { from, to } : null }
+          }
+        },
         props: {
           decorations(state) {
-            const decorations: Decoration[] = []
-            state.doc.descendants((node, pos) => {
-              if (!node.marks?.length) return
-              node.marks.forEach((mark) => {
-                if (mark.type.name !== 'wordComment') return
-                const resolved = !!mark.attrs?.resolved
-                const className = [
-                  extension.options.highlightClass,
-                  resolved ? extension.options.resolvedClass : ''
-                ]
-                  .filter(Boolean)
-                  .join(' ')
-                decorations.push(
-                  Decoration.inline(pos, pos + node.nodeSize, {
-                    class: className,
-                    'data-word-comment-id': mark.attrs.id
-                  })
-                )
+            const { draft, active } = commentKey.getState(state) ?? {}
+            const looks: Decoration[] = []
+            if (draft)
+              looks.push(Decoration.inline(draft.from, draft.to, { class: 'comment-draft' }))
+            const open = active && commentsOf(state.doc).find(({ id }) => id === active)
+            if (open) looks.push(Decoration.inline(open.from, open.to, { class: 'comment-active' }))
+            return DecorationSet.create(state.doc, looks)
+          },
+          handleClick(view, pos, event) {
+            const isOn = (event.target as Element | null)?.closest?.('[data-word-comment-id]')
+            const comment = isOn ? commentAt(view.state.doc, pos) : null
+            const { active } = commentKey.getState(view.state) ?? {}
+            if (comment) {
+              focusWordComment(comment.id, { scroll: false })
+              options.onOpen(editor)
+            }
+            if (active !== (comment?.id ?? null)) {
+              view.dispatch(view.state.tr.setMeta(commentKey, { active: comment?.id ?? null }))
+            }
+            return false
+          },
+          // A copy is a comment of its own. What was cut and pasted stays the same one.
+          transformPasted(slice, view) {
+            const known = new Set(commentsOf(view.state.doc).map(({ id }) => id))
+            const names = new Map<string, string>()
+            const copy = (fragment: Fragment): Fragment => {
+              const nodes: PMNode[] = []
+              fragment.forEach((node) => {
+                const marks = node.marks.map((mark) => {
+                  if (mark.type.name !== COMMENT || !known.has(mark.attrs.id)) return mark
+                  const id = names.get(mark.attrs.id) ?? crypto.randomUUID()
+                  names.set(mark.attrs.id, id)
+                  return mark.type.create({ ...mark.attrs, id })
+                })
+                nodes.push((node.isText ? node : node.copy(copy(node.content))).mark(marks))
               })
-            })
-            return DecorationSet.create(state.doc, decorations)
+              return Fragment.from(nodes)
+            }
+            return known.size
+              ? new Slice(copy(slice.content), slice.openStart, slice.openEnd)
+              : slice
           }
         }
       })
     ]
   }
 })
-
-declare module '@tiptap/core' {
-  interface Commands<ReturnType> {
-    wordComment: {
-      addWordComment: (text: string, author: string) => ReturnType
-      replyWordComment: (id: string, text: string, author: string) => ReturnType
-      replyWordCommentRich: (
-        id: string,
-        payload: { author: string; html?: string; text?: string }
-      ) => ReturnType
-      updateWordCommentThreadItem: (
-        id: string,
-        itemId: string,
-        payload: { html?: string; text?: string; author?: string }
-      ) => ReturnType
-      deleteWordCommentThreadItem: (id: string, itemId: string) => ReturnType
-      resolveWordComment: (id: string, resolved?: boolean) => ReturnType
-      deleteWordComment: (id: string) => ReturnType
-    }
-  }
-}
-
-function updateCommentMarks(
-  state,
-  id: string,
-  updater: (attrs: WordCommentAttrs) => WordCommentAttrs
-) {
-  const { tr } = state
-  let changed = false
-  state.doc.descendants((node, pos) => {
-    if (!node.marks?.length) return
-    node.marks.forEach((mark) => {
-      if (mark.type.name !== 'wordComment' || mark.attrs.id !== id) return
-      const nextAttrs = updater(mark.attrs as WordCommentAttrs)
-      tr.removeMark(pos, pos + node.nodeSize, mark)
-      tr.addMark(pos, pos + node.nodeSize, mark.type.create(nextAttrs))
-      changed = true
-    })
-  })
-  return changed ? tr : null
-}
-
-function stripHtml(value: string) {
-  if (!value) return ''
-  // Same reasoning as the comment gutter: an element from
-  // `document.createElement` belongs to the active document, so assigning
-  // `innerHTML` loads subresources and runs inline handlers. `DOMParser`
-  // produces a document with no browsing context, where neither happens.
-  //
-  // Today both callers pass text the local user just typed, so this was not
-  // reachable with hostile input. It is fixed anyway: the function is named
-  // `stripHtml`, a future caller will hand it a document, and the distance
-  // between "not reachable yet" and "the bug we just shipped" is one call site.
-  if (typeof DOMParser !== 'undefined') {
-    return new DOMParser().parseFromString(value, 'text/html').body.textContent || ''
-  }
-  return value.replace(/<[^>]+>/g, '').trim()
-}

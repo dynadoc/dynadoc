@@ -528,17 +528,7 @@ const api: AppPlatformAPI & Record<string, any> = {
     }
   },
 
-  clipboard: {
-    readText: () => '',
-    readHTML: () => '',
-    readImageDataUrl: () => null,
-    write: (payload: { text?: string; html?: string; imageDataUrl?: string }) => {
-      if (payload.text && navigator?.clipboard?.writeText) {
-        navigator.clipboard.writeText(payload.text).catch(() => {})
-      }
-      return true
-    }
-  },
+  // No `clipboard`: it would say that nothing was copied. The browser has its own.
 
   browser: createWebBrowserApi(),
   embedded: createWebEmbeddedApi(),

@@ -195,7 +195,7 @@ test('the inspector suggests from the folder of the document, and Cancel stops a
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
-  await page.getByTitle('Variables Manager').first().click()
+  await page.getByTitle('Variables').first().click()
   // A dev server compiles the whole sidebar the first time it is shown.
   const suggest = page.getByRole('button', { name: 'Suggest variables from this folder' })
   await suggest.click({ timeout: 90_000 })
