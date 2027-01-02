@@ -17,13 +17,13 @@ type VmlShape = Omit<DocShape, 'id' | 'x' | 'y' | 'text'> & {
 const SHAPES: Record<string, string | undefined> = {
   rect: 'rect',
   roundrect: 'roundRect',
-  oval: 'ellipse'
+  oval: 'ellipse',
+  line: 'line'
 }
 const DRAWN = new Set([
   ...Object.keys(SHAPES),
   'shape',
   'group',
-  'line',
   'polyline',
   'curve',
   'arc',
@@ -74,6 +74,12 @@ const PIXELS: Record<string, number> = {
 function pixels(length: string | null | undefined): number {
   const [, value, unit] = /^(-?[\d.]+)\s*([a-z]*)$/i.exec(length?.trim() ?? '') ?? []
   return Number(value ?? 0) * (PIXELS[unit?.toLowerCase()] ?? 1) || 0
+}
+
+/** A point of a line: `36pt,9pt`. */
+const pointOf = (text: string | null): number[] => {
+  const [x, y] = (text ?? '').split(',')
+  return [pixels(x), pixels(y)]
 }
 
 /** A part of one: `.5`, `50%` or `32768f`. */
@@ -160,7 +166,15 @@ export function readVmlShape(pict: Element): VmlShape | null {
       return [name.trim().toLowerCase(), value.join(':').trim()]
     })
   ) as Record<string, string | undefined>
-  const [width, height] = [Math.round(pixels(style.width)), Math.round(pixels(style.height))]
+  // A line has its two ends instead of a size.
+  const isEnds = drawn.localName === 'line'
+  const [fromX, fromY] = pointOf(isEnds ? valueOf(drawn, 'from') : null)
+  const [toX, toY] = pointOf(isEnds ? valueOf(drawn, 'to') : null)
+  const [width, height] = (
+    isEnds
+      ? [Math.abs(toX - fromX), Math.abs(toY - fromY)]
+      : [pixels(style.width), pixels(style.height)]
+  ).map(Math.round)
   const isLine = preset === 'line'
   if (isLine ? !width && !height : !width || !height) return null
 
@@ -195,10 +209,12 @@ export function readVmlShape(pict: Element): VmlShape | null {
     down: down === 'text' ? 'paragraph' : down,
     side,
     // The side says it, when there is one.
-    left: isAligned(side) ? 0 : pixels(style['margin-left']) + pixels(style.left),
+    left: isAligned(side)
+      ? 0
+      : pixels(style['margin-left']) + pixels(style.left) + Math.min(fromX, toX),
     top: isAligned(style['mso-position-vertical'])
       ? 0
-      : pixels(style['margin-top']) + pixels(style.top)
+      : pixels(style['margin-top']) + pixels(style.top) + Math.min(fromY, toY)
   }
 
   return {
@@ -207,8 +223,8 @@ export function readVmlShape(pict: Element): VmlShape | null {
     width,
     height,
     angle: angle || undefined,
-    flipH: /x/.test(style.flip ?? '') || undefined,
-    flipV: /y/.test(style.flip ?? '') || undefined,
+    flipH: /x/.test(style.flip ?? '') !== toX < fromX || undefined,
+    flipV: /y/.test(style.flip ?? '') !== toY < fromY || undefined,
     wrap,
     order,
     fill: isFilled ? colorOf(valueOf(drawn, 'fillcolor'), '#ffffff') : undefined,
