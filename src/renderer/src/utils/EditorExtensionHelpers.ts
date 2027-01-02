@@ -102,6 +102,7 @@ import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExt
 import { CustomInlineCanvasExtensionProps } from '../extensions/tiptap/CustomInlineCanvasExtension/utils/common.utils'
 // import { CharacterCount } from '../extensions/tiptap/CustomDocumentRestrictionExtension/tiptap-offiicial-character-countcter-count'
 import { Dropcursor, Gapcursor, Placeholder } from '@tiptap/extensions'
+import { FreshSelection } from '../extensions/tiptap/freshSelection'
 import { KeptSelection } from '../extensions/tiptap/keptSelection'
 import CodeBlock from '@tiptap/extension-code-block'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
@@ -851,6 +852,7 @@ export default class EditorExtensionHelpers {
       InvisibleCharacters.configure({
         visible: false
       }),
+      FreshSelection,
       KeptSelection,
 
       //

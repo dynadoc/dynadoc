@@ -81,6 +81,38 @@ test('the ribbon copies, cuts and pastes with the look of the text', async ({ pa
   await expect(editor).toContainText('!')
 })
 
+test('a key pressed right after a click acts where the click was, on a busy page', async ({
+  page
+}) => {
+  const editor = await newTextDocument(page)
+  await put(editor, '<p>one</p><p>end</p>')
+  await select(editor.getByText('one'))
+  await copy(page).click()
+  const box = await editor.getByText('end').boundingBox()
+  if (!box) throw new Error('not on screen')
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+
+  // The click and the key wait together while the page works, as on a long document.
+  const mouse = { ...at, button: 'left', clickCount: 1 } as const
+  const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }
+  const input = await page.context().newCDPSession(page)
+  await page.evaluate(() => {
+    setTimeout(() => {
+      const until = performance.now() + 700
+      while (performance.now() < until);
+    }, 50)
+  })
+  await page.waitForTimeout(150)
+  await Promise.all([
+    input.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse }),
+    input.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse }),
+    input.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...key }),
+    input.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+  ])
+  await expect(editor.locator('p')).toHaveCount(3)
+  await expect(editor.locator('p').first()).toHaveText('one')
+})
+
 test('each way to paste does what it says', async ({ page }) => {
   const editor = await newTextDocument(page)
   await fill(
