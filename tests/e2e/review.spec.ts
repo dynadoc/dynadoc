@@ -277,6 +277,22 @@ test('a comment is written, answered, resolved and deleted', async ({ page }) =>
   await expect(again.locator('.word-comment-highlight')).toHaveCount(0)
 })
 
+test('a comment of a Word file is read with its signs, and its text is only text', async ({
+  page
+}) => {
+  const editor = await newTextDocument(page)
+  // The converter writes the signs as entities, twice.
+  const encode = (text: string): string =>
+    text.replace(/[&<>"'\u00a0-\u00ff]/g, (sign) => `&#${sign.charCodeAt(0)};`)
+  const text = `Né "à" l'été <b>&amp;</b>`
+  const thread = JSON.stringify([{ id: '1', author: 'Ana', text, date: '2026-12-01' }])
+  await write(
+    editor,
+    `<p>The <span data-word-comment-id="c" data-word-comment-author="Ana" data-word-comment-thread="${encode(encode(thread))}">cat</span>.</p>`
+  )
+  await expect(page.locator('.comment-card')).toContainText(text)
+})
+
 test('another version is compared, and its differences are tracked changes', async ({ page }) => {
   // The stub keeps no uploaded file by itself.
   await page.route(/\/fs\/(public\/)?upload\?/, async (route) => {
@@ -355,7 +371,12 @@ test('a Word file gets the changes and the comments', async ({ page }) => {
   await page.route(/\/api\/document\/convert$/, async (route) => {
     const sent = route.request().postDataBuffer()?.toString('utf8') ?? ''
     const body = [...sent.matchAll(/<p[\s>].*?<\/p>/gs)]
-      .map(([block]) => block.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' '))
+      .map(([block]) =>
+        block
+          .split(/<[^>]*>/)
+          .join('')
+          .replaceAll('&nbsp;', ' ')
+      )
       .map((text) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`)
     const zip = new JSZip()
       .file(

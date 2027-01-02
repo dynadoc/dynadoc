@@ -28,6 +28,16 @@ interface CommentState {
 
 export const commentKey = new PluginKey<CommentState>('wordComment')
 
+const ENTITIES: Record<string, string> = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' }
+
+/** Reads the signs written as entities, once, without reading the text as HTML. */
+const decodeOnce = (text: string): string =>
+  text.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (whole, hex, decimal, name) => {
+    if (name) return ENTITIES[name.toLowerCase()] ?? whole
+    const code = hex ? parseInt(hex, 16) : Number(decimal)
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole
+  })
+
 /** Comments from Word come with their signs written twice as entities. */
 function readThread(element: HTMLElement): CommentEntry[] {
   let raw = element.getAttribute('data-word-comment-thread') ?? ''
@@ -41,7 +51,7 @@ function readThread(element: HTMLElement): CommentEntry[] {
         createdAt: entry.createdAt || Date.parse(date ?? '') || 0
       }))
     } catch {
-      raw = new DOMParser().parseFromString(raw, 'text/html').documentElement.textContent ?? ''
+      raw = decodeOnce(raw)
     }
   }
   return []
