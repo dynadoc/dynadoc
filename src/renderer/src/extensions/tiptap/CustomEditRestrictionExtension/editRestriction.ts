@@ -80,14 +80,16 @@ export const editRestriction = (
         (_$_documentEditorsList.getItem(editorId) ?? _$_documentEditorsList.getActiveSync())
           ?.document
       ).mode,
-    onRefused: (mode) => {
+    onRefused: (mode, isDecision) => {
       toast.error(
         get(_)(
           mode === 'comments'
             ? 'Only comments can be added to this document.'
-            : mode === 'suggest'
-              ? 'Only the person who restricted editing can settle changes.'
-              : 'Editing is restricted in this document.'
+            : mode !== 'suggest'
+              ? 'Editing is restricted in this document.'
+              : isDecision
+                ? 'Only the person who restricted editing can settle changes.'
+                : 'This edit cannot be tracked, so it is not allowed here.'
         ),
         { id: 'edit-restriction', position: 'bottom-center' }
       )

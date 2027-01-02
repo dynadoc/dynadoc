@@ -36,7 +36,10 @@ import { Extension } from '@tiptap/core'
 import MarkdownIt from 'markdown-it'
 
 import { CustomSnapshotExtension } from '../extensions/tiptap/CustomSnapshotExtension'
-import { CustomWordCommentExtension } from '../extensions/tiptap/CustomWordCommentExtension/CustomWordCommentExtension'
+import {
+  commentKey,
+  CustomWordCommentExtension
+} from '../extensions/tiptap/CustomWordCommentExtension/CustomWordCommentExtension'
 import { CustomSpotlightExtension } from '../extensions/tiptap/CustomSpotlightExtension'
 // import {
 // CustomProgrammingStyleCommentExtension,
@@ -104,6 +107,7 @@ import { CustomInlineCanvasExtensionProps } from '../extensions/tiptap/CustomInl
 import { Dropcursor, Gapcursor, Placeholder } from '@tiptap/extensions'
 import { FreshSelection } from '../extensions/tiptap/freshSelection'
 import { KeptSelection } from '../extensions/tiptap/keptSelection'
+import { Spelling } from '../extensions/tiptap/spelling'
 import CodeBlock from '@tiptap/extension-code-block'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight, common as lowlightCommon } from 'lowlight'
@@ -677,7 +681,11 @@ export default class EditorExtensionHelpers {
       ...(_editorContainerRoot
         ? [CustomAIExtension.configure({ toolbarHTMLContainerRoot: _editorContainerRoot })]
         : [CustomAIExtension]),
-      CustomWordCommentExtension,
+      CustomWordCommentExtension.configure({
+        onOpen: (editor) =>
+          void import('../services/review').then(({ showInPane }) => showInPane(editor))
+      }),
+      Spelling,
 
       CustomNodeManipulationCommand,
 
@@ -704,6 +712,8 @@ export default class EditorExtensionHelpers {
           // A shape has tools of its own.
           if (selection instanceof NodeSelection && selection.node.type.name === SHAPE_NODE)
             return false
+          // A comment is being written about this text.
+          if (commentKey.getState(state)?.draft) return false
           // A phone or tablet puts its own menu (Cut, Copy…) in this place.
           if (document.documentElement.hasAttribute('data-touch')) return false
           // const { from, to } = state.selection
@@ -940,8 +950,7 @@ export default class EditorExtensionHelpers {
   public static getMainWysiwygEditorProps() {
     return {
       attributes: {
-        // Standard attributes to kill native checking
-        spellcheck: 'false',
+        // The `Spelling` extension says whether words are checked.
         autocorrect: 'off',
         autocapitalize: 'off',
         // Specifically for Safari/Chrome's newer grammar engines

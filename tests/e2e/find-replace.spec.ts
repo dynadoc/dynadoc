@@ -61,6 +61,9 @@ async function placeCaretAtEnd(page: Page, paragraph: Locator): Promise<void> {
   }).toPass({ timeout: 15_000 })
 }
 
+/** Cmd+H hides the app on macOS, so Replace has other keys there. */
+const REPLACE_KEYS = process.platform === 'darwin' ? 'Meta+Alt+f' : 'Control+h'
+
 const findBar = (page: Page): Locator => page.locator('.find-bar').filter({ visible: true })
 
 test('replaces a phrase split by formatting, in one undo step', async ({ page }) => {
@@ -91,14 +94,14 @@ test('replaces a phrase split by formatting, in one undo step', async ({ page })
   await expectSavedToDisk(`acme${token}`)
   await expect(editor).toBeFocused()
 
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   const bar = findBar(page)
   await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
   await typeKeys(page, 'acme corp')
   await expect(bar).toContainText('1 / 2')
 
   // The shortcut brings the keyboard to the replace field once there is a query.
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   await expect(bar.getByLabel('Replace with')).toBeFocused()
   await typeKeys(page, 'Globex')
   await page.keyboard.press('Enter')
@@ -123,7 +126,9 @@ test('replaces a phrase split by formatting, in one undo step', async ({ page })
   await expect(bar).toHaveCount(0)
 })
 
-test('the ribbon opens the row, which is off when suggesting or viewing', async ({ page }) => {
+test('the ribbon opens the row, which is off when viewing and tracked when suggesting', async ({
+  page
+}) => {
   const editor = await newTextDocument(page)
   await typeKeys(page, 'Acme')
 
@@ -142,13 +147,20 @@ test('the ribbon opens the row, which is off when suggesting or viewing', async 
     await expect(page.getByRole('button', { name: `Mode: ${to}` })).toBeVisible()
   }
   await pickMode('Editing', 'Suggesting')
-  await expect(all).toBeDisabled()
-  await expect(field).toBeDisabled()
-  await expect(bar).toContainText('Replace is off in Suggesting mode.')
+  await expect(all).toBeEnabled()
   await pickMode('Suggesting', 'Viewing')
   await expect(all).toBeDisabled()
+  await expect(field).toBeDisabled()
   await expect(bar).toContainText('Replace is off in Viewing mode.')
-  await pickMode('Viewing', 'Editing')
+  await pickMode('Viewing', 'Suggesting')
+  await field.fill('Initech')
+  await all.click()
+  await expect(editor.locator('del[data-change]')).toHaveText('Acme')
+  await expect(editor.locator('ins[data-change]')).toHaveText('Initech')
+  expect(await history(editor, 'undo')).toBe(true)
+  await expect(editor).toHaveText('Acme')
+
+  await pickMode('Suggesting', 'Editing')
   await expect(all).toBeEnabled()
 
   await field.fill('Globex')
@@ -169,12 +181,12 @@ test('each match is shown while the keyboard stays in the bar', async ({ page })
   await expect(line('needle 60')).not.toBeInViewport()
 
   await editor.click({ position: { x: 100, y: 70 } })
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   const bar = findBar(page)
   await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
   await typeKeys(page, 'needle')
   await expect(bar).toContainText('1 / 3')
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   const field = bar.getByLabel('Replace with')
   await expect(field).toBeFocused()
   await typeKeys(page, 'X')
@@ -218,7 +230,7 @@ test('a presentation keeps a bar that only finds', async ({ page }) => {
   await typeKeys(page, 'Acme')
   await expect(paragraph).toHaveText('Acme')
   await expect(deck).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   await expect(page.locator('.find-bar')).toHaveCount(0)
 
   await expect(deck).toBeFocused()
@@ -227,7 +239,7 @@ test('a presentation keeps a bar that only finds', async ({ page }) => {
   await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
   await typeKeys(page, 'acme')
   await expect(bar).toContainText('1 / 1')
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   await expect(bar.getByTitle('Show or hide replace')).toHaveCount(0)
   await expect(bar.getByLabel('Replace with')).toHaveCount(0)
 })
@@ -250,7 +262,7 @@ test('an empty replacement deletes in a table, and an included file is left alon
   const intro = editor.locator('p').first()
   await placeCaretAtEnd(page, intro)
 
-  await page.keyboard.press('ControlOrMeta+h')
+  await page.keyboard.press(REPLACE_KEYS)
   const bar = findBar(page)
   await expect(bar.getByPlaceholder('Find', { exact: true })).toBeFocused()
   await typeKeys(page, 'Acme ')

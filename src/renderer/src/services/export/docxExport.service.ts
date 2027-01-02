@@ -1,5 +1,6 @@
 import type { DocShape } from '../../extensions/tiptap/CustomShapeExtension/shape.types'
 import { addShapesToDocx, markShapes } from './docxShapes'
+import { addReviewToDocx, markReview, type ReviewNotes } from './docxReview'
 import { writeTableLooks } from './tableLooks'
 import {
   drawTableLines,
@@ -55,6 +56,8 @@ const $_ = (key: string): string => get(_)(key)
 type ActiveEditorContext = {
   /** Taken out of the text, for the Word file. */
   shapes?: DocShape[]
+  /** The tracked changes and the comments, taken out too. */
+  review?: ReviewNotes
   activeEntry: ReturnType<typeof _$_wysiwygEditorsList.getActiveEntry>
   activeDocument: ReturnType<typeof _$_documentEditorsList.getActiveSync>
 }
@@ -130,6 +133,7 @@ async function buildActiveEditorHtml(
       )
       await drawPictures(part, editor.view, from, to)
       context.shapes = markShapes(part)
+      context.review = markReview(part)
       return part.body.innerHTML
     }
   }
@@ -142,6 +146,7 @@ async function buildActiveEditorHtml(
   writeTableLooks(doc, editor.view.dom)
   await drawPictures(doc, editor.view)
   context.shapes = markShapes(doc)
+  context.review = markReview(doc)
   // The number of a page is known on the screen only.
   const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
     (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
@@ -183,6 +188,9 @@ async function finishDocx(
     const given = new Uint8Array(file as ArrayBuffer)
     let next = await withoutAddressesAsDescriptions(given)
     if (context.shapes?.length) next = await addShapesToDocx(next, context.shapes)
+    if (context.review?.changes.length || context.review?.comments.length) {
+      next = await addReviewToDocx(next, context.review)
+    }
     if (!selectionOnly) next = await withHeadersFooters(next, context)
     if (next === given) return filePath
     if (isAddress) {
@@ -191,7 +199,7 @@ async function finishDocx(
     }
     await nodeApi.fsPromises.writeFile(filePath, next)
   } catch (error) {
-    console.warn('Word export: the headers, footers and page numbers were not added', error)
+    console.warn('Word export: what the converter leaves out was not added', error)
   }
   return filePath
 }

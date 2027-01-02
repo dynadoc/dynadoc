@@ -408,7 +408,7 @@
             ;(await loadEditorCommands()).openTranslatePane()
             return
           case 'tools:spelling':
-            ;(await loadEditorCommands()).runGrammarCheck()
+            ;(await loadEditorCommands()).toggleSpelling()
             return
           case 'help:docs':
             openFileBackstage('help')

@@ -17,7 +17,8 @@
 #secondary-side-bar:has(.pane) {
   height: 100%;
 }
-#wysiwyg-secondary-side-bar-pane > div:has(> .pane, > .variable-inspector.\!block) {
+#wysiwyg-secondary-side-bar-pane > div:has(> .pane, > .variable-inspector.\!block),
+#review-pane:has(> :not(.hidden) > .pane) {
   flex: 1;
   min-height: 0;
 }

@@ -313,42 +313,6 @@ canvas {
   /* position: absolute; */
 }
 
-.review-insert {
-  background-color: color-mix(
-    in srgb,
-    var(--review-color, rgba(76, 175, 80, 0.6)) 20%,
-    transparent
-  );
-  border-bottom: 2px solid var(--review-color, rgba(76, 175, 80, 0.6));
-}
-
-.review-delete {
-  text-decoration: line-through;
-  opacity: 0.9;
-  color: color-mix(in srgb, var(--review-color, rgba(231, 76, 60, 0.7)) 60%, #000);
-}
-
-span[data-suggestion='true'] {
-  position: relative;
-}
-
-span[data-suggestion='true']:hover::after {
-  content: attr(data-author) ' · ' attr(data-timestamp-label);
-  position: absolute;
-  left: 0;
-  top: -18px;
-  background: color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 20%, transparent);
-  border: 1px solid color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 60%, transparent);
-  color: color-mix(in srgb, var(--review-color, rgba(76, 175, 80, 0.6)) 70%, #fff 30%);
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 .tiptap.resize-cursor {
   cursor: ew-resize;
   cursor: col-resize;

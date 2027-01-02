@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isOnChange, isOnComment, replyHere, settleHere } from '../../../../services/review'
   import { askCondition, hideSelection, openProtection } from '../../../../services/contentTools'
   import { computePosition, flip, shift, offset } from '@floating-ui/dom'
   import { get } from 'svelte/store'
@@ -1137,8 +1138,28 @@
         label: 'New Comment',
         shortcut: '⌘⌥M',
         group: 4,
-        action: () => run(() => commentAction?.()),
-        disabled: !ctx.hasSelection
+        action: () => run(() => commentAction?.())
+      },
+      {
+        icon: 'ph-bold ph-arrow-bend-up-left',
+        label: 'Reply',
+        group: 4,
+        action: () => run(replyHere),
+        hidden: !isOnComment()
+      },
+      {
+        icon: 'ph-bold ph-check',
+        label: 'Accept this change',
+        group: 4,
+        action: () => run(() => settleHere(true, false)),
+        hidden: !isOnChange()
+      },
+      {
+        icon: 'ph-bold ph-x',
+        label: 'Reject this change',
+        group: 4,
+        action: () => run(() => settleHere(false, false)),
+        hidden: !isOnChange()
       },
       {
         icon: 'ph-light ph-sparkle text-primary',
