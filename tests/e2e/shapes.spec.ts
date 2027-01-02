@@ -791,16 +791,10 @@ test('the second form of an exported shape says what the first one says', async 
   expect(second).toMatchObject({ x: 96, y: 10, width: 200, height: 100, fill: '#ff0000' })
 })
 
-test('a text box of an older Word file is opened, changed and exported', async ({ page }) => {
-  const name = uniqueToken()
-  const words = '<w:p><w:r><w:t>Old words</w:t></w:r></w:p>'
-  const box = pictOf(words).replace(
-    'position:absolute;',
-    'position:absolute;margin-left:90pt;margin-top:30pt;'
-  )
-  const bodyXml = `<w:p><w:r><w:t>${name}</w:t></w:r><w:r>${box}</w:r></w:p><w:p><w:r><w:t>After</w:t></w:r></w:p>`
+/** Opens a Word file with this text in the app. What the app exports next goes back to Word. */
+async function openWordFile(page: Page, name: string, body: string): Promise<void> {
   const source = await new JSZip()
-    .file('word/document.xml', `<w:document ${SPACES}><w:body>${bodyXml}</w:body></w:document>`)
+    .file('word/document.xml', `<w:document ${SPACES}><w:body>${body}</w:body></w:document>`)
     .generateAsync({ type: 'nodebuffer' })
   await page.route(/\/fs\/(public\/)?upload\?/, async (route) => {
     const remote = new URL(route.request().url()).searchParams.get('path') || ''
@@ -841,6 +835,26 @@ test('a text box of an older Word file is opened, changed and exported', async (
     await chooser
   ).setFiles({ name: `${name}.docx`, mimeType: 'application/octet-stream', buffer: source })
   await expect(textEditor(page)).toContainText(name, { timeout: 60_000 })
+}
+
+/** The text of the Word file the app gives. */
+async function exported(page: Page, choice?: string): Promise<string> {
+  const download = page.waitForEvent('download')
+  await page.locator('button:has(i.ph-file-doc)').first().click()
+  if (choice) await page.getByRole('button', { name: choice }).click()
+  const zip = await JSZip.loadAsync(readFileSync((await (await download).path())!))
+  return zip.file('word/document.xml')!.async('string')
+}
+
+test('a text box of an older Word file is opened, changed and exported', async ({ page }) => {
+  const name = uniqueToken()
+  const words = '<w:p><w:r><w:t>Old words</w:t></w:r></w:p>'
+  const box = pictOf(words).replace(
+    'position:absolute;',
+    'position:absolute;margin-left:90pt;margin-top:30pt;'
+  )
+  const bodyXml = `<w:p><w:r><w:t>${name}</w:t></w:r><w:r>${box}</w:r></w:p><w:p><w:r><w:t>After</w:t></w:r></w:p>`
+  await openWordFile(page, name, bodyXml)
   await expect(shapes(page)).toHaveCount(1)
   await expect(shapes(page).locator('.doc-shape-text')).toHaveText('Old words')
   expect((await saved(page))[0]).toMatchObject({ x: 120, y: 40, width: 200, height: 100 })
@@ -856,11 +870,7 @@ test('a text box of an older Word file is opened, changed and exported', async (
   await expect(shapes(page).locator('.doc-shape-text')).toHaveText('Old words and new ones')
   await page.screenshot({ path: test.info().outputPath('changed.png') })
 
-  const download = page.waitForEvent('download')
-  await page.locator('button:has(i.ph-file-doc)').first().click()
-  await page.getByRole('button', { name: 'The whole document' }).click()
-  const zip = await JSZip.loadAsync(readFileSync((await (await download).path())!))
-  const body = await zip.file('word/document.xml')!.async('string')
+  const body = await exported(page, 'The whole document')
   const [, choice, fallback] =
     /<mc:Choice[^>]*>(.*?)<\/mc:Choice><mc:Fallback>(.*?)<\/mc:Fallback>/s.exec(body) ?? []
   for (const form of [choice, fallback]) {
@@ -870,4 +880,64 @@ test('a text box of an older Word file is opened, changed and exported', async (
   }
   expect(body).not.toContain('DDOC')
   expect(body).toContain(name)
+})
+
+test('a flat line of a Word file is seen, and keeps its size', async ({ page }) => {
+  const name = uniqueToken()
+  const vml = (from: string, to: string): string =>
+    `<w:r><w:pict><v:line style="position:absolute" from="${from}" to="${to}" strokeweight="3pt"/></w:pict></w:r>`
+  const drawing = drawingOf('')
+    .replace(SIZE, 'cx="1905000" cy="0"')
+    .replace(
+      '<wp:extent',
+      '<wp:positionV relativeFrom="paragraph"><wp:posOffset>1905000</wp:posOffset></wp:positionV><wp:extent'
+    )
+    .replace(
+      'prst="rect"/>',
+      'prst="line"/><a:ln w="38100"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln>'
+    )
+  const lines = [
+    vml('0,75pt', '150pt,75pt'),
+    vml('225pt,75pt', '225pt,150pt'),
+    `<w:r>${drawing}</w:r>`
+  ]
+  await openWordFile(
+    page,
+    name,
+    `<w:p><w:r><w:t>${name}</w:t></w:r>${lines.join('')}</w:p><w:p><w:r><w:t>After</w:t></w:r></w:p>`
+  )
+  const given = [
+    { x: 0, y: 100, width: 200, height: 0 },
+    { x: 300, y: 100, width: 0, height: 100 },
+    { x: 0, y: 200, width: 200, height: 0 }
+  ]
+  await expect(shapes(page)).toHaveCount(3)
+  const known = await saved(page)
+  given.forEach((place, i) =>
+    expect(known[i]).toMatchObject({ ...place, preset: 'line', strokeWidth: 4 })
+  )
+  const shown = await shapes(page)
+    .locator('.doc-shape-inside > svg')
+    .evaluateAll((pictures) =>
+      pictures.map((picture) => {
+        const { x, y } = picture.closest('p')!.getBoundingClientRect()
+        const box = picture.getBoundingClientRect()
+        const { width, height } = getComputedStyle(picture)
+        return { x: box.x - x, y: box.y - y, width, height }
+      })
+    )
+  given.forEach(({ x, y, width, height }, i) => {
+    expect(shown[i].x).toBeCloseTo(x, 0)
+    expect(shown[i].y).toBeCloseTo(y, 0)
+    expect(shown[i].width).toBe(`${width || 1}px`)
+    expect(shown[i].height).toBe(`${height || 1}px`)
+  })
+  await page.screenshot({ path: test.info().outputPath('flat-lines.png') })
+
+  const body = await exported(page)
+  expect([...body.matchAll(/<a:ext cx="(\d+)" cy="(\d+)"/g)].map(([, ...size]) => size)).toEqual([
+    ['1905000', '0'],
+    ['0', '952500'],
+    ['1905000', '0']
+  ])
 })
