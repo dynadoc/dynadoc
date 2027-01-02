@@ -1,543 +1,282 @@
 <script lang="ts">
-  import { _, isLoading } from 'svelte-i18n'
+  /** How much of each thing the document may have, next to how much it has. */
+  import { _ } from 'svelte-i18n'
   import { _$_documentEditorsList } from '../../../../stores/editor.store'
-  import {
-    // defaultDocumentRestrictionRules,
-    // documentRestrictionRulesTypes,
-    loadDocumentRestrictionRules,
-    saveDocumentRestrictionRules
-    // type DocumentRestrictionRules
-  } from '../utils/common.utils'
+  import PaneHead from '../../../../components/sideBar/secondarySideBar/components/PaneHead.svelte'
+  import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
+  import { saveDocumentRestrictionRules } from '../utils/common.utils'
   import {
     defaultDocumentRestrictionRules,
     documentRestrictionRulesTypes,
     type DocumentRestrictionRules
   } from '../utils/restriction.defaults'
+  import { LIMIT_PRESETS, limitOf, stateOf } from '../utils/limitStates'
+  import { nodeCounts } from '../stores/restriction.store'
 
-  import { DocumentConfiguration } from '../../../../models/DocumentInfo'
-  import { untrack } from 'svelte'
-  import { defaultStats, nodeCounts } from '../stores/restriction.store'
-  import { maximumOf } from '../CustomDocumentRestrictionExtension'
-  import UpgradeNotice from '../../../../components/common/upgrade/UpgradeNotice.svelte'
-  import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
+  const TEXT = ['words', 'characters', 'pages', 'sentences', 'paragraph', 'heading']
 
-  // 1. Subscribe to the globally active editor
-  const activeDocumentEditorStore = _$_documentEditorsList.getActive()
+  const _documentStore = _$_documentEditorsList.getActive()
+  const _translationStore = _$_documentEditorsList.getActiveTranslation()
 
-  // 2. Reactive state for the rules
-  let limits: DocumentRestrictionRules = $state(defaultDocumentRestrictionRules)
-  // 1. Get the globally active translation (Reacts to setActiveTranslation)
-  const activeTranslation = _$_documentEditorsList.getActiveTranslation()
-  const activeDocStore = _$_documentEditorsList.getActive()
-
-  // const editorId = $activeDocStore.id
-
-  // 2. Derive the current active ID from the translation path
-  // If no translation is active, fallback to the active document editor's ID
-  let currentActiveId = $derived.by(() => {
-    if ($activeTranslation) return $activeTranslation.path
-
-    // const activeDoc = _$_documentEditorsList.getActiveSync()
-    // return activeDoc?.id || null
-
-    // Fallback to the main document editor
-    const activeDoc = $activeDocStore
-    if (!activeDoc) return null
-
-    // IMPORTANT: Check if your editorId is the filePath or the numeric ID
-    // We try to match both possibilities
-    return activeDoc.id?.toString()
+  const _counts = $derived.by((): Record<string, number> => {
+    // The text of a document is known by its file, the document by its own ID.
+    const ids = [
+      $_translationStore?.path,
+      $_documentStore?.id,
+      $_documentStore?.document?.getMainFilePath?.()
+    ]
+    const id = ids.find((one) => one && $nodeCounts[one])
+    return (id ? $nodeCounts[id] : {}) as unknown as Record<string, number>
+  })
+  const _rules = $derived({
+    ...defaultDocumentRestrictionRules,
+    ...$_documentStore?.document?.config?.restrictionRules
   })
 
-  let editorId = $derived(currentActiveId)
+  let _preset = $state('')
+  let _isMoreOpen = $state(false)
 
-  // 3. Performance Check: Only compute if THIS toolbar matches the ACTIVE view
-  let isActiveView = $derived(currentActiveId === editorId)
-
-  // 2. Only compute stats if we are the active tab (saves performance)
-  // The text of a document is known by its file, the document by its own ID.
-  let counts = $derived(
-    isActiveView
-      ? $nodeCounts[editorId] ||
-          $nodeCounts[$activeDocStore?.document?.getMainFilePath?.()] ||
-          defaultStats
-      : null
-  )
-  // let rules = $derived(isActiveView ? loadDocumentRestrictionRules(editorId) : null)
-
-  // 2. Derive Rules directly from the Store (Fastest - Memory only)
-  // We check if the current active document's ID matches this toolbar
-  let rules = $derived.by(() => {
-    if (!isActiveView) return null
-
-    // Use the active doc's config if it exists, otherwise fall back to loading by ID
-    // Mutating editor.document.config in the inspector will trigger this automatically
-    const configRules = $activeDocStore?.document?.config?.restrictionRules
-
-    return {
-      ...defaultDocumentRestrictionRules,
-      ...(configRules || {})
-    }
-  })
-
-  // Filter types that have non-default constraints
-  const activeRestrictions = $derived(
-    documentRestrictionRulesTypes.filter((t) => {
-      const rule = rules?.[t.key]
-      if (!rule) return false
-      return rule.min > 0 || maximumOf(rule) !== null
+  const _rows = $derived(
+    documentRestrictionRulesTypes.map(({ key, label, icon }) => {
+      const limit = limitOf(_rules[key])
+      const count = _counts[key as string] ?? 0
+      return {
+        key: key as string,
+        label: label ?? '',
+        icon,
+        count,
+        ...limit,
+        state: stateOf(limit, count)
+      }
     })
   )
+  const _groups = $derived([
+    TEXT.flatMap((key) => _rows.filter((row) => row.key === key)),
+    _rows.filter((row) => !TEXT.includes(row.key))
+  ])
+  const _active = $derived(_rows.filter((row) => row.state !== 'none'))
+  const _isMore = $derived(_isMoreOpen || _groups[1].some((row) => row.state !== 'none'))
 
-  // 3. Helper to determine status color
-  // Add this derived map to connect your store counts to the UI loop
-  const statsMap = $derived(counts || {})
-
-  // Update this function to return valid UnoCSS classes and expected labels
-  function getStatus(key: string, count: number) {
-    if (!rules || !rules[key])
-      return { color: 'text-[var(--muted)]', icon: 'ph-circle', label: 'Valid' }
-    const rule = rules[key]
-    const max = maximumOf(rule)
-
-    if ((max !== null && count > max) || (rule.min && count < rule.min))
-      return { color: 'text-red-500', icon: 'ph-warning-octagon', label: 'Invalid' }
-
-    if (max !== null && count >= max * 0.9)
-      return { color: 'text-amber-500', icon: 'ph-warning', label: 'Near Limit' }
-
-    return { color: 'text-[var(--accent-text)]', icon: 'ph-check-circle', label: 'Valid' }
+  function save(rules: Record<string, unknown>): void {
+    const document = $_documentStore?.document
+    if (document) saveDocumentRestrictionRules(document, rules as DocumentRestrictionRules)
   }
 
-  // 3. Effect: When the active editor changes, reload the specific limits for that doc
-  /* $effect(() => {
-    const editor = $activeDocumentEditorStore
-    if (editor) {
-      //  console.log('loadDocumentRestrictionRules effect', {limits})
-
-      // Load rules specific to this editor's document configuration
-      // const loaded = loadDocumentRestrictionRules(editor.document)
-      // limits = { ...loaded }
-      // console.log('loadDocumentRestrictionRules effect2', loaded )
-
-      // 1. Get the rules
-      const loaded = loadDocumentRestrictionRules(editor.document)
-
-      // 2. Merge with defaults to ensure every key exists
-      // This prevents "undefined" errors in the #each loop
-      limits = {
-        ...defaultDocumentRestrictionRules,
-        ...loaded
-      }
-
-      console.log('Synced limits for editor:', editor.id, limits)
-
-      // limits = { ...defaultDocumentRestrictionRules, ...loaded }
+  function change(key: string, side: 'min' | 'max', text: string): void {
+    const value = Math.round(Number(text))
+    if (text !== '' && (!Number.isFinite(value) || value < 0)) return
+    const limit = limitOf(_rules[key])
+    const next = { ...limit, [side]: text === '' ? (side === 'min' ? 0 : null) : value }
+    // The other one follows: a least that is over the most can never be right.
+    if (next.max !== null && next.min > next.max) {
+      if (side === 'min') next.max = next.min
+      else next.min = next.max
     }
-  }) */
-
-  $effect(() => {
-    // 1. Establish the dependency on the Editor ID only
-    const editor = $activeDocumentEditorStore
-    const editorId = editor?.id
-
-    if (editorId) {
-      // 2. Use untrack to prevent the effect from re-running
-      // when we read or write to other properties inside this block
-      untrack(() => {
-        console.log('Switching editor to:', editorId)
-
-        const loaded = loadDocumentRestrictionRules(editor.document)
-
-        // Ensure we merge with defaults so UI doesn't break
-        limits = {
-          ...defaultDocumentRestrictionRules,
-          ...loaded
-        }
-      })
-    }
-  })
-
-  // 4. Improved Update & Auto-Save
-  /*   function updateLimit1(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: any) {
-    const numValue = value === Infinity ? Infinity : Number(value)
-
-    // Update local state
-    if (!limits[type]) limits[type] = { min: 0, max: Infinity }
-    limits[type][field] = numValue
-
-    // Business Logic: Consistency check
-    if (field === 'min' && limits[type].max < numValue) limits[type].max = numValue
-    if (field === 'max' && limits[type].min > numValue) limits[type].min = numValue
-
-    // Auto-Save: Write back to the active editor's configuration file
-    const editor = $activeDocumentEditorStore
-    if (editor?.document) {
-      // Here we assume document.config stores these limits
-      editor.document.config = { ...editor.document.config, ...limits }
-      saveDocumentRestrictionRules(editor.document)
-    }
+    save({ ..._rules, [key]: { min: next.min, max: next.max ?? Infinity } })
   }
 
-  function updateLimit2(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: any) {
-    const numValue = value === Infinity ? Infinity : Number(value)
-
-    // 1. Update local reactive state for UI snappiness
-    if (!limits[type]) limits[type] = { min: 0, max: Infinity }
-    limits[type][field] = numValue
-
-    // Consistency checks...
-    if (field === 'min' && limits[type].max < numValue) limits[type].max = numValue
-    if (field === 'max' && limits[type].min > numValue) limits[type].min = numValue
-
-    // 2. Update the Document Model
-    const editor = $activeDocumentEditorStore
-    if (editor?.document) {
-      // Create the new config data object
-      const newConfigData = {
-        ...editor.document.config,
-        restrictionRules: { ...limits }
-      }
-
-      // If DocumentConfiguration is a class, re-instantiate it:
-      // @ts-ignore if constructor strictly requires methods, or use 'as'
-      editor.document.config = new DocumentConfiguration(newConfigData)
-
-      // 3. Save to disk
-      saveDocumentRestrictionRules(editor.document)
+  function usePreset(): void {
+    const preset = LIMIT_PRESETS.find(({ id }) => id === _preset)
+    if (!preset) return
+    const rules: Record<string, unknown> = {
+      ...defaultDocumentRestrictionRules,
+      onlyWarn: _rules.onlyWarn
     }
-  } */
-
-  function updateLimit(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: any) {
-    // 1. Handle the "None" / Empty case for Maximum
-    if (field === 'max' && (value === '' || value === null || value === undefined)) {
-      applyChange(type, field, Infinity)
-      return
+    for (const [key, { min = 0, max = Infinity }] of Object.entries(preset.rules)) {
+      rules[key] = { min, max }
     }
-
-    // 2. Validate it's actually a number
-    const numValue = Number(value)
-    if (isNaN(numValue)) return // Exit early if input is invalid text
-
-    applyChange(type, field, numValue)
+    save(rules)
+    _preset = ''
   }
 
-  // Separate logic to satisfy the DocumentConfiguration type requirements
-  /*   function applyChange1(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: number) {
-    if (!limits[type]) limits[type] = { min: 0, max: Infinity }
-
-    // Update local reactive state
-    limits[type][field] = value
-
-    // Consistency check
-    if (field === 'min' && limits[type].max < value) limits[type].max = value
-    if (field === 'max' && limits[type].min > value) limits[type].min = value
-
-    const editor = $activeDocumentEditorStore
-    if (editor?.document) {
-      // Satisfaction for the 'toJSON' missing error:
-      // Instead of spreading a class, modify the existing instance or
-      // use a Type Assertion if DocumentConfiguration is an interface.
-      const updatedRules = { ...limits }
-
-      // Update the config object property directly to preserve methods like toJSON
-      editor.document.config.restrictionRules = updatedRules
-
-      // Trigger save
-      saveDocumentRestrictionRules(editor.document)
-    }
-  }
-
-  function applyChange2(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: number) {
-    // Update local state first
-    const currentRules = { ...limits }
-    if (!currentRules[type]) currentRules[type] = { min: 0, max: Infinity }
-
-    currentRules[type][field] = value
-
-    // Apply constraints
-    if (field === 'min' && currentRules[type].max < value) currentRules[type].max = value
-    if (field === 'max' && currentRules[type].min > value) currentRules[type].min = value
-
-    // Trigger UI update
-    limits = currentRules
-
-    const editor = $activeDocumentEditorStore
-    if (editor?.document) {
-      // Direct mutation of the class property satisfies the type system
-      editor.document.config.restrictionRules = { ...limits }
-      saveDocumentRestrictionRules(editor.document)
-    }
-  } */
-
-  /* function applyChange1(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: number) {
-    // Prevent redundant updates
-    if (limits[type]?.[field] === value) return
-
-    // Update local state
-    limits[type][field] = value
-
-    const editor = $activeDocumentEditorStore
-    if (editor?.document) {
-      // Use untrack here if this function is called inside any other reactive context
-      untrack(() => {
-        editor.document.config.restrictionRules = { ...limits }
-        saveDocumentRestrictionRules(editor.document)
-      })
-    }
-  } */
-
-  function applyChange(type: keyof DocumentRestrictionRules, field: 'min' | 'max', value: number) {
-    if (limits[type]?.[field] === value) return
-
-    const editor = $activeDocumentEditorStore
-    if (!editor?.document) return
-
-    // 1. Update local local state (so the slider feels smooth)
-    limits[type][field] = value
-
-    // 2. Call the debounced saver
-    // UI updates instantly via store.update inside the function
-    saveDocumentRestrictionRules(editor.document, { ...limits })
-  }
+  const number = (value: number): string => new Intl.NumberFormat().format(value)
 </script>
 
-<UpgradeNotice
-  title={$_('Restriction Integrity')}
-  message={$_(
-    'In the free plan, restrictions can be bypassed by anyone with edit access. Upgrade to enforce tamper‑proof rules and locked, secured documents.'
-  )}
-  highlight="corporate"
-  compact={true}
-/>
-
-<div class="flex items-center justify-between px-2 pt-2">
-  <div class="text-[10px] font-800 tracking-[0.14em] uppercase text-base-content/55">
-    {$_('Document limits')}
-  </div>
-  <InfoPopover title={$_('What are document restrictions?')} maxWidth={420}>
-    <div>
-      <div class="font-700 text-base-content/85">
+<div class="pane" data-pane="limits">
+  <PaneHead title={$_('Document limits')}>
+    <InfoPopover title={$_('Document limits')} maxWidth={320}>
+      <p>
         {$_(
-          'Restrictions are guardrails that keep a document within specific bounds (size, elements, complexity).'
+          'Set the least and the most that this document may have. The count follows what you write, and the status bar shows the nearest limit.'
         )}
-      </div>
-      <ul>
-        <li>{$_('They help enforce standards for teams and ensure performance stays smooth.')}</li>
-        <li>
-          {$_('They also prevent accidental “scope creep” in templates and regulated documents.')}
-        </li>
-      </ul>
-      <div class="mt-2 font-700 text-base-content/85">{$_('Examples')}</div>
-      <ul>
-        <li>{$_('A classroom template: max 2 pages, max 3 images, max 1 table.')}</li>
-        <li>{$_('A pitch deck: max 15 slides, max 10 charts, block external links.')}</li>
-        <li>
-          {$_('A compliance doc: require at least 1 signature block and a minimum word count.')}
-        </li>
-      </ul>
-      <div class="mt-2 font-700 text-base-content/85">{$_('How to use this pane')}</div>
-      <ul>
-        <li>
-          {$_(
-            'Set max/min values, then watch the live summary to see where you are relative to the limits.'
-          )}
-        </li>
-        <li>{$_('Use “Near limit” as an early warning before a document becomes invalid.')}</li>
-      </ul>
-    </div>
-  </InfoPopover>
-</div>
-
-{#if $activeDocStore}
-  <div class="p-2 mb-2 bg-base-content/6 rd-lg border border-[var(--line)] mx-2 mt-2">
-    <div class="flex items-center justify-between mb-3 pb-2 border-b border-[var(--line)]">
-      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40">
-        {$_('Live Document Summary')}
-      </span>
-      <div class="flex gap-1">
-        <span
-          class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[8px] font-bold uppercase"
+      </p>
+      <p>{$_('Limits guide who writes in dynadoc: someone who can edit can also change them.')}</p>
+    </InfoPopover>
+  </PaneHead>
+  {#if !$_documentStore}
+    <p class="pane-empty">{$_('Open a document first.')}</p>
+  {:else}
+    <div class="pane-body">
+      <div class="pane-section">
+        <select
+          class="pane-field"
+          aria-label={$_('Ready-made limits')}
+          bind:value={_preset}
+          onchange={usePreset}
         >
-          {$_('Live')}
-        </span>
+          <option value="">{$_('Ready-made limits…')}</option>
+          {#each LIMIT_PRESETS as preset (preset.id)}
+            <option value={preset.id}>{$_(preset.label)}</option>
+          {/each}
+        </select>
       </div>
-      <!-- <span class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[9px] font-mono uppercase"
-        >Syncing</span
-      > -->
-    </div>
 
-    <div class="grid grid-cols-2 gap-4 mb-3">
-      <div class="flex flex-col border-l-2 border-primary/30 pl-2">
-        <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
-          {statsMap.words || 0}
-        </span>
-        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest font-600">
-          {$_('Total Words')}
-        </span>
-      </div>
-      <div class="flex flex-col border-l-2 border-purple-500/30 pl-2">
-        <span class="text-[16px] font-mono font-bold text-base-content tracking-tight">
-          {statsMap.characters || 0}
-        </span>
-        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest font-600">
-          {$_('Characters')}
-        </span>
-      </div>
-    </div>
-
-    {#if activeRestrictions.length > 0}
-      <div class="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--line)]">
-        {#each activeRestrictions as t}
-          {@const currentVal = statsMap[t.key] || 0}
-          {@const status = getStatus(t.key, currentVal)}
-
-          <div
-            class="flex items-center gap-1.5 px-2 py-1 rd-md bg-base-content/8 border border-[var(--line)] transition-colors"
-            title="{$_(t.label)}: {currentVal} / {maximumOf(rules[t.key]) ?? '∞'}"
-          >
-            <span class="text-[10px] opacity-50 {status.color}">{@html t.icon}</span>
-            <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
-            <div
-              class="w-[1px] h-2 bg-[color-mix(in_srgb,var(--color-base-white)_10%,transparent)]"
-            ></div>
-            <span class="text-[8px] font-bold text-base-content/40 uppercase">
-              {$_(t.label)}
-            </span>
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="text-center py-1">
-        <span class="text-[8px] text-[var(--muted)] uppercase tracking-widest italic">
-          {$_('No active restrictions set')}
-        </span>
-      </div>
-    {/if}
-  </div>
-{/if}
-
-<!-- {#if $activeDocStore}
-  <div class="p-2 mb-2 bg-[var(--hover)] rd-lg border border-[var(--line)] mx-2 mt-2">
-    <div class="flex items-center justify-between mb-2 pb-2 border-b border-[var(--line)]">
-      <span class="text-[9px] font-bold uppercase tracking-tighter text-base-content/40"
-        >Live Document Summary</span
-      >
-      <span class="px-1.5 py-0.5 rd bg-primary/10 text-[var(--accent-text)] text-[9px] font-mono uppercase"
-        >Syncing</span
-      >
-    </div>
-
-    <div class="grid grid-cols-2 gap-2">
-      <div class="flex flex-col">
-        <span class="text-[18px] font-mono font-bold text-base-content leading-tight"
-          >{statsMap.words || 0}</span
-        >
-        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest">Total Words</span>
-      </div>
-      <div class="flex flex-col">
-        <span class="text-[18px] font-mono font-bold text-base-content leading-tight"
-          >{statsMap.characters || 0}</span
-        >
-        <span class="text-[8px] uppercase text-[var(--muted)] tracking-widest">Characters</span>
-      </div>
-    </div>
-  </div>
-{/if} -->
-
-<div heading={$_('Document restriction Pane')} class="collapsible" open>
-  <div class="p-2 flex flex-col gap-1 w-full bg-base-200">
-    {#each documentRestrictionRulesTypes as t}
-      {@const currentVal = statsMap[t.key] || 0}
-      {@const status = getStatus(t.key, currentVal)}
-
-      <div
-        class="bg-base-200 border border-[var(--line)] flex flex-col select-none group mb-1 rd-md overflow-hidden"
-      >
-        <div
-          class="flex items-center justify-between px-2 py-1.5 bg-base-content/4 border-b border-[var(--line)]"
-        >
-          <span
-            class="text-base-content/80 text-[10px] font-bold uppercase tracking-widest flex items-center gap-2"
-          >
-            <span class="opacity-70 text-[var(--accent-text)]">{@html t.icon}</span>
-            {$_(t.label)}
-          </span>
-
-          <div
-            class="flex items-center gap-2 px-1.5 py-0.5 rd bg-base-content/10 border border-[var(--line)]"
-          >
-            <span class="text-[9px] font-mono font-bold {status.color}">{currentVal}</span>
-            <i class="ph-bold {status.icon} text-[8px] {status.color}"></i>
-          </div>
+      <div class="limits pane-section">
+        <div class="limit limit-names" aria-hidden="true">
+          <span></span><span>{$_('Now')}</span><span>{$_('Least')}</span><span>{$_('Most')}</span>
         </div>
-
-        <div class="p-2 flex flex-col gap-2">
-          <div class="grid grid-cols-2 gap-2">
-            <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-[var(--muted)] uppercase font-bold">
-                {$_('Min Requirement')}
-              </span>
-              <input
-                type="number"
-                class="bg-base-content/10 border border-[var(--line)] rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-primary/50 transition-all font-mono"
-                value={limits[t.key]?.min}
-                on:input={(e) => updateLimit(t.key, 'min', e.currentTarget.value)}
-              />
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <span class="text-[8px] text-[var(--muted)] uppercase font-bold">
-                {$_('Max Threshold')}
-              </span>
-              <input
-                type="number"
-                class="bg-base-content/10 border border-[var(--line)] rd-sm text-base-content/80 text-[11px] px-2 py-1 outline-none focus:border-primary/50 transition-all font-mono"
-                value={maximumOf(limits[t.key]) ?? ''}
-                placeholder={$_('∞')}
-                on:input={(e) => updateLimit(t.key, 'max', e.currentTarget.value)}
-              />
-            </div>
-          </div>
-
-          <div class="relative w-full h-1 bg-base-content/15 rd-full mt-1 overflow-hidden">
-            <div
-              class="absolute h-full {status.color.replace(
-                'text',
-                'bg'
-              )} opacity-40 transition-all duration-500"
-              style="width: {Math.min(
-                (currentVal / (rules?.[t.key]?.max || currentVal || 1)) * 100,
-                100
-              )}%"
-            ></div>
-          </div>
-
-          <div class="flex items-center justify-between">
-            <span class="text-[8px] text-[var(--muted)] font-mono tracking-tighter">
-              TARGET: {rules?.[t.key]?.min || 0} — {maximumOf(rules?.[t.key]) ?? '∞'}
+        {#each _isMore ? [..._groups[0], ..._groups[1]] : _groups[0] as row (row.key)}
+          <div class="limit" role="group" aria-label={$_(row.label)} data-state={row.state}>
+            <span class="limit-name" title={$_(row.label)}>
+              {@html row.icon}<span>{$_(row.label)}</span>
             </span>
-
-            {#if status.label !== 'Valid'}
-              <span class="{status.color} text-[8px] font-bold uppercase tracking-widest">
-                {status.label}
+            <span class="limit-now">{number(row.count)}</span>
+            <input
+              type="number"
+              min="0"
+              class="pane-field"
+              aria-label={`${$_(row.label)}: ${$_('Least')}`}
+              placeholder="–"
+              value={row.min || ''}
+              onchange={(event) => change(row.key, 'min', event.currentTarget.value)}
+            />
+            <input
+              type="number"
+              min="0"
+              class="pane-field"
+              aria-label={`${$_(row.label)}: ${$_('Most')}`}
+              placeholder="–"
+              value={row.max ?? ''}
+              onchange={(event) => change(row.key, 'max', event.currentTarget.value)}
+            />
+            {#if row.max}
+              <span class="limit-bar">
+                <span style:width={`${Math.min(100, (row.count / row.max) * 100)}%`}></span>
               </span>
             {/if}
+            {#if row.state === 'over'}
+              <small>
+                {$_('{count} too many', { values: { count: number(row.count - (row.max ?? 0)) } })}
+              </small>
+            {:else if row.state === 'under'}
+              <small>
+                {$_('{count} more needed', { values: { count: number(row.min - row.count) } })}
+              </small>
+            {/if}
           </div>
-        </div>
+        {/each}
+        {#if !_isMore}
+          <button type="button" class="pane-link" onclick={() => (_isMoreOpen = true)}>
+            {$_('Lists, tables, pictures and more…')}
+          </button>
+        {/if}
       </div>
-    {/each}
-  </div>
+
+      <div class="pane-section">
+        <span class="pane-label" style="margin-top: 0">{$_('When a limit is reached')}</span>
+        <div class="pane-choices" role="group" aria-label={$_('When a limit is reached')}>
+          <button
+            type="button"
+            aria-pressed={!_rules.onlyWarn}
+            onclick={() => save({ ..._rules, onlyWarn: false })}
+          >
+            {$_('Stop typing')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={Boolean(_rules.onlyWarn)}
+            onclick={() => save({ ..._rules, onlyWarn: true })}
+          >
+            {$_('Only show it')}
+          </button>
+        </div>
+        {#if _active.length}
+          <button
+            type="button"
+            class="pane-button is-wide"
+            style="margin-top: 10px"
+            onclick={() => save({ ...defaultDocumentRestrictionRules, onlyWarn: _rules.onlyWarn })}
+          >
+            {$_('Remove all limits')}
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
-  /* Customizing the appearance of number inputs to look more like Adobe scrubbers */
-  input[type='number']::-webkit-inner-spin-button,
-  input[type='number']::-webkit-outer-spin-button {
-    opacity: 0.2;
-    filter: invert(1);
+  .limit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 47px 47px;
+    align-items: center;
+    gap: 3px 5px;
+    padding: 4px 0;
   }
-  input[type='number'] {
-    text-align: right;
+  .limit-names {
+    color: var(--inert);
+    font-size: 11.5px;
+  }
+  .limit-names span:nth-child(n + 3) {
+    padding-inline-start: 2px;
+  }
+  .limit-name {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .limit-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .limit-name :global(i) {
+    color: var(--inert);
+    font-size: 15px;
+  }
+  .limit-now {
+    min-width: 24px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .limit .pane-field {
+    height: 28px;
+    padding: 0 6px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    appearance: textfield;
+  }
+  .limit .pane-field::-webkit-inner-spin-button {
+    display: none;
+  }
+  .limit-bar {
+    grid-column: 1 / -1;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--hover);
+  }
+  .limit-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .limit small {
+    grid-column: 1 / -1;
+    font-size: 11.5px;
+  }
+  .limit[data-state='near'] .limit-bar span {
+    background: #e0a100;
+  }
+  .limit[data-state='over'] .limit-bar span {
+    background: #d64545;
+  }
+  .limit:is([data-state='over'], [data-state='under']) :is(.limit-now, small) {
+    color: light-dark(#b42318, #ff9b90);
+    font-weight: 600;
+  }
+  .limit[data-state='under'] :is(.limit-now, small) {
+    color: light-dark(#8a5a00, #f2c14e);
   }
 </style>

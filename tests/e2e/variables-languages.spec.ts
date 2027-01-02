@@ -144,7 +144,7 @@ test('a chip shows the value of the language of its text', async ({ page }) => {
   await expect(chips).toHaveText(['Acme Ltd.'])
 
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
-  await page.getByRole('button', { name: 'Variables Manager' }).click()
+  await page.getByRole('button', { name: 'Variables' }).click()
   await openValues(page, 'client')
   await setValue(page, 'fr', 'français', 'Acme SA')
   // No language set: the default, for every reader.
@@ -214,7 +214,7 @@ test('a chip shows the value of the language of its text', async ({ page }) => {
 test('a rich text value emptied in a language gives the default again', async ({ page }) => {
   const editor = await newTextDocument(page)
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
-  await page.getByRole('button', { name: 'Variables Manager' }).click()
+  await page.getByRole('button', { name: 'Variables' }).click()
   await inspector(page).getByLabel('Document language').selectOption('fr')
   await createRichText(page, 'salut', 'Hello')
   await editor.click()
@@ -245,12 +245,11 @@ test('an export writes the text that the chips show', async ({ page }) => {
   await createVariableFromMenu(page, '1234.5')
 
   await page.getByRole('button', { name: 'Show right sidebar' }).click()
-  await page.getByRole('button', { name: 'Variables Manager' }).click()
+  await page.getByRole('button', { name: 'Variables' }).click()
   await inspector(page).getByPlaceholder('Filter variables...').fill('montant')
+  await inspector(page).getByTitle('Advanced settings').filter({ visible: true }).click()
   await inspector(page)
-    .locator('tbody select:has(option[value="#,##0.00"])')
-    .filter({ visible: true })
-    .first()
+    .getByLabel(/^Format ·/)
     .selectOption('#,##0.00')
   await expect(chip('codepostal')).toHaveText('01234')
   await expect(chip('zero')).toHaveText('0')

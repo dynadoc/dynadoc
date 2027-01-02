@@ -14,6 +14,7 @@
       label={group.title}
       items={group.items}
       lines={group.layout === Layout.LAYOUT.COLUMN}
+      accent={group.accent}
       {compact}
     />
   {/each}

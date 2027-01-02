@@ -57,6 +57,8 @@ import { CustomExcelTableExtension } from '../extensions/tiptap/CustomExcelTable
 import { tableHostOf } from '../extensions/tiptap/CustomExcelTableExtension/utils/tableHost'
 import { CustomFormFieldExtension } from '../extensions/tiptap/CustomFormFieldExtension/CustomFormFieldExtension.svelte'
 import { documentLimits } from '../extensions/tiptap/CustomDocumentRestrictionExtension/documentLimits'
+import { editRestriction } from '../extensions/tiptap/CustomEditRestrictionExtension/editRestriction'
+import { conditionText } from '../extensions/tiptap/CustomConditionExtension/conditionText'
 // import { CustomPDFTagExtension } from '../extensions/tiptap/CustomPDFTagExtension DELETE/CustomPDFTagExtension.svelte'
 import { CustomVarExtension } from '../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
 // import { CustomPageExtension } from '../extensions/tiptap/CustomPageExtension/CustomPageExtension.svelte'
@@ -99,7 +101,8 @@ import { CustomChartExtensionProps } from '../extensions/tiptap/CustomChartExten
 import { CustomDesignExtensionProps } from '../extensions/tiptap/CustomDesignExtension/utils/common.utils'
 import { CustomInlineCanvasExtensionProps } from '../extensions/tiptap/CustomInlineCanvasExtension/utils/common.utils'
 // import { CharacterCount } from '../extensions/tiptap/CustomDocumentRestrictionExtension/tiptap-offiicial-character-countcter-count'
-import { Dropcursor, Gapcursor, Placeholder, Selection } from '@tiptap/extensions'
+import { Dropcursor, Gapcursor, Placeholder } from '@tiptap/extensions'
+import { KeptSelection } from '../extensions/tiptap/keptSelection'
 import CodeBlock from '@tiptap/extension-code-block'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight, common as lowlightCommon } from 'lowlight'
@@ -662,7 +665,8 @@ export default class EditorExtensionHelpers {
       }),
 
       // Not in the text boxes of slides and designs, which have no ID.
-      ...(editorId ? [documentLimits(editorId)] : []),
+      ...(editorId ? [documentLimits(editorId), editRestriction(editorId)] : []),
+      conditionText(editorId ?? ''),
       // CustomPDFTagExtension,
       ...EditorHelpers.allowedCustomTags.map((tag) => CustomTagExtension(tag)), // add custom tags support like <var/>...
 
@@ -847,9 +851,7 @@ export default class EditorExtensionHelpers {
       InvisibleCharacters.configure({
         visible: false
       }),
-      Selection.configure({
-        className: 'selection'
-      }),
+      KeptSelection,
 
       //
       ImageResizeWithCaption,
@@ -876,9 +878,7 @@ export default class EditorExtensionHelpers {
 
       // CustomSecuredContentExtensionCommentNode,
       // CustomSecuredContentExtensionCommentMark,
-      CustomSecuredContentExtension.configure({
-        protectionPaneHTMLContainerRoot: document.getElementById('document-protection-pane')
-      }),
+      CustomSecuredContentExtension,
 
       CustomCitationExtension,
       CustomBibliographyExtension,

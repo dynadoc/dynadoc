@@ -7,6 +7,7 @@ import type { Editor } from '@tiptap/core'
 import { CustomVarExtensionProps } from '../../extensions/tiptap/CustomVarExtension/utils/common.utils'
 
 import { setUpPrint } from './printSetup'
+import { asReadersSee } from '../../extensions/tiptap/coveredText/coveredText'
 
 import { Previewer } from 'pagedjs'
 
@@ -120,6 +121,7 @@ export async function exportWithPagedJs(
 
   // 1. Clone and clean the editor DOM
   const clone = editorEl.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
   ;[
     '.ProseMirror-widget:not(.shape-gap)',
     '.doc-shape-controls',
@@ -687,6 +689,7 @@ async function renderAndPrint(iframe: HTMLIFrameElement, fullHTML: string): Prom
 
 function buildCleanHTML(editorEl: HTMLElement, pageWpx: number): string {
   const clone = editorEl.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
 
   // Retain all your existing clean-up selectors here...
   clone.removeAttribute('contenteditable')
@@ -871,6 +874,7 @@ function serializeEditorDom(
   const sourceRoot = root
   const original = sourceRoot
   const clone = original.cloneNode(true) as HTMLElement
+  asReadersSee(clone)
 
   const cleanupSelectors = [
     '.handles',

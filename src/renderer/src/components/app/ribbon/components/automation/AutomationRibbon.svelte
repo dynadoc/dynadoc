@@ -1,59 +1,70 @@
 <script lang="ts">
-  import { get } from 'svelte/store'
-  import { _ as base_ } from 'svelte-i18n'
+  /** What only dynadoc has, in one place. */
   import GenericRibbon from '../GenericRibbon.svelte'
   import type { Group, Item } from '../utils/utils'
   import { GenericFormattingComponentMap } from '../../../../common/actions/formatting'
-  import { fluentUIcons } from '../../../../common/icons/Icons'
+  import { _$_isReaderPreview } from '../../../../../stores/documentView.store'
+  import { _$_activeDocKind } from '../../../../../stores/docKind.store'
 
-  const _ = (key: string) => key
+  const _ = (key: string): string => key
 
-  function createItem(
+  const tool = (
     key: keyof typeof GenericFormattingComponentMap,
-    icon?: string
-  ): Item {
-    const config = GenericFormattingComponentMap[key]
-    return {
-      id: key.toString(),
-      variant: 'primary',
-      body: {
-        component: config.component,
-        props: {
-          ...config.props,
-          ...(icon ? { __icon: `<div class="text-base-content-600 w-[25px] max-w-[max-content]">${icon}</div>` } : {})
-        }
-      }
+    icon?: string,
+    label?: string,
+    isOn = false
+  ): Item => {
+    const { component, props } = GenericFormattingComponentMap[key]
+    const own = {
+      ...(icon && { __icon: `<i class="ph-light ${icon}" style="font-size: 20px"></i>` }),
+      ...(label && { __label: label }),
+      ...(isOn && { __class: 'active' })
     }
+    return { id: key, body: { component, props: { ...props, ...own } } }
   }
 
-  const groups: Group[] = [
+  // These work on the text of a page, which a sheet or a design does not have.
+  const _isText = $derived(!['sheets', 'design', 'pdf'].includes($_$_activeDocKind ?? ''))
+
+  const _groups: Group[] = $derived([
     {
-      id: 'automation-ai',
+      id: 'variables',
+      title: _('Variables'),
+      accent: true,
+      items: [tool('VariableSelect'), tool('VariablesPane')]
+    },
+    ...(_isText
+      ? [
+          {
+            id: 'protection',
+            title: _('Protection'),
+            accent: true,
+            items: [tool('SecuredContent'), tool('RestrictEditing')]
+          },
+          {
+            id: 'visibility',
+            title: _('Visibility'),
+            accent: true,
+            items: [
+              tool('ProgrammingStyleComment'),
+              tool('ConditionalText'),
+              tool('ReaderPreview', undefined, undefined, $_$_isReaderPreview)
+            ]
+          },
+          { id: 'limits', title: _('Limits'), accent: true, items: [tool('DocumentLimits')] }
+        ]
+      : []),
+    {
+      id: 'ai',
       title: _('AI Assistant'),
+      accent: true,
       items: [
-        createItem('GenerateWithAI', fluentUIcons.fluentUIconSparkle),
-        createItem('DummyContentGenerator', fluentUIcons.fluentUIconDocumentOnePage)
-      ]
-    },
-    {
-      id: 'automation-logic',
-      title: _('Smart Content'),
-      items: [
-        createItem('VariableSelect', fluentUIcons.fluentUIconVariable),
-        createItem('ProgrammingStyleComment', fluentUIcons.fluentUIconProgrammingStyleComment),
-        createItem('SecuredContent', fluentUIcons.fluentUIconShield)
-      ]
-    },
-    {
-      id: 'automation-workflow',
-      title: _('Workflow'),
-      items: [
-        createItem('TrackChangesSelect', fluentUIcons.fluentUIconHistory),
-        createItem('CommentSelect', fluentUIcons.fluentUIconComment),
-        createItem('TranslateSelect', fluentUIcons.fluentUIconTranslate)
+        tool('GenerateWithAI', 'ph-sparkle', _('AI')),
+        tool('DummyContentGenerator', 'ph-text-align-left'),
+        tool('TranslateSelect', 'ph-translate', _('Translate'))
       ]
     }
-  ]
+  ])
 </script>
 
-<GenericRibbon __groups={groups} />
+<GenericRibbon __groups={_groups} />

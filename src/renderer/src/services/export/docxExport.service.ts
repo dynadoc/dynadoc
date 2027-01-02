@@ -16,7 +16,9 @@ import Utils from '../../utils/Utils'
 import { generateHTML } from '@tiptap/html'
 import { _ } from 'svelte-i18n'
 import { get } from 'svelte/store'
-import type { Editor } from '@tiptap/core'
+import type { Editor, JSONContent } from '@tiptap/core'
+import { readerContent } from '../../extensions/tiptap/coveredText/readerContent'
+import { valueOfVariable } from '../../extensions/tiptap/CustomConditionExtension/conditionText'
 import { withPlainNumbers } from '../../extensions/tiptap/CustomListStyleExtension/listNumbering'
 import { _$_documentEditorsList, _$_wysiwygEditorsList } from '../../stores/editor.store'
 import { openAlertModal } from '../../stores/alertModal.store'
@@ -101,6 +103,13 @@ function buildExtensions(context: ActiveEditorContext) {
   ]
 }
 
+/** The document without what its readers do not get. */
+const forReaders = (content: JSONContent): JSONContent =>
+  readerContent(content, (name) => valueOfVariable(name)) ?? {
+    type: 'doc',
+    content: [{ type: 'paragraph' }]
+  }
+
 async function buildActiveEditorHtml(
   context: ActiveEditorContext,
   selectionOnly = false
@@ -116,7 +125,7 @@ async function buildActiveEditorHtml(
         content: slice.content.toJSON()
       }
       const part = new DOMParser().parseFromString(
-        generateHTML(selectionDoc as any, editorExtensions),
+        generateHTML(forReaders(selectionDoc), editorExtensions),
         'text/html'
       )
       await drawPictures(part, editor.view, from, to)
@@ -126,7 +135,10 @@ async function buildActiveEditorHtml(
   }
   // The converter counts lists itself: each one tells it where to start.
   const json = withPlainNumbers(editor.state.doc).toJSON()
-  const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
+  const doc = new DOMParser().parseFromString(
+    generateHTML(forReaders(json), editorExtensions),
+    'text/html'
+  )
   writeTableLooks(doc, editor.view.dom)
   await drawPictures(doc, editor.view)
   context.shapes = markShapes(doc)

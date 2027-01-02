@@ -38,9 +38,7 @@ import {
   splitTableItems
 } from './table/tableMenus'
 import TableGridSelector from '../../../app/ribbon/components/insert/table/TableGridSelector.svelte'
-import { CustomVarExtension } from '../../../../extensions/tiptap/CustomVarExtension/CustomVarExtension.svelte'
-import { CustomProgrammingStyleCommentExtension } from '../../../../extensions/tiptap/CustomProgrammingStyleCommentExtension/CustomProgrammingStyleCommentExtension'
-import { CustomSecuredContentExtension } from '../../../../extensions/tiptap/CustomSecuredContentExtension/CustomSecuredContentExtension'
+import { contentToolItems } from './contentToolItems'
 import { CustomAIExtensionProps } from '../../../../extensions/tiptap/CustomAIExtension/utils/common.utils'
 import { CaseUIState } from '../../../../extensions/tiptap/CustomTextStyleExtension/utils/utils'
 import Utils from '../../../../utils/Utils'
@@ -3738,27 +3736,6 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
     }
   },
 
-  CommentSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconCommentAdd}</div>`,
-      __label: _('Comment'),
-      __description: _(
-        'Comment — Add a comment for feedback, review notes, or collaboration threads.'
-      ),
-      __layout: Layout.LAYOUT.SELECT,
-      // __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment(),
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Add Comment'),
-            __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment()
-          }
-        ]
-      }
-    }
-  },
-
   CommentInsert: {
     component: GenericFormattingComponent,
     props: {
@@ -3768,7 +3745,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
         'Add comment — Add a comment for feedback, review notes, or collaboration threads.'
       ),
       __layout: Layout.LAYOUT.COLUMN,
-      __onClick: () => GenericFormatingEditorCommands.toggleProgrammingStyleComment()
+      __onClick: () => GenericFormatingEditorCommands.addComment()
     }
   },
 
@@ -5638,117 +5615,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __selectData: []
     }
   },
-  VariableSelect: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconVariable}</div>`,
-      __label: _('Variable'),
-      __description: _(
-        'Variable — Configure settings for this tool and apply them to your current selection.'
-      ),
-      // __description: _('Dynamic Element — Configure settings for this tool and apply them to your current selection.'),
-      __layout: Layout.LAYOUT.SELECT,
-      __nodeOrMarkName: CustomVarExtension.name,
-      __selectDataProps: {
-        __items: [
-          { __type: 'header', __label: _('Set as Variable') },
-          {
-            __label: _('Set Current Selection'),
-            __description: _(
-              'Create a variable for just the selected text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _(
-              'Replaces the selection with a variable chip and stores its value in vars.json.'
-            ),
-            __tooltip: _('Select text to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasSelection(),
-            __onClick: () => GenericFormatingEditorCommands.setVariableCurrent()
-          },
-          {
-            __label: _('Set All Occurrences'),
-            __description: _(
-              'Replace every matching occurrence in the document. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _(
-              'Uses the selected text as the variable value and replaces every exact match.'
-            ),
-            __tooltip: _('Select text to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasSelection(),
-            __onClick: () => GenericFormatingEditorCommands.setVariableAllOccurrences()
-          },
-          { __type: 'separator' },
-          { __type: 'header', __label: _('Unset Variable') },
-          {
-            __label: _('Unset Current Variable'),
-            __description: _(
-              'Convert the selected variable back to text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Keeps the variable definition but removes the chip here.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.unsetVariableCurrent()
-          },
-          {
-            __label: _('Unset All Occurrences'),
-            __description: _(
-              'Convert all matching variable chips back to text. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Keeps the variable definition but removes every chip in the document.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.unsetVariableAllOccurrences()
-          },
-          { __type: 'separator' },
-          { __type: 'header', __label: _('Delete Variable') },
-          {
-            __label: _('Delete Variable Everywhere'),
-            __description: _(
-              'Remove from vars.json and clear all usages. — Configure settings for this tool and apply them to your current selection.'
-            ),
-            __detail: _('Requires confirmation before deletion.'),
-            __tooltip: _('Select a variable to enable'),
-            __disabled: () => !GenericFormatingEditorCommands.hasVariableSelection(),
-            __onClick: () => GenericFormatingEditorCommands.deleteVariableCurrent()
-          }
-        ]
-      },
-      __selectData: []
-    }
-  },
-
-  ProgrammingStyleComment: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconProgrammingStyleComment}</div>`,
-      __label: _('Visibility'),
-      __description: _(
-        'Visibility — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ROW,
-      __nodeOrMarkName: CustomProgrammingStyleCommentExtension.name,
-      __onClick: () => {
-        GenericFormatingEditorCommands.toggleProgrammingStyleComment()
-      },
-      __selectData: []
-    }
-  },
-
-  SecuredContent: {
-    component: GenericFormattingComponent,
-    props: {
-      __icon: `<div class="text-base-content-600 w-[20px] max-w-[max-content]">${fluentUIcons.fluentUIconShield}</div>`,
-      __label: _('Protect'),
-      __description: _(
-        'Protect — Configure settings for this tool and apply them to your current selection.'
-      ),
-      __layout: Layout.LAYOUT.ROW,
-      __nodeOrMarkName: CustomSecuredContentExtension.name,
-      __onClick: () => {
-        GenericFormatingEditorCommands.toggleSecuredContent()
-      },
-      __selectData: []
-    }
-  },
+  ...contentToolItems,
   GenerateWithAI: {
     component: GenericFormattingComponent,
     props: {

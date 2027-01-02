@@ -9,12 +9,14 @@ import {
   _$_primarySidebarVisible,
   _$_rightSidebarVisible,
   _$_secondarySidebarVisible,
-  type PrimarySidebarItemId
+  type PrimarySidebarItemId,
+  type SecondarySidebarItemId
 } from '../../stores/common.store'
 import {
   _$_isDarkPage,
   _$_isEyeProtection,
   _$_isFocusMode,
+  _$_isReaderPreview,
   _$_isSlideSorter,
   _$_readingView,
   _$_reviewTab,
@@ -49,6 +51,13 @@ export function togglePane(item: PrimarySidebarItemId): void {
   _$_primarySidebarVisible.set(!isOpen)
 }
 
+/** A panel on the right: shown, whatever was there. */
+export function openPane(item: SecondarySidebarItemId): void {
+  _$_activeSecondarySidebarItem.set(item)
+  _$_rightSidebarVisible.set(true)
+  _$_secondarySidebarVisible.set(true)
+}
+
 /** The comments: of the slide under it, and those of a text in the review pane. */
 export function toggleComments(): void {
   if (get(_$_activeDocKind) === 'slides') {
@@ -80,7 +89,8 @@ export function openReading(pages: 1 | 2): void {
 const LOOKS: [Writable<boolean>, string][] = [
   [_$_isEyeProtection, 'eye-protection-mode'],
   [_$_isDarkPage, 'dark-page-mode'],
-  [_$_isFocusMode, 'focus-mode']
+  [_$_isFocusMode, 'focus-mode'],
+  [_$_isReaderPreview, 'reader-preview']
 ]
 
 /** One paper at a time: a dark one has no soft green. */
