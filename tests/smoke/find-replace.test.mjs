@@ -46,7 +46,7 @@ buildSync({
   stdin: {
     resolveDir: repoRoot,
     contents: [
-      `export { Editor, Node } from '@tiptap/core'`,
+      `export { Editor, Node, Mark } from '@tiptap/core'`,
       `export { default as StarterKit } from '@tiptap/starter-kit'`,
       `export * from '${ext}/CustomFindReplaceExtension.ts'`,
       `export * from '${ext}/findMatches.ts'`,
@@ -104,6 +104,11 @@ const Review = m.Node.create({
   parseHTML: () => [{ tag: 'review' }],
   renderHTML: ({ HTMLAttributes }) => ['review', HTMLAttributes, 0]
 })
+const Deletion = m.Mark.create({
+  name: 'deletion',
+  parseHTML: () => [{ tag: 'gone' }],
+  renderHTML: () => ['gone', 0]
+})
 const Include = m.Node.create({
   name: 'include',
   group: 'block',
@@ -138,6 +143,7 @@ const open = (content) => {
       Chip,
       Variable,
       Review,
+      Deletion,
       Include,
       SheetTable,
       Monaco,
@@ -220,7 +226,7 @@ check(
 {
   m.registerMonacoContent('/doc/a.js', 'const acme = 1')
   const html =
-    '<p><review mode="delete">Acme</review></p><monaco src="a.js"></monaco>' +
+    '<p><gone>Acme</gone></p><monaco src="a.js"></monaco>' +
     '<include><ul><li><p>Included Acme text</p></li></ul></include><p>Acme</p>'
   const editor = open(html)
   editor.commands.setFindQuery('acme')
@@ -318,8 +324,8 @@ check(
   const editor = open('<p>Acme</p>')
   editor.commands.setFindQuery('Acme')
   editor.storage.review.enabled = true
-  check('Suggesting mode refuses Replace all', editor.commands.replaceMatches('Acme', 'X'), false)
-  check('Suggesting mode refuses Replace', editor.commands.replaceCurrentMatch('X'), false)
+  check('Suggesting mode allows Replace all', editor.can().replaceMatches('Acme', 'X'), true)
+  check('Suggesting mode allows Replace', editor.can().replaceCurrentMatch('X'), true)
   editor.storage.review.enabled = false
   editor.setEditable(false)
   check('read-only refuses Replace all', editor.commands.replaceMatches('Acme', 'X'), false)

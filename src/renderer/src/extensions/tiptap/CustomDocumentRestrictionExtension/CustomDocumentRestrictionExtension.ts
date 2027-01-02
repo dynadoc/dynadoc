@@ -1,6 +1,6 @@
 import { Extension } from '@tiptap/core'
-import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
-import { ySyncPluginKey } from '@tiptap/y-tiptap'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { isUserEdit } from './userEdit'
 import { countContent, type ContentCounts } from './utils/countContent'
 
 export type LimitRules = Record<string, { min?: number; max?: number | null } | unknown>
@@ -23,22 +23,6 @@ const COUNT_DELAY_MS = 300
 export function maximumOf(rule: unknown): number | null {
   const max = (rule as { max?: unknown } | null | undefined)?.max
   return typeof max === 'number' && Number.isFinite(max) ? max : null
-}
-
-/**
- * Only what the user adds is refused. Loading a document, another person's
- * edit, undo, and what the editor does by itself must always go through: this
- * copy would no longer be the same as the file or as theirs.
- */
-export function isUserEdit(tr: Transaction): boolean {
-  return (
-    tr.docChanged &&
-    tr.getMeta(ySyncPluginKey) === undefined &&
-    tr.getMeta('history$') === undefined &&
-    tr.getMeta('preventUpdate') === undefined &&
-    tr.getMeta('appendedTransaction') === undefined &&
-    tr.getMeta('addToHistory') !== false
-  )
 }
 
 /** Applies the maximums of the "Document limits" pane, and counts for it. */

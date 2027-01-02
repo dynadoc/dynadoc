@@ -7,23 +7,28 @@ type AnyComponent = Component<any>
 
 let shown: { anchor: HTMLElement; close: () => void } | null = null
 
+export const isCoveredPopoverOpen = (): boolean => shown !== null
 export const closeCoveredPopover = (): void => shown?.close()
 
+/** Gives what closes this window, and no other one. */
 export function toggleCoveredPopover(
   component: AnyComponent,
-  anchor: HTMLElement,
-  props: Record<string, unknown>
-): void {
+  start: HTMLElement,
+  props: Record<string, unknown>,
+  /** Finds the text again when the editor has drawn it again. */
+  findAgain?: () => HTMLElement | null
+): (() => void) | undefined {
+  let anchor = start
   const isSame = shown?.anchor === anchor
   closeCoveredPopover()
-  if (isSame) return
+  if (isSame) return undefined
 
   const host = document.createElement('div')
   host.className = 'covered-popover'
   host.setAttribute('role', 'dialog')
   document.body.append(host)
   const close = (): void => {
-    if (shown?.anchor !== anchor) return
+    if (shown?.close !== close) return
     shown = null
     observer.disconnect()
     document.removeEventListener('pointerdown', onPointer, true)
@@ -34,6 +39,10 @@ export function toggleCoveredPopover(
     host.remove()
   }
   const place = (): void => {
+    if (!anchor.isConnected && findAgain) {
+      anchor = findAgain() ?? anchor
+      if (shown?.close === close) shown.anchor = anchor
+    }
     const box = anchor.getBoundingClientRect()
     // The text is gone: deleted, or its document is closed.
     if (!anchor.isConnected || !box.width) return close()
@@ -61,4 +70,5 @@ export function toggleCoveredPopover(
   window.addEventListener('scroll', place, true)
   window.addEventListener('resize', place)
   place()
+  return close
 }

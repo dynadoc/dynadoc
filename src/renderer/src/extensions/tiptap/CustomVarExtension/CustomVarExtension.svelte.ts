@@ -52,12 +52,6 @@ import { _$_documentEditorsList } from '../../../stores/editor.store'
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     CustomVarExtension: {
-      /**
-       * Enable or disable review mode.
-       * @param enabled - true or false
-       * @param author - optional override for the author name
-       */
-      setReviewMode: (enabled: boolean, author?: string) => ReturnType
       convertSelectionToVariable: (name?: string) => ReturnType
       addVariableAt: (name?: string, value?: string, range?: number) => ReturnType
       // addOrReplaceVariableAt: (name?: string, value?: string, nodePos?: number, cursorPos?: number, insertOnlyInCurrentNode?: boolean, insertMode?: VariableInsertMode) => ReturnType

@@ -5,7 +5,7 @@ export type DropdownItem = {
   __detail?: string
   __icon?: string
   __keybinding?: string
-  __active?: boolean
+  __active?: boolean | (() => boolean)
   __disabled?: boolean | (() => boolean)
   __tooltip?: string
   __type?: 'item' | 'separator' | 'header'

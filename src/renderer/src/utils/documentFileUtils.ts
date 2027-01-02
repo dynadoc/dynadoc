@@ -357,25 +357,37 @@ ${body}
   return xhtml
 }
 
-/** A copy of a Word file with marks where its shapes are. Null when it has none. */
-async function withoutShapes(
+/** A copy of a Word file with marks where its shapes and its changes are. Null when it has none. */
+async function withMarks(
   filePath: string
 ): Promise<{ path: string; put: (html: string) => string } | null> {
   if (nodeApi.path.extname(filePath).toLowerCase() !== '.docx') return null
   try {
-    const { putWordShapes, takeWordShapes } =
-      await import('../services/conversion/docxShapesImport')
-    const file = await nodeApi.fsPromises.readFile(filePath)
-    const taken = await takeWordShapes(new Uint8Array(file as unknown as ArrayBuffer))
-    if (!taken) return null
+    const [{ putWordShapes, takeWordShapes }, { putWordChanges, takeWordChanges }] =
+      await Promise.all([
+        import('../services/conversion/docxShapesImport'),
+        import('../services/conversion/docxReviewImport')
+      ])
+    const source = await nodeApi.fsPromises.readFile(filePath)
+    const file = new Uint8Array(source as unknown as ArrayBuffer)
+    const review = await takeWordChanges(file)
+    const drawn = await takeWordShapes(review?.file ?? file)
+    const marked = drawn?.file ?? review?.file
+    if (!marked) return null
     const folder = nodeApi.path.join((await window.api.getTempDir?.()) || '', 'export-staging')
-    const path = nodeApi.path.join(folder, `shapes-${Date.now()}.docx`)
+    const path = nodeApi.path.join(folder, `marked-${Date.now()}.docx`)
     await nodeApi.fsPromises.mkdir(folder, { recursive: true })
-    await nodeApi.fsPromises.writeFile(path, taken.file)
-    return { path, put: (html) => putWordShapes(html, taken.shapes) }
+    await nodeApi.fsPromises.writeFile(path, marked)
+    return {
+      path,
+      put: (html) => {
+        const text = review ? putWordChanges(html, review.changes) : html
+        return drawn ? putWordShapes(text, drawn.shapes) : text
+      }
+    }
   } catch (error) {
     // The text is still good without them.
-    console.warn('The shapes of a Word file were not read', error)
+    console.warn('The shapes and the changes of a Word file were not read', error)
     return null
   }
 }
@@ -401,12 +413,12 @@ export async function convertDocxToHtml(
   }
 
   try {
-    const withShapes = await withoutShapes(safeFilePath)
+    const marked = await withMarks(safeFilePath)
     let htmlPath: string
     try {
-      htmlPath = await convertDocxFileToHtml(withShapes?.path ?? safeFilePath, resolvedOutput, true)
+      htmlPath = await convertDocxFileToHtml(marked?.path ?? safeFilePath, resolvedOutput, true)
     } finally {
-      if (withShapes) await nodeApi.fsPromises.unlink(withShapes.path).catch(() => undefined)
+      if (marked) await nodeApi.fsPromises.unlink(marked.path).catch(() => undefined)
     }
 
     // If htmlPath is a directory, look for the first .html file
@@ -441,7 +453,7 @@ export async function convertDocxToHtml(
     const pictures = await picturesBeside(converted, actualOutputDir)
     const readable = withReadableSymbols(converted)
     const text = pictures.size ? picturesAsFiles(readable, actualOutputDir, pictures) : readable
-    const res = withShapes ? withShapes.put(text) : text
+    const res = marked ? marked.put(text) : text
     if (res !== converted) await writeFileEnsuringDirAsync(htmlPath, res, 'utf-8')
     const format = extractPageFormatFromHtml(res)
     if (format?.pageWidth && format?.pageHeight) {

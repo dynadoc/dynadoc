@@ -343,7 +343,6 @@
   "Show or hide replace": "Show or hide replace",
   "{count} not replaceable": "{count} not replaceable",
   "Replace is off: the document is read-only.": "Replace is off: the document is read-only.",
-  "Replace is off in Suggesting mode.": "Replace is off in Suggesting mode.",
   "Replace is off in Viewing mode.": "Replace is off in Viewing mode.",
   "Find Variable Usages": "Find Variable Usages",
   "Find variable usages": "Find variable usages",

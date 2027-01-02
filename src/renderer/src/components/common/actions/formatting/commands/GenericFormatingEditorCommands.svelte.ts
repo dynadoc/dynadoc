@@ -86,6 +86,20 @@ import {
   _$_secondarySidebarVisible
 } from '../../../../../stores/common.store'
 import { authStore } from '../../../../../stores/auth.store'
+import { setSpelling } from '../../../../../stores/spelling.store'
+import { compareWithFile } from '../../../../../services/compare'
+import {
+  markupMode,
+  nextChange,
+  nextComment,
+  readAloud,
+  setMarkup,
+  setTracking,
+  settleAll,
+  settleHere,
+  showComments,
+  startComment
+} from '../../../../../services/review'
 import {
   promptAndExportActiveSheet,
   promptAndImportSpreadsheetToActiveSheet,
@@ -852,15 +866,6 @@ function updateActiveDocumentConfig(updateFn: (doc: any) => void) {
   const active = _$_documentEditorsList.getActiveSync?.()
   if (!active?.id) return
   _$_documentEditorsList.updateDocumentConfig(active.id, updateFn)
-}
-
-function getActiveReviewFilters(): { authors?: string[] | null; modes?: string[] | null } {
-  const doc = getActiveDocumentEditor()?.document
-  const settings = doc?.config?.reviewSettings || {}
-  return {
-    authors: settings.filterAuthors ?? null,
-    modes: settings.filterModes ?? null
-  }
 }
 
 const md = new MarkdownIt({
@@ -1799,56 +1804,6 @@ function getEditorContainerRoot(editor?: Editor | null): HTMLElement | null {
     null) as HTMLElement | null
 }
 
-function applyReviewFilters(
-  editor: Editor,
-  filters: { authors?: string[] | null; modes?: string[] | null }
-) {
-  const root = getEditorContainerRoot(editor)
-  if (!root) return false
-  const authorSet =
-    filters.authors && filters.authors.length
-      ? new Set(filters.authors.map((value) => value.trim()).filter(Boolean))
-      : null
-  const modeSet =
-    filters.modes && filters.modes.length
-      ? new Set(filters.modes.map((value) => value.trim()).filter(Boolean))
-      : null
-
-  const nodes = root.querySelectorAll<HTMLElement>(
-    '.review-insert, .review-delete, .review-suggestion-badge'
-  )
-  nodes.forEach((node) => {
-    const author =
-      node.getAttribute('data-author') ||
-      node.getAttribute('data-review-author') ||
-      node.getAttribute('author') ||
-      ''
-    const mode =
-      node.getAttribute('data-mode') ||
-      node.getAttribute('data-review-mode') ||
-      node.getAttribute('mode') ||
-      ''
-    let visible = true
-    if (authorSet) visible = authorSet.has(author)
-    if (modeSet) visible = visible && modeSet.has(mode)
-    node.style.display = visible ? '' : 'none'
-  })
-
-  if (authorSet && authorSet.size) {
-    root.dataset.reviewFilterAuthors = Array.from(authorSet).join(', ')
-  } else {
-    delete root.dataset.reviewFilterAuthors
-  }
-
-  if (modeSet && modeSet.size) {
-    root.dataset.reviewFilterModes = Array.from(modeSet).join(', ')
-  } else {
-    delete root.dataset.reviewFilterModes
-  }
-
-  return true
-}
-
 function toggleRootClass(editor: Editor | undefined, className: string, enabled?: boolean) {
   const root = getEditorContainerRoot(editor)
   if (!root) return false
@@ -1858,123 +1813,6 @@ function toggleRootClass(editor: Editor | undefined, className: string, enabled?
   }
   root.classList.toggle(className, enabled)
   return enabled
-}
-
-type ReviewNodeEntry = { pos: number; node: any }
-type WordCommentEntry = {
-  id: string
-  from: number
-  to: number
-  attrs: any
-  text: string
-}
-
-function getReviewNodes(editor: Editor): ReviewNodeEntry[] {
-  const nodes: ReviewNodeEntry[] = []
-  editor.state.doc.descendants((node, pos) => {
-    if (node.type?.name === 'review') nodes.push({ pos, node })
-  })
-  return nodes
-}
-
-function getWordCommentEntries(editor: Editor): WordCommentEntry[] {
-  const entries = new Map<string, WordCommentEntry>()
-  editor.state.doc.descendants((node, pos) => {
-    if (!node.marks?.length) return
-    node.marks.forEach((mark) => {
-      if (mark.type?.name !== 'wordComment') return
-      const id = mark.attrs?.id || `${pos}`
-      const existing = entries.get(id)
-      const from = pos
-      const to = pos + node.nodeSize
-      if (!existing) {
-        entries.set(id, {
-          id,
-          from,
-          to,
-          attrs: mark.attrs,
-          text: node.textContent || ''
-        })
-      } else {
-        existing.from = Math.min(existing.from, from)
-        existing.to = Math.max(existing.to, to)
-      }
-    })
-  })
-  return Array.from(entries.values()).sort((a, b) => a.from - b.from)
-}
-
-function getWordCommentAtSelection(editor: Editor): WordCommentEntry | null {
-  const { from } = editor.state.selection
-  const node = editor.state.doc.nodeAt(from)
-  if (!node?.marks?.length) return null
-  const mark = node.marks.find((m) => m.type?.name === 'wordComment')
-  if (!mark) return null
-  const id = mark.attrs?.id || `${from}`
-  const entries = getWordCommentEntries(editor)
-  return entries.find((entry) => entry.id === id) || null
-}
-
-function getReviewNodesInRange(editor: Editor, from: number, to: number): ReviewNodeEntry[] {
-  const nodes: ReviewNodeEntry[] = []
-  const end = Math.max(from, to)
-  const start = Math.min(from, to)
-  editor.state.doc.nodesBetween(start, end, (node, pos) => {
-    if (node.type?.name === 'review') nodes.push({ pos, node })
-  })
-  return nodes
-}
-
-function applyReviewDecision(editor: Editor, nodes: ReviewNodeEntry[], mode: 'accept' | 'reject') {
-  if (!nodes.length) return false
-  const { state } = editor
-  const tr = state.tr
-  const sorted = [...nodes].sort((a, b) => b.pos - a.pos)
-
-  sorted.forEach(({ node, pos }) => {
-    const from = pos
-    const to = pos + node.nodeSize
-    const reviewMode = node.attrs?.mode
-
-    if (mode === 'accept') {
-      if (reviewMode === 'insert') {
-        tr.replaceWith(from, to, node.content)
-      } else if (reviewMode === 'delete') {
-        tr.delete(from, to)
-      }
-    } else {
-      if (reviewMode === 'insert') {
-        tr.delete(from, to)
-      } else if (reviewMode === 'delete') {
-        tr.replaceWith(from, to, node.content)
-      }
-    }
-  })
-
-  if (tr.steps.length) {
-    editor.view.dispatch(tr)
-    return true
-  }
-  return false
-}
-
-function selectNode(editor: Editor, entry?: ReviewNodeEntry | null) {
-  if (!entry) return false
-  const { pos, node } = entry
-  const from = pos
-  const to = pos + node.nodeSize
-  editor.commands.setTextSelection({ from, to })
-  editor.commands.scrollIntoView()
-  return true
-}
-
-function findNextEntry(entries: ReviewNodeEntry[], fromPos: number) {
-  return entries.find((entry) => entry.pos > fromPos) ?? entries[0]
-}
-
-function findPreviousEntry(entries: ReviewNodeEntry[], fromPos: number) {
-  const prev = [...entries].reverse().find((entry) => entry.pos < fromPos)
-  return prev ?? entries[entries.length - 1]
 }
 
 /**
@@ -3863,11 +3701,6 @@ const EditorFormattingCommands = {
     if (!editor) return false
     return toggleRootClass(editor, 'view-ruler', enabled) !== false
   },
-  toggleMarkup: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return toggleRootClass(editor, 'view-markup', enabled) !== false
-  },
   toggleGridlines: (enabled?: boolean) => {
     const editor = getActiveEditorInstance()
     if (!editor) return false
@@ -5319,543 +5152,35 @@ const EditorFormattingCommands = {
 }
 
 const EditorReviewCommands = {
-  toggleTrackChanges: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.enabled
-    const next = enabled ?? !current
-    const author = editor.storage?.review?.author
-    const result = executeEditorCommand('setReviewMode', next, author)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        trackChangesEnabled: next,
-        reviewerName: author || doc.config.reviewSettings?.reviewerName || 'Editor'
-      }
-    })
-    return result
-  },
-  setReviewAuthor: async (author?: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    let next = author
-    if (!next) {
-      next = await openTextInputModal({
-        title: t('Reviewer Name'),
-        message: t('Set the display name used in tracked changes.'),
-        placeholder: t('Reviewer name'),
-        defaultValue: editor.storage?.review?.author ?? ''
-      })
-    }
-    if (!next) return false
-    editor.storage.review = editor.storage.review || { enabled: false, author: next }
-    editor.storage.review.author = next
-    const result = executeEditorCommand('setReviewMode', editor.storage.review.enabled, next)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        reviewerName: next
-      }
-    })
-    return result
-  },
-  insertSuggestion: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const value = await openTextInputModal({
-      title: t('Insert Suggestion'),
-      message: t('Insert a suggested text snippet.'),
-      placeholder: t('Suggested text')
-    })
-    if (!value) return false
-    return executeEditorCommand('insertSuggestion', value)
-  },
-  deleteSuggestion: () => executeEditorCommand('deleteSuggestion'),
-  acceptSelection: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const { from, to } = editor.state.selection
-    const nodes = getReviewNodesInRange(editor, from, to + 1)
-    return applyReviewDecision(editor, nodes, 'accept')
-  },
-  rejectSelection: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const { from, to } = editor.state.selection
-    const nodes = getReviewNodesInRange(editor, from, to + 1)
-    return applyReviewDecision(editor, nodes, 'reject')
-  },
-  acceptAll: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return applyReviewDecision(editor, getReviewNodes(editor), 'accept')
-  },
-  rejectAll: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    return applyReviewDecision(editor, getReviewNodes(editor), 'reject')
-  },
-  acceptAndNext: () => {
-    if (!EditorReviewCommands.acceptSelection()) return false
-    return EditorReviewCommands.nextChange()
-  },
-  rejectAndNext: () => {
-    if (!EditorReviewCommands.rejectSelection()) return false
-    return EditorReviewCommands.nextChange()
-  },
-  nextChange: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const entries = getReviewNodes(editor)
-    if (!entries.length) return false
-    return selectNode(editor, findNextEntry(entries, editor.state.selection.from))
-  },
-  previousChange: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const entries = getReviewNodes(editor)
-    if (!entries.length) return false
-    return selectNode(editor, findPreviousEntry(entries, editor.state.selection.from))
-  },
-  setMarkupMode: (mode: 'all' | 'simple' | 'none' | 'original') => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    root.classList.remove(
-      'review-markup-all',
-      'review-markup-simple',
-      'review-markup-none',
-      'review-markup-original'
-    )
-    root.classList.add(`review-markup-${mode}`)
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        markupMode: mode
-      }
-    })
-    return true
-  },
-  toggleMarkup: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const root = getEditorContainerRoot(editor)
-    if (!root) return false
-    if (root.classList.contains('review-markup-none')) {
-      root.classList.remove('review-markup-none')
-      root.classList.add('review-markup-all')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'all'
-        }
-      })
-      return true
-    }
-    if (root.classList.contains('review-markup-simple')) {
-      root.classList.remove('review-markup-simple')
-      root.classList.add('review-markup-none')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'none'
-        }
-      })
-      return true
-    }
-    if (root.classList.contains('review-markup-original')) {
-      root.classList.remove('review-markup-original')
-      root.classList.add('review-markup-all')
-      updateActiveDocumentConfig((doc) => {
-        doc.config.reviewSettings = {
-          ...(doc.config.reviewSettings || {}),
-          markupMode: 'all'
-        }
-      })
-      return true
-    }
-    root.classList.remove('review-markup-all')
-    root.classList.add('review-markup-simple')
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        markupMode: 'simple'
-      }
-    })
-    return true
-  },
-  setReviewFilterAuthors: (authors?: string[]) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterAuthors: authors?.length ? authors : null
-      }
-    })
-    return applyReviewFilters(editor, { authors, modes: getActiveReviewFilters().modes })
-  },
-  setReviewFilterModes: (modes?: string[]) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterModes: modes?.length ? modes : null
-      }
-    })
-    return applyReviewFilters(editor, { modes, authors: getActiveReviewFilters().authors })
-  },
-  clearReviewFilters: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        filterAuthors: null,
-        filterModes: null
-      }
-    })
-    return applyReviewFilters(editor, { authors: null, modes: null })
-  },
-  applyReviewFiltersFromConfig: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const filters = getActiveReviewFilters()
-    return applyReviewFilters(editor, filters)
-  },
-  listReviewAuthors: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return []
-    const authors = new Set<string>()
-    editor.state.doc.descendants((node) => {
-      if (node.type.name !== 'review') return
-      if (node.attrs?.author) authors.add(String(node.attrs.author))
-    })
-    return Array.from(authors).filter(Boolean)
-  },
-  promptReviewAuthorFilter: async () => {
-    const authors = GenericFormatingEditorCommands.listReviewAuthors()
-    const value = await openTextInputModal({
-      title: t('Filter by Reviewer'),
-      message: t('Enter reviewer names separated by commas.'),
-      placeholder: authors.length ? authors.join(', ') : t('Reviewer')
-    })
-    if (value === null) return false
-    const list = value
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean)
-    return GenericFormatingEditorCommands.setReviewFilterAuthors(list)
-  },
-  setReviewFilterToMe: () => {
-    const reviewerName =
-      getActiveEditorInstance()?.storage?.review?.author ||
-      getActiveDocumentEditor()?.document?.config?.reviewSettings?.reviewerName ||
-      'Editor'
-    return GenericFormatingEditorCommands.setReviewFilterAuthors([reviewerName])
-  },
-  setReviewFilterInsertions: () => GenericFormatingEditorCommands.setReviewFilterModes(['insert']),
-  setReviewFilterDeletions: () => GenericFormatingEditorCommands.setReviewFilterModes(['delete']),
-  clearReviewFilterAuthors: () => GenericFormatingEditorCommands.setReviewFilterAuthors([]),
-  clearReviewFilterModes: () => GenericFormatingEditorCommands.setReviewFilterModes([]),
-  compareDocument: async () => {
-    const path = await window.api.openDialogFile()
-    if (!path) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        comparePath: path
-      }
-    })
-    await openAlertModal({
-      title: t('Compare Documents'),
-      message: t('Comparison target has been set. Open the Review pane to inspect changes.')
-    })
-    return true
-  },
-  combineDocument: async () => {
-    const path = await window.api.openDialogFile()
-    if (!path) return false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        combinePath: path
-      }
-    })
-    await openAlertModal({
-      title: t('Combine Documents'),
-      message: t('Combine target has been set. Open the Review pane to merge changes.')
-    })
-    return true
-  },
-  clearCompareTargets: () => {
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        comparePath: null,
-        combinePath: null
-      }
-    })
-    return true
-  },
+  toggleTrackChanges: (enabled?: boolean) => setTracking(enabled),
+  setMarkupMode: setMarkup,
+  toggleMarkup: (isShown = markupMode() !== 'all') => setMarkup(isShown ? 'all' : 'none'),
+  acceptSelection: () => settleHere(true),
+  rejectSelection: () => settleHere(false),
+  acceptAll: () => settleAll(true),
+  rejectAll: () => settleAll(false),
+  nextChange: () => nextChange(1),
+  previousChange: () => nextChange(-1),
+  compareDocument: compareWithFile,
+  addComment: startComment,
+  nextComment: () => nextComment(1),
+  previousComment: () => nextComment(-1),
+  toggleCommentsVisibility: (isShown?: boolean) => showComments(isShown),
+  readAloud,
   setDocumentTheme: (themeId: string) => setDocumentTheme(themeId),
   previewDocumentTheme: (themeId?: string) => previewDocumentTheme(themeId),
   setDocumentEffect: (effectId: string) => setDocumentEffect(effectId),
   applySheetStylePreset: (preset: string) => applySheetStylePreset(preset),
   applyConditionalFormatting: (type: string, options?: { threshold?: number; color?: string }) =>
     applyConditionalFormattingRule(type, options),
-  addComment: async () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) {
-      openAlertModal({
-        title: t('Comments'),
-        message: t('Word comment extension is not available in this editor.')
-      })
-      return false
-    }
-    const value = await openTextInputModal({
-      title: t('New Comment'),
-      message: t('Add a comment for the current selection.'),
-      placeholder: t('Type your comment')
-    })
-    if (!value) return false
-    const authUser = get(authStore)?.user
-    const authName = authUser
-      ? authUser.displayName ||
-        authUser.name ||
-        `${authUser.firstName || ''} ${authUser.lastName || ''}`.trim() ||
-        authUser.username ||
-        authUser.email
-      : ''
-    const author = authName || editor.storage?.review?.author || 'Editor'
-    return editor.commands.addWordComment(value, author)
-  },
-  deleteComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entry = getWordCommentAtSelection(editor)
-    if (!entry) return false
-    return editor.commands.deleteWordComment(entry.id)
-  },
-  nextComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entries = getWordCommentEntries(editor)
-    if (!entries.length) return false
-    const next = entries.find((entry) => entry.from > editor.state.selection.from) || entries[0]
-    return (
-      editor.commands.setTextSelection({ from: next.from, to: next.to }) &&
-      editor.commands.scrollIntoView()
-    )
-  },
-  previousComment: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    const entries = getWordCommentEntries(editor)
-    if (!entries.length) return false
-    const prev =
-      [...entries].reverse().find((entry) => entry.from < editor.state.selection.from) ||
-      entries[entries.length - 1]
-    return (
-      editor.commands.setTextSelection({ from: prev.from, to: prev.to }) &&
-      editor.commands.scrollIntoView()
-    )
-  },
-  replyWordComment: async (id?: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    let targetId = id
-    if (!targetId) {
-      const entry = getWordCommentAtSelection(editor)
-      targetId = entry?.id
-    }
-    if (!targetId) return false
-    const value = await openTextInputModal({
-      title: t('Reply to Comment'),
-      message: t('Add a reply to the selected comment thread.'),
-      placeholder: t('Reply text')
-    })
-    if (!value) return false
-    const author = editor.storage?.review?.author ?? 'Editor'
-    return editor.commands.replyWordComment(targetId, value, author)
-  },
-  resolveWordComment: (id?: string, resolved = true) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    let targetId = id
-    if (!targetId) {
-      const entry = getWordCommentAtSelection(editor)
-      targetId = entry?.id
-    }
-    if (!targetId) return false
-    return editor.commands.resolveWordComment(targetId, resolved)
-  },
-  deleteWordComment: (id: string) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    if (!editor.schema.marks.wordComment) return false
-    return editor.commands.deleteWordComment(id)
-  },
-  toggleCommentsVisibility: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const hidden = toggleRootClass(editor, 'review-comments-hidden', enabled) !== false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        commentsVisible: !hidden
-      }
-    })
-    return hidden
-  },
-  toggleHideResolvedComments: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.hideResolvedComments
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.hideResolvedComments = next
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        hideResolvedComments: next
-      }
-    })
-    return next
-  },
-  toggleCommentsMarginOnly: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.commentsMarginOnly
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.commentsMarginOnly = next
-    const root = getEditorContainerRoot(editor)
-    if (root) {
-      if (next) {
-        root.classList.add('review-comments-margin-only')
-      } else {
-        root.classList.remove('review-comments-margin-only')
-      }
-    }
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        commentsMarginOnly: next
-      }
-    })
-    return next
-  },
-  toggleOnlyMine: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const current = !!editor.storage?.review?.onlyShowMine
-    const next = enabled ?? !current
-    editor.storage.review = editor.storage.review || { enabled: false }
-    editor.storage.review.onlyShowMine = next
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        onlyShowMine: next
-      }
-    })
-    return next
-  },
   reviewWordCount: () => {
     _$_isWordCount.set(true)
     return true
   },
-  runGrammarCheck: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    editor.view.dispatch(editor.state.tr.setMeta('ltUpdate', true))
-    return true
-  },
-  toggleGrammarSuggestions: (enabled?: boolean) => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const hidden = toggleRootClass(editor, 'grammar-suggestions-hidden', enabled) !== false
-    updateActiveDocumentConfig((doc) => {
-      doc.config.reviewSettings = {
-        ...(doc.config.reviewSettings || {}),
-        grammarVisible: !hidden
-      }
-    })
-    return hidden
-  },
-  readAloud: () => {
-    const editor = getActiveEditorInstance()
-    if (!editor) return false
-    const text =
-      editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') ||
-      editor.getText({ blockSeparator: ' ' })
-    if (!text.trim()) return false
-    const utterance = new SpeechSynthesisUtterance(text)
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utterance)
-    return true
-  },
-  openThesaurus: async () => {
-    await openAlertModal({
-      title: t('Thesaurus'),
-      message: t('Thesaurus will be available soon.')
-    })
-    return true
-  },
-  openTextSpeech: () => GenericFormatingEditorCommands.readAloud(),
-  openReviewDraw: async () => {
-    await openAlertModal({
-      title: t('Draw'),
-      message: t('Drawing tools from Review will be available soon.')
-    })
-    return true
-  },
-  setTraditionalChinese: async () => {
-    await openAlertModal({
-      title: t('Traditional'),
-      message: t('Traditional conversion will be available soon.')
-    })
-    return true
-  },
-  setSimplifiedChinese: async () => {
-    await openAlertModal({
-      title: t('Simplified'),
-      message: t('Simplified conversion will be available soon.')
-    })
-    return true
-  },
-  openConversionTools: async () => {
-    await openAlertModal({
-      title: t('Conversion'),
-      message: t('Conversion tools will be available soon.')
-    })
-    return true
-  },
+  toggleSpelling: () => setSpelling(),
   openRestrictEditing: () => {
     _$_protectionTab.set('document')
     openPane('protectionPane')
-  },
-  startParallelTranslate: async () => {
-    await openAlertModal({
-      title: t('Parallel Translate'),
-      message: t('Parallel translation will be available soon.')
-    })
-    return true
-  },
-  openReviewSettings: async () => {
-    await openAlertModal({
-      title: t('Settings'),
-      message: t('Review settings panel will be available soon.')
-    })
-    return true
   },
   accessibilityCheck: () => {
     const editor = getActiveEditorInstance()

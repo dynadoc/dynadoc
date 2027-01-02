@@ -22,6 +22,7 @@ import { htmlToMarkdown, tableToCsv, tableToMarkdown } from './markdown'
 import { showExportToast } from './export.common.utils'
 import { askWhereToExport, writeExport } from './exportFile'
 import { _$_isReaderPreview } from '../../stores/documentView.store'
+import { finalText } from '../../extensions/tiptap/CustomReviewExtension/changes'
 import { readerContent } from '../../extensions/tiptap/coveredText/readerContent'
 import { valueOfVariable } from '../../extensions/tiptap/CustomConditionExtension/conditionText'
 
@@ -110,7 +111,7 @@ function buildExtensions(context: ActiveEditorContext) {
  */
 async function showToReaders(editor: Editor): Promise<() => void> {
   const isSame = !editor.view.dom.querySelector(
-    '.covered-note, .is-condition-off, .secured.is-open'
+    '.covered-note, .is-condition-off, .secured.is-open, [data-change], [data-block-change], .word-comment-highlight'
   )
   if (isSame || get(_$_isReaderPreview)) return () => {}
   _$_isReaderPreview.set(true)
@@ -132,15 +133,12 @@ function buildActiveEditorHtml(context: ActiveEditorContext, selectionOnly = fal
   if (selectionOnly) {
     const { from, to, empty } = editor.state.selection
     if (!empty) {
-      const slice = editor.state.doc.slice(from, to)
-      const selectionDoc = {
-        type: 'doc',
-        content: slice.content.toJSON()
-      }
-      return generateHTML(forReaders(selectionDoc), editorExtensions)
+      const { doc } = editor.state
+      const part = doc.type.create(null, doc.slice(from, to).content)
+      return generateHTML(forReaders(finalText(part).toJSON()), editorExtensions)
     }
   }
-  return generateHTML(forReaders(editor.getJSON()), editorExtensions)
+  return generateHTML(forReaders(finalText(editor.state.doc).toJSON()), editorExtensions)
 }
 
 function resolveCaptureRoot(context: ActiveEditorContext): HTMLElement | null {

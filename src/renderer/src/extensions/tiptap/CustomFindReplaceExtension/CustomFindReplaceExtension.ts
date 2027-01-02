@@ -47,13 +47,9 @@ function matchSelection(doc: PMNode, match: Match): TextSelection | NodeSelectio
     : TextSelection.create(doc, match.from, match.to)
 }
 
-/**
- * In Suggesting mode only typed and pasted text becomes a suggestion: a
- * replace would change the document behind the review, so it is refused.
- */
+/** With tracking on, what is replaced stays as a change. */
 function canReplace(editor: Editor): boolean {
-  const review = (editor.storage as { review?: { enabled?: boolean } }).review
-  return editor.isEditable && !review?.enabled
+  return editor.isEditable
 }
 
 function buildDecorations(doc: any, matches: Match[], currentIdx: number): DecorationSet {

@@ -1984,7 +1984,6 @@ if (yXml.length === 0) {
     ) */
 
     // editor2.storage.reviewMode.ydoc = _collaborationExtensionYDoc
-    // editor2.commands.setReviewMode(true, 'Haruna san')
 
     // Updating a variable automatically saves it
     // _$_activeDocumentVars.update(v => ({ ...v, jour: 40 }))
@@ -2382,12 +2381,8 @@ if (yXml.length === 0) {
 
     const reviewSettings = documentEditor?.document?.config?.reviewSettings
     if (reviewSettings) {
-      const reviewerName = reviewSettings.reviewerName || 'Editor'
-      _editor.commands.setReviewMode(!!reviewSettings.trackChangesEnabled, reviewerName)
-      _editor.storage.review = _editor.storage.review || { enabled: false, author: reviewerName }
-      _editor.storage.review.onlyShowMine = !!reviewSettings.onlyShowMine
+      _editor.commands.setReviewMode(!!reviewSettings.trackChangesEnabled)
       _editor.storage.review.hideResolvedComments = !!reviewSettings.hideResolvedComments
-      _editor.storage.review.commentsMarginOnly = !!reviewSettings.commentsMarginOnly
       const root = _editorContainerRoot || _editorElement
       if (root) {
         root.classList.remove(
@@ -2395,19 +2390,11 @@ if (yXml.length === 0) {
           'review-markup-simple',
           'review-markup-none',
           'review-markup-original',
-          'review-comments-hidden',
-          'review-comments-margin-only',
-          'grammar-suggestions-hidden'
+          'review-comments-hidden'
         )
         root.classList.add(`review-markup-${reviewSettings.markupMode || 'all'}`)
         if (reviewSettings.commentsVisible === false) {
           root.classList.add('review-comments-hidden')
-        }
-        if (reviewSettings.commentsMarginOnly) {
-          root.classList.add('review-comments-margin-only')
-        }
-        if (reviewSettings.grammarVisible === false) {
-          root.classList.add('grammar-suggestions-hidden')
         }
       }
     }
@@ -2426,8 +2413,6 @@ if (yXml.length === 0) {
     // _editor.commands.enableReviewMode()
     // Optional: attach the Yjs doc from the extension
     // _editor.storage.reviewMode.ydoc = _collaborationExtensionYDoc
-    // _editor.commands.setReviewMode(true, 'Haruna san')
-    // _editor.commands.setReviewMode(false)
 
     // Update sidebar on every change
     /* _editor.on('transaction', async () => {

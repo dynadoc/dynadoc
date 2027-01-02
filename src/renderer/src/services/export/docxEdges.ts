@@ -63,7 +63,8 @@ function pixels(size: unknown): number | null {
   return Number(value) * scale
 }
 
-function textStyle(marks: JSONContent['marks'], level?: number): string {
+/** What Word writes for these looks of a text. */
+export function textStyle(marks: JSONContent['marks'], level?: number): string {
   const markOf = (name: string): Record<string, unknown> | undefined => {
     const mark = marks?.find(({ type }) => type === name)
     return mark && (mark.attrs ?? {})
