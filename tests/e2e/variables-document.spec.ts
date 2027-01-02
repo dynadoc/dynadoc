@@ -5,6 +5,8 @@
  *   - the @ menu opening on "@" and filtering as the name is typed;
  *   - creating a variable from the menu's "Create" row and the chip showing
  *     its value;
+ *   - the "Name" field of the create form holding the whole name typed after
+ *     the @, not only its first letter;
  *   - editing a variable through the menu's pencil: every chip of that
  *     variable follows;
  *   - the date bug: a value that merely looks like a date ("Lyon 69000",
@@ -67,6 +69,21 @@ test('create, show and edit variables from the @ menu', async ({ page }) => {
 
   await expect(editor).toContainText('Lyon 69000')
   await expect(editor).toContainText('Rue 12')
+})
+
+test('the create form takes the whole name typed after the @', async ({ page }) => {
+  const editor = await newTextDocument(page)
+  const menu = variableMenu(page)
+
+  await typeKeys(page, 'Contrat pour @client')
+  await createOption(page, 'client').click()
+  await expect(menu.getByLabel('Name')).toHaveValue('client')
+
+  await menu.getByLabel('Value').fill('ACME SARL')
+  await menu.getByRole('button', { name: 'Create and insert' }).click()
+  await expect(menu).toBeHidden()
+  await expect(editor.locator('span[data-variable]')).toHaveCount(1)
+  await expect(editor.locator('span[data-variable="client"]')).toHaveText('ACME SARL')
 })
 
 test('text selected right after a paste stays selected', async ({ page }) => {
