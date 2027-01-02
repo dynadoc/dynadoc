@@ -138,7 +138,7 @@ const words = ['Salary: 90 000 €', '給与']
 const sealed = await m.sealTexts(words, 'blue sky')
 check(
   'sealed, without the text',
-  sealed.every((one) => m.isSealed(one) && !one.includes('90')),
+  sealed.every((one) => m.isSealed(one) && !one.includes('Salary')),
   true
 )
 check('two texts are never sealed alike', new Set(await m.sealTexts(['a', 'a'], 'b')).size, 2)
