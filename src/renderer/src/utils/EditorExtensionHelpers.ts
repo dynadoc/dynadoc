@@ -149,6 +149,9 @@ import EditorHelpers from './EditorHelpers'
 import { CustomWebviewExtension } from '../extensions/tiptap/CustomWebviewExtension/CustomWebviewExtension'
 import { CustomImageExtension } from '../extensions/tiptap/CustomImageExtension/CustomImageExtension'
 import { CustomDesignExtension } from '../extensions/tiptap/CustomDesignExtension/CustomDesignExtension'
+import { NodeSelection } from '@tiptap/pm/state'
+import { SHAPE_NODE } from '../extensions/tiptap/CustomShapeExtension/shape.types'
+import { CustomShapeExtension } from '../extensions/tiptap/CustomShapeExtension/CustomShapeExtension'
 import { CustomInlineCanvasExtension } from '../extensions/tiptap/CustomInlineCanvasExtension/CustomInlineCanvasExtension'
 import type { PaginationPlusOptions } from '../extensions/tiptap/utils/common.utils'
 import { CustomDynamicReferenceNodeExtension } from '../extensions/tiptap/CustomDynamicReferenceNodeExtension/CustomDynamicReferenceNodeExtension.svelte'
@@ -390,6 +393,7 @@ export default class EditorExtensionHelpers {
       CustomTextStyleExtension,
       CustomLinkExtension,
       CustomInlineCanvasExtension,
+      CustomShapeExtension,
       // Color.configure({
       //   types: ['textStyle'],
       // }),
@@ -692,6 +696,9 @@ export default class EditorExtensionHelpers {
           if (selection.empty) {
             return false
           }
+          // A shape has tools of its own.
+          if (selection instanceof NodeSelection && selection.node.type.name === SHAPE_NODE)
+            return false
           // A phone or tablet puts its own menu (Cut, Copy…) in this place.
           if (document.documentElement.hasAttribute('data-touch')) return false
           // const { from, to } = state.selection

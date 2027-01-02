@@ -2479,7 +2479,7 @@ body:has([data-overlay]) #action-bar-wrapper {
   .floating-menu,
   .bubble-menu,
   .paste-options-popover,
-  .ProseMirror-widget,
+  .ProseMirror-widget:not(.shape-gap),
   .ProseMirror-gapcursor,
   .ProseMirror-trailingBreak,
   .ProseMirror .handle,
@@ -2615,7 +2615,7 @@ body:has([data-overlay]) #action-bar-wrapper {
   .print-sheets {
     display: block !important;
   }
-  .print-sheets .ProseMirror-widget {
+  .print-sheets .ProseMirror-widget:not(.shape-gap) {
     display: block !important;
   }
   .print-sheets > div {

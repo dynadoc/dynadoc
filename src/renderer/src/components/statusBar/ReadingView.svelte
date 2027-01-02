@@ -92,7 +92,7 @@
     copy.querySelectorAll('.ProseMirror-gapcursor, .ProseMirror-selectednode').forEach((part) => {
       part.classList.remove('ProseMirror-gapcursor', 'ProseMirror-selectednode')
     })
-    copy.querySelectorAll('.table-controls').forEach((part) => part.remove())
+    copy.querySelectorAll('.table-controls, .doc-shape-controls').forEach((part) => part.remove())
     // A drawing is not copied with its element.
     const drawings = copy.querySelectorAll('canvas')
     dom.querySelectorAll('canvas').forEach((canvas, index) => {

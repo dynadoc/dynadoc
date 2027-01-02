@@ -54,6 +54,7 @@
   import AnimationsRibbon from './components/animations/AnimationsRibbon.svelte'
   import TransitionsRibbon from './components/transitions/TransitionsRibbon.svelte'
   import HeaderFooterRibbon from './components/headerFooter/HeaderFooterRibbon.svelte'
+  import { _$_shapeSelection } from '../../../stores/shape.store'
   import { _$_edgeEdit } from '../../../stores/headersFooters.store'
   import TableToolsRibbon from './components/table/TableToolsRibbon.svelte'
   import TableStyleRibbon from './components/table/TableStyleRibbon.svelte'
@@ -145,7 +146,11 @@
 
   const drawingToolsAllowed = $derived.by(() => {
     const type = $_$_ribbonContext.activePositionableType
-    return type === CustomSlideExtensionProps.name || type === CustomDesignExtensionProps.name
+    return (
+      !!$_$_shapeSelection ||
+      type === CustomSlideExtensionProps.name ||
+      type === CustomDesignExtensionProps.name
+    )
   })
 
   // A tab is visible when it belongs to the active document kind. Sheet- and

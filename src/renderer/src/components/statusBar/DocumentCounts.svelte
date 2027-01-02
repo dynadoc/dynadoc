@@ -12,6 +12,7 @@
     pageEdges,
     pageFinder
   } from '../../extensions/tiptap/CustomPaginationExtension/pageLayout'
+  import { documentText, isTextSelected } from '../../services/view/documentText'
   import { countText } from '../../services/view/wordCount'
 
   const _entryStore = _$_wysiwygEditorsList.getActive()
@@ -32,7 +33,7 @@
   let _slides = $state<string[]>([])
 
   const wordsIn = (editor: Editor, from: number, to: number): number =>
-    countText(editor.state.doc.textBetween(from, to, '\n', ' ')).words
+    countText(documentText(editor.state.doc, from, to)).words
 
   function readPage(editor: Editor): void {
     const { dom } = editor.view
@@ -74,8 +75,8 @@
       _words = wordsIn(editor, 0, editor.state.doc.content.size)
     }
     const selected = (): void => {
-      const { from, to, empty } = editor.state.selection
-      _selected = empty ? null : wordsIn(editor, from, to)
+      const { selection } = editor.state
+      _selected = isTextSelected(selection) ? wordsIn(editor, selection.from, selection.to) : null
     }
     const onUpdate = (): void => {
       later(words, 400)

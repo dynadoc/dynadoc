@@ -1,5 +1,7 @@
 <script lang="ts">
   // import { nodeApi } from '../../../../../utils/shims/node'
+  import { paintShape } from '../../../CustomShapeExtension/paintShape'
+  import type { ShapeLook } from '../../../CustomShapeExtension/shape.types'
   import { _ } from 'svelte-i18n'
   import { onMount, onDestroy } from 'svelte'
   import CanvasKitInit, { type CanvasKit } from 'canvaskit-wasm'
@@ -354,6 +356,33 @@
     paint.delete()
   }
 
+  /** A shape of the gallery, painted as in a text. */
+  function drawPreset(shape: Shape): void {
+    const { w = 0, h = 0, flipH, flipV, rotation = 0 } = shape
+    _canvas.save()
+    _canvas.scale(DPR, DPR)
+    _canvas.translate(shape.x, shape.y)
+    if (rotation) _canvas.rotate(rotation, 0, 0)
+    _canvas.translate(flipH ? w : 0, flipV ? h : 0)
+    _canvas.scale(flipH ? -1 : 1, flipV ? -1 : 1)
+    for (const part of paintShape(shape as unknown as ShapeLook, w, h)) {
+      const path = _CanvasKit.Path.MakeFromSVGString(part.d)
+      if (!path) continue
+      const paint = new _CanvasKit.Paint()
+      paint.setAntiAlias(true)
+      paint.setStyle(part.fill ? _CanvasKit.PaintStyle.Fill : _CanvasKit.PaintStyle.Stroke)
+      paint.setColor(parseColor(_CanvasKit, part.fill ?? part.stroke, shape.opacity ?? 1))
+      if (part.stroke) paint.setStrokeWidth(part.strokeWidth ?? 1)
+      const dash = part.dash && _CanvasKit.PathEffect.MakeDash(part.dash)
+      if (dash) paint.setPathEffect(dash)
+      _canvas.drawPath(path, paint)
+      dash?.delete()
+      paint.delete()
+      path.delete()
+    }
+    _canvas.restore()
+  }
+
   function drawShape(shape: Shape) {
     if (!shape.visible) return
 
@@ -362,6 +391,8 @@
     const w = shape.w * DPR
     const h = shape.h * DPR
     const rect = _CanvasKit.XYWHRect(x, y, w, h)
+
+    if (shape.type === ShapeType.Preset) return drawPreset(shape)
 
     // --- 1. SET UP FILL PAINT ---
     // If no fill is provided, we default to a "transparent" look or "no fill"
@@ -1020,6 +1051,8 @@
       <canvas
         tabindex="0"
         bind:this={_canvasEl}
+        data-design-canvas
+        data-canvas-id={__canvaId}
         class="skia-canvas bg-white"
         width={__canvaWidth}
         height={__canvaHeight}

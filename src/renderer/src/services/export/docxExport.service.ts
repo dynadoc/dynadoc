@@ -1,3 +1,5 @@
+import type { DocShape } from '../../extensions/tiptap/CustomShapeExtension/shape.types'
+import { addShapesToDocx, markShapes } from './docxShapes'
 import { writeTableLooks } from './tableLooks'
 import {
   drawTableLines,
@@ -49,6 +51,8 @@ import { staticVariableText } from '../../extensions/tiptap/CustomVarExtension/u
 const $_ = (key: string): string => get(_)(key)
 
 type ActiveEditorContext = {
+  /** Taken out of the text, for the Word file. */
+  shapes?: DocShape[]
   activeEntry: ReturnType<typeof _$_wysiwygEditorsList.getActiveEntry>
   activeDocument: ReturnType<typeof _$_documentEditorsList.getActiveSync>
 }
@@ -116,6 +120,7 @@ async function buildActiveEditorHtml(
         'text/html'
       )
       await drawPictures(part, editor.view, from, to)
+      context.shapes = markShapes(part)
       return part.body.innerHTML
     }
   }
@@ -124,6 +129,7 @@ async function buildActiveEditorHtml(
   const doc = new DOMParser().parseFromString(generateHTML(json, editorExtensions), 'text/html')
   writeTableLooks(doc, editor.view.dom)
   await drawPictures(doc, editor.view)
+  context.shapes = markShapes(doc)
   // The number of a page is known on the screen only.
   const shown = [...editor.view.dom.querySelectorAll('[data-page-field]')].filter(
     (field) => !field.closest('[data-rm-pagination], .rm-first-page-header')
@@ -164,6 +170,7 @@ async function finishDocx(
     const file = isAddress ? await bytesAt(filePath) : await nodeApi.fsPromises.readFile(filePath)
     const given = new Uint8Array(file as ArrayBuffer)
     let next = await withoutAddressesAsDescriptions(given)
+    if (context.shapes?.length) next = await addShapesToDocx(next, context.shapes)
     if (!selectionOnly) next = await withHeadersFooters(next, context)
     if (next === given) return filePath
     if (isAddress) {

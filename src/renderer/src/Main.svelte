@@ -148,6 +148,7 @@
   import { followView } from './services/view/documentView'
   import { _$_edgeDialog } from './stores/headersFooters.store'
   import { _$_pageNumberDialog } from './stores/pageNumbers.store'
+  import { _$_shapeDialog, _$_shapeSelection } from './stores/shape.store'
   import { _$_tableDialog } from './stores/tableDialog.store'
   import TextInputModal from './components/common/modal/TextInputModal.svelte'
   import ShareModal from './components/common/modal/ShareModal.svelte'
@@ -1230,6 +1231,16 @@
 {#if $_$_tableDialog}
   {#await import('./components/common/actions/formatting/table/TableDialog.svelte') then { default: TableDialog }}
     <TableDialog />
+  {/await}
+{/if}
+{#if $_$_shapeSelection}
+  {#await import('./extensions/tiptap/CustomShapeExtension/components/ShapeTools.svelte') then { default: ShapeTools }}
+    <ShapeTools />
+  {/await}
+{/if}
+{#if $_$_shapeDialog}
+  {#await import('./extensions/tiptap/CustomShapeExtension/components/ShapeOptions.svelte') then { default: ShapeOptions }}
+    <ShapeOptions />
   {/await}
 {/if}
 {#if $_$_listDialog}

@@ -22,6 +22,11 @@ import type {
   PageEdge,
   PageInfo
 } from '../../../../../extensions/tiptap/CustomPaginationExtension/pageNumbers'
+import {
+  isOpenPreset,
+  type ShapeKind
+} from '../../../../../extensions/tiptap/CustomShapeExtension/geometry/catalogue'
+import { rememberShape } from '../../../../../stores/shape.store'
 import { _$_wysiwygEditorsList } from '../../../../../stores/editor.store'
 import {
   _$_edgeEdit,
@@ -204,6 +209,30 @@ export function addObject(object: Partial<EdgeObject> & { width: number; height:
   }
   changePart({ objects: [...objectsHere(context), next] })
   _$_edgeObject.set(next.id)
+}
+
+/** The lines of a header lie in the middle of their box. */
+const EDGE_LINES: Record<string, string> = {
+  line: 'line',
+  arrow: 'arrow',
+  doubleArrow: 'double-arrow'
+}
+
+export function addShape(kind: ShapeKind): void {
+  const line = EDGE_LINES[kind.id]
+  const [width, height] = kind.size ?? [96, 96]
+  const scale = Math.min(1, 56 / height)
+  rememberShape(kind.id)
+  addObject({
+    shape: line ?? kind.preset,
+    width: line ? 160 : Math.round(width * scale),
+    height: line ? 12 : Math.round(height * scale),
+    stroke: '#1f6f68',
+    strokeWidth: 1,
+    fill: line || isOpenPreset(kind.preset) ? undefined : '#d5f2ee',
+    start: line ? undefined : kind.start,
+    end: line ? undefined : kind.end
+  })
 }
 
 export function changeObject(id: string, patch: Partial<EdgeObject>, group?: string): void {

@@ -6,17 +6,18 @@
   import { _$_wysiwygEditorsList } from '../../stores/editor.store'
   import { _$_isWordCount } from '../../stores/documentView.store'
   import { pageEdges } from '../../extensions/tiptap/CustomPaginationExtension/pageLayout'
+  import { documentText, isTextSelected } from '../../services/view/documentText'
   import { countText, type TextCount } from '../../services/view/wordCount'
 
   const editor = _$_wysiwygEditorsList.getDisplayedEntry()?.editor as Editor | undefined
   const close = (): void => _$_isWordCount.set(false)
 
   const count = (from: number, to: number): TextCount =>
-    countText(editor!.state.doc.textBetween(from, to, '\n', ' '))
+    countText(documentText(editor!.state.doc, from, to))
 
   const whole = editor ? count(0, editor.state.doc.content.size) : null
   const selection = editor?.state.selection
-  const part = selection && !selection.empty ? count(selection.from, selection.to) : null
+  const part = selection && isTextSelected(selection) ? count(selection.from, selection.to) : null
   const isPaginated = editor?.view.dom.matches('.rm-with-pagination:not([rm-pagination-disabled])')
   const pages = editor && isPaginated ? pageEdges(editor.view.dom).length : 0
 

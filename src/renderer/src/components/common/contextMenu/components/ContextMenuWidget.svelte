@@ -38,6 +38,20 @@
     canContinue,
     currentItem
   } from '../../../../extensions/tiptap/CustomListStyleExtension/listStructure'
+  import { isOpenShape } from '../../../../extensions/tiptap/CustomShapeExtension/paintShape'
+  import {
+    changeSelected,
+    duplicateSelected,
+    flipSelected,
+    groupSelected,
+    orderSelected,
+    removeSelected,
+    rotateSelected,
+    selectedShapes
+  } from '../../../../extensions/tiptap/CustomShapeExtension/shapeActions'
+  import { WRAPS } from '../../../../extensions/tiptap/CustomShapeExtension/shapeChoices'
+  import { shapeViewOf } from '../../../../extensions/tiptap/CustomShapeExtension/ShapeView'
+  import { _$_shapeDialog, _$_shapeSelection } from '../../../../stores/shape.store'
   import { _$_listDialog } from '../../../../stores/listDialog.store'
   import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
   import { _$_wysiwygEditorsList } from '../../../../stores/editor.store'
@@ -127,6 +141,66 @@
 
   type Run = (action: () => unknown) => void
   /** The actions of a table, in the order of the right-click menu of WPS and Word. */
+  /** What is done with the selected shapes, in the order of WPS. */
+  function shapeItems(run: Run): ContextMenuItem[] {
+    const found = selectedShapes()
+    if (!found.length) return []
+    const shape = found[found.length - 1].shape
+    const isMany = found.length > 1
+    const isGrouped = found.some(({ shape: { group } }) => group)
+    const icon = (name: string): string => `ph-light ph-${name}`
+    const item = (
+      label: string,
+      name: string,
+      action: () => unknown,
+      group = 1.01
+    ): ContextMenuItem => ({ label, icon: icon(name), group, action: () => run(action) })
+    const editor = get(_$_shapeSelection)?.editor
+    return [
+      ...(isMany || isOpenShape(shape)
+        ? []
+        : [
+            item('Edit text', 'text-t', () => editor && shapeViewOf(editor.view, shape.id)?.write())
+          ]),
+      item('Duplicate', 'copy-simple', duplicateSelected),
+      {
+        label: 'Order',
+        icon: icon('stack'),
+        group: 1.01,
+        children: [
+          item('Bring to Front', 'selection-foreground', () => orderSelected('front')),
+          item('Send to Back', 'selection-background', () => orderSelected('back')),
+          item('Bring Forward', 'arrow-up', () => orderSelected('forward')),
+          item('Send Backward', 'arrow-down', () => orderSelected('backward'))
+        ]
+      },
+      {
+        label: 'Wrap Text',
+        icon: icon('text-align-justify'),
+        group: 1.01,
+        children: WRAPS.map(({ id, name }) => ({
+          ...item(name, 'text-align-left', () => changeSelected({ wrap: id })),
+          active: shape.wrap === id
+        }))
+      },
+      {
+        label: 'Rotate',
+        icon: icon('arrow-clockwise'),
+        group: 1.01,
+        children: [
+          item('Rotate Right 90°', 'arrow-clockwise', () => rotateSelected(90)),
+          item('Rotate Left 90°', 'arrow-counter-clockwise', () => rotateSelected(-90)),
+          item('Flip Horizontal', 'flip-horizontal', () => flipSelected('flipH')),
+          item('Flip Vertical', 'flip-vertical', () => flipSelected('flipV'))
+        ]
+      },
+      ...(isMany && !isGrouped ? [item('Group', 'selection-all', () => groupSelected(true))] : []),
+      ...(isGrouped ? [item('Ungroup', 'selection-slash', () => groupSelected(false))] : []),
+      item('Shape Options', 'sliders-horizontal', () => _$_shapeDialog.set(true)),
+      item('Delete', 'trash', removeSelected)
+    ]
+  }
+
   function tableItems(run: Run): ContextMenuItem[] {
     const status = tableStatus()
     const isMany = !!status?.canMerge
@@ -246,7 +320,14 @@
 
   $effect(() => {
     if (!usingExternalMenu) {
-      computedFallbackMenu = buildEditorContextMenu(editorContext)
+      const items = buildEditorContextMenu(editorContext)
+      // A shape has no words, lists or titles: cut, copy, paste and what is done with it.
+      computedFallbackMenu = selectedShapes().length
+        ? items.filter(
+            ({ inline, group = 9, label }) =>
+              !inline && group <= 1.01 && label !== 'Delete Selection'
+          )
+        : items
     }
   })
 
@@ -577,6 +658,7 @@
       },
 
       // GROUP 0.5: LISTS, in the order of WPS
+      ...shapeItems(run),
       ...(ctx.inTable ? tableItems(run) : []),
       {
         icon: 'ph-bold ph-arrow-counter-clockwise',
