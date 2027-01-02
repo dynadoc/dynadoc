@@ -50,7 +50,8 @@ import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
 import ColorPicker from '../color/ColorPicker/ColorPicker.svelte'
 import { colorStore, lastColor } from '../color/ColorPicker/stores/color.store'
 import { ImageEditingTools } from '../../../../extensions/tiptap/CustomDesignExtension/utils/utils'
-import { ShapeType } from '../../../../utils/canvas.utils'
+import ShapeGallery from '../../../../extensions/tiptap/CustomShapeExtension/components/ShapeGallery.svelte'
+import ChangeShapeGallery from '../../../../extensions/tiptap/CustomShapeExtension/components/ChangeShapeGallery.svelte'
 import { isPainting } from '../../../../services/clipboard/formatPainter.svelte'
 import { _$_isPasteSpecial } from '../../../../stores/pasteSpecial.store'
 import AddTranslationPicker from '../../../../extensions/tiptap/CustomTranslationExtension/components/AddTranslationPicker.svelte'
@@ -3093,12 +3094,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       ),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          { __label: _('Edit Shape'), __onClick: () => GenericFormatingEditorCommands.editShape() },
-          { __label: _('Edit Points'), __onClick: () => GenericFormatingEditorCommands.editShape() }
-        ]
-      }
+      __selectData: ChangeShapeGallery
     }
   },
   MergeShapesSelect: {
@@ -3113,14 +3109,26 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __class: 'editor-select',
       __selectDataProps: {
         __items: [
-          { __label: _('Union'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
-          { __label: _('Combine'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
-          { __label: _('Fragment'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() },
+          {
+            __label: _('Union'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('union')
+          },
+          {
+            __label: _('Combine'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('combine')
+          },
+          {
+            __label: _('Fragment'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('fragment')
+          },
           {
             __label: _('Intersect'),
-            __onClick: () => GenericFormatingEditorCommands.mergeShapes()
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('intersect')
           },
-          { __label: _('Subtract'), __onClick: () => GenericFormatingEditorCommands.mergeShapes() }
+          {
+            __label: _('Subtract'),
+            __onClick: () => GenericFormatingEditorCommands.mergeShapes('subtract')
+          }
         ]
       }
     }
@@ -3241,6 +3249,14 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           {
             __label: _('Align Bottom'),
             __onClick: () => GenericFormatingEditorCommands.alignSelectedShape('bottom')
+          },
+          {
+            __label: _('Distribute Horizontally'),
+            __onClick: () => GenericFormatingEditorCommands.distributeShapes('horizontally')
+          },
+          {
+            __label: _('Distribute Vertically'),
+            __onClick: () => GenericFormatingEditorCommands.distributeShapes('vertically')
           }
         ]
       }
@@ -3263,6 +3279,14 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           {
             __label: _('Rotate Left 90°'),
             __onClick: () => GenericFormatingEditorCommands.rotateSelectedShape(-90)
+          },
+          {
+            __label: _('Flip Horizontal'),
+            __onClick: () => GenericFormatingEditorCommands.flipSelectedShape('flipH')
+          },
+          {
+            __label: _('Flip Vertical'),
+            __onClick: () => GenericFormatingEditorCommands.flipSelectedShape('flipV')
           }
         ]
       }
@@ -3286,7 +3310,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           },
           {
             __label: _('Bring to Front'),
-            __onClick: () => GenericFormatingEditorCommands.bringForwardSelected()
+            __onClick: () => GenericFormatingEditorCommands.bringSelectedToFront()
           }
         ]
       }
@@ -3310,7 +3334,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
           },
           {
             __label: _('Send to Back'),
-            __onClick: () => GenericFormatingEditorCommands.sendBackwardSelected()
+            __onClick: () => GenericFormatingEditorCommands.sendSelectedToBack()
           }
         ]
       }
@@ -3396,22 +3420,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       ),
       __layout: Layout.LAYOUT.SELECT,
       __class: 'editor-select',
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Rectangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemRectangle()
-          },
-          {
-            __label: _('Circle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Circle)
-          },
-          {
-            __label: _('Triangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Triangle)
-          }
-        ]
-      }
+      __selectData: ShapeGallery
     }
   },
 
@@ -3428,7 +3437,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
       __selectDataProps: {
         __items: [
           {
-            __label: _('Simple Text Box'),
+            __label: _('Draw a text box'),
             __onClick: () => GenericFormatingEditorCommands.insertTextBox()
           }
         ]
@@ -3510,22 +3519,7 @@ export const GenericFormattingComponentMap: Record<string, GenericFormattingComp
         'Draw Shape — Configure settings for this tool and apply them to your current selection.'
       ),
       __layout: Layout.LAYOUT.SELECT,
-      __selectDataProps: {
-        __items: [
-          {
-            __label: _('Rectangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemRectangle()
-          },
-          {
-            __label: _('Circle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Circle)
-          },
-          {
-            __label: _('Triangle'),
-            __onClick: () => GenericFormatingEditorCommands.drawDesignItemShape(ShapeType.Triangle)
-          }
-        ]
-      }
+      __selectData: ShapeGallery
     }
   },
 

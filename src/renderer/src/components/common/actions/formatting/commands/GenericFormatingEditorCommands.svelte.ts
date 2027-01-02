@@ -26,6 +26,10 @@ import EditorHelpers from '../../../../../utils/EditorHelpers'
 import EditorCommonUtils, { cryptoRandomUUID } from '../../../../../utils/common.utils'
 import { DocumentModel } from '../../../../../models/Document'
 import { ShapeType } from '../../../../../utils/canvas.utils'
+import * as shapeActions from '../../../../../extensions/tiptap/CustomShapeExtension/shapeActions'
+import { startDrawing } from '../../../../../extensions/tiptap/CustomShapeExtension/drawTool'
+import type { Merge } from '../../../../../extensions/tiptap/CustomShapeExtension/mergeShapes'
+import { _$_shapeDialog } from '../../../../../stores/shape.store'
 import { openPrimarySearchPane } from '../../../../../stores/search.store'
 import { _$_isTextDocument } from '../../../../../stores/docKind.store'
 import { openReplaceBar } from '../../../../../extensions/tiptap/CustomFindReplaceExtension/findBar.store'
@@ -952,6 +956,28 @@ function updateSelectedShapes(props: Record<string, any>): boolean {
   if (!ids.length) return false
   ids.forEach((id) => canvas.updateShape?.(id, props))
   return true
+}
+
+function onCanvas(change: (canvas: CanvasCommands) => void): boolean {
+  const canvas = getActiveCanvasCommands()
+  if (!canvas?.getSelectedIds().length) return false
+  change(canvas)
+  return true
+}
+
+/** The first and the last one stay, and the others are at equal distances. */
+function distributeOnCanvas(canvas: CanvasCommands, way: 'horizontally' | 'vertically'): void {
+  const [start, size] = way === 'horizontally' ? (['x', 'w'] as const) : (['y', 'h'] as const)
+  const list = canvas.getSelectedShapes().sort((a, b) => (a[start] ?? 0) - (b[start] ?? 0))
+  if (list.length < 3) return
+  const last = list[list.length - 1]
+  const room = (last[start] ?? 0) + (last[size] ?? 0) - (list[0][start] ?? 0)
+  const gap = (room - list.reduce((sum, shape) => sum + (shape[size] ?? 0), 0)) / (list.length - 1)
+  let at = list[0][start] ?? 0
+  for (const shape of list) {
+    canvas.updateShape(shape.id, { [start]: Math.round(at) })
+    at += (shape[size] ?? 0) + gap
+  }
 }
 
 function updateSelectedShapeAnimation(
@@ -3484,6 +3510,7 @@ export const EditorTableCommands = {
     return true
   },
   groupSelection: async () => {
+    if (shapeActions.groupSelected(true)) return true
     await openAlertModal({
       title: t('Group'),
       message: t('Grouping will be available soon.')
@@ -3491,6 +3518,7 @@ export const EditorTableCommands = {
     return true
   },
   ungroupSelection: async () => {
+    if (shapeActions.groupSelected(false)) return true
     await openAlertModal({
       title: t('Ungroup'),
       message: t('Ungrouping will be available soon.')
@@ -3498,6 +3526,7 @@ export const EditorTableCommands = {
     return true
   },
   bringForward: async () => {
+    if (shapeActions.orderSelected('forward')) return true
     await openAlertModal({
       title: t('Bring Forward'),
       message: t('Layer ordering will be available soon.')
@@ -3505,6 +3534,7 @@ export const EditorTableCommands = {
     return true
   },
   sendBackward: async () => {
+    if (shapeActions.orderSelected('backward')) return true
     await openAlertModal({
       title: t('Send Backward'),
       message: t('Layer ordering will be available soon.')
@@ -3512,6 +3542,7 @@ export const EditorTableCommands = {
     return true
   },
   bringToFront: async () => {
+    if (shapeActions.orderSelected('front')) return true
     await openAlertModal({
       title: t('Bring to Front'),
       message: t('Layer ordering will be available soon.')
@@ -3519,6 +3550,7 @@ export const EditorTableCommands = {
     return true
   },
   sendToBack: async () => {
+    if (shapeActions.orderSelected('back')) return true
     await openAlertModal({
       title: t('Send to Back'),
       message: t('Layer ordering will be available soon.')
@@ -3576,61 +3608,74 @@ export const EditorTableCommands = {
     updateSelectedShapeAnimation({ text }) || executeEditorCommand('updateAnimation', { text }),
   setAnimationEffectOptions: (type: string) =>
     updateSelectedShapeAnimation({ type }) || executeEditorCommand('updateAnimation', { type }),
-  setShapeFill: (color: string) => updateSelectedShapes({ fill: color }) || false,
+  // The shapes of the text come first, then those of the slide or the design.
+  setShapeFill: (color: string) =>
+    shapeActions.changeSelected({ fill: color }) || updateSelectedShapes({ fill: color }),
   setShapeOutline: (color: string) =>
-    updateSelectedShapes({ stroke: color, strokeWidth: 1 }) || false,
+    shapeActions.changeSelected(({ strokeWidth }) => ({
+      stroke: color,
+      strokeWidth: strokeWidth || 1
+    })) || updateSelectedShapes({ stroke: color, strokeWidth: 1 }),
   setShapeEffects: (effect: string) =>
+    shapeActions.changeSelected({
+      effect: effect === 'shadow' || effect === 'glow' ? effect : undefined
+    }) ||
     updateSelectedShapes({
       shadowColor: effect === 'shadow' ? 'rgba(0,0,0,0.35)' : null,
       shadowBlur: effect === 'shadow' ? 12 : 0
-    }) || false,
+    }),
   setShapeSize: (w?: number, h?: number) => {
-    const props: Record<string, any> = {}
-    if (typeof w === 'number') props.w = w
-    if (typeof h === 'number') props.h = h
-    if (!Object.keys(props).length) return false
-    return updateSelectedShapes(props)
+    const isKnown = (size?: number): size is number => typeof size === 'number'
+    if (!isKnown(w) && !isKnown(h)) return false
+    return (
+      shapeActions.changeSelected({
+        ...(isKnown(w) && { width: w }),
+        ...(isKnown(h) && { height: h })
+      }) || updateSelectedShapes({ ...(isKnown(w) && { w }), ...(isKnown(h) && { h }) })
+    )
   },
-  rotateSelectedShape: (delta: number) => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.rotateSelected?.(delta)
-    return true
-  },
-  alignSelectedShape: (mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.alignSelected?.(mode)
-    return true
-  },
-  bringForwardSelected: () => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.bringForward?.()
-    return true
-  },
-  sendBackwardSelected: () => {
-    const canvas = getActiveCanvasCommands()
-    if (!canvas) return false
-    canvas.sendBackward?.()
-    return true
-  },
-  editShape: async () => {
+  rotateSelectedShape: (delta: number) =>
+    shapeActions.rotateSelected(delta) || onCanvas((canvas) => canvas.rotateSelected(delta)),
+  flipSelectedShape: (side: 'flipH' | 'flipV') =>
+    shapeActions.flipSelected(side) ||
+    onCanvas((canvas) => {
+      for (const shape of canvas.getSelectedShapes()) {
+        canvas.updateShape(shape.id, { [side]: !shape[side] })
+      }
+    }),
+  alignSelectedShape: (mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') =>
+    shapeActions.alignSelected(mode) || onCanvas((canvas) => canvas.alignSelected(mode)),
+  distributeShapes: (way: 'horizontally' | 'vertically') =>
+    shapeActions.alignSelected(way) || onCanvas((canvas) => distributeOnCanvas(canvas, way)),
+  bringForwardSelected: () =>
+    shapeActions.orderSelected('forward') || onCanvas((canvas) => canvas.bringForward()),
+  sendBackwardSelected: () =>
+    shapeActions.orderSelected('backward') || onCanvas((canvas) => canvas.sendBackward()),
+  bringSelectedToFront: () =>
+    shapeActions.orderSelected('front') ||
+    onCanvas((canvas) => canvas.getSelectedIds().forEach((id) => canvas.bringToFront(id))),
+  sendSelectedToBack: () =>
+    shapeActions.orderSelected('back') ||
+    onCanvas((canvas) => canvas.getSelectedIds().forEach((id) => canvas.sendToBack(id))),
+  mergeShapes: async (how: Merge) => {
+    if (shapeActions.canGroup()) {
+      const { mergeSelected } =
+        await import('../../../../../extensions/tiptap/CustomShapeExtension/mergeShapes')
+      return mergeSelected(how)
+    }
     await openAlertModal({
-      title: t('Edit Shape'),
-      message: t('Edit shape options are coming soon.')
+      title: t('Merge Shapes'),
+      message: t('Select two shapes or more in the text. Hold Shift to select several.')
     })
-    return true
-  },
-  mergeShapes: async () => {
-    await openAlertModal({ title: t('Merge Shapes'), message: t('Merge shapes is coming soon.') })
     return true
   },
   openShapeSettings: async () => {
-    await openAlertModal({
-      title: t('Settings'),
-      message: t('Shape settings panel is coming soon.')
-    })
+    if (shapeActions.selectedShapes().length) {
+      _$_shapeDialog.set(true)
+      return true
+    }
+    _$_secondarySidebarVisible.set(true)
+    _$_activeSecondarySidebarItem.set('layers')
     return true
   }
 }
@@ -4038,8 +4083,10 @@ const EditorFormattingCommands = {
     return editor.chain().focus().insertContent(coverHtml).run()
   },
   insertScreenshot: async () => insertImageFromDeviceInternal(),
-  insertTextBox: () =>
-    executeEditorCommand('insertTable', { rows: 1, cols: 1, withHeaderRow: false }),
+  insertTextBox: () => {
+    startDrawing('textBox')
+    return true
+  },
   insertWordArt: async () => {
     const editor = getActiveEditorInstance()
     if (!editor) return false
@@ -4869,9 +4916,6 @@ const EditorFormattingCommands = {
   insertDesign: () => executeEditorCommand('insertDesign'),
   drawDesignItemShape: (shape: ShapeType) =>
     executeEditorCommand('drawShape', shape) || executeEditorCommand('insertInlineShape', shape),
-  drawDesignItemRectangle: () =>
-    executeEditorCommand('drawShape', ShapeType.Rect) ||
-    executeEditorCommand('insertInlineShape', ShapeType.Rect),
   insertDesignItemText: () => executeEditorCommand('addText'),
   insertDesignItemImage: async (options: InsertImageOptions = { src: '' }) => {
     const result = await window.api.openDialogFile()

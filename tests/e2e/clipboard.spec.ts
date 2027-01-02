@@ -54,7 +54,11 @@ async function put(editor: Locator, html: string): Promise<void> {
 /** What the selected cell holds. */
 const formulaBar = (page: Page): Locator =>
   page.locator('.fortune-fx-input').filter({ visible: true }).first()
-const select = (line: Locator): Promise<void> => line.click({ clickCount: 3 })
+const select = async (line: Locator): Promise<void> => {
+  // The tools of the last selection go away with the pointer: they may be over this line.
+  await line.page().mouse.move(5, 400)
+  await line.click({ clickCount: 3 })
+}
 
 test('the ribbon copies, cuts and pastes with the look of the text', async ({ page }) => {
   const editor = await newTextDocument(page)

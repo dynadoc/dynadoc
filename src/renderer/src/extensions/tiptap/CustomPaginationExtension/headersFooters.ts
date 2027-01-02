@@ -6,6 +6,7 @@
  * the others. One it does not have is that of the section before ("Link to
  * Previous" in an office suite). They are kept in the settings of the document.
  */
+import type { LineEnd } from '../CustomShapeExtension/geometry/catalogue'
 import type { JSONContent } from '@tiptap/core'
 import { FIRST_SECTION, type PageEdge, type PageInfo } from './pageNumbers'
 
@@ -22,6 +23,9 @@ export interface EdgeObject {
   angle?: number
   /** The outline of the object; a picture is cut by it. */
   shape: string
+  /** The ends of a connector. */
+  start?: LineEnd
+  end?: LineEnd
   fill?: string
   stroke?: string
   strokeWidth?: number

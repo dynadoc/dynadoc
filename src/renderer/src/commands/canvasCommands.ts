@@ -483,7 +483,8 @@ export function createCanvasCommands(
       [ShapeType.Circle]: { name: t('Circle'), w: 100, h: 100 },
       [ShapeType.Triangle]: { name: t('Triangle'), w: 0, h: 0 },
       [ShapeType.Text]: { name: t('Text'), w: 0, h: 0 },
-      [ShapeType.File]: { name: t('File'), w: 100, h: 100 }
+      [ShapeType.File]: { name: t('File'), w: 100, h: 100 },
+      [ShapeType.Preset]: { name: t('Shape'), w: 100, h: 100 }
       // Add more  types here...
     }
 
@@ -687,6 +688,12 @@ export function createCanvasCommands(
     },
     sendBackward() {
       getSelectedIds().forEach((id) => reorder(shapes, id, -1))
+    },
+    bringToFront(id: string) {
+      moveToEnd(shapes, id, 1)
+    },
+    sendToBack(id: string) {
+      moveToEnd(shapes, id, -1)
     },
     /* updateShape(id: string, props: Partial<Shape>) {
             const shape = shapes.get(id)
@@ -1040,6 +1047,14 @@ export function createCanvasCommands(
     }
     }
  */
+
+/** Over all the others, or under them. */
+function moveToEnd(shapes: Y.Map<any>, id: string, side: 1 | -1) {
+  const shape = shapes.get(id)
+  const others = [...shapes.entries()].filter(([key]) => key !== id).map(([, { z }]) => z ?? 0)
+  if (!shape || !others.length) return
+  shapes.set(id, { ...shape, z: side > 0 ? Math.max(...others) + 1 : Math.min(...others) - 1 })
+}
 
 function reorder(shapes: Y.Map<any>, id: string, delta: number) {
   const ordered = Array.from(shapes.entries()).sort((a, b) => a[1].z - b[1].z)

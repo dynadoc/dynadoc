@@ -1,4 +1,6 @@
 import * as Y from 'yjs'
+import { shapeSvg } from '../../CustomShapeExtension/paintShape'
+import type { ShapeLook } from '../../CustomShapeExtension/shape.types'
 import { ShapeType, type Shape } from '../../../../utils/canvas.types'
 import {
   ROLE_TEXT_STYLE,
@@ -362,6 +364,16 @@ export function renderSlideHtml(
           })
           .join(' ')
         return `<svg${styleAttr([box, 'overflow:visible'])} viewBox="0 0 ${w} ${h}"><polygon points="${pts}" fill="${escapeAttr(fill)}" stroke="${escapeAttr(strokeColor ?? 'none')}" stroke-width="${strokeColor ? strokeWidth : 0}"/></svg>`
+      }
+      case ShapeType.Preset: {
+        const look = {
+          ...el,
+          fill: safeCssColor(el.fill) ?? undefined,
+          stroke: strokeColor ?? undefined,
+          strokeWidth,
+          opacity: el.opacity === undefined ? undefined : safeNumber(el.opacity, 1)
+        } as unknown as ShapeLook
+        return `<div${styleAttr([box])}>${shapeSvg(look, w, h)}</div>`
       }
       case ShapeType.Line:
         return `<svg${styleAttr([box, 'overflow:visible'])} viewBox="0 0 ${Math.max(1, w)} ${Math.max(1, h)}"><line x1="0" y1="0" x2="${w}" y2="${h}" stroke="${escapeAttr(strokeColor ?? '#111827')}" stroke-width="${safeNumber(el.strokeWidth, 2)}" stroke-linecap="round"/></svg>`

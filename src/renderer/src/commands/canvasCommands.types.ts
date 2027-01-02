@@ -27,6 +27,8 @@ export interface CanvasCommands {
   pasteObjects(content: ClipboardContent, mode?: PasteMode): boolean
   bringForward(): void
   sendBackward(): void
+  bringToFront(id: string): void
+  sendToBack(id: string): void
   setBackground(color: string): void
   select(id: string | null, options?: { mode?: SelectionMode }): void
   selectMany(ids: string[], options?: { mode?: SelectionMode }): void

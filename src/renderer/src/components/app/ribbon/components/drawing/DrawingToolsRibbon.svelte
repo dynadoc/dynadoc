@@ -2,6 +2,8 @@
   const _ = (key: string) => key
 
   import { _ as translate } from 'svelte-i18n'
+  import { selectedShapes } from '../../../../../extensions/tiptap/CustomShapeExtension/shapeActions'
+  import { _$_shapeSelection } from '../../../../../stores/shape.store'
   import RibbonGroup from '../RibbonGroup.svelte'
   import RibbonScroller from '../RibbonScroller.svelte'
   import {
@@ -37,13 +39,13 @@
   }
 
   const shapeStyles = [
-    { id: 'classic', label: _('Classic'), fill: '#111827', stroke: '#94a3b8', effect: 'none' },
-    { id: 'azure', label: _('Azure'), fill: '#0b1f3a', stroke: '#60a5fa', effect: 'shadow' },
-    { id: 'emerald', label: _('Emerald'), fill: '#0d241e', stroke: '#34d399', effect: 'shadow' },
-    { id: 'sunset', label: _('Sunset'), fill: '#2b1208', stroke: '#fb923c', effect: 'shadow' },
-    { id: 'rose', label: _('Rose'), fill: '#2a0f16', stroke: '#f472b6', effect: 'shadow' },
-    { id: 'violet', label: _('Violet'), fill: '#1a102d', stroke: '#a78bfa', effect: 'shadow' },
-    { id: 'mono', label: _('Mono'), fill: '#0f172a', stroke: '#e2e8f0', effect: 'none' }
+    { id: 'classic', label: _('Classic'), fill: '#ffffff', stroke: '#111827', effect: 'none' },
+    { id: 'azure', label: _('Azure'), fill: '#dbeafe', stroke: '#2563eb', effect: 'shadow' },
+    { id: 'emerald', label: _('Emerald'), fill: '#d1fae5', stroke: '#059669', effect: 'shadow' },
+    { id: 'sunset', label: _('Sunset'), fill: '#ffedd5', stroke: '#ea580c', effect: 'shadow' },
+    { id: 'rose', label: _('Rose'), fill: '#fce7f3', stroke: '#db2777', effect: 'shadow' },
+    { id: 'violet', label: _('Violet'), fill: '#ede9fe', stroke: '#7c3aed', effect: 'shadow' },
+    { id: 'mono', label: _('Mono'), fill: '#f1f5f9', stroke: '#475569', effect: 'none' }
   ]
 
   const applyShapeStyle = (style: (typeof shapeStyles)[number]) => {
@@ -52,19 +54,26 @@
     GenericFormatingEditorCommands.setShapeEffects(style.effect)
   }
 
+  const PIXELS_PER_CM = 96 / 2.54
+  const inCm = (pixels: number): string => (pixels / PIXELS_PER_CM).toFixed(2)
   let _shapeWidth = $state('')
   let _shapeHeight = $state('')
+  $effect(() => {
+    const shape = $_$_shapeSelection ? selectedShapes().at(-1)?.shape : undefined
+    _shapeWidth = shape ? inCm(shape.width) : ''
+    _shapeHeight = shape ? inCm(shape.height) : ''
+  })
 
   const updateWidth = () => {
     const width = Number(_shapeWidth)
     if (!width) return
-    GenericFormatingEditorCommands.setShapeSize(width, undefined)
+    GenericFormatingEditorCommands.setShapeSize(Math.round(width * PIXELS_PER_CM), undefined)
   }
 
   const updateHeight = () => {
     const height = Number(_shapeHeight)
     if (!height) return
-    GenericFormatingEditorCommands.setShapeSize(undefined, height)
+    GenericFormatingEditorCommands.setShapeSize(undefined, Math.round(height * PIXELS_PER_CM))
   }
 
   const sections: RibbonSection[] = [
@@ -130,23 +139,23 @@
             <span>{$translate('Width')}</span>
             <input
               type="number"
-              step="1"
-              min="1"
+              step="0.1"
+              min="0"
               bind:value={_shapeWidth}
               on:change={updateWidth}
             />
-            <span class="rb-unit">in</span>
+            <span class="rb-unit">cm</span>
           </label>
           <label class="rb-field">
             <span>{$translate('Height')}</span>
             <input
               type="number"
-              step="1"
-              min="1"
+              step="0.1"
+              min="0"
               bind:value={_shapeHeight}
               on:change={updateHeight}
             />
-            <span class="rb-unit">in</span>
+            <span class="rb-unit">cm</span>
           </label>
         </div>
       {/if}

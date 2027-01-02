@@ -121,7 +121,8 @@ export async function exportWithPagedJs(
   // 1. Clone and clean the editor DOM
   const clone = editorEl.cloneNode(true) as HTMLElement
   ;[
-    '.ProseMirror-widget',
+    '.ProseMirror-widget:not(.shape-gap)',
+    '.doc-shape-controls',
     '.drag-handle-ui',
     '#bubble-menu-widget',
     '.rm-pagination-gap',
@@ -476,7 +477,7 @@ export async function exportWithPagedJs222(
     }
 
     /* Strip interactive chrome */
-    .ProseMirror-widget,
+    .ProseMirror-widget:not(.shape-gap),
     .drag-handle-ui,
     .custom-drag-handle-ui,
     #bubble-menu-widget,
@@ -608,7 +609,7 @@ export async function exportWithPagedJs11(
       print-color-adjust: exact !important;
     }
 
-    .ProseMirror-widget, [data-no-print], .collaboration-cursor__label {
+    .ProseMirror-widget:not(.shape-gap), [data-no-print], .collaboration-cursor__label {
       display: none !important;
     }
   </style>

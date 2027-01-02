@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { prosemirrorJSONToYDoc } from 'y-prosemirror'
 
 import { encodeSnapshot } from '../../../../utils/canvasSnapshot.utils'
+import { presetNamed } from '../../CustomShapeExtension/geometry/presetGeometry'
 import { ShapeType, type Shape } from '../../../../utils/canvas.types'
 import { writeFileEnsuringDirAsync } from '../../../../utils/documentFileUtils'
 import EditorExtensionHelpers from '../../../../utils/EditorExtensionHelpers'
@@ -229,8 +230,8 @@ const resolveShapeType = (element: DynadocElement) => {
     if (['ellipse', 'circle', 'oval'].includes(kind)) return ShapeType.Ellipse
     if (['line', 'straightconnector1', 'connector1', 'lineinv'].includes(kind))
       return ShapeType.Line
-    if (['triangle', 'isoscelestriangle', 'righttriangle'].includes(kind))
-      return ShapeType.Triangle
+    if (['triangle', 'isoscelestriangle', 'righttriangle'].includes(kind)) return ShapeType.Triangle
+    if (kind !== 'rect' && presetNamed(kind)) return ShapeType.Preset
     return ShapeType.Rect
   }
   return ShapeType.Text
@@ -278,7 +279,9 @@ const copyMediaToSlides = async (
   }
   const sourceBaseName = nodeApi.path.basename(sourcePath)
   const isSlideMedia = normalizedSource.includes(`${sep}assets${sep}slide${sep}media${sep}`)
-  const fileName = isSlideMedia ? sourceBaseName : `Slide Media ${Date.now()}-${Math.floor(Math.random() * 1000)}${ext}`
+  const fileName = isSlideMedia
+    ? sourceBaseName
+    : `Slide Media ${Date.now()}-${Math.floor(Math.random() * 1000)}${ext}`
   const targetPath = await resolveAsset(fileName, assetType)
   try {
     await nodeApi.fsPromises.copyFile(sourcePath, targetPath)
@@ -322,9 +325,9 @@ const createSlideSnapshotFromPresentation = async (
   const masterPayload = slide.master
   const normalizedMaster = masterPayload
     ? {
-      ...(masterPayload as any),
-      background: (masterPayload as any)?.background ?? undefined
-    }
+        ...(masterPayload as any),
+        background: (masterPayload as any)?.background ?? undefined
+      }
     : null
 
   const slideBackground = slide.background ?? normalizedMaster?.background ?? undefined
@@ -347,7 +350,8 @@ const createSlideSnapshotFromPresentation = async (
     const id = element.id || uuidv4()
     const shapeType = resolveShapeType(element)
     const isImage = shapeType === ShapeType.File
-    const name = element.name || (isImage ? 'Image' : shapeType === ShapeType.Text ? 'Text' : 'Shape')
+    const name =
+      element.name || (isImage ? 'Image' : shapeType === ShapeType.Text ? 'Text' : 'Shape')
     const resolvedSrc = isImage
       ? await copyMediaToSlides(
           element.src?.startsWith('data:')
@@ -370,6 +374,7 @@ const createSlideSnapshotFromPresentation = async (
       visible: true,
       selected: false,
       shapeKind: element.shape,
+      ...(shapeType === ShapeType.Preset && { preset: presetNamed(element.shape) }),
       fill: element.fill ?? undefined,
       stroke: element.stroke ?? undefined,
       strokeWidth: typeof element.strokeWidth === 'number' ? element.strokeWidth : undefined,
@@ -408,14 +413,17 @@ const createSlideSnapshotFromPresentation = async (
       const tempYDoc = prosemirrorJSONToYDoc(schema, tiptapDoc, 'prosemirror')
       const sourceFragment = tempYDoc.getXmlFragment('prosemirror')
 
-      // IMPORTANT: We must CLONE the nodes. 
+      // IMPORTANT: We must CLONE the nodes.
       // Yjs types cannot belong to two documents/fragments at once.
-      const nodes = sourceFragment.toArray().map(node => {
-        if (typeof node.clone === 'function') {
-          return node.clone();
-        }
-        return node;
-      }).filter(node => node instanceof Y.AbstractType); // Ensure they are real Yjs types
+      const nodes = sourceFragment
+        .toArray()
+        .map((node) => {
+          if (typeof node.clone === 'function') {
+            return node.clone()
+          }
+          return node
+        })
+        .filter((node) => node instanceof Y.AbstractType) // Ensure they are real Yjs types
 
       if (nodes.length > 0) {
         fragment.insert(0, nodes)
@@ -424,7 +432,6 @@ const createSlideSnapshotFromPresentation = async (
         const p = new Y.XmlElement('paragraph')
         fragment.insert(0, [p])
       }
-
     }
 
     texts.set(id, fragment)
@@ -552,7 +559,11 @@ export async function convertPresentationToSlidesHtml(
     pageUnit: 'px',
     slideCount: slides.length,
     assetsBasePath: nodeApi.path.join(tempDir, 'assets', 'img'),
-    author: (presentation as any)?.author ?? (presentation as any)?.metadata?.author ?? infoData.author ?? null,
+    author:
+      (presentation as any)?.author ??
+      (presentation as any)?.metadata?.author ??
+      infoData.author ??
+      null,
     importedAt: new Date().toISOString()
   }
   await writeFileEnsuringDirAsync(infoPath, JSON.stringify(mergedInfo, null, 2), 'utf-8')
@@ -564,7 +575,8 @@ export async function convertPresentationToSlidesHtml(
   let configData: Record<string, any> = {}
   if (await nodeApi.fsPromises.exists(configPath)) {
     try {
-      configData = JSON.parse((await nodeApi.fsPromises.readFile(configPath, 'utf-8')) || '{}') || {}
+      configData =
+        JSON.parse((await nodeApi.fsPromises.readFile(configPath, 'utf-8')) || '{}') || {}
     } catch {
       configData = {}
     }
