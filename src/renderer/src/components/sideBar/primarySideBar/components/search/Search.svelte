@@ -26,6 +26,8 @@
     match: string
     after: string
     occurrence?: number
+    /** Inside a .docx or .xlsx: the package part and where in it (#136). */
+    location?: { part: string; label: string }
   }
 
   type SearchResultFile = {
@@ -39,6 +41,8 @@
 
   type SearchResponse = {
     ok: boolean
+    /** Packages that could not be read, with why (#136). */
+    skippedFiles?: Array<{ path: string; reason: string }>
     /** The mode that was searched; absent from a bridge that only knows text. */
     mode?: SearchMode
     files: Array<Omit<SearchResultFile, 'expanded'>>
@@ -123,7 +127,7 @@
   let isReplaceOpen = $state(false)
   let searchQuery = $state('')
   let replaceQuery = $state('')
-  const DOCUMENT_INCLUDE_GLOB = '**/*.html,**/*.md,**/*.txt,**/*.'
+  const DOCUMENT_INCLUDE_GLOB = '**/*.html,**/*.md,**/*.txt,**/*.,**/*.docx,**/*.xlsx'
 
   let filesToInclude = $state('')
   let filesToExclude = $state('')
@@ -135,6 +139,7 @@
   let totalMatches = $state(0)
   let scannedFiles = $state(0)
   let isTruncated = $state(false)
+  let skippedFiles = $state<Array<{ path: string; reason: string }>>([])
   let errorMessage = $state('')
   let replaceSummary = $state('')
   let replacePreview = $state<ReplacePreview | null>(null)
@@ -307,13 +312,22 @@
           const visibleMatch = sanitizeSnippet(match.match || '')
           return visibleMatch && visibleLine.includes(visibleMatch)
         })
-        .map((match, idx) => ({
+        .map((match, idx, all) => ({
           ...match,
-          occurrence: idx
+          // In a .docx, only body matches can be found again in the opened
+          // document: the occurrence counts those alone.
+          occurrence: !match.location
+            ? idx
+            : isBodyLocation(match.location)
+              ? all
+                  .slice(0, idx)
+                  .filter((other) => other.location && isBodyLocation(other.location)).length
+              : undefined
         }))
     }))
     totalMatches = results.reduce((sum, file) => sum + (file.items?.length || 0), 0)
     scannedFiles = response.scannedFiles || 0
+    skippedFiles = response.skippedFiles || []
     isTruncated = Boolean(response.truncated)
     isLoading = false
   }
@@ -605,15 +619,29 @@
 
   type DocRange = { from: number; to: number }
 
-  /** Matches in the document model, one text node at a time, the way the file search sees them. */
+  /**
+   * Matches in the document model, one paragraph at a time: the file search
+   * joins the formatting runs of a line, so a word split by bold counts here too.
+   */
   function findInDocument(editor: Editor, query: string, options: TextMatchOptions): DocRange[] {
     const findMatches = createTextMatcher(query, options)
     const ranges: DocRange[] = []
-    editor.state.doc.descendants((node, pos) => {
-      if (!node.isText) return
-      for (const { start, end } of findMatches(node.text || '')) {
-        if (end > start) ranges.push({ from: pos + start, to: pos + end })
+    editor.state.doc.descendants((block, pos) => {
+      if (!block.isTextblock) return true
+      let text = ''
+      // The place in the document of each character of `text`.
+      const places: number[] = []
+      block.forEach((child, offset) => {
+        const childText = child.isText ? child.text || '' : child.textContent
+        for (let index = 0; index < childText.length; index += 1) {
+          places.push(pos + 1 + offset + (child.isText ? index : 0))
+        }
+        text += childText
+      })
+      for (const { start, end } of findMatches(text.replace(/\u00a0/g, ' '))) {
+        if (end > start) ranges.push({ from: places[start], to: places[end - 1] + 1 })
       }
+      return false
     })
     return ranges
   }
@@ -679,7 +707,9 @@
     let ranges = findInDocument(editor, lastSearch.query, lastSearch.options)
     // A pattern can depend on the rest of its line in the file: look for the text it found.
     if (!ranges.length) ranges = findInDocument(editor, target, { caseSensitive: true })
-    const found = ranges[match?.occurrence ?? 0] ?? ranges[0]
+    // The first one instead, for documents only: a .docx match whose count
+    // disagrees would land in the wrong paragraph.
+    const found = ranges[match?.occurrence ?? 0] ?? (match.location ? undefined : ranges[0])
 
     if (!found) {
       // text not found in doc — occurrence may have been edited since search ran
@@ -709,6 +739,16 @@
     return true
   }
 
+  /** Word and Excel files are searched, never replaced in (#136). */
+  function isOfficeFile(filePath: string): boolean {
+    return /\.(docx|xlsx)$/i.test(filePath)
+  }
+
+  /** A match in the body of a .docx: the converted document shows it. */
+  function isBodyLocation(location: { part: string; label: string }): boolean {
+    return location.part === 'word/document.xml' && location.label.startsWith('body,')
+  }
+
   async function openResult(filePath: string, match?: SearchMatch) {
     const activeDocPath = $activeEditorStore?.document?.path || null
     const seq = ++openResultSeq
@@ -717,6 +757,10 @@
     await EditorCommonUtils.addNewDocumentEditor(filePath, activeDocPath)
     if (!match) return
     if (isVariableResult) return selectVariableResult(match, seq)
+    // Headers, footers, notes, comments and text boxes of a .docx, and any
+    // place in an .xlsx, are not where the opened editor can point: open the
+    // file without highlighting the wrong place.
+    if (match.location && match.occurrence === undefined) return
 
     // Poll for the active wysiwyg editor (UUID-based, max 2s)
     let editor: Editor | null = null
@@ -772,6 +816,10 @@
         return { icon: 'ph-light ph-file-text', color: '#5a5a52' }
       case 'txt':
         return { icon: 'ph-light ph-file-text', color: '#8a8a7f' }
+      case 'docx':
+        return { icon: 'ph-light ph-file-doc', color: '#2b579a' }
+      case 'xlsx':
+        return { icon: 'ph-light ph-file-xls', color: '#217346' }
       default:
         return { icon: 'ph-light ph-file-text', color: '#6b7280' }
     }
@@ -813,6 +861,19 @@
     }
   })
 </script>
+
+{#snippet notRead()}
+  {#if skippedFiles.length}
+    <span
+      class="text-amber-500 ml-1"
+      title={skippedFiles
+        .map((item) => `${nodeApi.path.basename(item.path)}: ${item.reason}`)
+        .join('\n')}
+    >
+      {$_('{count} file(s) not read', { values: { count: skippedFiles.length } })}
+    </span>
+  {/if}
+{/snippet}
 
 <div
   id="search-pane"
@@ -984,8 +1045,11 @@
       {results.length}
       {$_('files')}
       {#if isTruncated}<span class="text-amber-400 ml-1">({$_('truncated')})</span>{/if}
+      {@render notRead()}
     {:else if searchQuery.trim()}
       {$_('No results')}
+      <!-- Most useful here: nothing matched, and some files were not searched. -->
+      {@render notRead()}
     {:else}
       {scopeLabel}
     {/if}
@@ -1092,7 +1156,14 @@
               </span>{/if}
             <div class="ml-auto flex items-center gap-1 shrink-0 pl-2">
               <span class="search-badge">{res.items.length}</span>
-              {#if isReplaceOpen && replaceQuery && mode !== 'variable'}
+              {#if isReplaceOpen && replaceQuery && isOfficeFile(res.path)}
+                <span
+                  class="text-[9px] opacity-60"
+                  title={$_('Replace does not change Word or Excel files.')}
+                >
+                  {$_('search only')}
+                </span>
+              {:else if isReplaceOpen && replaceQuery && mode !== 'variable'}
                 <button
                   class="search-row-btn opacity-0 group-hover:opacity-100"
                   title={$_('Replace in file')}
@@ -1141,6 +1212,9 @@
                   {match.line}
                 </span>
                 <span class="truncate text-left text-[11px] opacity-55">
+                  {#if match.location}<span class="search-location" title={match.location.part}>
+                      {match.location.label}
+                    </span>{/if}
                   {clipText(sanitizeSnippet(match.before), 40)}<mark class="search-hl">
                     {sanitizeSnippet(match.match)}
                   </mark>{clipText(sanitizeSnippet(match.after), 40)}
@@ -1214,6 +1288,11 @@
   .search-match-row.focused {
     @apply outline-none;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .search-location {
+    @apply text-[9px] opacity-70 mr-1 px-1 rounded-sm;
+    background: color-mix(in srgb, var(--color-base-content) 8%, transparent);
   }
 
   .search-preview-row {
