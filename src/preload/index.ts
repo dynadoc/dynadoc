@@ -204,7 +204,9 @@ const api = {
     maxMatchesPerFile?: number
     restrictToPaths?: string[]
   }) => ipcRenderer.invoke('search:files', payload),
-  replaceInFiles: (payload: {
+  // Replace across files is two steps: the preview lists every change, the
+  // apply writes the ones kept, after a backup copy of each file (#137).
+  previewReplaceInFiles: (payload: {
     rootPath: string
     query: string
     replaceText: string
@@ -215,7 +217,22 @@ const api = {
     includePattern?: string
     excludePattern?: string
     restrictToPaths?: string[]
-  }) => ipcRenderer.invoke('search:replace-in-files', payload),
+  }) => ipcRenderer.invoke('search:replace-preview', payload),
+  applyReplaceInFiles: (payload: {
+    rootPath: string
+    query: string
+    replaceText: string
+    isRegex?: boolean
+    caseSensitive?: boolean
+    wholeWord?: boolean
+    ignoreAccents?: boolean
+    includePattern?: string
+    excludePattern?: string
+    previewToken: string
+    files: Array<{ path: string; hash: string; exclude?: number[] }>
+  }) => ipcRenderer.invoke('search:replace-apply', payload),
+  restoreReplaceBackup: (payload: { backupId: string }) =>
+    ipcRenderer.invoke('search:replace-restore', payload),
   readPackedDocument: (filePath: string): Promise<{ html: string; vars: string }> =>
     ipcRenderer.invoke('search:read-packed-document', filePath),
   searchFileNames: (payload: {

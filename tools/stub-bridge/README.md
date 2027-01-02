@@ -123,7 +123,8 @@ UI preferences are kept in `<stub root>.settings.json`, deliberately beside
 the drive rather than inside it, so a file belonging to the stub never shows
 up as one of your documents.
 
-It needs nothing but Node. No dependencies, no build step, no Go toolchain.
+It needs nothing but Node: no dependencies, no build step, no Go toolchain,
+except for the search channels (see below), which bundle a module with esbuild.
 
 ## It never pretends
 
@@ -187,6 +188,25 @@ Plus three more that are local despite their names:
 - `sync:commit`, `sync:history` and `sync:rollback`, the history of each file
   of a document. As in the bridge, a hidden `.<name>.<uuid>` file beside each
   file names its history, and the versions are kept under `home/.history`.
+
+And the search channels of the Search sidebar, which work on the drive like
+the filesystem channels do:
+
+| Channel                  | Behaviour                                                      |
+| ------------------------ | -------------------------------------------------------------- |
+| `search:files`           | searches the visible text of the files under a folder          |
+| `search:replace-preview` | lists every change a replace would make, writes nothing        |
+| `search:replace-apply`   | writes the previewed changes, after a backup copy of each file |
+| `search:replace-restore` | puts the backup copies of one replace back                     |
+
+They run `src/main/search`, the module the desktop main process uses, bundled
+with esbuild (a dev dependency) on first use, so they need `npm ci` to have
+run, unlike the rest of the stub. This is the client's own implementation,
+not a copy of the bridge's, which is not in this repository: it gives the web
+build the same contract as the desktop build and lets the e2e suite drive the
+Search sidebar. Paths stay inside the drive; backups and the replace log go to
+`<stub root>.search-replace-backups`, beside the drive like the settings file,
+so nothing written through the filesystem channels can reach them.
 
 Two quirks worth knowing before you write code against the filesystem channels,
 both mirrored from the real bridge:

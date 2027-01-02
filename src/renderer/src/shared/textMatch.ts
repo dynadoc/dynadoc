@@ -18,6 +18,14 @@ export interface TextRange {
   end: number
 }
 
+/** A match, with the groups of a regular expression as the text holds them. */
+export interface TextMatchRange extends TextRange {
+  captures: Array<string | undefined>
+  groups?: Record<string, string | undefined>
+}
+
+export type TextMatcher = (text: string) => Generator<TextMatchRange>
+
 /** A stretch of text whose normalized form differs from what is stored. */
 interface Edit extends TextRange {
   foldedStart: number
@@ -98,10 +106,7 @@ function compile(source: string, options: TextMatchOptions): RegExp {
  *
  * Throws on an invalid regular expression.
  */
-export function createTextMatcher(
-  query: string,
-  options: TextMatchOptions = {}
-): (text: string) => Generator<TextRange> {
+export function createTextMatcher(query: string, options: TextMatchOptions = {}): TextMatcher {
   const ignoreAccents = Boolean(options.ignoreAccents)
   const { folded: needle } = fold(query, ignoreAccents)
   const matcher = compile(
@@ -126,13 +131,49 @@ export function createTextMatcher(
       return edit && at > edit.foldedStart ? edit[side] : at + shift
     }
 
+    // Groups come in any order. They are cut from the text itself: with the
+    // accents ignored, `$1` in a replacement must not drop them.
+    const original = (value: string | undefined, range?: [number, number]): string | undefined => {
+      if (value === undefined || !range) return value
+      const at = (offset: number, side: 'start' | 'end'): number => {
+        let moved = 0
+        for (const edit of edits) {
+          if (offset <= edit.foldedStart) break
+          if (offset < edit.foldedEnd) return edit[side]
+          moved = edit.end - edit.foldedEnd
+        }
+        return offset + moved
+      }
+      return text.slice(at(range[0], 'start'), at(range[1], 'end'))
+    }
+
     let last = 0
     for (const found of folded.matchAll(matcher)) {
       const start = toOriginal(found.index, 'start')
       const end = toOriginal(found.index + found[0].length, 'end')
       if (start < last) continue
       last = end
-      yield { start, end }
+      let captures: TextMatchRange['captures'] = found.slice(1)
+      let groups: TextMatchRange['groups'] = found.groups && { ...found.groups }
+      if (edits.length > 0 && captures.length > 0) {
+        const exact = new RegExp(matcher.source, `${matcher.flags.replace('g', '')}dy`)
+        exact.lastIndex = found.index
+        const { indices } = exact.exec(folded) as RegExpExecArray & {
+          indices: Array<[number, number] | undefined> & {
+            groups?: Record<string, [number, number] | undefined>
+          }
+        }
+        captures = captures.map((value, index) => original(value, indices[index + 1]))
+        groups =
+          groups &&
+          Object.fromEntries(
+            Object.entries(groups).map(([name, value]) => [
+              name,
+              original(value, indices.groups?.[name])
+            ])
+          )
+      }
+      yield { start, end, captures, ...(groups ? { groups } : {}) }
     }
   }
 }

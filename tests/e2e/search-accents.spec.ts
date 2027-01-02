@@ -1,8 +1,7 @@
 /**
  * Whole word and Ignore accents in the Search sidebar (#138).
  *
- * The stub refuses `search:files` by design, so this test answers that one
- * call itself, with the result a search for the whole word would list. What it
+ * This test answers `search:files` itself instead of the stub, with the result a search for the whole word would list. What it
  * guards is the client's half: the options the sidebar sends, and that a click
  * on a result selects that match in the open document, not another one. Which
  * text matches is covered by tests/smoke/text-match.test.mjs.

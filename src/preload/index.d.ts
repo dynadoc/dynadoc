@@ -52,7 +52,7 @@ declare global {
         maxMatchesPerFile?: number
         restrictToPaths?: string[]
       }) => Promise<any>
-      replaceInFiles: (payload: {
+      previewReplaceInFiles: (payload: {
         rootPath: string
         query: string
         replaceText: string
@@ -64,6 +64,20 @@ declare global {
         excludePattern?: string
         restrictToPaths?: string[]
       }) => Promise<any>
+      applyReplaceInFiles: (payload: {
+        rootPath: string
+        query: string
+        replaceText: string
+        isRegex?: boolean
+        caseSensitive?: boolean
+        wholeWord?: boolean
+        ignoreAccents?: boolean
+        includePattern?: string
+        excludePattern?: string
+        previewToken: string
+        files: Array<{ path: string; hash: string; exclude?: number[] }>
+      }) => Promise<any>
+      restoreReplaceBackup: (payload: { backupId: string }) => Promise<any>
       /** Desktop only: the text and variables of a .xddoc, without unpacking it. */
       readPackedDocument?: (filePath: string) => Promise<{ html: string; vars: string }>
       searchFileNames: (payload: {

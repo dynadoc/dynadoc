@@ -2,8 +2,8 @@
  * Find Variable Usages, from the file tree to the chip (dynadoc#139).
  *
  * Variable mode used to search the text "{{client}}", which no document
- * contains. The stub refuses `search:files` by design, so the test answers it
- * with the module the desktop app searches with, on what the app really saved.
+ * contains. The test answers `search:files` itself, with the module the
+ * desktop app searches with, on what the app really saved.
  */
 import type { Locator, Page } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
