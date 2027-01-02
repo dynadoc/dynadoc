@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.9.0](https://github.com/dynadoc/dynadoc/compare/v1.8.0...v1.9.0) (2027-01-02)
+
+
+### Features
+
+* **editor:** add the shapes of office suites, drawn on the page ([#290](https://github.com/dynadoc/dynadoc/issues/290)) ([d97f3e8](https://github.com/dynadoc/dynadoc/commit/d97f3e8dcc56fad83de4e1b3f9acbd703d0e31d5))
+* **editor:** make the status bar work and count pages and words ([#288](https://github.com/dynadoc/dynadoc/issues/288)) ([7f0993c](https://github.com/dynadoc/dynadoc/commit/7f0993c6257edbb2b0e905b71036b1b29b06f7dd))
+* **editor:** make what only dynadoc has easy to find and work ([#293](https://github.com/dynadoc/dynadoc/issues/293)) ([0f03232](https://github.com/dynadoc/dynadoc/commit/0f03232ce61e1574e757a901895b2676316b62e7))
+* **editor:** track changes and comments like office suites ([#295](https://github.com/dynadoc/dynadoc/issues/295)) ([4643864](https://github.com/dynadoc/dynadoc/commit/46438640aba57653b0d134e42650d8198ec57851))
+* **editor:** track changes and comments like office suites ([#295](https://github.com/dynadoc/dynadoc/issues/295)) ([ba8b809](https://github.com/dynadoc/dynadoc/commit/ba8b8092b79385c715229d59b199a449a303f2fe))
+
+
+### Fixes
+
+* **editor:** make cut, copy, paste and the painter work everywhere ([#286](https://github.com/dynadoc/dynadoc/issues/286)) ([d95265b](https://github.com/dynadoc/dynadoc/commit/d95265ba7840cf0cd7ee5baf846cdb630b982619))
+
 ## [1.8.0](https://github.com/dynadoc/dynadoc/compare/v1.7.1...v1.8.0) (2027-01-01)
 
 
