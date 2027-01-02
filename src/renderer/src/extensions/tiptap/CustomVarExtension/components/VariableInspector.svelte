@@ -41,6 +41,8 @@
   import InfoPopover from '../../../../components/common/info/InfoPopover.svelte'
   import { formatSpreadsheetRefName } from '../utils/utils'
   import { CustomVarExtensionProps } from '../utils/common.utils'
+  import { confirmLeavingOrganization } from '../utils/organizationGuard'
+  import { organizationWritable } from '../stores/scopes/organizationScope'
   import Platform from '../../../../libs/platform'
   import { folderOfDocument } from '../suggestions/readFolder'
   import { openVariableSuggestions } from '../suggestions/suggestions.store'
@@ -624,7 +626,14 @@
     refresh([getDisplayName(v)])
   }
 
-  function handleUpdateMeta(v: Variable, patch: Record<string, any>) {
+  async function handleUpdateMeta(v: Variable, patch: Record<string, any>) {
+    if (
+      'visibility' in patch &&
+      !(await confirmLeavingOrganization(v.name, v.rawValue, patch.visibility))
+    ) {
+      refresh()
+      return
+    }
     const type = v.rawValue?.type ?? getType(v.value)
     const nextRawValue = {
       ...(v.rawValue || {}),
@@ -1076,6 +1085,9 @@
               <option value="package">{$_('This document and its files')}</option>
               <option value="desktop">{$_('All documents on this device')}</option>
               <option value="cloud">{$_('All my documents')}</option>
+              <option value="organization" disabled={!$organizationWritable}>
+                {$_('Organization')}
+              </option>
             </select>
           {/if}
           <div class="pane-row">
@@ -1266,6 +1278,12 @@
                   <option value="package">{$_('This document and its files')}</option>
                   <option value="desktop">{$_('All documents on this device')}</option>
                   <option value="cloud">{$_('All my documents')}</option>
+                  <option
+                    value="organization"
+                    disabled={!$organizationWritable && v.rawValue?.visibility !== 'organization'}
+                  >
+                    {$_('Organization')}
+                  </option>
                 </select>
                 <div class="pane-row" style="margin-top: 10px">
                   <button

@@ -188,6 +188,20 @@ Plus three more that are local despite their names:
   of a document. As in the bridge, a hidden `.<name>.<uuid>` file beside each
   file names its history, and the versions are kept under `home/.history`.
 
+Plus the five organization variable channels, `vars:org:list`, `vars:org:get`,
+`vars:org:set`, `vars:org:delete` and `vars:org:history`, by the contract in
+[docs/organization-variables.md](../../docs/organization-variables.md). The code
+is in `org-variables.mjs`; the store is one file next to the drive,
+`<root>.org-variables.json`, with serialized writes like the settings store.
+There is one organization, `local-stub`, and every write is signed by the local
+user: the stub verifies no token, so it cannot tell two people apart and does
+not pretend to. Two browsers on the same stub are two clients of that one user,
+which is enough to see one client pick up another's change, and the revision
+rule (a stale write answers 409 with the current value) is the same whoever
+wrote. Failure injection works on these channels like on the others, for
+instance `vars:org:list * refuse` to see the client fall back to its cached
+copy.
+
 Two quirks worth knowing before you write code against the filesystem channels,
 both mirrored from the real bridge:
 
@@ -222,6 +236,8 @@ at all. So the stub says who is using it. It is not a pretend cloud account.
 There is one user, the person at the keyboard, and the session carries no
 subscription, no plan and no entitlement, because there is no licence here.
 Anything gated behind one behaves exactly as it does for a user without one.
+Its `activeOrg` is `local-stub`, the one organization the `vars:org:*`
+channels answer for.
 Every other `auth:` channel refuses.
 
 ## Failure injection

@@ -60,7 +60,10 @@ const {
   reduceRefValues,
   isSingleCellRef,
   selectVisibleGlobals,
+  layerGlobals,
+  organizationSaveDecision,
   isGlobalVisibility,
+  isOrganizationVisibility,
   toPlainNumber,
   isCellVarName,
   CELL_VAR_TRIGGER,
@@ -316,6 +319,42 @@ check(
   [isGlobalVisibility('desktop'), isGlobalVisibility('Cloud')],
   [true, true]
 )
+check(
+  'organization is global, and only it is organization',
+  [
+    isGlobalVisibility('organization'),
+    isOrganizationVisibility('Organization'),
+    isOrganizationVisibility('desktop'),
+    isOrganizationVisibility(undefined)
+  ],
+  [true, true, false, false]
+)
+check(
+  'a desktop variable wins over an organization one of the same name or alias',
+  Object.keys(
+    layerGlobals(
+      { d1: { name: 'Client' }, d2: { name: 'x', aliases: ['ville'] } },
+      { o1: { name: 'client' }, o2: { name: 'VILLE' }, o3: { name: 'taux' }, d1: { name: 'dup' } }
+    )
+  ),
+  ['d1', 'd2', 'o3']
+)
+{
+  const decide = (previousVisibility, nextVisibility, writable, signedIn) =>
+    organizationSaveDecision({ previousVisibility, nextVisibility, writable, signedIn })
+  check(
+    'saving with the Organization scope not writable: what happens',
+    [
+      decide('organization', 'organization', true, true),
+      decide('package', 'desktop', false, false),
+      decide('package', 'organization', false, true),
+      decide(undefined, 'organization', false, false),
+      decide('organization', 'organization', false, true),
+      decide('organization', 'organization', false, false)
+    ],
+    ['store', 'store', 'keep-previous', 'keep-previous', 'queue', 'refuse']
+  )
+}
 check(
   'document and package are not',
   [isGlobalVisibility('document'), isGlobalVisibility('package'), isGlobalVisibility(undefined)],
