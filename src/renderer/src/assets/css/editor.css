@@ -1146,9 +1146,12 @@ meeting[animate='true'] {
 .doc-shape.is-line svg path {
   pointer-events: stroke;
 }
-/* The app gives every picture the size of its box. */
+/* The app gives every picture the size of its box. That of a flat line has no height, or no
+   width, and nothing of an empty picture is painted. */
 .doc-shape-inside > svg,
 .shape-preview > svg {
+  min-width: 1px;
+  min-height: 1px;
   overflow: visible !important;
   max-width: none !important;
 }
