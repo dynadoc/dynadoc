@@ -8,6 +8,7 @@ import { readShape } from '../../extensions/tiptap/CustomShapeExtension/shapeMar
 import { presetName } from '../../extensions/tiptap/CustomShapeExtension/geometry/catalogue'
 import { shapeLookXml } from '../../extensions/tiptap/CustomShapeExtension/shapeXml'
 import { EDGE_NAMESPACES, emu, escapeXml, paragraph } from './docxEdges'
+import { VML_NAMESPACES, vmlShape } from './docxVml'
 
 const markOf = (index: number): string => `DDOCSHAPE${index}X`
 
@@ -49,9 +50,9 @@ export function shapeXml(shape: DocShape, id: number): string {
   const look = `<a:xfrm${turn}${flip}><a:off x="0" y="0"/><a:ext cx="${emu(width)}" cy="${emu(height)}"/></a:xfrm>${shapeLookXml(shape, width, height)}`
   const lines = linesOf(shape.text?.content)
   const text = lines.length
-    ? `<wps:txbx><w:txbxContent>${lines.map((line) => paragraph(line, '', '')).join('')}</w:txbxContent></wps:txbx>`
+    ? `<w:txbxContent>${lines.map((line) => paragraph(line, '', '')).join('')}</w:txbxContent>`
     : ''
-  const inside = `<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr${isTextBox ? ' txBox="1"' : ''}/><wps:spPr>${look}</wps:spPr>${text}<wps:bodyPr lIns="${emu(8)}" tIns="${emu(4)}" rIns="${emu(8)}" bIns="${emu(4)}" anchor="${isTextBox ? 't' : 'ctr'}"/></wps:wsp></a:graphicData></a:graphic>`
+  const inside = `<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr${isTextBox ? ' txBox="1"' : ''}/><wps:spPr>${look}</wps:spPr>${text && `<wps:txbx>${text}</wps:txbx>`}<wps:bodyPr lIns="${emu(8)}" tIns="${emu(4)}" rIns="${emu(8)}" bIns="${emu(4)}" anchor="${isTextBox ? 't' : 'ctr'}"/></wps:wsp></a:graphicData></a:graphic>`
   const name = escapeXml(`${isTextBox ? 'Text Box' : presetName(shape.preset)} ${id}`)
   const size = `<wp:extent cx="${emu(width)}" cy="${emu(height)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>`
   const label = `<wp:docPr id="${id}" name="${name}"/><wp:cNvGraphicFramePr/>`
@@ -61,7 +62,7 @@ export function shapeXml(shape: DocShape, id: number): string {
     wrap === 'inline'
       ? `<wp:inline distT="0" distB="0" distL="0" distR="0">${size}${label}${inside}</wp:inline>`
       : `<wp:anchor distT="0" distB="0" distL="${emu(8)}" distR="${emu(8)}" simplePos="0" relativeHeight="${251658240 + Math.max(0, Math.round(order)) * 1024}" behindDoc="${wrap === 'behind' ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>${place('H', 'column', x)}${place('V', 'paragraph', y)}${size}${WRAPS[wrap]}${label}${inside}</wp:anchor>`
-  return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawing}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`
+  return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${drawing}</w:drawing></mc:Choice><mc:Fallback><w:pict>${vmlShape(shape, id, text)}</w:pict></mc:Fallback></mc:AlternateContent></w:r>`
 }
 
 const RUN = /<w:r(?:\s[^>]*)?>(?:(?!<\/w:r>)[\s\S])*?DDOCSHAPE\d+X(?:(?!<\/w:r>)[\s\S])*?<\/w:r>/g
@@ -88,7 +89,7 @@ export async function addShapesToDocx(file: Uint8Array, shapes: DocShape[]): Pro
   const body = await zip.file('word/document.xml')?.async('string')
   if (!body) return file
   const named = drawMarks(body, shapes).replace(/<w:document\b[^>]*>/, (root) =>
-    EDGE_NAMESPACES.split(' ').reduce(
+    [...EDGE_NAMESPACES.split(' '), ...VML_NAMESPACES].reduce(
       (all, space) =>
         all.includes(`${space.split('=')[0]}=`) ? all : all.replace(/>$/, ` ${space}>`),
       root

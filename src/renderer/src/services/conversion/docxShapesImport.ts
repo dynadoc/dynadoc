@@ -13,26 +13,14 @@ import type {
   ShapeDash,
   ShapeWrap
 } from '../../extensions/tiptap/CustomShapeExtension/shape.types'
+import { readVmlShape } from './vmlShapes'
+import { above, child, inside, isElement, valueOf } from './wordXml'
 
 const EMU_PER_PIXEL = 9525
 const TWIPS_PER_PIXEL = 15
 const MARK = /DDOCSHAPE(\d+)X/g
 
 const pixels = (emu: unknown): number => Math.round(Number(emu) / EMU_PER_PIXEL) || 0
-const isElement = (node: Node): node is Element => node.nodeType === 1
-const child = (parent: Element | null | undefined, name: string): Element | null =>
-  [...(parent?.childNodes ?? [])].filter(isElement).find(({ localName }) => localName === name) ??
-  null
-const inside = (parent: Element | Document | null | undefined, name: string): Element[] => [
-  ...(parent?.getElementsByTagNameNS('*', name) ?? [])
-]
-const valueOf = (element: Element | null | undefined, name: string): string | null =>
-  [...(element?.attributes ?? [])].find(({ localName }) => localName === name)?.value ?? null
-const above = (element: Element, name: string): Element | null => {
-  let parent = element.parentElement
-  while (parent && parent.localName !== name) parent = parent.parentElement
-  return parent
-}
 
 // ── Colors ───────────────────────────────────────────────────────────────────
 
@@ -140,12 +128,17 @@ const SIDES: Record<string, string> = {
 }
 
 function textOf(box: Element | undefined, usual: string | undefined): JSONContent | undefined {
-  const paragraphs = [...(box?.childNodes ?? [])]
-    .filter(isElement)
-    .filter(({ localName }) => localName === 'p')
-  const content = paragraphs.map((paragraph): JSONContent => {
+  // Those of a table or of a field too. What a box in this one says is with the words around it.
+  const paragraphs = inside(box, 'p').filter((paragraph) => above(paragraph, 'txbxContent') === box)
+  // A shape has no tracked change: it gets the text with all of them accepted.
+  let joined: JSONContent[] = []
+  const content = paragraphs.flatMap((paragraph, i): JSONContent[] => {
     const align = SIDES[valueOf(child(child(paragraph, 'pPr'), 'jc'), 'val') ?? '']
-    const words = inside(paragraph, 'r').flatMap((run): JSONContent[] => {
+    // Once: older programs have the same words in a second form.
+    const runs = inside(paragraph, 'r').filter(
+      (run) => !['Fallback', 'del', 'moveFrom'].some((name) => paragraph.contains(above(run, name)))
+    )
+    const own = runs.flatMap((run): JSONContent[] => {
       const look = child(run, 'rPr')
       const isOn = (name: string): boolean => {
         const mark = child(look, name)
@@ -171,11 +164,25 @@ function textOf(box: Element | undefined, usual: string | undefined): JSONConten
         return text ? [{ type: 'text', text, ...(marks.length && { marks }) }] : []
       })
     })
-    return {
-      type: 'paragraph',
-      ...(align && { attrs: { textAlign: align } }),
-      ...(words.length && { content: words })
+    const words = [...joined, ...own]
+    joined = []
+    // Its end is deleted: what is left of it goes with the next one.
+    const end = child(child(paragraph, 'pPr'), 'rPr')
+    const next = paragraphs[i + 1]
+    if (
+      (child(end, 'del') || child(end, 'moveFrom')) &&
+      next?.parentElement === paragraph.parentElement
+    ) {
+      joined = words
+      return []
     }
+    return [
+      {
+        type: 'paragraph',
+        ...(align && { attrs: { textAlign: align } }),
+        ...(words.length && { content: words })
+      }
+    ]
   })
   return content.some((paragraph) => paragraph.content) ? { type: 'doc', content } : undefined
 }
@@ -189,33 +196,50 @@ interface PageBox {
   top: number
 }
 
+/** What a file says of the place of a shape. */
+export interface WordPlace {
+  /** From what each place is counted: the page, the margin, the paragraph… */
+  across?: string | null
+  down?: string | null
+  side?: string | null
+  left: number
+  top: number
+}
+
+const placeIn = (anchor: Element): WordPlace => {
+  const across = child(anchor, 'positionH')
+  const down = child(anchor, 'positionV')
+  return {
+    across: valueOf(across, 'relativeFrom'),
+    down: valueOf(down, 'relativeFrom'),
+    side: child(across, 'align')?.textContent,
+    left: pixels(child(across, 'posOffset')?.textContent),
+    top: pixels(child(down, 'posOffset')?.textContent)
+  }
+}
+
 function placeOf(
-  anchor: Element,
+  { across, down, side, left, top }: WordPlace,
   page: PageBox,
   width: number,
   isFirst: boolean
 ): [number, number] {
-  const across = child(anchor, 'positionH')
-  const down = child(anchor, 'positionV')
-  const isOfPage = valueOf(across, 'relativeFrom') === 'page'
-  const [start, end] = isOfPage
-    ? [-page.left, page.width - page.left]
-    : [0, page.width - page.left - page.right]
-  const side = child(across, 'align')?.textContent
+  const [start, end] =
+    across === 'page'
+      ? [-page.left, page.width - page.left]
+      : [0, page.width - page.left - page.right]
   const x =
     side === 'center'
       ? (start + end - width) / 2
       : side === 'right' || side === 'outside'
         ? end - width
-        : start + pixels(child(across, 'posOffset')?.textContent)
-  const from = valueOf(down, 'relativeFrom')
-  const offset = pixels(child(down, 'posOffset')?.textContent)
+        : start + left
   // Where a paragraph is on its page is not in the file, but for the first one.
   const y =
-    from === 'paragraph' || from === 'line'
-      ? offset
+    down === 'paragraph' || down === 'line'
+      ? top
       : isFirst
-        ? offset - (from === 'page' ? page.top : 0)
+        ? top - (down === 'page' ? page.top : 0)
         : 0
   return [Math.round(x), Math.round(y)]
 }
@@ -277,7 +301,7 @@ function readWordShape(
     /^(1|true)$/.test(valueOf(frame, flag) ?? '') ? true : undefined
   const usual = colorOf(child(style, 'fontRef'), theme)?.color
   const wrap = wrapOf(anchor)
-  const [x, y] = wrap === 'inline' ? [0, 0] : placeOf(anchor, page, width, isFirst)
+  const [x, y] = wrap === 'inline' ? [0, 0] : placeOf(placeIn(anchor), page, width, isFirst)
   const isLine = !!preset && isLinePreset(preset)
   const shape: DocShape = {
     id: crypto.randomUUID(),
@@ -316,7 +340,7 @@ export async function takeWordShapes(
   const { default: JSZip } = await import('jszip')
   const zip = await JSZip.loadAsync(file)
   const source = await zip.file('word/document.xml')?.async('string')
-  if (!source?.includes('wordprocessingShape')) return null
+  if (!source || !/wordprocessingShape|<w:pict[\s>]/.test(source)) return null
   const parse = (xml: string): Document => new DOMParser().parseFromString(xml, 'application/xml')
   const page = parse(source)
   if (page.getElementsByTagName('parsererror').length) return null
@@ -335,6 +359,12 @@ export async function takeWordShapes(
   const [firstParagraph] = inside(page, 'p')
 
   const shapes: DocShape[] = []
+  const take = (shape: DocShape, drawing: Element): void => {
+    const mark = page.createElementNS(drawing.parentElement!.namespaceURI, 'w:t')
+    mark.textContent = `DDOCSHAPE${shapes.length}X`
+    drawing.replaceWith(mark)
+    shapes.push(shape)
+  }
   for (const wsp of inside(page, 'wsp')) {
     // One of a group, or in the text of another one.
     if (!page.contains(wsp) || above(wsp, 'wgp') || above(wsp, 'wpc') || above(wsp, 'txbxContent'))
@@ -345,12 +375,28 @@ export async function takeWordShapes(
     if (!anchor || !drawing || !run) continue
     const shape = readWordShape(wsp, anchor, theme, box, above(run, 'p') === firstParagraph)
     if (!shape) continue
-    const mark = page.createElementNS(run.namespaceURI, 'w:t')
-    mark.textContent = `DDOCSHAPE${shapes.length}X`
     // With what older programs show instead of it.
     const whole = above(drawing, 'AlternateContent')
-    ;(whole && run.contains(whole) ? whole : drawing).replaceWith(mark)
-    shapes.push(shape)
+    const isInRun = !!whole && run.contains(whole)
+    take(shape, isInRun ? whole : drawing)
+    const choice = isInRun ? null : child(whole, 'Choice')
+    if (choice?.contains(run)) whole!.replaceWith(...choice.childNodes)
+  }
+  // Older files have only this form. In a fallback, it says again what the other one says.
+  for (const pict of inside(page, 'pict')) {
+    if (
+      pict.parentElement?.localName !== 'r' ||
+      above(pict, 'txbxContent') ||
+      above(pict, 'Fallback')
+    )
+      continue
+    const found = readVmlShape(pict)
+    if (!found) continue
+    const { place, text, ...look } = found
+    const isFirst = above(pict, 'p') === firstParagraph
+    const [x, y] = place ? placeOf(place, box, look.width, isFirst) : [0, 0]
+    const shape = { ...look, id: crypto.randomUUID(), x, y, text: textOf(text, undefined) }
+    take(JSON.parse(JSON.stringify(shape)), pict)
   }
   if (!shapes.length) return null
   // The orders of Word are large numbers. One in the line has none.
